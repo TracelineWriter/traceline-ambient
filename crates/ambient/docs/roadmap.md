@@ -973,8 +973,10 @@ retain comments in memory with independent warnings across scores. Retry
 save handles recoverable writes; Save recovery writes only unsaved changes
 to a separate file when protected notes need recovery. Clipboard copying
 alone never authorizes closing. Normal window close awaits accepted saves;
-read warnings without edits do not block it. Native application Quit still
-needs its separate protection against failed writes.
+read warnings without edits do not block it. Window recovery also covers
+edits the worker could not accept. A failed retry leaves an unchanged backup
+credited. Native application Quit still needs its separate protection
+against failed writes.
 Changed versions warn without moving old markers. Focused unit and
 null-output development checks exercised capture, notes and replay; the
 committed change still

@@ -204,7 +204,6 @@ fn an_unreadable_notes_file_is_not_overwritten_by_a_new_marker() {
     );
     assert!(!damaged.dirty);
     let read_warning = damaged.warning(&score.path).unwrap();
-    assert!(!read_warning.blocks_close);
     assert!(read_warning.markers.is_empty());
     damaged.markers.push(capture(&score));
     damaged.markers[0].note = "keep this new comment in memory".into();
@@ -266,37 +265,32 @@ fn recovery_saves_only_changed_notes_without_overwriting() {
     fs::write(&blocked, b"not a directory").unwrap();
     Store::at(blocked).save(&score.path, &mut ledger);
     let warning = ledger.warning(&score.path).unwrap();
-    assert!(warning.blocks_close);
     assert_eq!(warning.markers.len(), 1);
     assert_eq!(warning.markers[0].id, 2);
-    let mut ledgers = std::collections::HashMap::from([(score.path.clone(), ledger)]);
     let recovery = scratch.0.join("recovery.txt");
-    Store::recover(&recovery, &mut ledgers).unwrap();
-    assert!(
-        !ledgers[&score.path]
-            .warning(&score.path)
-            .unwrap()
-            .blocks_close
-    );
+    let recovered: super::markers::Notes = ledger
+        .unsaved()
+        .into_iter()
+        .map(|marker| ((score.path.clone(), marker.id), marker))
+        .collect();
+    Store::recover(&recovery, &recovered).unwrap();
     let saved = fs::read(&recovery).unwrap();
     let text = String::from_utf8(saved.clone()).unwrap();
     assert!(text.contains("only this edit needs recovery"));
     assert!(!text.contains("unchanged saved comment"));
     assert!(!text.contains("another saved comment"));
-    ledgers.get_mut(&score.path).unwrap().markers[1].note = "a later edit is not covered".into();
-    Store::at(scratch.0.join("blocked")).save(&score.path, ledgers.get_mut(&score.path).unwrap());
-    assert!(
-        ledgers[&score.path]
-            .warning(&score.path)
-            .unwrap()
-            .blocks_close
-    );
-    assert!(Store::recover(&recovery, &mut ledgers).is_err());
-    let ledger = ledgers.get_mut(&score.path).unwrap();
+    ledger.markers[1].note = "a later edit is not covered".into();
+    Store::at(scratch.0.join("blocked")).save(&score.path, &mut ledger);
+    let newer = ledger
+        .unsaved()
+        .into_iter()
+        .map(|marker| ((score.path.clone(), marker.id), marker))
+        .collect();
+    assert!(Store::recover(&recovery, &newer).is_err());
     ledger.markers[1].note = "another saved comment".into();
-    Store::at(scratch.0.join("blocked")).save(&score.path, ledger);
+    Store::at(scratch.0.join("blocked")).save(&score.path, &mut ledger);
     assert!(!ledger.dirty);
     assert!(ledger.warning(&score.path).is_none());
-    drop(ledgers);
+    drop(ledger);
     assert_eq!(fs::read(&recovery).unwrap(), saved);
 }

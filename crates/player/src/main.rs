@@ -13,6 +13,40 @@ use session::{Display, State, elapsed};
 use std::time::Duration;
 use worker::{Command, Worker};
 
+type Drafts = std::collections::HashMap<(std::path::PathBuf, u64), (u64, markers::Marker)>;
+
+fn pending_notes(display: &Display, drafts: &Drafts) -> markers::Notes {
+    let mut notes: markers::Notes = display
+        .save_warnings
+        .iter()
+        .flat_map(|warning| {
+            warning
+                .markers
+                .iter()
+                .map(|marker| ((warning.path.clone(), marker.id), marker.clone()))
+        })
+        .collect();
+    // Local edits supersede older worker readings, including edits the worker never accepted.
+    notes.extend(
+        drafts
+            .iter()
+            .map(|(key, (_, marker))| (key.clone(), marker.clone())),
+    );
+    notes
+}
+
+fn notes_are_safe(
+    display: &Display,
+    drafts: &Drafts,
+    recovered: &markers::Notes,
+    saving_recovery: bool,
+) -> bool {
+    !saving_recovery
+        && pending_notes(display, drafts)
+            .iter()
+            .all(|(key, marker)| recovered.get(key) == Some(marker))
+}
+
 struct PlayerWindow {
     worker: Option<Worker>,
     display: Display,
@@ -26,11 +60,11 @@ struct PlayerWindow {
     next_marker: u64,
     pending_revision: u64,
     marker_scroll: gpui::ScrollHandle,
-    drafts: std::collections::HashMap<(std::path::PathBuf, u64), (u64, String)>,
+    drafts: Drafts,
+    recovered: markers::Notes,
     closing_revision: Option<u64>,
     close_error: Option<String>,
     saving_recovery: bool,
-    copy_revision: Option<u64>,
 }
 
 impl PlayerWindow {
@@ -53,11 +87,14 @@ impl PlayerWindow {
         window.on_window_should_close(cx, move |_, cx| {
             weak.update(cx, |view, cx| {
                 if view.worker.is_none() {
-                    return true;
+                    return notes_are_safe(&view.display, &view.drafts, &view.recovered, view.saving_recovery);
                 }
-                if view.closing_revision.is_none() {
-                    view.send(Command::Flush, cx);
+                if view.send(Command::Flush, cx) {
                     view.closing_revision = Some(view.pending_revision);
+                } else {
+                    view.closing_revision = None;
+                    if notes_are_safe(&view.display, &view.drafts, &view.recovered, view.saving_recovery) { return true; }
+                    view.close_error = Some("Could not close with unsaved notes. Save a recovery file before closing again.".into());
                 }
                 false
             })
@@ -116,18 +153,8 @@ impl PlayerWindow {
                                 cx.notify();
                             }
                         }
-                        if let Some(revision) = view.copy_revision && view.display.revision >= revision {
-                            if view.has_unsaved() {
-                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(view.recovery_text()));
-                                view.close_error = Some("Unsaved changes copied. The clipboard is not a saved backup; save a recovery file before closing.".into());
-                            } else {
-                                view.close_error = Some("No unsaved changes remain; the clipboard is unchanged.".into());
-                            }
-                            view.copy_revision = None;
-                            cx.notify();
-                        }
                         if let Some(revision) = view.closing_revision && view.display.revision >= revision {
-                            if !view.display.save_warnings.iter().any(|warning| warning.blocks_close) { return true; }
+                            if notes_are_safe(&view.display, &view.drafts, &view.recovered, view.saving_recovery) { return true; }
                             view.closing_revision = None;
                             view.close_error = Some("Could not close with unsaved notes. Retry saving, or save a recovery file before closing again.".into());
                             cx.notify();
@@ -168,7 +195,7 @@ impl PlayerWindow {
             closing_revision: None,
             close_error: None,
             saving_recovery: false,
-            copy_revision: None,
+            recovered: markers::Notes::new(),
         }
     }
 
@@ -180,10 +207,12 @@ impl PlayerWindow {
     }
 
     fn has_unsaved(&self) -> bool {
-        self.display
-            .save_warnings
-            .iter()
-            .any(|warning| !warning.markers.is_empty())
+        !self.drafts.is_empty()
+            || self
+                .display
+                .save_warnings
+                .iter()
+                .any(|warning| !warning.markers.is_empty())
     }
 
     fn save_recovery(&mut self, cx: &mut Context<Self>) {
@@ -199,25 +228,29 @@ impl PlayerWindow {
             .unwrap_or(std::path::Path::new("."));
         let choice = cx.prompt_for_new_path(directory, Some("listening-notes-recovery.txt"));
         cx.spawn(async move |this, cx| {
-            let result = choice.await;
+            let result = match choice.await {
+                Ok(Ok(Some(path))) => {
+                    let Ok(notes) = this.update(cx, |view, _| pending_notes(&view.display, &view.drafts)) else { return; };
+                    Some(cx.background_executor().spawn(async move {
+                        markers::Store::recover(&path, &notes).map(|()| (path, notes))
+                    }).await)
+                }
+                Ok(Ok(None)) => None,
+                _ => Some(Err("Could not choose a recovery file. Try another writable folder.".into())),
+            };
             let _ = this.update(cx, |view, cx| {
                 view.saving_recovery = false;
                 match result {
-                    Ok(Ok(Some(path))) => {
-                        view.close_error = None;
-                        view.send(Command::Recover(path), cx);
+                    Some(Ok((path, notes))) => {
+                        view.recovered.extend(notes);
+                        view.close_error = Some(format!("Recovery saved to {}. Original notes files are unchanged; you can now close if there are no newer edits.", path.display()));
                     }
-                    Ok(Ok(None)) => {}
-                    _ => {
-                        view.close_error = Some(
-                            "Could not choose a recovery file. Try another writable folder.".into(),
-                        )
-                    }
+                    Some(Err(error)) => view.close_error = Some(error),
+                    None => {}
                 }
                 cx.notify();
             });
-        })
-        .detach();
+        }).detach();
     }
 
     fn local_note<'a>(
@@ -226,7 +259,7 @@ impl PlayerWindow {
         marker: &'a markers::Marker,
     ) -> &'a str {
         path.and_then(|path| self.drafts.get(&(path.to_path_buf(), marker.id)))
-            .map(|(_, note)| note.as_str())
+            .map(|(_, marker)| marker.note.as_str())
             .unwrap_or(&marker.note)
     }
 
@@ -241,27 +274,30 @@ impl PlayerWindow {
     }
 
     fn recovery_text(&self) -> String {
-        self.display
-            .save_warnings
+        pending_notes(&self.display, &self.drafts)
             .iter()
-            .flat_map(|warning| {
-                warning.markers.iter().map(|marker| {
-                    self.local_marker(Some(&warning.path), marker)
-                        .copied(&warning.path)
-                })
-            })
+            .map(|((path, _), marker)| marker.copied(path))
             .collect::<Vec<_>>()
             .join("\n")
     }
 
-    fn send(&mut self, command: Command, cx: &mut Context<Self>) {
-        if let Some(worker) = &self.worker {
+    fn send(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
+        let accepted = if let Some(worker) = &self.worker {
             match worker.send(command) {
-                Ok(revision) => self.pending_revision = revision,
-                Err(error) => self.display.error = Some(error),
+                Ok(revision) => {
+                    self.pending_revision = revision;
+                    true
+                }
+                Err(error) => {
+                    self.display.error = Some(error);
+                    false
+                }
             }
-        }
+        } else {
+            false
+        };
         cx.notify();
+        accepted
     }
 
     fn open(&mut self, cx: &mut Context<Self>) {
@@ -332,8 +368,8 @@ impl PlayerWindow {
                     self.close_error = None;
                     self.send(Command::RetrySave, cx);
                 } else if index == footer + usize::from(self.can_retry()) && self.has_unsaved() {
-                    self.send(Command::Flush, cx);
-                    self.copy_revision = Some(self.pending_revision);
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(self.recovery_text()));
+                    self.close_error = Some("Unsaved changes copied. The clipboard is not a saved backup; save a recovery file before closing.".into());
                 } else if index == footer + usize::from(self.can_retry()) + 1 && self.has_unsaved()
                 {
                     self.save_recovery(cx);
@@ -377,14 +413,28 @@ impl PlayerWindow {
         let Some(path) = self.display.path.clone() else {
             return;
         };
+        let Some(marker) = self
+            .drafts
+            .get(&(path.clone(), id))
+            .map(|(_, marker)| marker.clone())
+            .or_else(|| {
+                self.display
+                    .ledger
+                    .markers
+                    .iter()
+                    .find(|marker| marker.id == id)
+                    .cloned()
+            })
+        else {
+            return;
+        };
         let editor = cx.new(|cx| comment::Comment::new(text, cx));
         let save_path = path.clone();
         self.edit_subscription = Some(cx.subscribe(
             &editor,
             move |view, _, change: &comment::Changed, cx| {
                 view.close_error = None;
-                let previous = view.pending_revision;
-                view.send(
+                let accepted = view.send(
                     Command::Note {
                         path: save_path.clone(),
                         id,
@@ -392,13 +442,15 @@ impl PlayerWindow {
                     },
                     cx,
                 );
-                let revision = if view.pending_revision > previous {
+                let revision = if accepted {
                     view.pending_revision
                 } else {
                     u64::MAX
                 };
+                let mut marker = marker.clone();
+                marker.note = change.0.clone();
                 view.drafts
-                    .insert((save_path.clone(), id), (revision, change.0.clone()));
+                    .insert((save_path.clone(), id), (revision, marker));
             },
         ));
         let focus = editor.read(cx).focus.clone();
@@ -426,14 +478,21 @@ impl PlayerWindow {
         let id = self.next_marker;
         self.next_marker = self.next_marker.saturating_add(1);
         let marker = markers::Marker::capture(id, position, rate, self.display.volume, context);
-        self.send(
+        let save_path = path.clone();
+        let accepted = self.send(
             Command::Mark {
                 path: path.clone(),
-                marker,
+                marker: marker.clone(),
                 pause,
             },
             cx,
         );
+        let revision = if accepted {
+            self.pending_revision
+        } else {
+            u64::MAX
+        };
+        self.drafts.insert((save_path, id), (revision, marker));
         if pause {
             self.display.state = State::Paused;
             self.edit(id, String::new(), window, cx);
@@ -551,7 +610,6 @@ impl Render for PlayerWindow {
             .iter()
             .map(|warning| format!("{}: {}", warning.title, warning.message))
             .collect();
-        messages.extend(self.display.recovery_notice.clone());
         messages.extend(self.close_error.clone());
         messages.extend(self.picker_error.clone());
         messages.extend(self.display.error.clone());

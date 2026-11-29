@@ -142,8 +142,11 @@ only changed notes, but the clipboard is not a saved backup. **Save recovery…*
 writes those changes and their context to a new file you choose, without
 replacing an existing file. Restore or merge the protected notes file before
 reopening. Closing the window waits for accepted saves. If any fail, retry or
-save a recovery file before closing again. Read warnings alone do not block
-close or offer an empty copy. The macOS application Quit route still needs its
+save a recovery file before closing again. A failed retry keeps an existing
+recovery credited until its notes change. If the worker stops before
+accepting an edit, the window retains its full context and can save the
+recovery file without the worker. Read warnings alone do not block close
+or offer an empty copy. The macOS application Quit route still needs its
 separate protection; writing synchronously cannot guarantee recovery when the
 write fails. Memory alone cannot preserve an unsaved comment after quitting.
 Unreadable or externally changed files are never silently overwritten. The

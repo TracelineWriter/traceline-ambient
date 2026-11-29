@@ -141,8 +141,6 @@ pub struct Ledger {
     pub dirty: bool,
     #[serde(skip)]
     saved: HashMap<u64, Marker>,
-    #[serde(skip)]
-    pub recovered: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -152,7 +150,6 @@ pub struct SaveWarning {
     pub retryable: bool,
     pub path: PathBuf,
     pub markers: Vec<Marker>,
-    pub blocks_close: bool,
 }
 
 impl Ledger {
@@ -172,7 +169,6 @@ impl Ledger {
             .map(|marker| (marker.id, marker))
             .collect();
         self.dirty = false;
-        self.recovered = false;
     }
 
     pub fn retryable(&self) -> bool {
@@ -195,10 +191,11 @@ impl Ledger {
             retryable: self.retryable(),
             path: path.to_path_buf(),
             markers: self.unsaved(),
-            blocks_close: self.dirty && !self.recovered,
         })
     }
 }
+
+pub type Notes = HashMap<(PathBuf, u64), Marker>;
 
 pub struct Store {
     root: Result<PathBuf, String>,
@@ -287,15 +284,10 @@ impl Store {
         }
     }
 
-    pub fn recover(path: &Path, ledgers: &mut HashMap<PathBuf, Ledger>) -> Result<(), String> {
-        let text = ledgers
+    pub fn recover(path: &Path, notes: &Notes) -> Result<(), String> {
+        let text = notes
             .iter()
-            .flat_map(|(score, ledger)| {
-                ledger
-                    .unsaved()
-                    .into_iter()
-                    .map(|marker| marker.copied(score))
-            })
+            .map(|((score, _), marker)| marker.copied(score))
             .collect::<Vec<_>>()
             .join("\n");
         if text.is_empty() {
@@ -322,18 +314,12 @@ impl Store {
                 "Recovery not saved: {error}. Choose another writable folder."
             ));
         }
-        for ledger in ledgers.values_mut() {
-            if ledger.dirty {
-                ledger.recovered = true;
-            }
-        }
         Ok(())
     }
 
     pub fn save(&self, score: &Path, ledger: &mut Ledger) {
         let unsaved = ledger.unsaved();
         ledger.dirty = !unsaved.is_empty();
-        ledger.recovered = false;
         if !ledger.dirty {
             if !ledger.unreadable && !ledger.protected {
                 ledger.error = None;

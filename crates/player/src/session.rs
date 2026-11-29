@@ -45,7 +45,6 @@ pub struct Display {
     pub path: Option<PathBuf>,
     pub ledger: std::sync::Arc<Ledger>,
     pub save_warnings: std::sync::Arc<Vec<SaveWarning>>,
-    pub recovery_notice: Option<String>,
     pub position: Option<PositionReader>,
     pub context: Option<CaptureContext>,
 }
@@ -67,7 +66,6 @@ impl Default for Display {
             path: None,
             ledger: std::sync::Arc::new(Ledger::default()),
             save_warnings: std::sync::Arc::new(Vec::new()),
-            recovery_notice: None,
             position: None,
             context: None,
         }

@@ -23,7 +23,6 @@ pub enum Command {
         text: String,
     },
     RetrySave,
-    Recover(PathBuf),
     Flush,
     Replay {
         path: PathBuf,
@@ -103,8 +102,7 @@ impl Worker {
                     session.display.revision = request.revision;
                     request.command
                 });
-                let notes_changed = matches!(&command, Ok(Command::Open(_) | Command::Mark { .. } | Command::Note { .. } | Command::RetrySave | Command::Recover(_)));
-                if notes_changed && !matches!(&command, Ok(Command::Recover(_))) { session.display.recovery_notice = None; }
+                let notes_changed = matches!(&command, Ok(Command::Open(_) | Command::Mark { .. } | Command::Note { .. } | Command::RetrySave));
                 match command {
                     Ok(Command::Open(path)) => {
                         let result = Score::read(&path);
@@ -195,12 +193,6 @@ impl Worker {
                             if ledger.retryable() { store.save(path, ledger); }
                         }
                     }
-                    Ok(Command::Recover(path)) => {
-                        session.display.recovery_notice = Some(match Store::recover(&path, &mut ledgers) {
-                            Ok(()) => format!("Recovery saved to {}. Original notes files are unchanged; you can now close.", path.display()),
-                            Err(error) => error,
-                        });
-                    }
                     Ok(Command::Flush) => {}
                     Ok(Command::Volume(_)) => {
                         session.display.volume = (requested_volume.get() * 100.0).round() as u8;
@@ -284,17 +276,134 @@ mod tests {
     use super::*;
     use std::time::Instant;
 
+    // Each journey borrows the same default output; overlap is not a player workflow.
+    static OUTPUT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[track_caller]
     fn until(worker: &Worker, matches: impl Fn(&Display) -> bool) -> Display {
+        let mut last = None;
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            let display = worker
-                .updates
-                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                .expect("the playback worker did not reach the requested state");
+            let display = worker.updates.recv_timeout(deadline.saturating_duration_since(Instant::now())).unwrap_or_else(|error| panic!("The playback worker did not reach the requested state: {error:?}; last reading: {last:?}"));
             if matches(&display) {
                 return display;
             }
+            last = Some(display);
         }
+    }
+
+    #[test]
+    fn disconnected_worker_keeps_local_edits_guarded_until_exact_recovery() {
+        let scratch = crate::marker_tests::Scratch::new();
+        let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        until(&worker, |display| display.state == State::Ready);
+        let score = Score::read(&path).unwrap();
+        let mut marker = crate::marker_tests::capture(&score);
+        let id = marker.id;
+        worker
+            .send(Command::Mark {
+                path: path.clone(),
+                marker: marker.clone(),
+                pause: false,
+            })
+            .unwrap();
+        let display = until(&worker, |display| display.ledger.markers.len() == 1);
+        drain_before_exit(&worker.commands, worker.thread.take());
+        marker.note = "typed after the worker disconnected".into();
+        assert!(
+            worker
+                .send(Command::Note {
+                    path: path.clone(),
+                    id: marker.id,
+                    text: marker.note.clone()
+                })
+                .is_err()
+        );
+        let mut drafts = crate::Drafts::from([((path.clone(), marker.id), (u64::MAX, marker))]);
+        assert!(worker.send(Command::Flush).is_err());
+        let mut recovered = crate::markers::Notes::new();
+        assert!(!crate::notes_are_safe(&display, &drafts, &recovered, false));
+        let notes = crate::pending_notes(&display, &drafts);
+        let recovery = scratch.0.join("disconnected-recovery.txt");
+        Store::recover(&recovery, &notes).unwrap();
+        let (continue_save, wait_for_save) = mpsc::channel();
+        let second_file = scratch.0.join("another-recovery.txt");
+        let writing = notes.clone();
+        let saving = std::thread::spawn(move || {
+            wait_for_save.recv().unwrap();
+            Store::recover(&second_file, &writing).unwrap();
+        });
+        recovered.extend(notes);
+        assert!(!crate::notes_are_safe(
+            &display,
+            &drafts,
+            &recovered,
+            !saving.is_finished()
+        ));
+        continue_save.send(()).unwrap();
+        saving.join().unwrap();
+        assert!(crate::notes_are_safe(&display, &drafts, &recovered, false));
+        assert!(
+            std::fs::read_to_string(&recovery)
+                .unwrap()
+                .contains("typed after the worker disconnected")
+        );
+        drafts.get_mut(&(path, id)).unwrap().1.note = "a newer local edit".into();
+        assert!(!crate::notes_are_safe(&display, &drafts, &recovered, false));
+    }
+
+    #[test]
+    fn failed_retry_keeps_exact_recovery_credited_until_an_edit_changes() {
+        let scratch = crate::marker_tests::Scratch::new();
+        let blocked = scratch.0.join("blocked");
+        std::fs::write(&blocked, b"not a directory").unwrap();
+        let mut worker = Worker::start_with_store(Store::at(blocked)).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        until(&worker, |display| display.state == State::Ready);
+        let score = Score::read(&path).unwrap();
+        let mut marker = crate::marker_tests::capture(&score);
+        let id = marker.id;
+        marker.note = "keep the valid recovery after retry".into();
+        worker
+            .send(Command::Mark {
+                path: path.clone(),
+                marker,
+                pause: false,
+            })
+            .unwrap();
+        let display = until(&worker, |display| !display.save_warnings.is_empty());
+        let drafts = crate::Drafts::new();
+        let recovered = crate::pending_notes(&display, &drafts);
+        let recovery = scratch.0.join("retry-recovery.txt");
+        Store::recover(&recovery, &recovered).unwrap();
+        let saved = std::fs::read(&recovery).unwrap();
+        assert!(crate::notes_are_safe(&display, &drafts, &recovered, false));
+        let revision = worker.send(Command::RetrySave).unwrap();
+        let retried = until(&worker, |display| display.revision >= revision);
+        assert!(retried.save_warnings[0].retryable);
+        assert!(crate::notes_are_safe(&retried, &drafts, &recovered, false));
+        worker
+            .send(Command::Note {
+                path,
+                id,
+                text: "a later edit needs another backup".into(),
+            })
+            .unwrap();
+        let changed = until(&worker, |display| {
+            display.ledger.markers[0].note == "a later edit needs another backup"
+        });
+        assert!(!crate::notes_are_safe(&changed, &drafts, &recovered, false));
+        assert_eq!(std::fs::read(&recovery).unwrap(), saved);
+        drain_before_exit(&worker.commands, worker.thread.take());
     }
 
     #[test]
@@ -389,6 +498,7 @@ mod tests {
     #[test]
     #[ignore = "needs a real default output, or an isolated clocked null sink"]
     fn real_output_replay_uses_piece_time_and_clamps_at_the_start() {
+        let _output = OUTPUT.lock().unwrap();
         let scratch = crate::marker_tests::Scratch::new();
         let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -484,6 +594,7 @@ mod tests {
     #[test]
     #[ignore = "needs a real default output, or an isolated clocked null sink"]
     fn real_output_marker_capture_pause_and_notes() {
+        let _output = OUTPUT.lock().unwrap();
         let scratch = crate::marker_tests::Scratch::new();
         let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -576,6 +687,7 @@ mod tests {
     #[test]
     #[ignore = "needs a real default output, or an isolated clocked null sink"]
     fn real_output_controls() {
+        let _output = OUTPUT.lock().unwrap();
         let scratch = crate::marker_tests::Scratch::new();
         let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
         let pieces = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces");
