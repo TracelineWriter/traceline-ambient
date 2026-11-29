@@ -335,7 +335,11 @@ What is left:
 
 - **It is thirty minutes of fifteen.** Each part is played twice because
   each is short; the repeats are varied, not new. Sections to write, by
-  sketches chosen by ear, in the shortest parts: I, VI and VII.
+  sketches chosen by ear, in the shortest parts: I, VI and VII. For VII,
+  [two eight-bar sketches](../pieces/sketches/nebula-vii.md) are written
+  and rendered, not yet judged by ear: A changes the chords under the far
+  air, B answers its rests. The original and its two passages stay as they
+  are until a sketch is chosen.
 - **Generated parts that quote a motif**: loops that play fragments of a
   theme rather than notes of the scale. The loops of the clearing and of
   the long line know nothing of the album they are in.
