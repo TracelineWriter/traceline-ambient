@@ -20,14 +20,14 @@ What a piece is made of, whatever the writing, is in two notes beside this
 one. `notation-kinds.md` has the kinds of thing a piece holds, what each
 instrument takes and what may be done to a line. `notation-settings.md`
 has its settings: what each is, where it may be written and whether it may
-move. Both were passed over the 22 shipped pieces, to see what their rules
+move. Both were passed over the 25 shipped pieces, to see what their rules
 would refuse.
 
-All of it describes format 1 and the pieces as they stood at commit
-`b0e91b6`. The main branch has since gained Solstice, in three pieces, and
-three words: `wind-profile`, `uneven`, and an `instrument` for a machine.
-Tide now has a `wind-profile gusts` line and Mirage a `tuning just` line
-that the sketches do not have. None of this is counted or measured here.
+The sketches, and what was measured of them below, are of commit
+`b0e91b6`. The main branch has moved since: Tide now has a `wind-profile
+gusts` line and Mirage a `tuning just` line that the sketches do not have,
+and the two were not measured again. The two notes were counted afresh on
+the main branch at `2c593ea`, with Solstice and the words it brought.
 
 They answer the roadmap's entry « How a piece is played has no way of its
 own to be said », and two kinds of gap among those `notation.md` lists
