@@ -11,6 +11,7 @@
 format 1
 title Tide
 tempo 92
+wind-profile gusts
 play rise flow flow|ebb   # the rise once, then the flow, then the flow or the ebb
 loop flow
 
