@@ -13,6 +13,7 @@ use crate::dsp::{Filter, Pink};
 use crate::events::Events;
 use crate::groove::{self, Groove, Rules};
 use crate::heard::{self, Heard};
+use crate::instrument::Instrument;
 use crate::machines::Machines;
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Piece, Playhead};
@@ -462,8 +463,17 @@ impl AmbientEngine {
             conductor.pin(root, scale);
         }
         // A sampled instrument the bank cannot play here, or with no bank
-        // at all, gives way to its stand-in.
+        // at all, gives way to its stand-in. The stand-in is then on the
+        // keyboard's equal steps whatever the piece's tuning, as the bank
+        // would have been: a piece is not in one tuning where there is a
+        // bank and in another where there is none.
+        let mut tunings = Vec::with_capacity(cast.len());
         for spec in &mut cast {
+            tunings.push(if matches!(spec.instrument, Instrument::Sampled(_)) {
+                Tuning::EQUAL
+            } else {
+                tuning
+            });
             spec.instrument =
                 soundfont::played_by(spec.instrument, spec.stand_in, bank, sample_rate);
         }
@@ -480,8 +490,8 @@ impl AmbientEngine {
             _ => Vec::new(),
         };
         let mut voices = voices;
-        for voice in &mut voices {
-            voice.tuning = tuning;
+        for (voice, tuning) in voices.iter_mut().zip(&tunings) {
+            voice.tuning = *tuning;
         }
         // The player of each part that hands its notes to one. They are
         // made from the first loop of the part, which carries its settings.
@@ -490,9 +500,10 @@ impl AmbientEngine {
             for part in 0..score.parts.len() {
                 let player = cast
                     .iter()
-                    .find(|spec| spec.part == part)
-                    .and_then(|spec| Some((spec.instrument.outboard()?, spec)))
-                    .map(|(outboard, spec)| {
+                    .zip(&tunings)
+                    .find(|(spec, _)| spec.part == part)
+                    .and_then(|(spec, tuning)| Some((spec.instrument.outboard()?, spec, *tuning)))
+                    .map(|(outboard, spec, tuning)| {
                         // One piano's recordings serve them all.
                         let keys = players.iter().flatten().find_map(PartPlayer::keys);
                         let mut player =
@@ -1675,9 +1686,15 @@ mod tests {
 
     /// A piece of one part on `instrument`, and a drone.
     fn one_part(instrument: &str) -> Piece {
+        one_part_in(instrument, "tuning equal")
+    }
+
+    /// The same piece with a line more at its top, such as a tuning.
+    fn one_part_in(instrument: &str, top: &str) -> Piece {
         let text = format!(
             "format 1
             key a minor
+            {top}
             [part one]
             instrument {instrument}
             loops 8
@@ -1691,6 +1708,42 @@ mod tests {
             layer 0 2 0.1"
         );
         Piece::parse(&text).unwrap_or_else(|error| panic!("{instrument}: {error}"))
+    }
+
+    #[test]
+    fn a_stand_in_stays_on_the_keyboard_as_the_bank_would_in_a_tuning() {
+        let config = AmbientConfig {
+            seed: 3,
+            sample_rate: RATE,
+            density: 1.0,
+            ..AmbientConfig::default()
+        };
+        let heard = |instrument: &str, top: &str| {
+            seconds_of(
+                AmbientEngine::with_piece(config, one_part_in(instrument, top)),
+                20,
+            )
+        };
+        // The engine's own strings follow the piece's tuning.
+        assert_ne!(
+            heard("strings", "tuning just"),
+            heard("strings", "tuning equal")
+        );
+        // Standing in for a sampled cello, the same strings do not: the
+        // drone, on the tonic, is where it was, and so is every note.
+        assert_eq!(
+            heard("sampled cello", "tuning just"),
+            heard("sampled cello", "tuning equal")
+        );
+        // So does a stand-in that hands its notes to a player.
+        assert_eq!(
+            heard("sampled vibraphone or vibes", "tuning just"),
+            heard("sampled vibraphone or vibes", "tuning equal")
+        );
+        assert_ne!(
+            heard("vibes", "tuning just"),
+            heard("vibes", "tuning equal")
+        );
     }
 
     #[test]

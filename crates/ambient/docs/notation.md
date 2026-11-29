@@ -221,7 +221,8 @@ pitch with a tuning as without: only the notes around it move.
 The synthesisers, the strings, the pad, the struck instruments, the
 generated parts and the drone, and the band's piano and bass all follow
 it. A sampled instrument does not: a bank plays its notes where it
-recorded them. A tuning saved into a file that is playing is taken up by
+recorded them, and what stands in for it without a bank stays on the
+keyboard too, so that a piece is in one tuning with a bank and without. A tuning saved into a file that is playing is taken up by
 the next note of the machines and the band; loops keep the one they were
 cast in until the piece is started again.
 

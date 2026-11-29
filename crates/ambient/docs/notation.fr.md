@@ -233,7 +233,8 @@ autour d'elle bougent.
 Les synthétiseurs, les cordes, la nappe, les instruments frappés, les
 parties générées et le bourdon, le piano et la basse du groupe le suivent
 tous. Un instrument échantillonné, non : une banque joue ses notes là où
-elle les a enregistrées. Un accord enregistré dans un fichier qui joue est
+elle les a enregistrées, et ce qui le remplace sans banque reste aussi sur
+le clavier, pour qu'un morceau ait le même accord avec une banque et sans. Un accord enregistré dans un fichier qui joue est
 pris par la note suivante des machines et du groupe ; les boucles gardent
 celui dans lequel elles ont été tirées jusqu'à ce que le morceau soit
 relancé.
