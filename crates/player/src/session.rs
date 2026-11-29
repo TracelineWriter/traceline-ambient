@@ -32,6 +32,7 @@ impl State {
 #[derive(Clone, Debug)]
 pub struct Display {
     pub title: String,
+    pub revision: u64,
     pub state: State,
     pub seconds: u64,
     pub section: Option<String>,
@@ -51,6 +52,7 @@ impl Default for Display {
     fn default() -> Self {
         Self {
             title: "Open a text score to begin".into(),
+            revision: 0,
             state: State::Empty,
             seconds: 0,
             section: None,
@@ -69,6 +71,15 @@ impl Default for Display {
 }
 
 impl Display {
+    pub fn refresh_if_current(&mut self, reading: Self, pending_revision: u64) -> bool {
+        // A queued reading cannot end replay preparation or undo a newer control request.
+        if reading.revision < pending_revision {
+            return false;
+        }
+        self.refresh_playback(reading);
+        true
+    }
+
     pub fn refresh_playback(&mut self, reading: Self) {
         // A delayed worker reading must not undo volume keys already pressed in the window.
         let requested_volume = self.volume;
@@ -98,10 +109,12 @@ impl Score {
         let path = path
             .canonicalize()
             .map_err(|error| format!("Could not read score: {error}. Choose a readable score."))?;
-        let identity = Identity::read(&path)?;
+        // Keep the parser's line-numbered error ahead of a fingerprint failure.
+        let identity = Identity::read(&path);
         let piece = Piece::open(&path).map_err(|error| {
             format!("{error}. Choose a readable score and keep its album file beside it.")
         })?;
+        let identity = identity?;
         if identity != Identity::read(&path)? {
             return Err("The score or album changed while loading. Open it again to capture its current version.".into());
         }

@@ -2,6 +2,7 @@ use crate::markers::{Ledger, Marker, Store};
 use crate::session::{Display, Score, Session, State};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 use traceline_ambient::{AmbientConfig, AmbientEngine, PlaybackError, Player};
@@ -50,8 +51,14 @@ fn start_at(score: &Score, volume: u8, seconds: f64, seed: u64) -> Result<Player
     )
 }
 
+struct Request {
+    revision: u64,
+    command: Command,
+}
+
 pub struct Worker {
-    commands: Sender<Command>,
+    commands: Sender<Request>,
+    next_revision: AtomicU64,
     pub updates: Receiver<Display>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -71,7 +78,11 @@ impl Worker {
             let diagnostics = std::env::var_os("TRACELINE_PLAYER_DIAGNOSTICS").is_some();
             let mut last_reading = None;
             loop {
-                match receive.recv_timeout(Duration::from_millis(100)) {
+                let command = receive.recv_timeout(Duration::from_millis(100)).map(|request: Request| {
+                    session.display.revision = request.revision;
+                    request.command
+                });
+                match command {
                     Ok(Command::Open(path)) => {
                         let result = Score::read(&path);
                         if result.is_ok() {
@@ -198,6 +209,7 @@ impl Worker {
         })?;
         Ok(Self {
             commands,
+            next_revision: AtomicU64::new(1),
             updates: snapshots,
             thread: Some(thread),
         })
@@ -207,7 +219,10 @@ impl Worker {
         let commands = self.commands.clone();
         let mut thread = self.thread.take();
         cx.on_app_quit(move |cx| {
-            let _ = commands.send(Command::Quit);
+            let _ = commands.send(Request {
+                revision: 0,
+                command: Command::Quit,
+            });
             let thread = thread.take();
             cx.background_executor().spawn(async move {
                 if let Some(thread) = thread {
@@ -218,16 +233,21 @@ impl Worker {
         .detach();
     }
 
-    pub fn send(&self, command: Command) -> Result<(), String> {
+    pub fn send(&self, command: Command) -> Result<u64, String> {
+        let revision = self.next_revision.fetch_add(1, Ordering::Relaxed);
         self.commands
-            .send(command)
+            .send(Request { revision, command })
+            .map(|_| revision)
             .map_err(|_| "Playback worker stopped. Close and reopen the player.".into())
     }
 }
 
 impl Drop for Worker {
     fn drop(&mut self) {
-        let _ = self.commands.send(Command::Quit);
+        let _ = self.commands.send(Request {
+            revision: 0,
+            command: Command::Quit,
+        });
     }
 }
 
@@ -264,6 +284,7 @@ mod tests {
         worker.send(Command::Volume(0)).unwrap();
         worker.send(Command::Play).unwrap();
         let mut targets = Vec::new();
+        let mut window = None;
         for (id, second) in [(1, 1), (2, 6)] {
             let playing = until(&worker, |display| {
                 display.state == State::Playing && display.seconds >= second
@@ -291,17 +312,22 @@ mod tests {
                     pause: false,
                 })
                 .unwrap();
-            until(&worker, |display| {
+            window = Some(until(&worker, |display| {
                 display.ledger.markers.len() == id as usize
-            });
+            }));
         }
+        let mut window = window.expect("the two real marker readings were collected");
         for (id, expected, rate) in targets {
-            worker
+            let delayed = window.clone();
+            let revision = worker
                 .send(Command::Replay {
                     path: path.clone(),
                     id,
                 })
                 .unwrap();
+            window.state = State::Preparing;
+            assert!(!window.refresh_if_current(delayed, revision));
+            assert_eq!(window.state, State::Preparing);
             let played = until(&worker, |display| {
                 display.state == State::Playing
                     && if id == 1 {
@@ -315,6 +341,8 @@ mod tests {
                 (expected..expected + u64::from(rate)).contains(&actual),
                 "replay {id}: expected near {expected}, got {actual}"
             );
+            assert!(window.refresh_if_current(played.clone(), revision));
+            assert_eq!(window.state, State::Playing);
             assert_eq!(played.volume, 0);
             assert!(played.error.is_none());
             println!(

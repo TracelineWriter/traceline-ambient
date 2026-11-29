@@ -1,5 +1,6 @@
 use gpui::{prelude::*, *};
 use std::ops::Range;
+use unicode_segmentation::UnicodeSegmentation;
 
 pub struct Changed(pub String);
 
@@ -7,6 +8,7 @@ pub struct Comment {
     pub focus: FocusHandle,
     pub text: String,
     selection: Range<usize>,
+    reversed: bool,
     marked: Option<Range<usize>>,
     line: Option<ShapedLine>,
     bounds: Option<Bounds<Pixels>>,
@@ -22,6 +24,7 @@ impl Comment {
             focus: cx.focus_handle(),
             text,
             selection: end..end,
+            reversed: false,
             marked: None,
             line: None,
             bounds: None,
@@ -61,6 +64,7 @@ impl Comment {
         self.text.replace_range(range.clone(), &text);
         let end = range.start + text.len();
         self.selection = end..end;
+        self.reversed = false;
         self.marked = None;
         window.notify_text_input_changed(&self.focus);
         cx.emit(Changed(self.text.clone()));
@@ -71,7 +75,10 @@ impl Comment {
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
         let key = event.keystroke.key.as_str();
         match key {
-            "a" if command => self.selection = 0..self.text.len(),
+            "a" if command => {
+                self.selection = 0..self.text.len();
+                self.reversed = false;
+            }
             "c" | "x" if command => {
                 cx.write_to_clipboard(ClipboardItem::new_string(
                     self.text[self.selection.clone()].into(),
@@ -90,37 +97,55 @@ impl Comment {
                 if range.is_empty() {
                     if key == "backspace" {
                         range.start = self.text[..range.start]
-                            .char_indices()
+                            .grapheme_indices(true)
                             .next_back()
                             .map_or(0, |(index, _)| index);
                     } else {
-                        range.end = self.text[range.end..]
-                            .chars()
-                            .next()
-                            .map_or(range.end, |ch| range.end + ch.len_utf8());
+                        range.end = self
+                            .text
+                            .grapheme_indices(true)
+                            .map(|(index, _)| index)
+                            .find(|&index| index > range.end)
+                            .unwrap_or(self.text.len());
                     }
                 }
                 self.replace(range, "", window, cx);
             }
             "left" | "right" | "home" | "end" => {
+                let extend = event.keystroke.modifiers.shift;
+                let cursor = if self.reversed {
+                    self.selection.start
+                } else {
+                    self.selection.end
+                };
+                let anchor = if self.reversed {
+                    self.selection.end
+                } else {
+                    self.selection.start
+                };
                 let offset = match key {
                     "home" => 0,
                     "end" => self.text.len(),
-                    "left" => self.text[..self.selection.start]
-                        .char_indices()
-                        .next_back()
-                        .map_or(0, |(index, _)| index),
-                    _ => self.text[self.selection.end..]
-                        .chars()
-                        .next()
-                        .map_or(self.text.len(), |ch| self.selection.end + ch.len_utf8()),
+                    "left" if !extend && !self.selection.is_empty() => self.selection.start,
+                    "right" if !extend && !self.selection.is_empty() => self.selection.end,
+                    "left" => self
+                        .text
+                        .grapheme_indices(true)
+                        .rev()
+                        .find_map(|(index, _)| (index < cursor).then_some(index))
+                        .unwrap_or(0),
+                    _ => self
+                        .text
+                        .grapheme_indices(true)
+                        .find_map(|(index, _)| (index > cursor).then_some(index))
+                        .unwrap_or(self.text.len()),
                 };
-                if event.keystroke.modifiers.shift {
-                    self.selection =
-                        self.selection.start.min(offset)..self.selection.end.max(offset);
+                self.selection = if extend {
+                    anchor.min(offset)..anchor.max(offset)
                 } else {
-                    self.selection = offset..offset;
-                }
+                    offset..offset
+                };
+                self.reversed = extend && offset < anchor;
             }
             _ => return,
         }
@@ -150,7 +175,7 @@ impl EntityInputHandler for Comment {
     ) -> Option<UTF16Selection> {
         Some(UTF16Selection {
             range: self.external(self.selection.clone()),
-            reversed: false,
+            reversed: self.reversed,
         })
     }
     fn set_selected_text_range(
@@ -160,6 +185,7 @@ impl EntityInputHandler for Comment {
         cx: &mut Context<Self>,
     ) {
         self.selection = self.range(range);
+        self.reversed = false;
         window.notify_text_selection_changed(&self.focus);
         cx.notify();
     }
@@ -250,7 +276,7 @@ impl EntityInputHandler for Comment {
 }
 
 impl Render for Comment {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let input = cx.entity();
         let paint_input = input.clone();
         div()
@@ -262,7 +288,11 @@ impl Render for Comment {
             .py_1()
             .bg(rgb(0x101813))
             .border_1()
-            .border_color(rgb(0xb7efbf))
+            .border_color(rgb(if self.focus.is_focused(window) {
+                0xb7efbf
+            } else {
+                0x626d63
+            }))
             .overflow_hidden()
             .on_mouse_down(
                 MouseButton::Left,
@@ -272,6 +302,7 @@ impl Render for Comment {
                         let offset = line
                             .closest_index_for_x(event.position.x - bounds.left() + view.scroll);
                         view.selection = offset..offset;
+                        view.reversed = false;
                     }
                     window.notify_text_selection_changed(&view.focus);
                     cx.notify();
@@ -297,7 +328,11 @@ impl Render for Comment {
                             &[run],
                             None,
                         );
-                        let cursor = line.x_for_index(view.selection.end);
+                        let cursor = line.x_for_index(if view.reversed {
+                            view.selection.start
+                        } else {
+                            view.selection.end
+                        });
                         let scroll = (cursor - bounds.size.width + px(4.)).max(px(0.));
                         (line, scroll)
                     },

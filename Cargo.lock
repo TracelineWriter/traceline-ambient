@@ -5127,6 +5127,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "traceline-ambient",
+ "unicode-segmentation",
 ]
 
 [[package]]

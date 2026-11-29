@@ -24,6 +24,7 @@ struct PlayerWindow {
     editing: Option<(std::path::PathBuf, u64, gpui::Entity<comment::Comment>)>,
     edit_subscription: Option<gpui::Subscription>,
     next_marker: u64,
+    pending_revision: u64,
     marker_scroll: gpui::ScrollHandle,
 }
 
@@ -52,12 +53,19 @@ impl PlayerWindow {
                     .update(cx, |view, cx| {
                         if let Some(worker) = &view.worker {
                             while let Ok(display) = worker.updates.try_recv() {
-                                if view.display.path != display.path {
+                                let previous_path = view.display.path.clone();
+                                if !view
+                                    .display
+                                    .refresh_if_current(display, view.pending_revision)
+                                {
+                                    continue;
+                                }
+                                if previous_path != view.display.path {
                                     view.editing = None;
                                     view.edit_subscription = None;
                                 }
                                 view.next_marker = view.next_marker.max(
-                                    display
+                                    view.display
                                         .ledger
                                         .markers
                                         .iter()
@@ -66,7 +74,6 @@ impl PlayerWindow {
                                         .unwrap_or(0)
                                         .saturating_add(1),
                                 );
-                                view.display.refresh_playback(display);
                                 cx.notify();
                             }
                         }
@@ -98,15 +105,17 @@ impl PlayerWindow {
             editing: None,
             edit_subscription: None,
             next_marker: 1,
+            pending_revision: 0,
             marker_scroll: gpui::ScrollHandle::new(),
         }
     }
 
     fn send(&mut self, command: Command, cx: &mut Context<Self>) {
-        if let Some(worker) = &self.worker
-            && let Err(error) = worker.send(command)
-        {
-            self.display.error = Some(error);
+        if let Some(worker) = &self.worker {
+            match worker.send(command) {
+                Ok(revision) => self.pending_revision = revision,
+                Err(error) => self.display.error = Some(error),
+            }
         }
         cx.notify();
     }
@@ -325,6 +334,7 @@ impl PlayerWindow {
         label: &'static str,
         index: usize,
         enabled: bool,
+        window: &Window,
         cx: &Context<Self>,
     ) -> impl IntoElement {
         div()
@@ -335,11 +345,13 @@ impl PlayerWindow {
             .text_center()
             .bg(rgb(if enabled { 0x3b443c } else { 0x303731 }))
             .border_1()
-            .border_color(rgb(if self.control == index {
-                0xb7efbf
-            } else {
-                0x626d63
-            }))
+            .border_color(rgb(
+                if self.control == index && self.focus.is_focused(window) {
+                    0xb7efbf
+                } else {
+                    0x626d63
+                },
+            ))
             .text_color(rgb(if enabled { 0xf0f4ef } else { 0x909a92 }))
             .when(enabled, |button| {
                 button
@@ -359,7 +371,7 @@ impl PlayerWindow {
 }
 
 impl Render for PlayerWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("player")
             .track_focus(&self.focus)
@@ -392,6 +404,7 @@ impl Render for PlayerWindow {
                         },
                         0,
                         !self.opening,
+                        window,
                         cx,
                     )),
             )
@@ -448,9 +461,9 @@ impl Render for PlayerWindow {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .child(self.button("Play", 1, self.can_play(), cx))
-                    .child(self.button("Stop", 2, self.can_stop(), cx))
-                    .child(self.button("Mark · M", 3, self.display.state == State::Playing, cx))
+                    .child(self.button("Play", 1, self.can_play(), window, cx))
+                    .child(self.button("Stop", 2, self.can_stop(), window, cx))
+                    .child(self.button("Mark · M", 3, self.display.state == State::Playing, window, cx))
                     .child(div().flex_1())
                     .child(div().child("Volume"))
                     .child(
@@ -460,7 +473,7 @@ impl Render for PlayerWindow {
                             .h(px(30.))
                             .items_center()
                             .border_1()
-                            .border_color(rgb(if self.control == 4 {
+                            .border_color(rgb(if self.control == 4 && self.focus.is_focused(window) {
                                 0xb7efbf
                             } else {
                                 0x626d63
@@ -508,9 +521,9 @@ impl Render for PlayerWindow {
                         div().id(("marker", marker.id)).flex().flex_col().gap_1().p_2().bg(rgb(0x101813))
                             .child(div().flex().items_center().gap_2()
                                 .child(div().flex_1().min_w_0().text_ellipsis().child(marker.label()))
-                                .child(self.button("Note", 5 + row * 3, true, cx))
-                                .child(self.button("Copy", 6 + row * 3, true, cx))
-                                .child(self.button("Replay", 7 + row * 3, !matches!(self.display.state, State::Starting | State::Preparing | State::Stopping), cx)))
+                                .child(self.button("Note", 5 + row * 3, true, window, cx))
+                                .child(self.button("Copy", 6 + row * 3, true, window, cx))
+                                .child(self.button("Replay", 7 + row * 3, !matches!(self.display.state, State::Starting | State::Preparing | State::Stopping), window, cx)))
                             .when(!marker.note.is_empty(), |row| row.child(div().text_size(px(13.)).child(marker.note.clone())))
                             .when(changed, |row| row.child(div().text_size(px(12.)).text_color(rgb(0xf0d0ac)).child("Different engine, score or album version; the original time is unchanged.")))
                     }))
@@ -538,7 +551,7 @@ impl Render for PlayerWindow {
                                     .into()
                             }),
                     ))
-                    .when(self.display.ledger.error.is_some(), |panel| panel.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 3, true, cx))),
+                    .when(self.display.ledger.error.is_some(), |panel| panel.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 3, true, window, cx))),
             )
     }
 }
