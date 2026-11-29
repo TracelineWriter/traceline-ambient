@@ -1,0 +1,110 @@
+//! Endless generative ambient music.
+//!
+//! The method is the tape-loop one of Brian Eno's *Music for Airports*: a
+//! handful of voices, each repeating one note and a silence on a loop of
+//! its own length. The lengths share no common measure, so the combined
+//! pattern does not come round again within a listening lifetime.
+//!
+//! # Where things are decided
+//!
+//! The crate is split so that *what is played* never mixes with *how it
+//! sounds*. Four modules compose; they hold no audio code and read as
+//! rules and data:
+//!
+//! | To change… | Edit | It holds |
+//! | --- | --- | --- |
+//! | who plays, in which register, for how long | `score`, `styles/ambient.txt` | a generated piece's parts and drone; the ambient style is that file |
+//! | chords, drum patterns, melody, tempo | `groove`, `styles/lofi.txt` | how a groove is played; the lofi style's tables are that file |
+//! | what each instrument of a part is made of | `instrument` | the palette, as a table |
+//! | who plays a part that is not played by a voice | `outboard` | the recorded piano, the string machine, a synthesiser |
+//! | sampled instruments, read from a SoundFont | `soundfont` | the bank, the names, and the stand-in for each when there is no bank |
+//! | making a bank of our own from several SoundFonts | `bank`, `bank/recipe.txt` | what is taken from where, and the tool that assembles it |
+//! | pieces that follow one another without a seam | `playlist` | the playlist file, and the fade from one piece to the next |
+//! | a piece set down note by note | `piece`, `notation` | the written score, and the text it is read from |
+//! | which notes are allowed, when voices enter and leave | `conductor` | the harmony and its slow drift |
+//! | the moods on offer | `atmosphere` | presets: liked modes, shading, place |
+//!
+//! The rest makes sound and decides nothing musical:
+//!
+//! | Module | Is |
+//! | --- | --- |
+//! | `voice` | the ambient instrument: harmonics that move, a breath, a floating pitch |
+//! | `band`, `sample` | the lofi instruments: recorded electric piano and drums, a bass, tape and crackle |
+//! | `machines` | a written piece's instruments: string ensemble and phaser, synthesisers, rhythm box, wind, tape echo |
+//! | `place` | rain, air, fire, drips and birdsong, from noise |
+//! | `reverb` | the space |
+//! | `spatial` | placement around the head, for headphones |
+//! | `engine` | the clock and the mixing desk |
+//! | `heard` | which of a piece's sounds are heard: one alone, or all but one |
+//! | `finish` | what a render is given before it is published: loudness, glue, a limiter |
+//! | `dsp`, `rng` | shared parts: noise, a filter, the seeded chance |
+//! | `playback` | the sound card, behind the `playback` feature |
+//!
+//! Dependencies run one way: the composing modules know nothing of the
+//! sounding ones, and only `engine` knows both.
+//!
+//! # Using it
+//!
+//! [`AmbientEngine::render`] fills a buffer the caller owns; it never
+//! allocates, locks or blocks, so it can be called from a real-time audio
+//! callback. The output is a pure function of the seed, the sample rate
+//! and the changes of mood made along the way, whatever the size of the
+//! blocks it is asked for.
+//!
+//! What the piece is about is data: an [`Atmosphere`] names the modes it
+//! likes, how it is shaded, and a [`Place`]; an intensity from 0 to 1
+//! leans it darker and fuller. All of it can change while the piece plays.
+//! A piece has a [`Style`]: ambient, with no pulse, or lofi, with a tempo
+//! and a band. The mood, the intensity and the density mean the same in
+//! both.
+//!
+//! A piece can also be *written*: [`Piece::parse`] reads a score from
+//! text, note by note and section by section, and
+//! [`AmbientEngine::with_piece`] plays it on synthesisers of the 1970s
+//! kind. See the `notation` module for how such a text is written.
+//!
+//! [`Spatial::Binaural`] places each voice on a slow orbit around the
+//! listener's head, for headphones.
+//!
+//! The optional `playback` feature adds `Player`, which sends a piece to
+//! the default sound output. It is the only part with a dependency.
+
+mod atmosphere;
+mod band;
+pub mod bank;
+mod conductor;
+mod dsp;
+mod engine;
+mod events;
+pub mod finish;
+mod groove;
+mod heard;
+mod instrument;
+pub mod levels;
+mod machines;
+mod modal;
+mod notation;
+mod outboard;
+mod piece;
+mod place;
+#[cfg(feature = "playback")]
+mod playback;
+mod playlist;
+mod reverb;
+mod rng;
+mod sample;
+mod score;
+mod soundfont;
+mod spatial;
+mod variation;
+mod voice;
+
+pub use atmosphere::{Atmosphere, Place};
+pub use engine::{AmbientConfig, AmbientEngine, Spatial, Style};
+pub use heard::Heard;
+pub use notation::PieceError;
+pub use piece::{DrumKit, Lfo, Pass, Patch, Piece, Sounds, Vowel, Wave};
+#[cfg(feature = "playback")]
+pub use playback::{Load, PlaybackError, Player};
+pub use playlist::{Deck, Playlist, PlaylistRun};
+pub use soundfont::SoundBank;

@@ -1,0 +1,96 @@
+# The lofi style, as the engine plays it when asked for lofi and given no
+# piece.
+#
+# Nothing here is a note. A groove says how a small band behaves: how the
+# chords follow one another, where the keys strike, where a melody note may
+# fall, and when each player comes in. The band is an electric piano, a
+# bass and a drum kit, all recorded, heard as from a worn tape.
+#
+# Steps are written as grids of sixteen, like the drums of a written piece:
+# an x is a step that may be played. Degrees of the scale count from 1, the
+# tonic: 2 5 1 is the « two-five-one » of jazz harmony.
+#
+# Change a number and play the file to hear the difference:
+#   cargo run -p traceline-ambient --release --features playback \
+#       --example play -- --piece crates/ambient/styles/lofi.txt
+
+format 1
+title Lofi
+
+# The pulse. A piece is cast at one tempo and one swing within these
+# ranges. The swing is how late every second sixteenth falls, as a share of
+# a step: it is the lilt of the style.
+[lofi]
+tempo 64 84
+swing 0.12 0.26
+
+# When each player comes in, by how full the piece is, from 0 to 1. The
+# keys always play.
+bass 0.22
+hats 0.34
+drums 0.46
+melody 0.6
+
+# The chords. A phrase is sixteen bars, and four times in ten it is played
+# again rather than replaced.
+[lofi chords]
+phrase 16
+returns 0.4
+# How often a chord keeps its ninth, when the scale gives it a major one.
+ninths 0.6
+# The degree a phrase opens on, and its weight.
+open 1:3 6:2 2:2 4:2
+# How many bars a chord lasts, and the weight of each length.
+lasts 2:6 1:1.2 4:1.2
+# From each degree, where the next chord may go. The heaviest moves are the
+# falling fifths: 2 to 5, 5 to 1.
+from 1 to 4:3 2:2 6:2 5:2 3:1 7:0.3
+from 2 to 5:4 4:1 7:0.7 1:0.5
+from 3 to 6:3 4:2 2:1
+from 4 to 5:3 1:2 2:2 7:0.5
+from 5 to 1:4 6:2 3:1 4:0.5
+from 6 to 2:3 4:2 5:2 3:0.7
+from 7 to 1:2 3:2 5:1
+
+# The keys play each chord one of two ways: they strike it whole on a few
+# steps of the bar, or walk through its notes, one every two steps.
+[lofi keys]
+# Where the chord's notes sit on the keyboard, lowest first: root, third,
+# fifth, seventh, ninth, each in the octave nearest its place.
+places g3 c#4 f4 a4 c#5
+strike x...............
+strike x.....x.........
+strike x.........x.....
+strike x..x......x.....
+strike x......x..x.....
+strike ..x.....x.....x.
+strike x.....x....x....
+strike x.......x.......
+strike ....x.....x.....
+# The order of a walk: 1 is the chord's lowest note.
+walk 1 2 3 4 3 2 3 4
+walk 1 3 2 4 3 2 1 3
+walk 1 2 3 4 4 3 2 1
+
+# The bass takes the chord's root in the octave nearest this note.
+[lofi bass]
+place c2
+
+# The melody is a short motif of two to four notes, fixed for the phrase
+# and bent to each chord. It is stated on the first bar of every other
+# chord, and may be answered more softly on the second.
+[lofi melody]
+register d4 b5
+steps x.xxx.xxx.xxx.x.
+answers 0.4
+answer 0.75
+
+# What the band is heard through: the tape it is recorded on, the record
+# it is pressed on, and the chorus of its piano.
+[lofi tape]
+wow 1                 # how far the pitch wobbles; 0 is a perfect machine
+saturation 0.35       # how hard the tape is driven, 0 to 1
+hiss 0.25             # how much the tape hisses, 0 to 1
+crackle 1             # how much the record crackles; 0 is a clean pressing
+tone 7000             # above this, in hertz, the tape gives less and less
+chorus 0.35           # how much chorus the piano is given, 0 to 1

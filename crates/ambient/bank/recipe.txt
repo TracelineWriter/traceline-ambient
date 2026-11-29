@@ -1,0 +1,67 @@
+# The recipe of our bank of sampled instruments.
+#
+# The engine plays sampled instruments from one SoundFont. This file says
+# what goes into ours: which sources it is assembled from, where each is
+# fetched, how to know it is the right file, its licence and credits, and
+# which instruments are taken from it and how they are cut down.
+#
+# The sources are never kept with the code. To make the bank again:
+#   crates/ambient/bank/fetch.sh
+# which fetches what is missing and then runs
+#   cargo run -p traceline-ambient --release --features soundfont \
+#       --example bank -- crates/ambient/bank/recipe.txt
+#
+# A take names an instrument by its name or its General MIDI number, and
+# may say:
+#   as NAME        the number it has in our bank, if another is wanted
+#   loudest N      the hardest strength kept, 1 to 127; this music is played
+#                  softly, and the recordings made for harder strengths are
+#                  most of the weight of a detailed instrument
+#   keys LOW HIGH  the notes kept, as in a0 c7
+#
+# The selection below was settled by ear, each recorded instrument heard
+# alone against the engine's own. Left out on purpose: the celesta and the
+# glockenspiel, where the engine's own was preferred, and the music box,
+# where neither was wanted. A piece that names one of them is played by
+# its stand-in. The vibraphone was not judged: it stays because a shipped
+# piece names it.
+#
+# The piano is the general bank's. A detailed one is the matter of a
+# second bank, laid over this one: see detailed.txt beside this file.
+
+name Traceline Ambient
+
+# A general bank: every instrument, none of them detailed. Good for trying
+# an instrument, and for the ones that need no more.
+[source general]
+file MuseScore_General.sf2
+url https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2
+size 215614036
+sha256 ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3
+licence MIT
+credit MuseScore_General.sf2, adaptation by S. Christian Collins, Copyright (c) 2018-19
+credit FluidR3 (original version) by Frank Wen, Copyright (c) 2000-02
+credit Mono conversion (FluidR3Mono) by Michael Cowgill, Copyright (c) 2014-17
+credit Temple Blocks instrument provided by Ethan Winer, Copyright (c) 2002
+credit Drumline Cymbals provided by Michael Schorsch, Copyright (c) 2016
+take piano
+take electric-piano
+take marimba
+take vibraphone
+take tubular-bells
+take guitar
+take violin
+take viola
+take cello
+take contrabass
+take pizzicato
+take harp
+take string-section
+take choir
+take horn
+take oboe
+take english-horn
+take bassoon
+take clarinet
+take flute
+take pan-flute

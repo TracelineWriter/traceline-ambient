@@ -1,0 +1,1806 @@
+# The piece notation — format 1
+
+A *piece* is music written down note by note, in a plain text file, and
+played back exactly by the engine on modelled synthesisers of the 1970s kind.
+This document is the whole of the format: it is meant to be enough for a
+person, or a language model given this text as its brief, to write a piece
+that the engine accepts.
+
+There are two other kinds of piece, which have no written notes at all:
+see [Generated pieces](#generated-pieces) for loops in the manner of ambient
+music, and [A groove](#a-groove-the-lofi-style) for a lofi band.
+
+Version française : [`notation.fr.md`](notation.fr.md).
+
+- [Playing a piece](#playing-a-piece)
+- [A first piece](#a-first-piece)
+- [The file](#the-file)
+- [Time](#time)
+- [Notes](#notes)
+- [Sections](#sections)
+- [Tracks](#tracks)
+- [The arpeggiator](#the-arpeggiator)
+- [A piece that does not repeat](#a-piece-that-does-not-repeat)
+- [Motifs](#motifs)
+- [Sounds](#sounds)
+- [Curves](#curves)
+- [Generated pieces](#generated-pieces)
+- [A groove: the lofi style](#a-groove-the-lofi-style)
+- [How it is played](#how-it-is-played)
+- [Limits](#limits)
+- [Errors](#errors)
+- [What the format cannot do yet](#what-the-format-cannot-do-yet)
+
+## Playing a piece
+
+```bash
+cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula.txt
+```
+
+The player reads the file again every time it is saved, without a break in
+the sound: change a note or a setting, save, and listen. It keeps its place in
+the piece. If the new text is wrong, it shows the error and carries on with
+the last version that was right.
+
+To work on one place or one sound of a piece rather than hear it through,
+type a line while it plays, or start the player with the flag of the same
+name:
+
+| Typed | Flag | What it does |
+| --- | --- | --- |
+| `from theme` | `--from theme` | Goes to a section at once: its first step is the next one played |
+| `from 1:35` | `--from 1:35` | Goes to a time: the piece exactly as it is then, which takes a moment to work out, about a second for every half minute gone over |
+| `loop`, `loop theme`, `loop off` | `--loop theme` | Plays the section the music is in again and again; goes to a section and stays there; moves on. Going to a time moves on too |
+| `solo lead bass` | `--solo lead,bass` | Leaves those sounds alone |
+| `mute drums` | `--mute drums` | Takes a sound out of what is heard |
+| `all` | | Brings every sound back |
+| `where` | | Says where the music is: the time, the section and the bar |
+
+A sound is a machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
+`lead`, `lead2`, `drums`, `wind`), a generated part by its name, `drone`,
+`band` or `place`; `solo` by itself lists those of the piece. The three
+drums go together, and the arpeggiator is the `sequence`. A sound left out
+plays on unheard, and its echo and its share of the reverberation go with
+it: let back in, it is where it would have been.
+
+With `--loop`, a section goes round while its file is changed and saved,
+which is how one is written. This `loop` is the player's and lasts as long
+as it is asked for; the `loop` line of a piece says where the piece
+returns to after its last section.
+
+`--example render` with the same `--piece FILE` writes a WAV file instead,
+and takes `--from TIME`, `--solo` and `--mute` as well: a passage, or one
+sound of a piece, in a file of its own. In code, `Piece::parse(text)` reads
+a piece, `AmbientEngine::with_piece` plays it, and `replace_piece` swaps
+another in while it plays; `start_from`, `go_to`, `stay` and `set_heard`
+are what the lines above call.
+
+## A first piece
+
+The smallest piece is one section holding one chord:
+
+```piece
+format 1
+tempo 90
+
+[only]
+bars 2
+strings: [c3 g3 e4]:32
+```
+
+It plays two bars of a C major chord on the strings, again and again.
+
+## The file
+
+A piece is read line by line. Each line is one of:
+
+| Line | Meaning |
+| --- | --- |
+| `# text` | A comment. A `#` also starts a comment in the middle of a line, when it begins a word |
+| `format 1` | The version of this notation. Write it first |
+| `title Some words` | The piece's title |
+| `tempo 96` | Beats per minute for every section that does not give its own |
+| `level 1.2` | How loud the piece is as a whole, from 0.25 to 4; 1 is as written. For pieces heard one after another, so that a quiet one is not lost beside a loud one. It comes before the limiter, which still keeps a piece turned up under the ceiling |
+| `air 0.3` | How much of the bed of air is laid under the piece, from 0, none, to 1, the default. The air is a faint noise between 400 Hz and 8 kHz that keeps held tones from sounding too clean. Under soft, dark instruments, sampled ones above all, nothing else is up there and it is heard as hiss: turn it down |
+| `shimmer 0.5` | How much of the reverberation's tail climbs an octave and goes round again, from 0 to 1; 0, the default, is none. A tail then brightens as it dies instead of darkening: the glow over a slow chord. What is under 250 Hz does not climb. It is for the whole piece, and best under few, slow notes: over a busy passage it is a haze |
+| `key a minor` | The key, for a piece with generated parts or a band: see [Generated pieces](#generated-pieces) |
+| `album file.txt` | The file this piece shares its motifs and its sounds with, beside it: see [An album](#an-album) |
+| `swing 0.2` | How late every second sixteenth falls, as a share of a step: see [A groove](#a-groove-the-lofi-style) |
+| `play a b*2 c|d` | The order the sections are played in. Without it, each is played once, as written |
+| `loop name` | The section to return to after the last one. Without it, the piece returns to its first section |
+| `[name]` | Starts a section |
+| `[sound machine]` | Starts the settings of a machine |
+| `[motif name]` | Starts a motif, a figure named to be played again: see [Motifs](#motifs) |
+| `[backing name]` | Starts a backing, a section written to be taken and never played: see [Taking from another section](#taking-from-another-section) |
+| `[part name]`, `[drone]` | Start a generated part, and the drone: see [Generated pieces](#generated-pieces) |
+| `[lofi]`, `[lofi chords]`, … | Start a block of a groove's rules: see [A groove](#a-groove-the-lofi-style) |
+| `key value` | A setting of the section or sound just started |
+| `track: …` | A track of the section just started |
+| `machine.setting: a > b` | A curve: a setting that moves during the section just started |
+
+Blank lines are ignored. Keywords and track names are lower case. `format`,
+`title`, `tempo`, `swing`, `key`, `play` and `loop` must come before the first section.
+A piece needs at least one section, or one part, or a groove.
+
+A file without a `format` line is read as format 1. A file that names
+another format is refused, so always write the line: it is what will let a
+later engine tell an old piece from a new one.
+
+## Time
+
+Time is counted in **steps**. A step is a sixteenth note, a **bar** has
+sixteen steps, and a beat has four. The music is in four-four.
+
+A duration is written after a colon: `a4:4` lasts four steps, a quarter
+note. Without a colon a note lasts one step. Durations are whole numbers of
+steps, at least 1.
+
+| Written | Lasts |
+| --- | --- |
+| `a4` or `a4:1` | A sixteenth note |
+| `a4:2` | An eighth note |
+| `a4:4` | A quarter note |
+| `a4:8` | A half note |
+| `a4:16` | A bar |
+| `a4:32` | Two bars |
+
+A rest is `-`, with a duration like a note: `-:4` is a quarter-note rest.
+
+A bar line `|` is optional and it is checked: everything written before it
+on that track must fill whole bars, or the piece is refused. Use bar lines:
+they catch most mistakes of counting.
+
+## Notes
+
+A note is a letter from `a` to `g`, an optional `#` (sharp) or `b` (flat),
+and an octave number. `c4` is middle C and `a4` is 440 Hz. Letters may be
+upper or lower case.
+
+| Written | Note |
+| --- | --- |
+| `c4` | Middle C |
+| `f#3` | F sharp below middle C |
+| `bb3` | B flat below middle C |
+| `b3` | B natural below middle C |
+| `a1` | A low bass note, 55 Hz |
+
+A note may carry marks:
+
+| Mark | Where | Meaning |
+| --- | --- | --- |
+| `!` | After the note and its duration: `a4:4!` | Accented |
+| `?` | After the note and its duration: `a4:4?` | Soft |
+| `~` | Before the note: `~a4:4` | The pitch slides into this note from the one before |
+
+There are three strengths in all: soft, normal and accented. A slide and a
+strength go together: `~a4:4!`.
+
+A slide takes `glide` seconds, a setting of the sound (see
+[Sounds](#sounds)). It needs a note to start from: after a rest, or on the
+first note of a line, `~` has no effect. Use it sparingly, as a player would:
+on a leap, or into the note a phrase comes to rest on. `~` may not stand
+before a rest or a chord.
+
+## Sections
+
+A piece is a list of sections, played in the order they are written. After
+the last one it returns to the section named by `loop`, and so never ends.
+Sections before the loop point are heard once: use them for an introduction.
+
+```piece
+format 1
+title Two sections
+tempo 96
+loop main
+
+[sound lead]
+glide 0.1
+vibrato 0.008
+
+[intro]
+bars 4
+wind 0.9
+strings: [e3 b3 e4 g4]:64
+
+[main]
+bars 4
+wind 0.2
+strings: [e3 b3 e4 g4]:32 [c3 g3 c4 e4]:32
+lead: b4:8 e5:4 d5:4 | b4:12 -:4 | c5:8 e5:4! ~g5:4 | e5:16? |
+```
+
+A section's name is free, without brackets, and must be unique. It may not
+start with the word `sound`, `motif`, `part` or `lofi`, nor be `drone`. Its settings are:
+
+| Setting | Meaning | Range | If absent |
+| --- | --- | --- | --- |
+| `bars 8` | The section's length. Required | 1 to 4096 | refused |
+| `tempo 110` | Beats per minute for this section | 20 to 300 | the piece's `tempo`, or 100 |
+| `wind 0.6` | Level of the wind. `wind: 0.9 > 0.2` makes it move: see [Curves](#curves) | 0 to 1 | 0 |
+| `echo 3` | Time of the tape echo, in steps | 0.25 to 16 | 3 |
+
+The wind rises or falls to its new level over about five seconds when a
+section starts. An echo of 3 steps, a dotted eighth note, is the classic
+setting; 6 is slower and more spacious.
+
+### Taking from another section
+
+Sections of one piece often share their backing: the same chords, the same
+bass, the same drums, under a melody that changes. A section says so
+rather than writing them again.
+
+`like` takes a whole section, and what the section then writes changes
+what was taken:
+
+```text
+[dawn]
+bars 8
+strings: [a2 e3 a3]:64 [f2 c3 f3]:64
+bass: a1:64 f1:64
+kick: x... .... x... ....
+
+[day]
+like dawn
+lead: a4:16 c5:16 e5:32 | f5:32 e5:32
+bass: a1:32 a1:32 f1:32 f1:32
+```
+
+`[day]` has dawn's length, its strings and its kick; its bass is its own,
+and it adds a lead.
+
+| Written | What it does |
+| --- | --- |
+| `like dawn` | The section starts as a copy of `dawn`: its length, its tempo, its wind and echo, its tracks, its curves and its arpeggiator's settings. It is the first line of the section |
+| `like dawn without kick hat` | The same, leaving out the tracks named |
+| a track or a curve written after it | Replaces the one taken, whole. A track taken is never added to |
+| `bass: as dawn` | This one track is the bass of `dawn`, with its `or:` versions. The line comes first for that track; lines after it add to the track, as usual |
+
+A section takes only from what is written **above** it in the file. A
+taken track must still fit the section: a 4-bar bass taken into a 2-bar
+section is refused, and in a longer section it repeats.
+
+A motif played `varied` is varied again where it is taken: the two
+sections do not make the same choices.
+
+**A backing** is a section that is never played, written to be taken:
+
+```text
+[backing floor]
+bars 8
+strings: [a2 e3 a3]:64 [f2 c3 f3]:64
+kick: x... .... x... ....
+```
+
+It holds whatever a section holds, is taken with `like floor` or
+`kick: as floor`, and cannot be named in a `play` line. A backing and a
+section cannot share a name. An [album](#an-album) may hold backings, which
+is how the parts of an album share their chords and their drums.
+
+## Tracks
+
+A track is a name, a colon, and what it plays. Ten tracks are played as
+they are written:
+
+| Track | Plays | Written as |
+| --- | --- | --- |
+| `strings` | Chords, on the string ensemble | Chords |
+| `pad` | Chords, on a synthesiser of its own | Chords, or notes |
+| `sequence` | A plucked synthesiser, with echo | Notes |
+| `bass` | A bass synthesiser | Notes |
+| `lead` | A singing synthesiser, with echo | Notes |
+| `sequence2` | A second sequence, across from the first | Notes |
+| `lead2` | A second lead, across from the first | Notes |
+| `kick` | The rhythm box's bass drum | A grid |
+| `snare` | Its snare | A grid |
+| `hat` | Its hi-hat | A grid |
+
+Two more are for the [arpeggiator](#the-arpeggiator), which works out its
+notes from them: `arp`, its motif, and `chords`, a harmony for it to read.
+
+Three rules hold for every track:
+
+- **A short track repeats.** A track shorter than its section starts again
+  from its beginning until the section ends. A one-bar sequence is written
+  once. If it does not divide the section evenly, its last repeat is cut.
+- **A long track is refused.** A track may not be longer than its section.
+- **A track may continue on several lines.** Writing `lead:` again in the
+  same section adds to the same track; it does not start a second one.
+
+### Notes: `sequence`, `bass`, `lead`
+
+Notes and rests, one after another. Each of these machines plays one note at
+a time.
+
+`sequence2` and `lead2` are a second sequence and a second lead, written
+the same way, with motifs and slides as the first have them. They are for
+two lines of a kind: a figure split between two sequences, a lead that
+answers another, a line a third below the melody.
+
+```text
+lead:  a4:8 c5:8 | -:16 |
+lead2: -:16 | e5:8 c5:8 |
+```
+
+Each second stands across from its first, the second lead to the left and
+the second sequence to the right, so that two lines can be told apart. It
+is a synthesiser of its own: its notes do not cut the first's.
+
+```text
+sequence: d4:2! a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
+lead: a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |
+```
+
+### Chords: `strings`
+
+A chord is its notes between square brackets, then its duration. A chord
+holds up to six notes.
+
+```text
+strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32
+```
+
+A rest `-` on the strings silences them. Without a rest, each chord is held
+until the next one begins.
+
+### Chords on a synthesiser: `pad`
+
+The pad is written as the strings are, in chords of up to six notes, and
+may also be given one note alone:
+
+```text
+pad: [a2 e3 a3 c4 e4]:32 [f2 c3 f3 a3 c4]:24 a4:8
+```
+
+It is not the strings with another sound. The strings are one machine with
+one colour, a string ensemble. The pad is a synthesiser like the lead, set
+in a `[sound pad]` block with every setting the lead has, and each note of
+a chord is a whole synthesiser to itself: its own oscillators, its own
+filter. A chord of four on a pad of three oscillators is twelve sawtooths
+that never quite agree, which is what a pad is.
+
+Three things differ from the strings:
+
+- A chord sounds for its written length and is then let go. With a long
+  `release` it dies away under the next chord, and for a moment both are
+  heard. A rest is a rest: nothing is cut short by it.
+- A note two chords share is struck again where it is, not doubled.
+- The track may have several versions, with `or:`.
+
+The pad sounds up to twelve notes at once, the dying ones included.
+
+### Grids: `kick`, `snare`, `hat`
+
+One character for each step:
+
+| Character | Meaning |
+| --- | --- |
+| `x` | A hit |
+| `X` | An accented hit |
+| `o` | A soft hit |
+| `.` or `-` | Nothing |
+
+Spaces and `|` are ignored in a grid, so group the steps as you like. Bar
+lines are **not** checked in a grid: count sixteen characters to the bar.
+
+```piece
+format 1
+title Pulse
+tempo 110
+
+[groove]
+bars 4
+echo 3
+strings: [a2 e3 a3 c4]:32 [f2 c3 f3 a3]:32
+sequence: a3 e4 a4 e4 c4 e4 a4 e4
+bass: a1:8 a1:4 e2:4 | a1:8 a1:4 a2:4 | f1:8 f1:4 c2:4 | f1:8 f1:4 f2:4 |
+kick:  x... .... x... ....
+snare: .... x... .... x...
+hat:   x.x. x.x. x.x. x.X.
+```
+
+## The arpeggiator
+
+An arpeggio is a chord played one note at a time. Written out, it is the
+same figure copied under every chord of the piece. The arpeggiator takes it
+from two lines instead, the chords and the figure, and works out the notes:
+
+```piece
+format 1
+title Arpeggio
+tempo 96
+
+[sound sequence]
+cutoff 620
+release 0.16
+
+[only]
+bars 8
+echo 3
+strings: [a2 e3 a3 c4]:32? [f2 c3 f3 a3]:32? [d3 a3 d4 f4]:32? [e3 b3 e4 g#4]:32?
+arp: 1! 3 4 5 6 4 5 3 1 3 5 6 7 6 5 3
+arp.octave 1
+arp.vary 0.15
+```
+
+Here the whole arpeggio is the `arp` line. It plays on the same synthesiser
+as the `sequence` track, so a section has one or the other, not both.
+
+**The motif.** The `arp` line is written like a line of notes, with numbers
+in place of note names. A number is a *rank* in the chord: 1 is its lowest
+note, 2 the next note up, and so on. Past the top of the chord the ranks go
+on into the next octave: over a chord of three different notes, 4 is the
+lowest note an octave higher, and 7 the same two octaves higher. Everything
+else is as for notes: `:2` for a duration, `-` for a rest, `!` and `?` for
+strength, `~` for a slide, `|` for a checked bar line. A motif shorter than
+its section repeats.
+
+Notes doubled in a chord count once, and the chord is taken in close
+position from its lowest note. Over `[a2 e3 a3 c4]` the ranks are a2, c3, e3,
+then a3, c4, e4, and on upwards.
+
+**The chords.** The arpeggiator reads the chords of the `strings` track: it
+plays whatever chord the strings hold at that moment. To give it chords the
+strings do not play, or to use it in a section without strings, write them
+on a `chords` track. It is written like `strings`, makes no sound of its
+own, and takes precedence over the strings for the arpeggiator. During a
+rest in the chords the arpeggiator rests too.
+
+**Its settings** are written in the section:
+
+| Setting | Meaning | Range | If absent |
+| --- | --- | --- | --- |
+| `arp.octave 1` | How many octaves above its chords the arpeggiator plays. Negative is below | -3 to 4 | 0 |
+| `arp.vary 0.15` | The chance, for each note, that it lands one rank above or below where it is written | 0 to 1 | 0 |
+| `arp.turn 0.3` | The chance, each time the motif comes round, that it is turned: played upside down, or a rank higher or lower | 0 to 1 | 0 |
+| `arp.fill 0.5` | The share of the motif that sounds; `arp.fill: 0.2 > 1` makes it travel through the section | 0 to 1 | 1 |
+
+String chords are usually voiced low, so `arp.octave 1` is the common
+setting.
+
+With `arp.vary` above 0 the arpeggio no longer comes round the same twice,
+which is what lets a short piece play for a long time without repeating.
+Two things never vary, because they are what the ear holds on to: the first
+note of the motif, and any note marked with `!`. A varied note is always
+still a note of the chord. Which notes vary is decided by the seed the piece
+is played with, so the same seed plays the same variations. Around 0.1 to
+0.2 keeps the figure recognisable; much above 0.4 and it dissolves.
+
+`arp.turn` changes the figure as a whole instead of one note. Each time the
+motif comes round it may be played upside down, so that what climbed comes
+down, or with every note a rank higher or lower, which moves it up or down
+the chord. The first note and the accents stay where they are written, and
+a section always opens on the motif as it is written.
+
+`arp.fill` says how much of the motif sounds. At 1 it is whole. Lower, the
+weakest notes are left out first: those between two half-beats, then those
+between two beats, then those on a beat; the first note and the accents
+always play. The order is fixed, so a motif that fills in grows from its
+frame outwards and never flickers. Written as a curve, `arp.fill: 0.2 > 1`,
+it travels through the section: a few notes at first, then the whole
+figure, or the other way to thin out under a melody.
+
+The sound of the arpeggiator is the `[sound sequence]` block, and a curve
+such as `sequence.cutoff: 300 > 900` moves it as it would a written
+sequence.
+
+## A piece that does not repeat
+
+A piece plays for ever, but written once it comes round the same every
+time. Two things let it differ from one pass to the next: the order of its
+sections, and several versions of a track. With the arpeggiator's
+`arp.vary`, they are what makes a few lines of text last twenty minutes.
+
+```piece
+format 1
+title Never twice
+tempo 100
+play intro main*2 main|rest
+loop main
+
+[intro]
+bars 2
+strings: [d3 a3 d4 f4]:32
+
+[main]
+bars 4
+strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32
+lead: a4:8 d5:8 | f5:12 -:4 |
+or: d5:8 f5:8 | a5:12 -:4 |
+or: -:16
+kick: x... .... x... ....
+or:   x... .... x.x. ....
+
+[rest]
+bars 4
+wind 0.5
+strings: [g2 d3 g3 bb3]:32 [a2 e3 a3 c#4]:32
+```
+
+**The order of the sections.** The `play` line lists the sections in the
+order they are played, separated by spaces or commas:
+
+- `main*2` plays a section twice in a row, or as many times as the number
+  says, up to 64.
+- `main|rest` is a choice: each time the piece reaches that place, one of
+  the two is played. A choice may offer more than two, and may be repeated:
+  `a|b|c*4`.
+- `loop` names the section the piece returns to after the last place of the
+  line: the first place that may play it.
+
+Every section must appear in the `play` line: one that is never played is
+refused, because it is more often a slip than a draft. Without a `play`
+line, each section is played once in the order it is written, as before.
+
+**Versions of a track.** An `or:` line under a track gives another version
+of it. Each time the section starts, one version of each track is picked and
+played for the whole of that pass:
+
+- A track may have any number of versions, each written like the track
+  itself. They need not be the same length.
+- A version made of a rest, `or: -:16`, lets the track sit a pass out. This
+  is the simplest way to thin a section now and then.
+- To continue a version on a second line, write the track's name again: it
+  continues the version being written.
+- `sequence`, `bass`, `lead`, the three drums and `arp` may have versions.
+  `strings` and `chords` have one: to change the harmony, write another
+  section and let the `play` line choose.
+
+**What decides.** Every pick is made by the seed the piece is played with.
+The same seed makes the same picks in the same order, so a performance can
+be heard again; another seed gives another. A piece that offers no choice,
+no version and no `arp.vary` plays the same whatever the seed.
+
+Picks are even and independent: with two versions each has one chance in
+two every time, so the same one may well come twice running.
+
+## Motifs
+
+A *motif* is a figure written once, named, and played wherever it is wanted:
+as it is, or changed. It is how a piece comes back to an idea without
+copying it, and how the idea is heard again as something else: slower,
+higher, upside down, or as its first two notes only.
+
+```piece
+format 1
+title A theme and its echoes
+tempo 100
+key d minor
+
+# The theme, written once.
+[motif theme]
+a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |
+
+# A bar of the sequence, in degrees of the scale: 1 is the tonic.
+[motif pulse]
+1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |
+
+[statement]
+bars 4
+strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32
+sequence: pulse pulse pulse down 2 pulse down 2
+lead: theme theme up 2
+
+[echo]
+bars 8
+strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32
+sequence: theme faster theme faster down 2
+lead: theme slower
+lead: theme mirror up 7 slower
+```
+
+A motif is a `[motif NAME]` block whose lines are notes, written as on any
+track of notes: durations, rests, `!` and `?`, `~`, and bar lines, which are
+checked. Its name is one word of letters; it cannot be a note such as `a4`
+nor one of the words below. A motif is named before the first section that
+plays it.
+
+On a `sequence`, `bass` or `lead` track, a motif's name stands for its
+notes. It takes its place in the line like a note: other notes, and other
+motifs, may come before and after. The words that follow its name change how
+it is played, in the order they are written:
+
+| Words | What they do |
+| --- | --- |
+| `up 2`, `down 2` | move it by that many degrees of the scale: `up 7` is an octave. Not by semitones: a third stays a third of the key, major or minor as the key has it |
+| `mirror` | turn it over around its first note: what rose a fourth falls a fourth |
+| `reversed` | play it backwards, last note first, with the lengths in that order. Slides are dropped |
+| `slower` | double every length |
+| `faster` | halve every length; refused if one of them is odd, since half a step does not exist |
+| `first 2`, `last 2` | keep only that many of its notes, from the start or from the end |
+| `varied 0.3` | play it a little differently each time the section comes round; see below |
+| `busy 0.8` | after `varied`: stray by adding notes (toward 1) or by taking them away (toward 0) |
+
+**Varied.** A motif followed by `varied` and a number is not played the
+same twice. The number, from `0` to `1`, says how far it may stray: about
+that share of its notes are changed, so `0.2` is a player who knows the
+line and lets a note slip in, and `0.8` is close to an improvisation on it.
+`0` plays it as written.
+
+What changes is what a player does to a line known by heart:
+
+- **ornaments**: a passing note between two notes that are apart, a grace
+  note leaning on a note from the one beside it, a note of a beat or more
+  struck twice, a turn to the neighbour and back. No note is ever said
+  again faster than half a beat: in a quick line that is a stutter, not
+  an ornament;
+- **rhythm**: a note between two beats a step early or late, two notes
+  tied into one, a weak note left out;
+- **the ending**: the last note, moved to another note of the chord
+  sounding there, read from the section's `chords` or `strings`, with a
+  short note before it brought beside it;
+- **the octave**: from `0.5` up, now and then the whole phrase an octave
+  away. Never one note alone, which is heard as a line broken in two.
+
+Some things never change: the first note, by which the motif is known;
+its length, to the step; the scale, since every note added is one of its
+degrees, which is why the piece must name its key; and the notes written
+outside the scale, which were chosen. A note written on a beat is struck
+on that beat: an ornament takes its time from the note before, and a
+phrase never reaches its last note early or late. A slide stays between the two notes
+it was written between, so an ending that is slid into is kept. And a note
+is only added beside another when they are a tone apart at most: a scale
+such as the harmonic minor has a wider step, which sounds out of tune when
+a line walks across it.
+
+A running figure, such as the pulse a sequence plays under a melody (notes all
+shorter than a beat and no silence, whether they are of one length or fall in
+a pattern such as three, three, two), is held closer: none of its notes moves
+in time, none is struck twice, and it ends as it is written. It is dressed
+with passing notes, silences and ties.
+
+`busy` and a number, after the amount, say which way the motif strays.
+`pulse varied 0.3 busy 0.9` mostly adds notes, among them notes of the
+chord slipped in after a note of the figure; `busy 0.1` mostly takes notes
+away, by a silence or a tie; at 1 nothing is ever taken away, at 0 nothing
+is ever added. Left out, it is 0.5: one as readily as the other. The amount
+still says how many notes are touched, so a talkative background is a high
+`busy` with an amount to match.
+
+`varied` comes after the other words, which are applied first:
+`theme up 2 varied 0.3` is the theme a third higher, varied. The track then
+has eight *takes* of the line, the one as written among them, and one is
+picked for each pass, as with an `or:` line. The takes belong to the piece:
+they are the same every time it is read, and the seed only chooses among
+them, so a playlist entry with `vary no` plays the same takes in the same
+order. They are drawn from the names of the section and of the track, not
+from where these are written: adding a comment or moving a section changes
+nothing, renaming the section gives it other takes.
+
+**Degrees.** A motif may be written in degrees of the scale rather than in
+notes: `1` is the tonic, `5` the fifth, up to `7`. A `'` after the number
+raises it an octave and a `,` lowers it, as many times as wanted; a `+` or
+a `-` raises or lowers it a semitone, for a note outside the scale: `7+` is
+the leading note of a minor key. Degree 1 is the tonic in the octave of
+middle C: in D minor, `1` is `d4`. A scale of five notes has five degrees
+and one of six has six: `6` is refused in a pentatonic key, `1'` is still
+the octave, and `up 5` is then what `up 7` is elsewhere.
+
+Such a motif belongs to no key: it is played in the piece's own. The same
+figure in a piece in F major is its bright version. This is also what makes
+`pulse down 2` the same figure on another chord of the key, with no need to
+write it again.
+
+A piece that uses degrees, or that moves a motif with `up`, `down` or
+`mirror`, **must name its key**, with a `key` line before the motif is
+played. A motif written in notes may be slowed, quickened, reversed or cut
+down without one.
+
+A note of the keyboard that is not in the scale is kept as the degree under
+it, raised. It keeps its sharp as it moves, which is rarely what is wanted
+far from home: write such a passage out.
+
+### An album
+
+Pieces that belong together, the parts of an album, share their motifs and
+their sounds through a file. The file holds `[motif …]`, `[sound …]` and
+`[backing …]` blocks and nothing else: it has no sections, and is not a
+piece.
+
+```text
+# album.txt
+format 1
+
+[motif theme]
+a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |
+
+[sound lead]
+cutoff 1700
+glide 0.09
+```
+
+A piece names it with an `album` line, before its first block. The file is
+looked for beside the piece:
+
+```text
+format 1
+title Part two
+key d minor
+album album.txt
+
+[sound lead]
+cutoff 1200          # this part's lead is darker; its glide is the album's
+
+[a]
+bars 4
+lead: theme theme up 2
+```
+
+The album is read where the piece names it, as if its lines were written
+there. The piece then plays its motifs like its own, and may retouch a
+sound for itself: what its own `[sound …]` block does not mention stays as
+the album set it. A motif cannot be written in both. A piece names one
+album, and an album names none.
+
+A motif of the album is in no key: each piece plays it in its own. The
+same theme, moved up a third in a piece in the relative major, is its major
+version; `pieces/nebula-3.txt` does exactly that with the theme of
+`pieces/nebula.txt`, both reading `pieces/nebula-album.txt`.
+
+An error in the album is reported at the piece's `album` line, with the
+line of the album it is on. The player watches the album as well as the
+piece: save either and the change is heard. A piece that names an album is
+read from its file, since the album is found beside it.
+
+## Sounds
+
+A `[sound …]` block sets one machine for the whole piece. The machines are
+`sequence`, `bass`, `lead`, `sequence2`, `lead2`, `pad`, `strings` and
+`drums`. It may stand
+anywhere outside a section. Whatever it does not mention keeps its default.
+
+The three synthesisers, `[sound sequence]`, `[sound bass]` and
+`[sound lead]`, share the same settings. Each is a sawtooth wave through a
+filter that opens when a note starts and closes as it dies.
+
+| Setting | Meaning | Range | sequence | bass | lead |
+| --- | --- | --- | --- | --- | --- |
+| `cutoff` | Where the filter rests, in hertz. Higher is brighter | 40 to 12000 | 650 | 210 | 1500 |
+| `opening` | How many times higher than `cutoff` the filter opens on a new note | 0 to 12 | 3.5 | 2.2 | 1.0 |
+| `closing` | Seconds for the filter to close again | 0.005 to 10 | 0.11 | 0.3 | 0.7 |
+| `rising` | Seconds for the filter to open when a note starts. 0 strikes it open at once, a pluck; a tenth of a second is the swell of a brass note; seconds are a sweep | 0 to 10 | 0 | 0 | 0 |
+| `track` | How much the filter follows the note: at 1 it is an octave higher for a note an octave higher, and the sound is as bright at the top of the keyboard as at the bottom | 0 to 1 | 0 | 0 | 0 |
+| `resonance` | How sharply the filter rings at its cutoff. 0.7 is flat | 0.5 to 8 | 1.7 | 1.0 | 1.3 |
+| `attack` | Seconds for a note to rise | 0.001 to 5 | 0.002 | 0.004 | 0.03 |
+| `release` | Seconds for a note to die away once let go | 0.01 to 10 | 0.07 | 0.12 | 0.3 |
+| `glide` | Seconds a slide takes, into a note marked `~`. 0 jumps | 0 to 2 | 0 | 0 | 0.06 |
+| `vibrato` | How far the pitch wavers on a held note, as a ratio. 0.006 is about ten cents | 0 to 0.05 | 0 | 0 | 0.006 |
+| `vibrato_rate` | How many times a second it wavers. A player's is between 5 and 6; slower is a wide, old-fashioned waver | 0.5 to 12 | 5.2 | 5.2 | 5.2 |
+| `vibrato_delay` | Seconds a note is held before its waver is all there. A long delay keeps the waver for the notes that last | 0 to 8 | 0.5 | 0.5 | 0.5 |
+| `swell` | How much a held note swells and falls back, as a bow or a breath leans into it. 0 holds it level; 1 starts it at half its level and duller | 0 to 1 | 0 | 0 | 0 |
+| `detune` | How far apart its two oscillators are tuned, in cents. A few cents make them beat slowly against each other, which gives the sound its body; 0 is one oscillator alone, thin and still | 0 to 50 | 0 | 0 | 8 |
+| `voices` | How many oscillators are spread across the `detune`, a whole number. Two beat; seven no longer beat, they shimmer: a wall of them, for a broad pad or a lead that fills the room. Needs a `detune`, and is not used with an `interval` | 1 to 7 | 2 | 2 | 2 |
+| `width` | For a square wave, the share of each cycle spent up. 0.5 is the hollow square; towards either end it thins and turns nasal | 0.05 to 0.95 | 0.5 | 0.5 | 0.5 |
+| `pwm` | How far that width sways either side of where it is set, slowly: a pulse that moves | 0 to 0.45 | 0 | 0 | 0 |
+| `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
+| `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
+| `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
+| `depth` | How far the slow oscillator moves what it moves | 0 to 1 | 0.5 | 0.5 | 0.5 |
+| `drive` | How hard the sound is driven after its filter: it thickens, then growls. 0 is clean | 0 to 1 | 0 | 0 | 0 |
+| `chorus` | How much of a chorus it is given: copies of the sound that drift a little, either side of it | 0 to 1 | 0 | 0 | 0 |
+| `echo` | How much of it goes into the tape echo. 1 is what the sequence and the lead send; 0 keeps it out | 0 to 2 | 1 | 0 | 1 |
+| `reverb` | How much of it goes into the reverberation. 0 is close and dry; 2 is far away | 0 to 2 | 1 | 0 | 1 |
+| `delay` | The time of an echo of its own, in steps. 0 is none: what it sends to the echo goes on the tape the piece shares | 0 to 16 | 0 | 0 | 0 |
+| `chorus_rate` | How fast its chorus drifts, in turns a second | 0.05 to 8 | 0.4 | 0.4 | 0.4 |
+| `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
+| `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
+| `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
+
+The `sub` of the bass is what gives a piece its depth: under a bass note
+written `a1`, 55 Hz, it sounds at 27.5 Hz. It is felt on headphones and large
+speakers and not reproduced by small ones, where only the note itself is
+heard. Raise it for more weight, or set it to 0 for a lighter bass.
+
+A long note is where a synthesiser sounds most like a machine, and three
+settings are for it. `vibrato_delay` is how long a note is held before
+its waver has come in: at 0.5 every note of a beat or more wavers, at 1.5
+only the notes a melody rests on do, as a singer's. `vibrato_rate` is how
+fast it wavers. And `swell` makes a held note grow and fall back: it
+starts under its level and duller, is at its fullest and brightest a
+little past its middle, and comes back down before it is let go. Only a
+note that lasts swells, all of it from two seconds on, so a melody of
+short and long notes keeps its short ones as they were:
+
+```text
+[sound lead]
+vibrato 0.012
+vibrato_rate 4.8
+vibrato_delay 1.2
+swell 0.6
+```
+
+A synthesiser may be given a **vowel**: `vowel a`, `e`, `i`, `o` or `u`,
+and `vowel off` to take it away. Its sound then passes through a mouth, the
+three narrow bands of the vowel, and is a voice rather than a synthesiser:
+`a` open and full, `o` round, `u` dark and closed, `e` and `i` thin and
+bright. The filter comes first and still says how bright the voice is. A
+vowel is a choice and not a number, so no curve moves it. It tells most on
+a sound rich in harmonics: a sawtooth, several `voices`, a low or middle
+note; a high note has too few harmonics to fill a mouth.
+
+`[sound strings]` has three settings, and takes a `vowel` as well: with
+one, the string machine is a choir.
+
+| Setting | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `tone` | Where the strings' filter sits, in hertz. Higher is brighter | 40 to 12000 | 2500 |
+| `phaser` | Sweeps of the phaser per second. Lower is slower and deeper | 0.01 to 5 | 0.14 |
+| `level` | How loud the strings are in the mix. 1 is their usual level | 0 to 2 | 1 |
+
+A synthesiser also has a **shape**, which is most of what it sounds like
+before anything is done to it. `wave` chooses it:
+
+| `wave` | What it is | What it sounds like |
+| --- | --- | --- |
+| `saw` | every harmonic. The default | bright and full: strings, leads |
+| `square` | the odd harmonics only | hollow, like a clarinet; with a `width` away from 0.5, thin and nasal |
+| `triangle` | the odd harmonics, falling away fast | soft and round: a flute, a mellow bass |
+| `sine` | no harmonic at all | a pure tone: a whistle, a sub-bass, a bell with an `interval` |
+
+It is a choice and not a number, so no curve moves it. The four settings
+that go with it are numbers, and curves do move them: `sequence.width:
+0.5 > 0.1` thins a square over a section.
+
+- `width` and `pwm` are for a square wave. A width that sways is the sound
+  of a pulse being swept, moving even on one held note.
+- `interval` tunes the second oscillator a number of semitones away from
+  the first, which stays on the note. An octave thickens a sound; a fifth
+  makes it an organ; two sines a twelfth or more apart ring like metal.
+  With an interval, `detune` is how far the second strays from it: set it
+  to 0 for two oscillators exactly in tune.
+- `noise` is filtered with the rest, so it takes the colour of the sound it
+  is in.
+
+The four shapes are about as loud as one another, so that a sound keeps its
+place in the mix when its shape changes.
+
+The **filter** has a choice of its own, `filter`, which says what it lets
+through:
+
+| `filter` | What it lets through | What it sounds like |
+| --- | --- | --- |
+| `low` | what lies below the cutoff. The default | the usual filter: dark when closed, bright when open |
+| `band` | what lies around the cutoff | thin and vocal, with neither bottom nor top; with resonance, a formant |
+| `high` | what lies above the cutoff | a sound with its body taken out: a hiss, a thin top line |
+
+How it moves when a note starts is `opening`, how far, `rising`, how long
+it takes to get there, and `closing`, how long to come back. With `rising`
+at 0 the filter is struck open and every note is a pluck; with a little it
+swells, as a brass player's note does; with seconds it sweeps. A note slid
+into does neither: it carries on from the note before.
+
+Each synthesiser also has a **slow oscillator**, which moves one thing up
+and down for as long as the piece plays, whatever the notes and the
+sections do. `lfo` says what it moves:
+
+| `lfo` | What it moves | At full `depth` | What it sounds like |
+| --- | --- | --- | --- |
+| `off` | nothing. The default | | |
+| `cutoff` | where the filter rests | two octaves either side | a sound that opens and closes by itself: slowly, the breathing of a sequence; fast, a wobble |
+| `pitch` | the pitch | a semitone either side | slowly, a drift out of tune and back; fast, a wide vibrato |
+| `level` | the loudness | down to silence and back | a tremolo |
+| `width` | the width of a square wave | from one end to the other | what `pwm` does, at a pace of your choosing |
+
+`rate` is how fast it goes round and `depth` how far it moves. Both are
+numbers, so curves move them: `sequence.depth: 0 > 0.8` brings the
+movement in over a section, and `lead.rate: 0.5 > 6` speeds a tremolo up.
+`lfo` itself is a choice, and no curve moves it.
+
+```text
+[sound sequence]
+lfo cutoff
+rate 0.05
+depth 0.6
+```
+
+That sequence opens and closes once every twenty seconds. The oscillator
+does not start again with each note or each section, so a short motif
+played round and round is never twice at the same place in it: the notes
+repeat and the sound does not. `pieces/drift.txt` is a study of it.
+
+Four settings are **effects**, and each synthesiser has its own:
+
+- `drive` pushes the sound into saturation after its filter. A little
+  thickens a bass or warms a lead; a lot growls. The sound stays about as
+  loud as it was.
+- `chorus` adds copies of the sound that drift a few milliseconds behind
+  it, one to each side. It is what makes one oscillator sound like several
+  and a narrow sound wide; on the pad it is the classic string-synthesiser
+  shimmer.
+- `echo` is how much of the sound goes into the tape echo. The sequence
+  and the lead send 1 unless told; the bass and the pad send nothing. The
+  echo's time is still the section's: there is one tape, and each machine
+  says how much of itself is on it.
+- `reverb` is how much goes into the reverberation, which is how far away
+  the sound seems. At 0 a lead is close and dry, in front of the rest; at
+  2 it is at the back of the hall.
+
+Three more go with them. `delay` gives a synthesiser an echo of its own,
+with its own time in steps: `delay 3` under a section whose `echo` is 6
+has the lead's repeats come twice as fast as everything else's. Its
+`echo` setting is then how much of it goes into that echo. `chorus_rate`
+and `chorus_depth` are how fast and how far its chorus drifts: slow and
+shallow is a width, fast and deep is a wobble.
+
+The strings and the drums have part of this. `[sound strings]` has `echo`,
+0 unless told, and `reverb`, 1. `[sound drums]` has `echo` and `reverb`,
+both 0 unless told, so that the kick stays dry, and `drive`, which pushes
+each drum into saturation.
+
+All of these are numbers, so curves move them: `lead.reverb: 0.3 > 2` walks a
+lead away through a section, and `sequence.echo: 0 > 1` brings its repeats
+in. `pieces/distance.txt` is a study of them.
+
+`[sound sequence2]` and `[sound lead2]` have the same settings as the
+first. Each starts from what the piece makes of its first, wherever the
+blocks stand in the file, and changes only what it says:
+
+```text
+[sound lead]
+cutoff 1600
+detune 8
+
+[sound lead2]
+wave triangle
+level 0.9
+```
+
+That second lead has the first's cutoff and detune, as a triangle and a
+little softer. With no block of its own it is the first lead again, from
+the other side. A curve moves one or the other: `lead.cutoff: 500 > 2000`
+leaves the second lead where it is. `pieces/braid.txt` is a study of both.
+
+`[sound pad]` has all of the settings above, the choices included, and
+curves move its numbers as they do the others': `pad.cutoff: 800 > 2600`
+opens a chord through a section. Where it starts from is not where the
+lead does. Unless told, the pad is slow to come and slow to go:
+
+| Setting | pad |
+| --- | --- |
+| `cutoff`, `opening`, `resonance` | 900, 1.2, 0.9 |
+| `rising`, `closing` | 0.5, 2.5: the filter swells open and takes its time to close |
+| `attack`, `release` | 0.35, 1.6 |
+| `detune`, `voices` | 14, 3: three oscillators a note, well apart |
+| `glide`, `vibrato`, `sub` | 0 |
+| `echo`, `reverb` | 0, 1: into the reverberation, not into the echo |
+
+Everything else is as the table gives it for the lead. A slow oscillator
+on the pad turns for all its notes together, so a chord opens and closes
+as one. `pieces/halo.txt` is a study of it.
+
+`[sound drums]` has three. `level`, from 0 to 2 and 1 by default, is for the
+drums as a whole. `kit` chooses what plays the grids: `box`, the default, is
+the synthesised rhythm box; `deep` is that box long and low, a kick that
+hums on under the bar and a snare that is more thud than crack; `dry` is
+the box cut short, every drum over almost as it starts; `recorded` is a
+real kit, recorded soft, and
+the sound of the lofi style; `hand` is a hand drum, whose `kick` is the low
+stroke in the middle of the skin, whose `snare` is the high one on the rim,
+and whose `hat` is the light one of the other hand. On the recorded kit a soft hit (`o`) and an
+accent (`X`) are not the same hit quieter or louder but another recording,
+as a drummer would play them. `kit` is not a number, so no curve moves it.
+
+`pump`, from 0 to 1 and 0 by default, makes the bass, the strings and the
+pad give way under each kick and come back before the next: the breathing
+of a groove mixed that way. At 1 they drop by 14 dB for a moment; at 0.3
+it is felt more than heard. It follows the `kick` grid whatever the kit,
+and a kick silenced by `level 0` still pumps, which gives the breathing
+without the drum. It is a number: `drums.pump: 0 > 0.6` brings it in over
+a section.
+
+Every machine thus has a `level`, and together they are the mix of the piece:
+the balance between the strings, the sequence, the bass, the lead and the
+drums. The wind has its own, the `wind` of each section. A level is a
+multiplier: 0.5 is half as loud, about 6 dB less; 2 is twice as loud, about
+6 dB more. Changed while the piece plays, a level glides to its new value.
+
+## Curves
+
+A curve makes a setting move during a section instead of holding still: a
+filter that opens over eight bars, a level that rises, a wind that dies
+down. This slow movement is most of what keeps sustained music alive.
+
+A curve is written in a section, as the setting it moves and the values it
+travels through:
+
+```text
+sequence.cutoff: 300 > 900
+strings.level: 0 > 1 > 0.6
+wind: 0.9 > 0.2
+```
+
+- **What it moves** is a machine and one of its settings, joined by a dot:
+  any setting of any `[sound …]` block, such as `lead.cutoff`,
+  `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
+  section's wind.
+- **Where it goes** is two or more values separated by `>`. The first is
+  where the setting stands when the section starts, the last where it
+  stands when the section ends, and it moves between them in straight
+  lines.
+- **More than two values** are spread evenly over the section. With three,
+  the middle one is reached half way through. To hold a value before
+  moving, write it twice: `300 > 300 > 900` stays at 300 for the first half
+  and opens during the second.
+
+Each value must be within the setting's range, and a section may have one
+curve for each setting.
+
+A curve holds for its section only. In a section that has no curve for a
+setting, the setting is back at the value its `[sound …]` block gives it,
+or its default. A filter left wide open at the end of one section therefore
+closes at once when the next begins, unless the next starts a curve from
+where the last one ended:
+
+```piece
+format 1
+title Opening
+tempo 100
+
+[sound sequence]
+cutoff 500
+
+[rise]
+bars 8
+strings: [d3 a3 d4 f4]:64 [bb2 f3 bb3 d4]:64
+sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
+sequence.cutoff: 300 > 1500
+strings.level: 0.3 > 1
+wind: 0.8 > 0.2
+
+[fall]
+bars 8
+strings: [g2 d3 g3 bb3]:64 [a2 e3 a3 c#4]:64
+sequence: g3:2 d4:2 g4:2 d4:2 bb3:2 d4:2 g4:2 d4:2
+sequence.cutoff: 1500 > 500
+```
+
+Here the filter opens through the first section and closes through the
+second, ending on the 500 its sound block gives it, so nothing jumps when
+the piece comes round again.
+
+A level set by a curve replaces the level of the sound block for that
+section: it does not multiply it.
+
+## Generated pieces
+
+A piece need not be written note by note. A *generated* piece says who
+plays, in which register and for how long, and the engine works the notes
+out. It is the tape-loop method of Brian Eno's « Music for Airports »: each
+loop holds a little music and a long silence, no two loops are the same
+length, so they never line up the same way twice, and the harmony drifts
+under them one note at a time. Such a piece has no tempo, no sections and no
+end.
+
+The ambient style the engine plays when it is given no piece is itself such
+a file, [`styles/ambient.txt`](../styles/ambient.txt): copy it and change a
+number to hear what the number does.
+
+```piece
+format 1
+title Still water
+
+# Long notes in the middle of the keyboard.
+[part body]
+loops 5
+register c3 c6
+notes consonant
+level 0.14
+loop 22 41
+hold 2.5 6
+attack 0.6 1.3
+release 1.5 2.6
+
+# Slow snippets of melody, three or four notes each.
+[part phrase]
+loops 2
+figure phrase 3 4
+contour wander
+spacing 1.4 2.8
+register c4 c6
+level 0.11
+shyness 0.3
+loop 29 47
+hold 0.9 1.8
+attack 0.15 0.35
+release 1.2 2
+
+# The root, an octave under it, and its fifth.
+[drone]
+layer -12 2 0.1
+layer 0 3 0.12
+layer 7 4 0.07
+```
+
+A generated piece is made of `[part NAME]` blocks and, usually, one
+`[drone]` block. With nothing else it has no tempo and no sections; it can
+also have sections written over it, which is described
+[further down](#loops-beside-written-sections).
+
+Each loop of a part is cast once, when the piece starts: its length, its
+note or phrase, where it sits between left and right. Where a setting takes
+two numbers, they are the smallest and the largest value a loop may be
+given, the smaller first; one number alone means every loop gets that value.
+
+| Line of a part | Meaning | If left out |
+| --- | --- | --- |
+| `loops 5` | how many loops the part has, 1 to 32 | required |
+| `register c3 c6` | the lowest and highest note, at least an octave apart | required |
+| `loop 22 41` | the length of a loop, in seconds | required |
+| `hold 2.5 6` | how long a note is held, in seconds | required |
+| `notes consonant` | `consonant`: the notes of the scale that never clash; `colour`: the two that bring tension | `consonant` |
+| `level 0.14` | how loud, 0 to 1 | 0.1 |
+| `shyness 0.3` | how readily the part falls silent when the piece is sparse; 0 plays almost always, 1 only when it is full | 0 |
+| `attack 0.6 1.3` | the time a note takes to rise, in seconds | 0.6 1.3 |
+| `release 1.5 2.6` | how quickly a note dies away once let go, in seconds | 1.5 2.6 |
+| `figure phrase 3 4` | what a loop holds: `note`, one note, or `phrase` and its fewest and most notes, 2 to 8 | `note` |
+| `spacing 1.4 2.8` | the time between two notes of a phrase, in seconds | required for a phrase |
+| `contour wander` | the shape of a phrase: `wander` moves by small steps, `arpeggio` runs up or down the chord | `wander` |
+| `grid 4` | beside written sections only: the steps a note waits for before it starts, 1 to 64. `4` puts every note on a beat, `2` on a half beat | none: the loop is free |
+| `instrument flute` | what the part is played on: one of the fifteen instruments below, or `sampled` and the name of a recorded one | `pad` |
+
+**Instruments.** A part plays one instrument, named on its `instrument`
+line. The first six are made by the engine for the part; the others are
+players that exist elsewhere in the engine, to whom the part hands its
+notes:
+
+| Instrument | What it is | Good for |
+| --- | --- | --- |
+| `pad` | a soft tone whose colour opens slowly as the note is held. The default | the body of a piece |
+| `strings` | bowed strings: every harmonic present and restless, with a slight vibrato | long notes, low and middle |
+| `flute` | nearly a pure tone, with air in it and a slow vibrato | slow phrases, high |
+| `reed` | a hollow tone, like a clarinet or a held organ stop | a second voice under the others |
+| `glass` | a struck glass or a small bell: a pure tone under bright partials that are not in tune with it | a glint, high up |
+| `pluck` | a plucked string, a harp or a kalimba: bright at once, then dark | phrases and arpeggios |
+| `keys` | the electric piano of the lofi style, a recording | phrases; anything struck and warm |
+| `ensemble` | the string machine of the written pieces: wide and a little grainy | a body with more grain than `strings` |
+| `sequence`, `bass`, `lead` | the three synthesisers of the written pieces, each with the patch the piece gives it in its `[sound]` block | a plucked line, a low voice, a singing one |
+| `polysynth` | the pad of the written pieces, the synthesiser that plays chords, as `[sound pad]` sets it. It is not `pad`, which is the soft tone above | a body made of several oscillators a note, slow to come and to go; whatever the piece makes of its pad |
+| `marimba` | wooden bars under a soft mallet: a round note, soon gone | phrases and arpeggios with a pulse in them |
+| `vibes` | metal bars: the marimba's tuning, ringing on | slow phrases; a glint lower than `glass` |
+| `kalimba` | a thumbed tine over a small box: a clear note under a high chirp | short figures, middle and high |
+| `bowl` | a singing bowl: partials out of tune with one another, each beating slowly | one note now and then, low or middle, left to ring |
+
+`glass` and `pluck` are **struck**: the note starts at once and dies away on
+its own. For them `hold` is how long the note rings, and `attack` is not
+used. The others are **held**: the note rises over its `attack`, lasts its
+`hold`, and fades over its `release`. `keys` is struck too, but a recorded
+note has its own length: `hold` is how long the key stays down.
+
+`marimba`, `vibes`, `kalimba` and `bowl` are struck as well, and made
+another way: each is the few frequencies its bar, its tine or its bowl
+rings at, woken by a blow. `hold` is how long a note rings, of which wood
+takes little and a bowl a great deal; low notes ring longer than high ones.
+A louder part is struck harder, which is brighter and not only louder. They
+take `brightness`; `breath` and `vibrato` do nothing to them.
+
+A part can set its instrument, with three lines of its own:
+
+| Line of a part | Meaning | If left out |
+| --- | --- | --- |
+| `brightness 0.5` | how bright the instrument is, from 0 to 2: under 1 is darker, over 1 brighter | 1, as the instrument is made |
+| `breath 1.5` | how much air, bow or mallet is heard, from 0 to 2 | 1 |
+| `vibrato 8 5.5` | a vibrato of the part's own: its depth in cents, 0 to 50, and if wanted its rate in hertz, 0.5 to 12. `vibrato 0` takes it away | the instrument's: the flute and the strings have one |
+
+The players take them too, each in its own way. `brightness` turns up or
+down what `keys` and `ensemble` have above 800 Hz, and opens or closes the
+filter of a synthesiser. `vibrato` bends the pitch of `keys` and `ensemble`;
+on a synthesiser it takes the place of the patch's own, and its rate is the
+synthesiser's. `breath` is for the first six only.
+
+A synthesiser played by a part is the piece's: write a `[sound lead]` block
+to shape it, as for a written track. It sounds up to four notes of the part
+at once.
+
+Whatever plays it, a part is placed around the listener for headphones.
+
+**Sampled instruments.** A part can also be played on a real instrument,
+recorded: `instrument sampled cello`. The recordings come from a
+*SoundFont*, a bank of instruments in a file of its own (`.sf2`), which the
+engine does not ship: it is handed one when it plays, with `--soundfont
+FILE.sf2` on the examples.
+
+```bash
+cargo run -p traceline-ambient --release --features playback,soundfont --example play -- --piece crates/ambient/pieces/chapel.txt --soundfont path/to/a-bank.sf2
+```
+
+The names understood are `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `pizzicato`, `harp`, `string-section`, `choir`, `trumpet`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Any other instrument of a general bank is
+asked for by its General MIDI number, from 0 to 127: `instrument sampled
+105`.
+
+A piece that names sampled instruments **still plays without a bank**. The
+switch is automatic, part by part, in four cases: no bank was given, the
+bank lacks that instrument, the bank cannot be played at the sample rate in
+use, or the engine was built without the `soundfont` feature. The part is
+then played by a *stand-in*, one of the engine's own instruments:
+
+- the one the part names after `or`, as in `instrument sampled cello or
+  ensemble`;
+- otherwise the nearest by family: bowed strings on `strings`, harp and
+  guitars on `pluck`, struck metal and wood on `glass`, pianos on `keys`,
+  flutes on `flute`, reeds, brass and organs on `reed`, voices and pads on
+  `pad`.
+
+A piece file never depends on a bank to be read. The `play` example says, as
+it starts, what plays each part, and which parts are stood in for.
+
+Any general SoundFont will do. A bank of our own, a few well-chosen
+instruments taken from several, is assembled by `crates/ambient/bank/fetch.sh`
+from the recipe beside it, which says what is taken from where.
+
+**A second bank, laid over the first.** `--soundfont` can be given more than
+once. Each bank after the first is laid over those before it: an instrument
+it holds is played from it, and every instrument it lacks is still played
+from the ones under it. This is how an instrument recorded in more detail, a
+piano above all, is added without making the first bank heavier: the piece
+is written the same, `instrument sampled piano`, and plays with or without
+the second bank.
+
+```bash
+cargo run -p traceline-ambient --release --features playback,soundfont --example play -- --piece path/to/a-piece.txt --soundfont target/ambient/traceline-ambient.sf2 --soundfont target/ambient/traceline-ambient-detailed.sf2
+```
+
+Ours is made from `crates/ambient/bank/detailed.txt`, as its first lines say.
+
+`brightness` and `vibrato` act on a sampled instrument as on the other
+players; its vibrato is the bank's own, deeper as the setting grows.
+`attack` and `release` are the recording's, and `hold` is how long the note
+is kept before it is let go.
+
+**A loop must outlast its own music.** The music of a loop is its phrase,
+its hold, and six times its release, which is what a note takes to fade to
+nothing. If the longest music a part could be given is longer than its
+shortest loop, the piece is refused with the two numbers, so that a loop
+never starts again on top of itself. Short loops want short releases.
+
+The drone is the root of the harmony held for the whole piece. Each `layer`
+line is three numbers: semitones from the root (`-12` is an octave under,
+`7` the fifth), a detune in cents that makes the layer beat slowly against
+itself, and a level from 0 to 1. A drone has eight layers at most; a piece
+without a `[drone]` block has none. A line `instrument strings` gives the
+drone another instrument than the pad: `strings`, `flute` or `reed`, the
+ones whose notes can be held for ever.
+
+What the file does not say is decided when the piece is played. The seed
+picks the key, the mode and every loop; the same seed gives the same piece.
+The atmosphere and the intensity set how dark the mode is and how fast the
+harmony moves, and the density how many loops play at once: this is what
+`shyness` answers to.
+
+A piece of loops alone is read once. The player does not reload it when
+the file is saved: play it again to hear a change.
+
+### Loops beside written sections
+
+A piece may have both: parts and a drone, and sections with written tracks.
+The loops then play through the whole piece, under and around what the
+sections write, and each section says what it adds: nothing, a hat, a beat
+and a bass. This is how an ambient piece takes on a small rhythm for a
+while and lets it go.
+
+```piece
+format 1
+title Loops and a beat
+tempo 72
+key a minor
+play still walk
+
+[part body]
+loops 5
+register c3 c6
+loop 22 41
+hold 2.5 6
+
+[part glint]
+loops 3
+grid 4
+register c6 e7
+shyness 0.15
+loop 23 37
+hold 0.8 2
+release 1.8 3
+
+[drone]
+layer -12 2 0.1
+layer 0 3 0.12
+
+[sound drums]
+kit recorded
+level 0.6
+
+# The loops alone.
+[still]
+bars 16
+
+# A soft beat and a bass: the glint steps back, the drone makes room, and
+# the loops follow the chords, which nothing plays.
+[walk]
+bars 16
+parts body:0.8 glint:0.4
+drone 0.35
+chords: [a2 c3 e3]:32 [f2 a2 c3]:32 [d2 f2 a2]:32 [e2 g2 b2]:32
+kick: x.........x.....
+hat: ..o...o...o...o.
+bass: a1:10? -:6 | a1:10? -:6 | f1:10? -:6 | f1:10? -:6 | d2:10? -:6 | d2:10? -:6 | e2:10? -:6 | e2:10? -:6 |
+```
+
+Such a piece **must name its key**, with a `key` line at the top: written
+notes are in a key, and loops left to find their own would be in another.
+The key is a note and a scale, as in `key a minor` or `key f# dorian`; the
+scales are listed under *Scales* below.
+With a key, the harmony no longer drifts: the loops stay in that scale for
+the whole piece, and the drone holds that root. A piece of loops alone may
+name its key too; it then stops drifting as well.
+
+**Scales.** A key names one of these:
+
+| Scale | Its notes, from C | What it is |
+| --- | --- | --- |
+| `lydian` | C D E F# G A B | major with a raised fourth: the brightest |
+| `major` | C D E F G A B | |
+| `mixolydian` | C D E F G A Bb | major with a flat seventh |
+| `dorian` | C D Eb F G A Bb | minor with a bright sixth |
+| `minor` | C D Eb F G Ab Bb | the natural minor |
+| `phrygian` | C Db Eb F G Ab Bb | minor with a flat second: the darkest |
+| `harmonic-minor` | C D Eb F G Ab B | minor with its leading note, so that the chord on the fifth is major |
+| `melodic-minor` | C D Eb F G A B | minor with its sixth and seventh raised |
+| `phrygian-dominant` | C Db E F G Ab Bb | a major chord over a flat second |
+| `pentatonic` | C D E G A | five notes, none a semitone from another: nothing in it clashes |
+| `minor-pentatonic` | C Eb F G Bb | the same five from their minor side |
+| `whole-tone` | C D E F# G# A# | six notes a tone apart: no fifth, no way home |
+
+The first six are the modes the harmony drifts among when a piece names no
+key. Loops and motifs play any of the twelve. The band of a `[lofi]` block
+builds its chords in thirds on seven notes, and is refused in a key of five
+or six.
+
+`pieces/mirage.txt` is a piece written for one of them, the Phrygian
+dominant: its loops find their notes in the scale, one part is kept to its
+three tense notes, and its written lines are motifs in degrees, moved with
+the chords.
+
+Two section settings say what the generated side does there:
+
+| Setting | Meaning | If absent |
+| --- | --- | --- |
+| `parts body glint:0.4` | the parts that play in this section, by name; `all` and `none` are understood. A level after a colon, from 0 to 2, makes a part quieter or louder here: 1 is as the part says | all of them, as they say |
+| `chords: [a2 c3 e3]:32` | the chords the section is in. Nothing plays this track: it says where the harmony is | the section's `strings`, if it has any |
+| `drone 0.35` | the drone's level here, from 0 to 2, where 1 is as its layers say | 1 |
+
+**The loops follow the chords.** Where a section writes chords, on a
+`chords` track or else on its `strings`, a loop that comes round takes the
+note of the chord nearest to its own, so that it never holds a note against
+the bass. Only the parts on the `consonant` notes do this; a `colour` part
+keeps to the scale, tension being what it is for. A note already sounding
+when the chord changes is not moved: it rings on over the new chord, as a
+held note does on a piano. Where a section writes no chord, the loops keep
+to the scale of the key.
+
+**A part may land on the beat.** Loops know nothing of the tempo, and a
+slow pad should not. But a part of short notes sounds loose over a beat:
+give it a `grid`, and each of its notes waits for the next step of that
+grid before it starts. The loop's own length does not change, so the part
+still never repeats in step with the others.
+
+A part left out of a section starts no new note there, and a level given
+there is taken by the notes that start there; a note already
+sounding dies away on its own, so nothing is cut at the boundary. The drone
+takes about two and a half seconds to reach its new level. Where a section
+writes a bass, turn the drone down: both sit on the same low notes.
+
+Loops are slow, twenty seconds and more, so give such sections time:
+sixteen bars rather than four. A track shorter than its section repeats,
+which keeps a long section short to write.
+
+When the file is saved while it plays, the sections are reloaded as for any
+written piece. A change to the parts, the drone or the key is not: the
+player says so and carries on, and the piece must be played again.
+
+## A groove: the lofi style
+
+The third kind of piece is a *groove*: a small band, an electric piano, a
+bass and a drum kit, all recorded and heard as from a worn tape. Nothing in
+it is a note either. A groove says how the band behaves, and the engine
+plays by those rules for as long as it is left to.
+
+The lofi style the engine plays when asked for lofi is itself such a file,
+[`styles/lofi.txt`](../styles/lofi.txt). A groove of your own need only say
+what it changes: **whatever a groove leaves out is taken from that file.**
+
+```piece
+format 1
+title Slow hours
+
+# Slower than the shipped style, with a deeper swing, and a melody that
+# only comes in when the piece is nearly full.
+[lofi]
+tempo 60 68
+swing 0.2 0.26
+melody 0.8
+
+# Shorter phrases of longer chords, opening on the tonic or the sixth.
+[lofi chords]
+phrase 8
+lasts 2:3 4:1
+open 1:2 6:1
+
+# Two ways of striking only: on the first beat and the third, or with the
+# second one held back.
+[lofi keys]
+strike x.......x.......
+strike x.........x.....
+```
+
+A groove is made of up to six blocks. Steps of the bar are written as a
+grid of sixteen, like the drums of a written piece: `x` for a step that may
+be played, `.` for the others. Degrees of the scale count from 1, the
+tonic, so `2`, `5`, `1` is the « two-five-one » of jazz harmony. A *chance*
+goes from 0, never, to 1, always. A *weight* says how often one choice is
+taken against the others: of `1:3 6:2`, the first is taken three times in
+five.
+
+`[lofi]` is the pulse, and who plays:
+
+| Line | Meaning |
+| --- | --- |
+| `tempo 64 84` | the slowest and fastest tempo a piece may be cast at; one number alone fixes it |
+| `swing 0.12 0.26` | how late every second sixteenth falls, as a share of a step, 0 to 0.5: the lilt of the style |
+| `bass 0.22` | how full the piece must be, from 0 to 1, for the bass to play |
+| `hats 0.34` | the same for the hi-hat |
+| `drums 0.46` | the same for the kick and the snare |
+| `melody 0.6` | the same for the melody |
+
+The keys always play. How full the piece is, is the density it is played
+at, leaned by the atmosphere and the intensity.
+
+`[lofi chords]` is the harmony:
+
+| Line | Meaning |
+| --- | --- |
+| `phrase 16` | bars in a phrase of chords, 1 to 64 |
+| `returns 0.4` | the chance that a finished phrase is played again rather than replaced |
+| `ninths 0.6` | the chance that a chord keeps its ninth, where the scale gives it a major one |
+| `open 1:3 6:2` | the degrees a phrase may open on, each with its weight |
+| `lasts 2:6 1:1.2` | how many bars a chord may last, 1 to 16, each length with its weight |
+| `from 2 to 5:4 1:0.5` | from a chord on one degree, the degrees the next may be built on, each with its weight. One line for each of the seven degrees |
+
+`[lofi keys]` is the electric piano. It plays each chord one of two ways,
+picked for the chord: it strikes it whole on a few steps of the bar, or
+walks through its notes, one every two steps.
+
+| Line | Meaning |
+| --- | --- |
+| `places g3 c#4 f4 a4 c#5` | where the chord's five notes sit on the keyboard, lowest first: root, third, fifth, seventh, ninth, each in the octave nearest its place |
+| `strike x.....x.........` | one way of striking: the steps on which the chord may fall. One line for each way, 32 at most |
+| `walk 1 2 3 4 3 2 3 4` | one way of walking: eight notes of the chord, 1 being its lowest. One line for each way, 32 at most |
+
+When a groove writes any `strike` line, the shipped style's are all
+dropped, and the same goes for `walk`.
+
+`[lofi bass]` has one line, `place c2`: the bass takes each chord's root
+in the octave nearest that note.
+
+`[lofi melody]` is the few notes played over the chords. The melody is a
+motif of two to four notes, fixed for the phrase and bent to each chord. It
+is stated on the first bar of every other chord and may be answered, more
+softly, on the second.
+
+| Line | Meaning |
+| --- | --- |
+| `register d4 b5` | the lowest and highest note of the melody, at least an octave apart |
+| `steps x.xxx.xxx.xxx.x.` | the steps on which a melody note may fall, four at least |
+| `answers 0.4` | the chance that the motif is answered |
+| `answer 0.75` | how loud the answer is against the statement, 0 to 1 |
+
+`[lofi tape]` is what the band is heard through: the tape it is recorded
+on, the record it is pressed on, and the chorus of its piano. It is most of
+what makes the style sound worn rather than clean.
+
+| Line | Meaning | Shipped |
+| --- | --- | --- |
+| `wow 1` | how far the pitch wobbles, from 0 to 4: 0 is a perfect machine, 1 about a cent either way, more is a tired one | 1 |
+| `saturation 0.35` | how hard the tape is driven, from 0 to 1: the piano and the drums are squeezed and thickened where they are loud; the bass is left clean | 0.35 |
+| `hiss 0.25` | how much the tape hisses, from 0 to 1: heard in the silences, not over the music | 0.25 |
+| `crackle 1` | how much the record crackles, from 0 to 3: 0 is a clean pressing | 1 |
+| `tone 7000` | above this, in hertz, the tape gives less and less back: lower is duller. 1000 to 16000 | 7000 |
+| `chorus 0.35` | how much chorus the piano is given, from 0 to 1: a copy of it on a delay that drifts, which doubles it and moves it between the two sides | 0.35 |
+
+A clean recording is `saturation 0`, `hiss 0`, `crackle 0`, `chorus 0` and
+`wow 0`; a tape left in the sun is `saturation 0.7`, `hiss 0.5`, `wow 2.5`
+and `tone 4500`.
+
+As for loops, what the file does not say is decided when the piece is
+played: the seed picks the key, the tempo within its range and every chord;
+the atmosphere and the intensity lean the mode. A groove is read once: play
+it again to hear a change.
+
+### A band under written sections
+
+A piece may have a band *and* sections. The band then plays through the
+whole piece, on the piece's own tempo, and each section says which players
+it wants. This is how a lofi piece is given a form: it opens on the piano
+alone, fills up, and breathes out again, where a groove alone only gets
+fuller or emptier with the density.
+
+```piece
+format 1
+title Up in the attic
+tempo 74
+swing 0.2
+key d dorian
+play alone join full
+
+# The band is the lofi style's, with shorter phrases of chords.
+[lofi chords]
+phrase 8
+
+# The piano alone.
+[alone]
+bars 8
+wind 0.1
+band keys
+
+# The bass comes in, and a quiet hat.
+[join]
+bars 8
+band keys bass hats:0.8
+
+# Everyone.
+[full]
+bars 8
+band all
+```
+
+Such a piece gives itself a band with at least one `[lofi …]` block; an
+empty `[lofi]` is enough to take the shipped style's as it is. It **must
+name its key**, like a piece with loops, and for the same reason. Its
+`tempo` is the sections', so the tempo range of its `[lofi]` block is not
+used.
+
+One section setting says who plays:
+
+| Setting | Meaning | If absent |
+| --- | --- | --- |
+| `band keys bass:0.8 hats` | the players of the band in this section: `keys`, `bass`, `hats`, `drums` (the kick and the snare) and `melody`; `all` and `none` are understood. A level after a colon, from 0 to 2, makes a player softer or louder here | all of them |
+
+A player named in a section plays there, however full the piece is: the
+entrances of the `[lofi]` block are for a groove alone. A player left out
+stops at the bar line, and the others play exactly what they would have
+played with it.
+
+The section's own tracks play over the band: a written `lead`, `strings`,
+a drum grid in place of the band's `drums`. Where a section writes no
+chords, the loops of a piece that also has parts follow the band's.
+
+**Swing.** A piece may say `swing 0.2` at the top: every second sixteenth
+then falls that share of a step late, on the written tracks and on the band
+alike. From 0, straight, to 0.5; lofi sits between 0.12 and 0.26. Without
+the line, a piece with a band swings as its band does, and a piece without
+one does not swing. Any written piece may swing, band or not.
+
+## How it is played
+
+A few things the engine does with what is written, worth knowing when
+writing:
+
+- **Each synthesiser plays one note at a time.** A new note on `sequence`,
+  `bass` or `lead` replaces the one before.
+- **The lead joins its notes.** A lead note sounds for its whole written
+  length, so two notes in a row with no rest between them are joined, with
+  no gap. Put a rest between two notes to separate them.
+- **The pitch slides only where it is marked.** A note starts on its pitch
+  unless a `~` stands before it. The sequence and the bass have a `glide` of
+  0 unless their sound says otherwise, so `~` does nothing on them by
+  default.
+- **A note slid into is the note before, carried on.** Its filter is not
+  struck open again: on a synthesiser that glides, only a note of its own
+  has an attack. A filter opening while the pitch travels is a wah, and is
+  heard as a quack. Nor is it left where the note before let it fall, or a
+  note slid into after a long one would arrive dull and stay behind the
+  others: it is brought a little over half-way open, over a quarter of a
+  second, as a player leans into a note.
+- **The sequence and the bass are detached.** A sequence note sounds for
+  three quarters of its written length, a bass note for nine tenths.
+- **The strings swell.** A chord takes about a second and a half to rise and
+  a little longer to fade under the next one. Very short chords are barely
+  heard.
+- **The echo follows the sequence and the lead** only, and answers from the
+  opposite side.
+- **Tempo changes at section boundaries** only.
+- **The low middle of the mix is thinned.** The engine takes about 5 dB out
+  around 450 Hz, where sustained synthesisers pile up, so that the bass
+  sounds deep and the top open. A piece cannot change this.
+- **A narrow piece is widened, for loudspeakers.** A piece carried by a
+  bass and a beat has most of its sound in the middle. The engine listens
+  to how much of the sound the two sides do not share and, where that
+  falls short of what records of this music have, turns it up: slowly,
+  never the bass, and never what the two sides do share, so that one
+  loudspeaker hears the same piece. A piece that is wide already, such as
+  one built on an arpeggio and its echo, is left alone. For headphones
+  this is not done: the sound is placed around the listener instead.
+
+Some things are decided outside the file, when the piece is played: the
+atmosphere adds its place (rain, a fire, birdsong) and sets how much
+reverberation and brightness there is, and the seed sets the little that is
+left to chance, such as where the phaser starts its sweep.
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| Notes | `c0` to `c9` |
+| Notes in a chord | 6 |
+| Bars in a section | 4096 |
+| Tempo | 20 to 300 beats per minute |
+| Strengths of a note | 3: `?` soft, normal, `!` accented |
+| Shortest note | 1 step, a sixteenth note |
+| Things starting on the same step, all tracks together | 32; more are dropped without a message |
+
+## Errors
+
+A piece that cannot be read is refused with the number of the line at fault
+and a reason, for example:
+
+```text
+line 12: the bar before this | has 12 steps, not 16
+line 7: « h5 » is not a note: write a letter, an optional # or b, and an octave, as in f#3
+line 4: the lead track of « theme » is 80 steps long, but the section has only 64 (4 bars)
+```
+
+The mistakes met most often:
+
+- a bar that does not add up to sixteen steps;
+- a track longer than its section, usually because `bars` is too small;
+- a chord written on `lead`, or a single note written on `strings` without
+  brackets;
+- a mark written before the duration: `a4:4!`, not `a4!:4`;
+- `h` used for B natural: write `b`;
+- a section with no `bars` line.
+
+## What the format cannot do yet
+
+Format 1 is a first version. These are known gaps, kept here so that they
+are not forgotten and so that a writer does not look for what is not there.
+
+**Time and rhythm**
+
+- No triplets, and nothing shorter than a sixteenth note: durations are
+  whole steps.
+- Four-four only: no other time signature.
+- The swing is one for the whole piece, and what is written has no human
+  irregularity: every written note falls exactly where the swing puts it.
+- No gradual change of tempo, and no change of tempo inside a section.
+
+**Movement over time**
+
+- Curves are straight lines between evenly spaced values: no smooth bends,
+  and no value placed at a chosen bar.
+- A curve cannot run across two sections; it is written again in the next.
+- A synthesiser has one slow oscillator, which moves one thing, as a
+  sine: not two things at once, and not in steps or at random. Its pace
+  is in turns a second, not in beats, so it does not keep time with the
+  tempo. The strings and the drums have none.
+- The tempo and the echo cannot follow a curve.
+
+**Writing**
+
+- A motif is notes for a synthesiser: a chord progression, a drum grid or
+  an arpeggio's motif cannot be named on its own. A section takes them
+  from another, or from a backing, a whole track at a time.
+- A motif cannot be made of other motifs, and a generated part cannot play
+  one.
+- A motif is moved by degrees only, not by semitones, and it cannot be
+  played louder or softer than it is written.
+- A choice in the `play` line is between whole sections: places cannot be
+  grouped, as in « a then b, or else c ».
+- Picks are even: a version or a section cannot be made rarer than another,
+  and nothing prevents the same one coming twice running.
+- A version is picked for a whole pass of its section, not bar by bar.
+- No chord names: `Dm` must be spelled `[d3 a3 d4 f4]`.
+- A passage that is not a motif cannot be transposed.
+- A note cannot be tied across the end of a section.
+- Bar lines are not checked in drum grids.
+
+**Sound**
+
+- Two sequences and two leads at most, and one bass, one pad and one
+  string machine. The pad cannot play a motif, and no note of it slides.
+- There is one reverberation, which the machines share: a machine says
+  how much of itself goes into it, not how long it lasts. An echo of a
+  machine's own repeats as the piece's does, with the same number of
+  repeats and the same dulling. The strings have no chorus or drive of
+  their own, and the three drums share their effects. A generated part
+  that plays a synthesiser has its `drive` and its chorus, not its echo
+  or its share of the reverberation.
+- No left-to-right placement for a track.
+- The three drums share one level, and one kit: a piece cannot take its
+  kick from the box and its hat from the recorded kit.
+- Only three strengths of a note.
+- A slide has one length for the whole piece: one note cannot slide more
+  slowly than another.
+- A synthesiser has one shape for both its oscillators and one filter,
+  which opens and closes but cannot be held open for as long as a note
+  lasts. The sway of a pulse's width has one pace.
+- The rhythm box's three drums come in three makes, `box`, `deep` and `dry`,
+  and cannot be tuned or changed one by one.
+- The recorded electric piano of the lofi style cannot be used from a piece;
+  only its drum kit can.
+- For headphones every machine of a written piece has a place of its own
+  around the head: the sequence to the left, the lead to the right, their
+  echoes far on the other side, the strings wide, the drums as a kit seen
+  from in front, and a wind that goes round. Those places are the
+  engine's: a piece cannot choose them. The lofi band and the drone are
+  placed as a whole, as from loudspeakers in front.
+- The `play` example places the sound around the listener when the output
+  is headphones and leaves it in plain stereo otherwise. It goes by what
+  the output is called (« AirPods », « Headphones », « Casque »…), which is
+  a guess: `--binaural` and `--stereo` overrule it. The engine itself does
+  not look: whoever builds it says which it wants.
+
+**The arpeggiator**
+
+- One arpeggiator to a section, and only on the sequence's synthesiser.
+- Chord notes only: it cannot play a passing note between two of them.
+- A varied note moves by one rank, never further, and nothing else about the
+  motif varies: not its rhythm, not its accents.
+- No ready-made shapes such as « up » or « up and down »: the motif is
+  always written.
+- Its settings cannot follow a curve.
+
+**Mixing written and generated music**
+
+- A loop takes the chord's note when it starts, and keeps it: a long note
+  rings on over the next chord.
+- A grid delays a note to a step; it does not swing it, and it cannot ask
+  for a place in the bar, such as the second beat.
+- The harmony of such a piece cannot drift or change key from one section
+  to the next.
+- A section sets the level of a part, not its register or its density, and
+  that level cannot follow a curve: it changes with the section.
+- The band generates what it plays: a section cannot write the chords the
+  band should follow, nor notes for the electric piano. A written `chords`
+  track is followed by loops, not by the band.
+- A section sets the level of a player, not what it plays: the keys cannot
+  be told to strike rather than walk here, nor the drums to play half-time.
+- The band's rules, like the parts, are not reloaded while the piece plays.
+
+**Grooves**
+
+- The drums' variations are not in the file: the kick on the first beat,
+  the snare on the backbeat, and how often each extra hit falls are still
+  built into the engine. So are the chances that the keys and the bass play
+  a given step, and the shape of the melody's motif.
+- The band cannot be changed: no other instrument, and no level for the
+  keys, the bass or the drums.
+- The key cannot be written, and the tape's wear, its wow and its crackle,
+  cannot be set.
+- A groove is not reloaded while it plays.
+
+**Generated pieces**
+
+- The pace of the harmony cannot be written: a piece names its key and
+  stays in it, or leaves key, mode and drift to the seed, the atmosphere and
+  the intensity.
+- Sampled instruments need a bank the engine does not ship, and a build
+  with the `soundfont` feature. Only general banks laid out as General MIDI
+  are understood, in the SF2 format; the compressed SF3 is not read.
+- A part has one sound setting for its sampled instrument and its stand-in
+  alike: `brightness 0.7` is applied to whichever plays.
+- A sampled note falls on one of the twelve notes of the keyboard, and
+  starts within a millisecond of its moment, not on its exact frame.
+- An instrument cannot be made in the file: a part sets brightness, breath
+  and vibrato, but not the harmonics or the partials themselves.
+- `breath` does nothing on `keys`, `ensemble` and the synthesisers, and a
+  synthesiser's vibrato keeps its own rate.
+- A part on a synthesiser shares the patch of the written track of the same
+  name: the two cannot be set apart.
+- The place of a loop between left and right cannot be chosen.
+- The drone's slow swell cannot be set, and it has five rhythms of its own:
+  beyond five layers, layers share them.
+- Parts, drone and key are not reloaded while the piece plays.
+
+**Tooling**
+
+- Reloading keeps the place by section and step. If the sections before the
+  playhead changed length, it does not land on the same music.
+- A sound setting changed while a note is held is heard from the next note,
+  not on the one sounding.
+- More than 32 things starting on one step are dropped without a message.

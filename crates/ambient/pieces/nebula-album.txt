@@ -1,0 +1,152 @@
+# The Nebula album — what its parts share: the motifs they are all made
+# of, and the sounds they are heard in. A part names this file with an
+# « album » line; a theme changed here is changed in every part.
+#
+# This is not a piece: it has no sections, and nothing plays it alone.
+
+format 1
+
+# The pulse: a bar of the sequence, written in degrees of the scale. On the
+# tonic chord it is played as it is; « pulse down 2 » is the same figure a
+# third lower, « pulse down 4 » a fifth lower.
+[motif pulse]
+1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |
+
+# The theme: a call that falls back to the tonic, and its three answers.
+[motif theme]
+a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |
+
+[motif answer]
+f5:6 d5:2 bb4:4 c5:4 | ~d5:12 -:4 |
+
+[motif fall]
+g5:4 f5:4 d5:4 bb4:4 | c5:8 ~d5:8 |
+
+[motif close]
+e5:6 c#5:2 a4:8 | ~e5:12 -:4 |
+
+# The second theme. Where the first climbs and falls back, this one starts
+# high and sinks by step, in four phrases.
+[motif descent]
+d6:8 c6:4 bb5:4 | ~a5:12 -:4 |
+
+[motif sink]
+bb5:8 a5:4 g5:4 | ~f5:12 -:4 |
+
+[motif turn]
+g5:8 f5:4 e5:4 | d5:8 ~bb5:8 |
+
+[motif rest]
+a5:8 g5:4 e5:4 | ~c#5:12 -:4 |
+
+# The question: an octave leap, slid into and held, then a fall. Asked a
+# degree higher, « ask up 1 », it stops on the leading note and is left
+# open.
+[motif leap]
+d5:4 ~d6:8 c6:2 a5:2 | bb5:6 a5:2 ~f5:8 |
+
+[motif reach]
+d5:4 ~bb5:8 a5:2 f5:2 | g5:6 f5:2 ~d5:8 |
+
+[motif ask]
+g4:4 ~g5:8 f5:2 d5:2 | e5:6 d5:2 ~bb4:8 |
+
+# Two more ideas, heard and kept for the parts to come. The dance: short
+# notes off the beat, with a silence in the middle of the bar.
+[motif dance]
+d5:3 f5:3 a5:2 -:2 g5:3 e5:3 | f5:6 d5:2 ~a4:8 |
+
+[motif sway]
+d5:3 f5:3 bb5:2 -:2 a5:3 f5:3 | g5:6 f5:2 ~d5:8 |
+
+[motif spin]
+g5:3 bb5:3 d6:2 -:2 c6:3 a5:3 | bb5:6 g5:2 ~d5:8 |
+
+[motif land]
+e5:3 a5:3 c#6:2 -:2 a5:3 g5:3 | ~e5:12 -:4 |
+
+# The long line: one breath of four bars, turning around the leading note
+# before it rises, and its second half.
+[motif line]
+f5:8 e5:4 d5:4 | c#5:8 d5:4 e5:4 | d5:6 f5:2 bb5:8 | a5:12 -:4 |
+
+[motif lift]
+g5:8 f5:4 d5:4 | bb4:8 c5:4 d5:4 | e5:6 g5:2 a5:8 | a5:8 ~e5:8 |
+
+# The sixth part's two melodies, which quote nothing above. The cradle,
+# in A minor: a rocking figure, long, short, long, short, and a note to
+# rest on.
+[motif lull]
+e5:6 c5:2 e5:6 a5:2 | g5:8 e5:8 |
+
+[motif hush]
+f5:6 c5:2 f5:6 a5:2 | g5:8 c5:8 |
+
+[motif rise]
+e5:6 g5:2 c6:6 b5:2 | a5:8 g5:8 |
+
+[motif settle]
+d5:6 g5:2 b5:6 a5:2 | g5:12 -:4 |
+
+# The arrival, in D Lydian, the brightest scale: a bell-like tune that
+# says each note twice before it moves.
+[motif bell]
+f#5:4 f#5:4 a5:4 g#5:4 | f#5:8 e5:8 |
+
+[motif chime]
+g#5:4 g#5:4 b5:4 a5:4 | g#5:8 e5:8 |
+
+[motif peal]
+f#5:4 f#5:4 d6:4 c#6:4 | b5:8 f#5:8 |
+
+[motif home]
+e5:4 e5:4 a5:4 c#6:4 | b5:12 -:4 |
+
+# Two more melodies heard and kept. The horizon, in G Dorian, over two
+# chords going round; and the ascent, which climbs a step each phrase
+# against a bass walking down.
+[motif horizon]
+d5:12 g5:4 | f5:8 e5:4 d5:4 | e5:12 g5:4 | bb5:8 a5:4 g5:4 |
+
+[motif horizon-end]
+d6:12 c6:4 | bb5:8 a5:4 g5:4 | e5:8 g5:4 ~c6:4 | c6:12 -:4 |
+
+[motif ascent]
+d5:8 e5:4 f5:4 | ~a5:12 -:4 | e5:8 f5:4 g5:4 | ~c6:12 -:4 |
+
+[motif ascent-top]
+f5:8 g5:4 a5:4 | ~d6:12 -:4 | e6:8 d6:4 c#6:4 | ~a5:12 -:4 |
+
+# The airs: melodies of long notes, for the places where the album takes
+# its time. They quote nothing above. The air, a whole bar to each note,
+# and its second half, which starts higher.
+[motif air]
+f5:16 a5:16 | bb5:24 -:8 | g5:16 d5:16 | e5:24 -:8 |
+
+[motif air-high]
+a5:16 d6:16 | bb5:24 -:8 | g5:16 ~bb5:16 | a5:28 -:4 |
+
+# The far air: four notes of two bars, each left to die before the next.
+[motif far-air]
+a5:28 -:4 | f5:28 -:4 | g5:16 ~bb5:12 -:4 | a5:28 -:4 |
+
+# The bass, in degrees, so that it follows the chords: « ground down 2 »
+# is the same line a third lower.
+[motif ground]
+1,,:6 1,,:2 1,,:4 5,,:4 | 1,,:6 1,,:2 1,,:4 1,:4 |
+
+# The four chords the album goes round, and the bass that holds under
+# them. A section takes them with « strings: as round » and « bass: as
+# round » rather than writing them again.
+[backing round]
+bars 8
+strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32 [g2 d3 g3 bb3]:32 [a2 e3 a3 c#4]:32
+bass: d2:28? -:4 bb1:28? -:4 g1:28? -:4 a1:28? -:4
+
+# The voice of the album: the lead that sings the theme.
+[sound lead]
+cutoff 1700
+glide 0.09            # how long a slide takes; only notes marked ~ slide
+
+[sound strings]
+phaser 0.12

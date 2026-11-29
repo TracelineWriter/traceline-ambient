@@ -1,0 +1,5284 @@
+//! The notation: the text a written piece is read from.
+//!
+//! It is meant to be written by hand or by a language model, read aloud
+//! without a manual, and refused with a line number when it is wrong.
+//!
+//! The full reference, with every setting, limit and known gap, is in
+//! `docs/notation.md` (and `docs/notation.fr.md` in French). In short:
+//!
+//! ```text
+//! # A comment.
+//! format 1              # the version of this notation
+//! title Example
+//! tempo 96              # beats per minute; a section may give its own
+//! loop theme            # where to go back to after the last section
+//!
+//! [sound lead]          # optional: how a machine is set
+//! cutoff 1800
+//! glide 0.08
+//!
+//! [intro]               # a section, played in the order written
+//! bars 4
+//! wind 0.8              # 0 to 1
+//! strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32
+//!
+//! [theme]
+//! bars 8
+//! echo 3                # the tape echo's time, in steps
+//! sequence: d4 a4 d5 a4 f4 a4 d5 a4
+//! bass: d2:6 - - d2:4 a2:4
+//! lead: a4:4 ~d5:4 c5:2! a4:2 g4:4 | f4:6 g4:2 a4:8
+//! kick:  x... .... x... ....
+//! snare: .... x... .... x...
+//! hat:   x.x. x.x. x.x. X.x.
+//! ```
+//!
+//! **Time.** A step is a sixteenth note; a bar has sixteen. `name:4` lasts
+//! four steps, a bare `name` one. `-` is a rest. A `|` is optional and
+//! checked: what stands before it must fill whole bars. A track shorter
+//! than its section repeats; a track may also continue on several lines.
+//!
+//! **Notes** are a letter, an optional `#` or `b`, and an octave: `a4` is
+//! 440 Hz, `c4` middle C, `bb3` the B flat below it. `!` after a note
+//! accents it, `?` softens it, and `~` before a note slides the pitch into
+//! it from the note before.
+//!
+//! **Curves.** In a section, `sequence.cutoff: 300 > 900` moves that
+//! setting from 300 to 900 over the section, and `wind: 0.9 > 0.2` moves
+//! the wind. Any setting of a sound may be moved this way.
+//!
+//! **The arpeggiator.** `arp: 1! 3 4 5 3` is a motif of ranks in the chord
+//! the strings hold (or a `chords` track), 1 being its lowest note;
+//! `arp.octave 1` moves it up and `arp.vary 0.15` lets it wander.
+//! `arp.turn 0.3` turns it over now and then, and `arp.fill: 0.2 > 1` lets it
+//! fill in through the section.
+//!
+//! **Not repeating.** `play intro main*2 main|rest` sets the order of the
+//! sections, with repeats and choices, and an `or:` line under a track
+//! gives another version of it, one of which is picked for each pass.
+//!
+//! **Tracks.** `sequence`, `bass` and `lead` take notes; `strings` takes
+//! chords, notes between brackets; `kick`, `snare` and `hat` take a grid,
+//! one character a step: `x` a hit, `X` an accent, `o` a soft one, `.` a
+//! rest. Spaces in a grid are ignored.
+
+use crate::conductor::{Notes, Scale};
+use crate::groove::Drum;
+use crate::groove::{Entrances, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS};
+use crate::instrument::Instrument;
+use crate::piece::{
+    Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Section, Setting, Slot,
+    Sounds, Track, Vowel, Wave, What, BAR, CHORD,
+};
+use crate::rng::Rng;
+use crate::score::{Contour, DroneLayer, Figure, Part, Score};
+use crate::variation::{self, Ground, Tone, TAKES};
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+/// Why a piece could not be read, and on which line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PieceError {
+    /// The line of the text, counted from 1; `0` for the piece as a whole.
+    pub line: usize,
+    pub message: String,
+}
+
+impl fmt::Display for PieceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.line == 0 {
+            write!(f, "{}", self.message)
+        } else {
+            write!(f, "line {}: {}", self.line, self.message)
+        }
+    }
+}
+
+impl std::error::Error for PieceError {}
+
+type Read<T> = Result<T, String>;
+
+/// The version of the notation this code reads. A file says which one it
+/// was written for with a `format` line; one that says nothing is taken to
+/// be this one.
+pub(crate) const FORMAT: u32 = 1;
+
+const NORMAL: f32 = 0.6;
+const ACCENT: f32 = 0.9;
+const SOFT: f32 = 0.38;
+
+/// The longest a section may be, in bars: a guard against a slip of the
+/// finger, not a musical limit.
+const MOST_BARS: usize = 4_096;
+
+/// The highest rank an arpeggiator's motif may name: about six octaves of
+/// a triad.
+const MOST_RANK: usize = 24;
+
+/// The most times in a row the play line may repeat a section.
+const MOST_TIMES: usize = 64;
+
+/// A note name as a MIDI note: `a4` is 69.
+fn note(name: &str) -> Read<i32> {
+    let wrong = || {
+        format!("« {name} » is not a note: write a letter, an optional # or b, and an octave, as in f#3")
+    };
+    let mut chars = name.chars();
+    let letter = chars.next().ok_or_else(wrong)?.to_ascii_lowercase();
+    let mut class = match letter {
+        'c' => 0,
+        'd' => 2,
+        'e' => 4,
+        'f' => 5,
+        'g' => 7,
+        'a' => 9,
+        'b' => 11,
+        _ => return Err(wrong()),
+    };
+    let mut rest = chars.as_str();
+    if let Some(after) = rest.strip_prefix('#') {
+        class += 1;
+        rest = after;
+    } else if let Some(after) = rest.strip_prefix('b') {
+        class -= 1;
+        rest = after;
+    }
+    let octave: i32 = rest.parse().map_err(|_| wrong())?;
+    let midi = 12 * (octave + 1) + class;
+    if (12..=120).contains(&midi) {
+        Ok(midi)
+    } else {
+        Err(format!("« {name} » is outside the range c0 to c9"))
+    }
+}
+
+fn number<T: std::str::FromStr>(text: &str, what: &str) -> Read<T> {
+    text.parse()
+        .map_err(|_| format!("« {text} » is not {what}"))
+}
+
+/// Splits a line of notes into its tokens: whitespace separates them,
+/// except between brackets.
+fn tokens(text: &str) -> Read<Vec<&str>> {
+    let mut found = Vec::new();
+    let mut start = None;
+    let mut bracket = false;
+    for (at, character) in text.char_indices() {
+        match character {
+            '[' if bracket => return Err("a [ inside a chord".into()),
+            '[' => bracket = true,
+            ']' if !bracket => return Err("a ] with no [ before it".into()),
+            ']' => bracket = false,
+            _ => {}
+        }
+        if character.is_whitespace() && !bracket {
+            if let Some(from) = start.take() {
+                found.push(&text[from..at]);
+            }
+        } else if start.is_none() {
+            start = Some(at);
+        }
+    }
+    if bracket {
+        return Err("a chord is never closed: a ] is missing".into());
+    }
+    if let Some(from) = start {
+        found.push(&text[from..]);
+    }
+    Ok(found)
+}
+
+/// The pitch of a motif's note: a note of the keyboard, or a degree of the
+/// piece's scale. Degree `0` is the tonic in the octave of middle C, `7`
+/// the tonic above; `alter` raises or lowers it by semitones.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum MotifPitch {
+    Note(i32),
+    Degree { degree: i32, alter: i32 },
+}
+
+/// One note of a motif, or a silence when it has no pitch.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct MotifNote {
+    pitch: Option<MotifPitch>,
+    steps: usize,
+    velocity: f32,
+    slide: bool,
+}
+
+/// The motifs a piece has named so far, and the key it is in: what a
+/// track needs to know to play one.
+#[derive(Default)]
+struct Motifs {
+    /// Each with its name and the line it starts on.
+    named: Vec<(String, usize, Vec<MotifNote>)>,
+    key: Option<(i32, Scale)>,
+}
+
+/// The words that follow a motif's name in a track and change how it is
+/// played. A motif cannot be called by one of them.
+const TRANSFORMS: [&str; 10] = [
+    "up", "down", "slower", "faster", "mirror", "reversed", "first", "last", "varied", "busy",
+];
+
+/// A motif a track asked for `varied`: where it sits in the version being
+/// written, and what it is made of, so that the takes can be worked out
+/// once the section's chords are known.
+#[derive(Debug, Clone)]
+struct Varied {
+    /// Its marks in the version: where they start, and how many.
+    marks: (usize, usize),
+    /// The step it starts on.
+    at: usize,
+    /// Its notes after the other words changed it, in degrees.
+    notes: Vec<MotifNote>,
+    amount: f32,
+    /// Which way it strays: toward 1 by adding notes, toward 0 by taking
+    /// them away.
+    busy: f32,
+    layer: Layer,
+}
+
+/// The tonic of a key in the octave of middle C, as a MIDI note.
+fn tonic_of(key: (i32, Scale)) -> i32 {
+    60 + key.0.rem_euclid(12)
+}
+
+/// The MIDI note of a degree of the key: degree `0` is the tonic in the
+/// octave of middle C, and a scale's own number of notes is an octave.
+fn note_of_degree(key: (i32, Scale), degree: i32, alter: i32) -> i32 {
+    let steps = key.1.steps();
+    let notes = steps.len() as i32;
+    tonic_of(key) + 12 * degree.div_euclid(notes) + steps[degree.rem_euclid(notes) as usize] + alter
+}
+
+/// A MIDI note as a degree of the key. A note outside the scale is the
+/// nearest degree, raised or lowered: the one a semitone under it if
+/// there is one, as a sharp is usually meant, else the one above.
+fn degree_of_note(key: (i32, Scale), note: i32) -> (i32, i32) {
+    let steps = key.1.steps();
+    let notes = steps.len() as i32;
+    let above = note - tonic_of(key);
+    for alter in [0, 1, -1, 2, -2] {
+        let from = above - alter;
+        let (octave, class) = (from.div_euclid(12), from.rem_euclid(12));
+        if let Some(index) = steps.iter().position(|step| *step == class) {
+            return (notes * octave + index as i32, alter);
+        }
+    }
+    // No scale here leaves a note further than that from one of its own.
+    (notes * above.div_euclid(12), above.rem_euclid(12))
+}
+
+/// What a token of notes says beside its pitch: the pitch as written, its
+/// length in steps, its strength, and whether it is slid into.
+fn timed(token: &str) -> Read<(&str, usize, f32, bool)> {
+    let (token, velocity) = match token.strip_suffix('!') {
+        Some(accented) => (accented, ACCENT),
+        None => match token.strip_suffix('?') {
+            Some(soft) => (soft, SOFT),
+            None => (token, NORMAL),
+        },
+    };
+    let (token, slide) = match token.strip_prefix('~') {
+        Some(slid) => (slid, true),
+        None => (token, false),
+    };
+    let (body, steps) = match token.rsplit_once(':') {
+        Some((body, steps)) => (body, number::<usize>(steps, "a number of steps")?),
+        None => (token, 1),
+    };
+    // A mark written before the duration is the commonest slip.
+    if let Some(bare) = body.strip_suffix(['!', '?']) {
+        let mark = &body[bare.len()..];
+        return Err(format!(
+            "« {token} »: the {mark} goes after the duration, as in {bare}:{steps}{mark}"
+        ));
+    }
+    if steps == 0 {
+        return Err(format!(
+            "« {token} » lasts no time: give it at least one step"
+        ));
+    }
+    Ok((body, steps, velocity, slide))
+}
+
+/// A degree of the scale as a motif writes it: a number from 1, the
+/// tonic, to 7; then `+` or `-` to raise or lower it a semitone; then a
+/// `'` for each octave up or a `,` for each octave down.
+fn degree_written(body: &str) -> Option<(i32, i32)> {
+    let digits = body.chars().take_while(char::is_ascii_digit).count();
+    let number: i32 = body[..digits]
+        .parse()
+        .ok()
+        .filter(|n| (1..=7).contains(n))?;
+    let mut rest = &body[digits..];
+    let mut alter = 0;
+    if let Some(after) = rest.strip_prefix('+') {
+        (alter, rest) = (1, after);
+    } else if let Some(after) = rest.strip_prefix('-') {
+        (alter, rest) = (-1, after);
+    }
+    let mut octaves = 0;
+    for mark in rest.chars() {
+        match mark {
+            '\'' => octaves += 1,
+            ',' => octaves -= 1,
+            _ => return None,
+        }
+    }
+    Some((number - 1 + 7 * octaves, alter))
+}
+
+/// Adds what one line says to a motif.
+fn motif_line(notes: &mut Vec<MotifNote>, text: &str) -> Read<()> {
+    let mut length: usize = notes.iter().map(|note| note.steps).sum();
+    for token in tokens(text)? {
+        if token == "|" {
+            if !length.is_multiple_of(BAR) {
+                return Err(format!(
+                    "the bar before this | has {} steps, not {BAR}",
+                    length % BAR
+                ));
+            }
+            continue;
+        }
+        let (body, steps, velocity, slide) = timed(token)?;
+        let pitch = if body == "-" {
+            None
+        } else if let Some((degree, alter)) = degree_written(body) {
+            Some(MotifPitch::Degree { degree, alter })
+        } else if body.starts_with(|c: char| c.is_ascii_digit()) {
+            return Err(format!(
+                "« {body} » is not a degree: write a number from 1, the tonic, to 7, then + or - to raise or lower it, then ' or , for an octave up or down, as in 5 or 7+ or 1'"
+            ));
+        } else {
+            Some(MotifPitch::Note(note(body)?))
+        };
+        if slide && pitch.is_none() {
+            return Err("a ~ slides into a note, not into a silence".into());
+        }
+        notes.push(MotifNote {
+            pitch,
+            steps,
+            velocity,
+            slide,
+        });
+        length += steps;
+    }
+    Ok(())
+}
+
+impl Motifs {
+    fn find(&self, name: &str) -> Option<&[MotifNote]> {
+        self.named
+            .iter()
+            .find(|(known, _, _)| known == name)
+            .map(|(_, _, notes)| notes.as_slice())
+    }
+
+    /// A motif's notes, changed by the words that follow its name. With
+    /// `in_degrees` they are brought to degrees of the scale whatever the
+    /// words are, which is what a variation works on.
+    fn changed(&self, name: &str, changes: &[&str], in_degrees: bool) -> Read<Vec<MotifNote>> {
+        let mut notes: Vec<MotifNote> = self
+            .find(name)
+            .ok_or_else(|| format!("there is no motif called « {name} »"))?
+            .to_vec();
+        let no_key = |why: &str| {
+            format!(
+                "« {name} » {why}, and the piece does not say its key: add a line such as « key d minor » at the top, before the motif is used"
+            )
+        };
+        // Whether the motif must be thought of in degrees of the scale.
+        let written_in_degrees = notes
+            .iter()
+            .any(|note| matches!(note.pitch, Some(MotifPitch::Degree { .. })));
+        let moved = changes
+            .iter()
+            .any(|word| matches!(*word, "up" | "down" | "mirror"));
+        if written_in_degrees || moved || in_degrees {
+            let key = self.key.ok_or_else(|| {
+                no_key(if written_in_degrees {
+                    "is written in degrees of the scale"
+                } else if moved {
+                    "is moved by degrees of the scale"
+                } else {
+                    "is varied within the scale"
+                })
+            })?;
+            // A degree is written as if a scale had seven notes; this one
+            // may have fewer, and its octave is then fewer degrees.
+            let size = key.1.steps().len() as i32;
+            for note in &mut notes {
+                match note.pitch {
+                    Some(MotifPitch::Note(midi)) => {
+                        let (degree, alter) = degree_of_note(key, midi);
+                        note.pitch = Some(MotifPitch::Degree { degree, alter });
+                    }
+                    Some(MotifPitch::Degree { degree, alter }) => {
+                        let (octave, step) = (degree.div_euclid(7), degree.rem_euclid(7));
+                        if step >= size {
+                            let scale = Scale::NAMED
+                                .iter()
+                                .find(|(_, scale)| *scale == key.1)
+                                .map_or("this scale", |(name, _)| *name);
+                            return Err(format!(
+                                "« {name} » uses degree {}, and {scale} has only {size} notes",
+                                step + 1
+                            ));
+                        }
+                        note.pitch = Some(MotifPitch::Degree {
+                            degree: size * octave + step,
+                            alter,
+                        });
+                    }
+                    None => {}
+                }
+            }
+        }
+        let mut words = changes.iter();
+        while let Some(word) = words.next() {
+            let mut count = |what: &str| -> Read<usize> {
+                words
+                    .next()
+                    .and_then(|word| word.parse::<usize>().ok())
+                    .filter(|count| (1..=64).contains(count))
+                    .ok_or_else(|| {
+                        format!("« {word} » is followed by {what}, as in « {name} {word} 3 »")
+                    })
+            };
+            match *word {
+                "up" | "down" => {
+                    let by = count("a number of degrees of the scale")? as i32;
+                    let by = if *word == "up" { by } else { -by };
+                    for note in &mut notes {
+                        if let Some(MotifPitch::Degree { degree, .. }) = &mut note.pitch {
+                            *degree += by;
+                        }
+                    }
+                }
+                "mirror" => {
+                    // Around its first note: what went up goes down.
+                    let first = notes.iter().find_map(|note| match note.pitch {
+                        Some(MotifPitch::Degree { degree, .. }) => Some(degree),
+                        _ => None,
+                    });
+                    if let Some(first) = first {
+                        for note in &mut notes {
+                            if let Some(MotifPitch::Degree { degree, alter }) = &mut note.pitch {
+                                *degree = 2 * first - *degree;
+                                *alter = -*alter;
+                            }
+                        }
+                    }
+                }
+                "reversed" => {
+                    notes.reverse();
+                    // A slide belongs to the note it leads into: read
+                    // backwards it would lead out of it, and is dropped.
+                    for note in &mut notes {
+                        note.slide = false;
+                    }
+                }
+                "slower" => {
+                    for note in &mut notes {
+                        note.steps *= 2;
+                    }
+                }
+                "faster" => {
+                    if notes.iter().any(|note| note.steps % 2 == 1) {
+                        return Err(format!(
+                            "« {name} » cannot be played faster: one of its notes lasts an odd number of steps, and half a step does not exist"
+                        ));
+                    }
+                    for note in &mut notes {
+                        note.steps /= 2;
+                    }
+                }
+                "first" | "last" => {
+                    let wanted = count("a number of notes")?;
+                    let sounding: Vec<usize> = notes
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, note)| note.pitch.is_some())
+                        .map(|(index, _)| index)
+                        .collect();
+                    if wanted > sounding.len() {
+                        return Err(format!(
+                            "« {name} » has {} notes: {wanted} cannot be taken from it",
+                            sounding.len()
+                        ));
+                    }
+                    notes = if *word == "first" {
+                        notes[..=sounding[wanted - 1]].to_vec()
+                    } else {
+                        notes[sounding[sounding.len() - wanted]..].to_vec()
+                    };
+                }
+                other => return Err(format!("« {other} » does not change a motif")),
+            }
+        }
+        Ok(notes)
+    }
+
+    /// Notes of a motif brought to notes of the keyboard.
+    fn sounded(&self, name: &str, notes: Vec<MotifNote>) -> Read<Vec<(Option<i32>, MotifNote)>> {
+        let no_key = |why: &str| {
+            format!(
+                "« {name} » {why}, and the piece does not say its key: add a line such as « key d minor » at the top, before the motif is used"
+            )
+        };
+        let mut played = Vec::with_capacity(notes.len());
+        for note in notes {
+            let midi = match note.pitch {
+                None => None,
+                Some(MotifPitch::Note(midi)) => Some(midi),
+                Some(MotifPitch::Degree { degree, alter }) => {
+                    let key = self
+                        .key
+                        .ok_or_else(|| no_key("is written in degrees of the scale"))?;
+                    Some(note_of_degree(key, degree, alter))
+                }
+            };
+            if midi.is_some_and(|midi| !(12..=120).contains(&midi)) {
+                return Err(format!(
+                    "« {name} » played this way goes outside the range c0 to c9"
+                ));
+            }
+            played.push((midi, note));
+        }
+        Ok(played)
+    }
+}
+
+/// The kind of thing a track holds.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Notes(Layer),
+    /// Chords the strings play.
+    Chords,
+    /// What the pad plays: chords, or notes one at a time.
+    Stack,
+    /// Chords nothing plays: the harmony an arpeggiator reads.
+    Harmony,
+    /// An arpeggiator's motif, written as ranks in the chord.
+    Ranks,
+    Grid(Drum),
+}
+
+fn kind(name: &str) -> Option<Kind> {
+    Some(match name {
+        "sequence" => Kind::Notes(Layer::Sequence),
+        "bass" => Kind::Notes(Layer::Bass),
+        "lead" => Kind::Notes(Layer::Lead),
+        "sequence2" => Kind::Notes(Layer::Sequence2),
+        "lead2" => Kind::Notes(Layer::Lead2),
+        "strings" => Kind::Chords,
+        "pad" => Kind::Stack,
+        "chords" => Kind::Harmony,
+        "arp" => Kind::Ranks,
+        "kick" => Kind::Grid(Drum::Kick),
+        "snare" => Kind::Grid(Drum::Snare),
+        "hat" => Kind::Grid(Drum::Hat),
+        _ => return None,
+    })
+}
+
+/// A track being written, possibly over several lines.
+#[derive(Clone)]
+struct Draft {
+    name: String,
+    kind: Kind,
+    /// Taken with a whole section by a `like` line: the first line the
+    /// section writes for it replaces it rather than adds to it.
+    taken: bool,
+    /// The version being written.
+    marks: Vec<Mark>,
+    length: usize,
+    /// The versions written before it, each closed by an `or:` line.
+    earlier: Vec<Track>,
+    /// The motifs asked for `varied` in the version being written, and in
+    /// each of the earlier ones.
+    varied: Vec<Varied>,
+    earlier_varied: Vec<Vec<Varied>>,
+}
+
+impl Draft {
+    /// Adds what one line says to the track. `motifs` are those the piece
+    /// has named so far, which a track of notes may play.
+    fn write(&mut self, text: &str, motifs: &Motifs) -> Read<()> {
+        if let Kind::Grid(drum) = self.kind {
+            for character in text.chars().filter(|c| !c.is_whitespace() && *c != '|') {
+                let velocity = match character {
+                    'x' => Some(NORMAL),
+                    'X' => Some(ACCENT),
+                    'o' => Some(SOFT),
+                    '.' | '-' => None,
+                    other => {
+                        return Err(format!(
+                            "« {other} » has no place in a drum grid: use x, X, o and ."
+                        ))
+                    }
+                };
+                if let Some(velocity) = velocity {
+                    self.marks.push(Mark {
+                        at: self.length,
+                        steps: 1,
+                        velocity,
+                        what: What::Drum { drum },
+                    });
+                }
+                self.length += 1;
+            }
+            return Ok(());
+        }
+        let written = tokens(text)?;
+        let mut at = 0;
+        while at < written.len() {
+            let token = written[at];
+            at += 1;
+            if token == "|" {
+                if !self.length.is_multiple_of(BAR) {
+                    return Err(format!(
+                        "the bar before this | has {} steps, not {BAR}",
+                        self.length % BAR
+                    ));
+                }
+                continue;
+            }
+            // A motif, by its name, and the words that change it.
+            if let (Kind::Notes(layer), Some(_)) = (self.kind, motifs.find(token)) {
+                let from = at;
+                while at < written.len()
+                    && (TRANSFORMS.contains(&written[at])
+                        || (at > from && written[at].parse::<usize>().is_ok())
+                        || (at > from && matches!(written[at - 1], "varied" | "busy")))
+                {
+                    at += 1;
+                }
+                // « varied » and its amount are not the motif's own: they
+                // say how freely this track plays it.
+                let mut changes = written[from..at].to_vec();
+                let amount = match changes.iter().position(|word| *word == "varied") {
+                    None => 0.0,
+                    Some(place) => {
+                        let amount = changes
+                            .get(place + 1)
+                            .and_then(|word| word.parse::<f32>().ok())
+                            .filter(|amount| (0.0..=1.0).contains(amount))
+                            .ok_or_else(|| {
+                                format!(
+                                    "« varied » is followed by how far from the motif to stray, from 0 to 1, as in « {token} varied 0.3 »"
+                                )
+                            })?;
+                        changes.drain(place..place + 2);
+                        if changes.contains(&"varied") {
+                            return Err(format!(
+                                "« {token} » is varied once: one « varied » says it all"
+                            ));
+                        }
+                        amount
+                    }
+                };
+                // « busy » says which way a varied motif strays.
+                let busy = match changes.iter().position(|word| *word == "busy") {
+                    None => variation::EVEN_HANDED,
+                    Some(place) => {
+                        let busy = changes
+                            .get(place + 1)
+                            .and_then(|word| word.parse::<f32>().ok())
+                            .filter(|busy| (0.0..=1.0).contains(busy))
+                            .ok_or_else(|| {
+                                format!(
+                                    "« busy » is followed by how readily notes are added, from 0 to 1, as in « {token} varied 0.3 busy 0.8 »"
+                                )
+                            })?;
+                        changes.drain(place..place + 2);
+                        if amount == 0.0 {
+                            return Err(format!(
+                                "« busy » says how « {token} » is varied: write « varied » and its amount before it"
+                            ));
+                        }
+                        busy
+                    }
+                };
+                let notes = motifs.changed(token, &changes, amount > 0.0)?;
+                if amount > 0.0 {
+                    let sounding = notes.iter().filter(|note| note.pitch.is_some()).count();
+                    self.varied.push(Varied {
+                        marks: (self.marks.len(), sounding),
+                        at: self.length,
+                        notes: notes.clone(),
+                        amount,
+                        busy,
+                        layer,
+                    });
+                }
+                for (midi, note) in motifs.sounded(token, notes)? {
+                    if let Some(midi) = midi {
+                        self.marks.push(Mark {
+                            at: self.length,
+                            steps: note.steps,
+                            velocity: note.velocity,
+                            what: What::Note {
+                                layer,
+                                note: midi,
+                                slide: note.slide,
+                            },
+                        });
+                    }
+                    self.length += note.steps;
+                }
+                continue;
+            }
+            let (body, steps, velocity, slide) = timed(token)?;
+            if slide && (body == "-" || !matches!(self.kind, Kind::Notes(_) | Kind::Ranks)) {
+                return Err(
+                    "a ~ slides into a note: it goes before a note of the sequence, bass, lead or arp"
+                        .into(),
+                );
+            }
+            let what = match (self.kind, body) {
+                (Kind::Chords | Kind::Harmony, "-") => Some(What::Chord {
+                    notes: [0; CHORD],
+                    count: 0,
+                }),
+                (_, "-") => None,
+                (Kind::Ranks, rank) => {
+                    let rank: usize = rank.parse().ok().filter(|rank| (1..=MOST_RANK).contains(rank)).ok_or_else(|| {
+                        format!(
+                            "« {rank} » is not a rank: an arp is written with numbers from 1 to {MOST_RANK}, 1 being the lowest note of the chord"
+                        )
+                    })?;
+                    Some(What::Rank {
+                        rank: rank - 1,
+                        slide,
+                    })
+                }
+                (Kind::Chords | Kind::Harmony, chord) => {
+                    let inside = chord
+                        .strip_prefix('[')
+                        .and_then(|rest| rest.strip_suffix(']'))
+                        .ok_or_else(|| {
+                            format!("« {chord} » is not a chord: write its notes between brackets, as in [d3 a3 f4]:16")
+                        })?;
+                    let mut notes = [0; CHORD];
+                    let mut count = 0;
+                    for name in inside.split_whitespace() {
+                        if count == CHORD {
+                            return Err(format!("a chord holds {CHORD} notes at most"));
+                        }
+                        notes[count] = note(name)?;
+                        count += 1;
+                    }
+                    if count == 0 {
+                        return Err("an empty chord: write - for a silence".into());
+                    }
+                    Some(What::Chord { notes, count })
+                }
+                (Kind::Stack, written) => {
+                    let mut notes = [0; CHORD];
+                    let mut count = 0;
+                    match written.strip_prefix('[') {
+                        // One note alone.
+                        None => {
+                            notes[0] = note(written)?;
+                            count = 1;
+                        }
+                        Some(rest) => {
+                            let inside = rest.strip_suffix(']').ok_or_else(|| {
+                                format!("« {written} » is not a chord: write its notes between brackets, as in [d3 a3 f4]:16")
+                            })?;
+                            for name in inside.split_whitespace() {
+                                if count == CHORD {
+                                    return Err(format!("a chord holds {CHORD} notes at most"));
+                                }
+                                notes[count] = note(name)?;
+                                count += 1;
+                            }
+                            if count == 0 {
+                                return Err("an empty chord: write - for a silence".into());
+                            }
+                        }
+                    }
+                    Some(What::Stack { notes, count })
+                }
+                (Kind::Notes(_), chord) if chord.starts_with('[') => {
+                    return Err(format!(
+                        "« {} » plays one note at a time: chords go on the pad or the strings track",
+                        self.name
+                    ))
+                }
+                (Kind::Notes(layer), name) => Some(What::Note {
+                    layer,
+                    note: note(name).map_err(|error| {
+                        // A word that is no note was meant as a motif.
+                        if name.len() > 3 && name.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
+                            format!("« {name} » is neither a note nor a motif of the piece: a motif is named above the section that plays it, as in [motif {name}]")
+                        } else {
+                            error
+                        }
+                    })?,
+                    slide,
+                }),
+                (Kind::Grid(_), _) => None,
+            };
+            if let Some(what) = what {
+                self.marks.push(Mark {
+                    at: self.length,
+                    steps,
+                    velocity,
+                    what,
+                });
+            }
+            self.length += steps;
+        }
+        Ok(())
+    }
+}
+
+/// A section being written, or a backing: what a section would hold,
+/// named to be taken and never played itself.
+#[derive(Clone)]
+struct SectionDraft {
+    name: String,
+    line: usize,
+    backing: bool,
+    /// Whether anything has been written in it yet: a `like` line comes
+    /// first.
+    begun: bool,
+    /// The curves taken by a `like` line, which the section may still
+    /// replace.
+    taken_curves: Vec<Aim>,
+    bars: Option<usize>,
+    tempo: Option<f64>,
+    wind: f32,
+    echo: f64,
+    tracks: Vec<Draft>,
+    /// The track written last, which an `or:` line gives another version
+    /// of.
+    last_track: Option<usize>,
+    curves: Vec<Curve>,
+    arp_octave: i32,
+    arp_vary: f32,
+    arp_fill: Vec<f32>,
+    arp_turn: f32,
+    /// The parts the section asks for, and the line that says so.
+    parts: Option<(usize, String)>,
+    /// The drone's level, and the line that says so.
+    drone: Option<(usize, f32)>,
+    /// The band's players, and the line that says so.
+    band: Option<(usize, [f32; PLAYERS])>,
+}
+
+/// A name with an optional level after a colon, as in `bass:0.8`.
+fn levelled(word: &str) -> Read<(&str, f32)> {
+    let Some((name, level)) = word.split_once(':') else {
+        return Ok((word, 1.0));
+    };
+    let level: f32 = number(level, "a level")?;
+    if !(0.0..=2.0).contains(&level) {
+        return Err(format!("« {word} »: a level in a section goes from 0 to 2"));
+    }
+    Ok((name, level))
+}
+
+/// The players a section asks of the band: their names, each with a level
+/// if it wants one, or `all`, or `none`.
+fn band_of(value: &str) -> Read<[f32; PLAYERS]> {
+    let mut band = [0.0; PLAYERS];
+    for word in value.split_whitespace() {
+        let (name, level) = levelled(word)?;
+        match name {
+            "none" => {}
+            "all" => band.fill(level),
+            _ => {
+                let player = Player::NAMED
+                    .iter()
+                    .find(|(known, _)| *known == name)
+                    .ok_or_else(|| {
+                        format!(
+                            "« {name} » is not a player of the band: they are keys, bass, hats, drums and melody; « all » and « none » are understood too"
+                        )
+                    })?
+                    .1;
+                band[player as usize] = level;
+            }
+        }
+    }
+    Ok(band)
+}
+
+/// What a section says of the generated parts, and on which lines.
+struct Asked {
+    parts: Option<(usize, String)>,
+    drone_line: Option<usize>,
+}
+
+/// A key: a note name without an octave, and a scale.
+fn key_of(value: &str) -> Read<(i32, Scale)> {
+    let wrong = || {
+        let scales: Vec<&str> = Scale::NAMED.iter().map(|(name, _)| *name).collect();
+        format!(
+            "« {value} » is not a key: write a note and a scale, as in « key d minor »; the scales are {}",
+            scales.join(", ")
+        )
+    };
+    let (root, scale) = value.split_once(char::is_whitespace).ok_or_else(wrong)?;
+    // The note's own octave does not matter: only which of the twelve it is.
+    let root = note(&format!("{root}4")).map_err(|_| wrong())?;
+    let scale = Scale::named(scale.trim()).ok_or_else(wrong)?;
+    Ok((root.rem_euclid(12), scale))
+}
+
+/// How a piece finds the text of the album it names.
+type Album<'a> = &'a dyn Fn(&str) -> Result<String, String>;
+
+/// The album a piece names, and the line that names it: an `album` line
+/// before the first block.
+fn album_named(text: &str) -> Option<(usize, &str)> {
+    for (index, raw) in text.lines().enumerate() {
+        let content = raw.trim();
+        if content.starts_with('[') {
+            return None;
+        }
+        let mut words = content
+            .split_whitespace()
+            .take_while(|word| !word.starts_with('#'));
+        if words.next() == Some("album") {
+            return words.next().map(|name| (index + 1, name));
+        }
+    }
+    None
+}
+
+enum Block {
+    Top,
+    Sound(String),
+    Section,
+    /// A motif being named: its lines are notes.
+    Motif,
+    /// A part of a generated piece.
+    Part,
+    /// The drone of a generated piece.
+    Drone,
+    /// A block of a groove's rules.
+    Groove(GrooveBlock),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum GrooveBlock {
+    Pulse,
+    Chords,
+    Keys,
+    Bass,
+    Melody,
+    Tape,
+}
+
+/// A groove being written: each rule as far as the file has given it.
+#[derive(Default)]
+struct RulesDraft {
+    /// The line the groove starts on, for what is found wrong at the end.
+    line: usize,
+    tempo: Option<(f64, f64)>,
+    swing: Option<(f64, f64)>,
+    entrances: [Option<f64>; 4],
+    phrase_bars: Option<usize>,
+    phrase_returns: Option<f64>,
+    ninths: Option<f64>,
+    openings: Option<Weighted<usize>>,
+    chord_bars: Option<Weighted<usize>>,
+    chord_moves: [Option<Weighted<usize>>; 7],
+    key_places: Option<[i32; 5]>,
+    comping: Vec<Vec<usize>>,
+    arpeggios: Vec<[usize; 8]>,
+    bass_place: Option<i32>,
+    melody_register: Option<(i32, i32)>,
+    melody_steps: Option<Vec<usize>>,
+    melody_answers: Option<f64>,
+    melody_answer_level: Option<f32>,
+    /// The tape's settings, in the order of [`TAPE_SETTINGS`].
+    tape: [Option<f32>; 6],
+}
+
+/// The settings of a `[lofi tape]` block: each one's name, its lowest and
+/// highest value, and what it is called when it is missing.
+const TAPE_SETTINGS: [(&str, f64, f64, &str); 6] = [
+    ("wow", 0.0, 4.0, "how far the tape wobbles"),
+    ("saturation", 0.0, 1.0, "how hard the tape is driven"),
+    ("hiss", 0.0, 1.0, "how much the tape hisses"),
+    ("crackle", 0.0, 3.0, "how much the record crackles"),
+    ("tone", 1000.0, 16000.0, "where the tape dulls"),
+    ("chorus", 0.0, 1.0, "how much chorus the keys are given"),
+];
+
+/// A degree of the scale as the file counts it, from 1 for the tonic.
+fn degree(text: &str) -> Read<usize> {
+    let degree: usize = number(text, "a degree of the scale")?;
+    if !(1..=7).contains(&degree) {
+        return Err(format!(
+            "« {text} »: the degrees of the scale go from 1, the tonic, to 7"
+        ));
+    }
+    Ok(degree - 1)
+}
+
+/// A list of choices, each written `choice:weight`.
+fn weighted(value: &str, choice: impl Fn(&str) -> Read<usize>) -> Read<Weighted<usize>> {
+    let mut choices = Vec::new();
+    for word in value.split_whitespace() {
+        let (what, weight) = word.split_once(':').ok_or_else(|| {
+            format!("« {word} »: each choice is written with its weight, as in 2:3")
+        })?;
+        let weight: f64 = number(weight, "a weight")?;
+        if !(weight > 0.0 && weight <= 1000.0) {
+            return Err(format!("« {word} »: a weight is above 0"));
+        }
+        choices.push((choice(what)?, weight));
+    }
+    if choices.is_empty() {
+        return Err("at least one choice is needed, written with its weight, as in 2:3".into());
+    }
+    Ok(choices)
+}
+
+/// A bar written as a grid of sixteen: the steps marked `x`.
+fn bar_steps(value: &str) -> Read<Vec<usize>> {
+    let grid: Vec<char> = value.chars().filter(|c| !c.is_whitespace()).collect();
+    if grid.len() != BAR {
+        return Err(format!(
+            "a bar is a grid of {BAR} steps, x for a step that may be played and . for the others: this one has {}",
+            grid.len()
+        ));
+    }
+    let mut steps = Vec::new();
+    for (step, character) in grid.into_iter().enumerate() {
+        match character {
+            'x' | 'X' => steps.push(step),
+            '.' | '-' => {}
+            other => return Err(format!("« {other} » has no place in a grid: use x and .")),
+        }
+    }
+    Ok(steps)
+}
+
+fn chance(value: &str, what: &str) -> Read<f64> {
+    Ok(range(value, what, 0.0, 1.0)?.0)
+}
+
+fn set_groove(rules: &mut RulesDraft, block: GrooveBlock, key: &str, value: &str) -> Read<()> {
+    let unknown =
+        |expected: &str| Err(format!("« {key} » means nothing here: expected {expected}"));
+    match block {
+        GrooveBlock::Pulse => match key {
+            "tempo" => rules.tempo = Some(range(value, "a tempo", 20.0, 300.0)?),
+            "swing" => rules.swing = Some(range(value, "a swing", 0.0, 0.5)?),
+            "bass" => rules.entrances[0] = Some(chance(value, "an entrance")?),
+            "hats" => rules.entrances[1] = Some(chance(value, "an entrance")?),
+            "drums" => rules.entrances[2] = Some(chance(value, "an entrance")?),
+            "melody" => rules.entrances[3] = Some(chance(value, "an entrance")?),
+            _ => return unknown("tempo, swing, or the entrance of bass, hats, drums or melody"),
+        },
+        GrooveBlock::Chords => match key {
+            "phrase" => {
+                let bars: usize = number(value, "a number of bars")?;
+                if !(1..=MOST_PHRASE_BARS).contains(&bars) {
+                    return Err(format!(
+                        "a phrase lasts between 1 and {MOST_PHRASE_BARS} bars"
+                    ));
+                }
+                rules.phrase_bars = Some(bars);
+            }
+            "returns" => rules.phrase_returns = Some(chance(value, "a chance")?),
+            "ninths" => rules.ninths = Some(chance(value, "a chance")?),
+            "open" => rules.openings = Some(weighted(value, degree)?),
+            "lasts" => {
+                rules.chord_bars = Some(weighted(value, |bars| {
+                    let bars: usize = number(bars, "a number of bars")?;
+                    if !(1..=16).contains(&bars) {
+                        return Err("a chord lasts between 1 and 16 bars".into());
+                    }
+                    Ok(bars)
+                })?);
+            }
+            "from" => {
+                let (from, to) = value
+                    .split_once(" to ")
+                    .ok_or("a move is written « from 2 to 5:4 1:0.5 »: the degree left, then where the next chord may go, each with its weight")?;
+                rules.chord_moves[degree(from.trim())?] = Some(weighted(to, degree)?);
+            }
+            _ => return unknown("phrase, returns, ninths, open, lasts or from"),
+        },
+        GrooveBlock::Keys => match key {
+            "places" => {
+                let notes: Vec<i32> = value
+                    .split_whitespace()
+                    .map(note)
+                    .collect::<Read<Vec<i32>>>()?;
+                let places: [i32; 5] = notes.try_into().map_err(|_| {
+                    "the keys have five places, lowest first, for the root, the third, the fifth, the seventh and the ninth, as in g3 c#4 f4 a4 c#5"
+                })?;
+                if places.windows(2).any(|pair| pair[0] >= pair[1]) {
+                    return Err("the places of the keys are written lowest first".into());
+                }
+                rules.key_places = Some(places);
+            }
+            "strike" => {
+                let steps = bar_steps(value)?;
+                if steps.is_empty() {
+                    return Err("a way of striking marks at least one step with an x".into());
+                }
+                if rules.comping.len() == 32 {
+                    return Err("the keys have 32 ways of striking at most".into());
+                }
+                rules.comping.push(steps);
+            }
+            "walk" => {
+                let mut order = Vec::new();
+                for word in value.split_whitespace() {
+                    let rank: usize = number(word, "a note of the chord")?;
+                    if !(1..=5).contains(&rank) {
+                        return Err(format!(
+                            "« {word} »: a walk names the chord's notes from 1, the lowest, to 5"
+                        ));
+                    }
+                    order.push(rank - 1);
+                }
+                let order: [usize; 8] = order.try_into().map_err(|_| {
+                    "a walk is eight notes, one every two steps of the bar, as in 1 2 3 4 3 2 3 4"
+                })?;
+                if rules.arpeggios.len() == 32 {
+                    return Err("the keys have 32 walks at most".into());
+                }
+                rules.arpeggios.push(order);
+            }
+            _ => return unknown("places, strike or walk"),
+        },
+        GrooveBlock::Bass => match key {
+            "place" => rules.bass_place = Some(note(value)?),
+            _ => return unknown("place"),
+        },
+        GrooveBlock::Melody => match key {
+            "register" => {
+                let (low, high) = value
+                    .split_once(char::is_whitespace)
+                    .ok_or("a register is two notes, the lowest and the highest, as in d4 b5")?;
+                let (low, high) = (note(low.trim())?, note(high.trim())?);
+                if high - low < 11 {
+                    return Err(
+                        "the melody's register spans at least an octave, so that every note of the scale falls in it"
+                            .into(),
+                    );
+                }
+                rules.melody_register = Some((low, high));
+            }
+            "steps" => {
+                let steps = bar_steps(value)?;
+                // A motif has up to four notes, each on a step of its own.
+                if steps.len() < 4 {
+                    return Err(
+                        "the melody needs at least four steps to choose from: its motif has up to four notes"
+                            .into(),
+                    );
+                }
+                rules.melody_steps = Some(steps);
+            }
+            "answers" => rules.melody_answers = Some(chance(value, "a chance")?),
+            "answer" => rules.melody_answer_level = Some(chance(value, "a level")? as f32),
+            _ => return unknown("register, steps, answers or answer"),
+        },
+        GrooveBlock::Tape => {
+            let Some(index) = TAPE_SETTINGS.iter().position(|(name, ..)| *name == key) else {
+                return unknown("wow, saturation, hiss, crackle, tone or chorus");
+            };
+            let (name, low, high, _) = TAPE_SETTINGS[index];
+            rules.tape[index] = Some(range(value, name, low, high)?.0 as f32);
+        }
+    }
+    Ok(())
+}
+
+/// Completes a groove. What the file leaves out is taken from `shipped`,
+/// the style the engine ships with; without it everything must be there,
+/// which is how the shipped style itself is read.
+fn finish_rules(draft: RulesDraft, shipped: Option<&Rules>) -> Result<Rules, PieceError> {
+    let line = draft.line;
+    let missing = |what: &str| PieceError {
+        line,
+        message: format!("the groove does not say {what}"),
+    };
+    macro_rules! rule {
+        ($given:expr, $field:ident, $what:expr) => {
+            match ($given, shipped) {
+                (Some(given), _) => given,
+                (None, Some(shipped)) => shipped.$field.clone(),
+                (None, None) => return Err(missing($what)),
+            }
+        };
+    }
+    let entrance = |index: usize, shipped_value: fn(&Entrances) -> f64, what: &str| match (
+        draft.entrances[index],
+        shipped,
+    ) {
+        (Some(given), _) => Ok(given),
+        (None, Some(shipped)) => Ok(shipped_value(&shipped.entrances)),
+        (None, None) => Err(missing(what)),
+    };
+    let entrances = Entrances {
+        bass: entrance(0, |e| e.bass, "when the bass comes in")?,
+        hats: entrance(1, |e| e.hats, "when the hats come in")?,
+        drums: entrance(2, |e| e.drums, "when the drums come in")?,
+        melody: entrance(3, |e| e.melody, "when the melody comes in")?,
+    };
+    let mut chord_moves: [Weighted<usize>; 7] = Default::default();
+    for (from, (moves, given)) in chord_moves.iter_mut().zip(draft.chord_moves).enumerate() {
+        *moves = match (given, shipped) {
+            (Some(given), _) => given,
+            (None, Some(shipped)) => shipped.chord_moves[from].clone(),
+            (None, None) => {
+                return Err(missing(&format!(
+                    "where a chord on degree {} may go",
+                    from + 1
+                )))
+            }
+        };
+    }
+    let comping = match (draft.comping.is_empty(), shipped) {
+        (false, _) => draft.comping,
+        (true, Some(shipped)) => shipped.comping.clone(),
+        (true, None) => return Err(missing("how the keys strike a chord")),
+    };
+    let arpeggios = match (draft.arpeggios.is_empty(), shipped) {
+        (false, _) => draft.arpeggios,
+        (true, Some(shipped)) => shipped.arpeggios.clone(),
+        (true, None) => return Err(missing("how the keys walk through a chord")),
+    };
+    let rules = Rules {
+        tempo: rule!(draft.tempo, tempo, "its tempo"),
+        swing: rule!(draft.swing, swing, "its swing"),
+        phrase_bars: rule!(draft.phrase_bars, phrase_bars, "how long a phrase is"),
+        phrase_returns: rule!(
+            draft.phrase_returns,
+            phrase_returns,
+            "how often a phrase returns"
+        ),
+        openings: rule!(draft.openings, openings, "which chords open a phrase"),
+        chord_bars: rule!(draft.chord_bars, chord_bars, "how long a chord lasts"),
+        chord_moves,
+        ninths: rule!(draft.ninths, ninths, "how often a chord keeps its ninth"),
+        comping,
+        arpeggios,
+        key_places: rule!(draft.key_places, key_places, "where the keys sit"),
+        bass_place: rule!(draft.bass_place, bass_place, "where the bass sits"),
+        melody_register: rule!(
+            draft.melody_register,
+            melody_register,
+            "the melody's register"
+        ),
+        melody_answers: rule!(
+            draft.melody_answers,
+            melody_answers,
+            "how often the melody answers"
+        ),
+        melody_answer_level: rule!(
+            draft.melody_answer_level,
+            melody_answer_level,
+            "how loud the melody's answer is"
+        ),
+        melody_steps: rule!(
+            draft.melody_steps,
+            melody_steps,
+            "where the melody may fall"
+        ),
+        entrances,
+        tape: {
+            let shipped = shipped.map(|shipped| {
+                let tape = shipped.tape;
+                [
+                    tape.wow,
+                    tape.saturation,
+                    tape.hiss,
+                    tape.crackle,
+                    tape.tone,
+                    tape.chorus,
+                ]
+            });
+            let mut values = [0.0f32; 6];
+            for (index, value) in values.iter_mut().enumerate() {
+                *value = match (draft.tape[index], shipped) {
+                    (Some(given), _) => given,
+                    (None, Some(shipped)) => shipped[index],
+                    (None, None) => return Err(missing(TAPE_SETTINGS[index].3)),
+                };
+            }
+            let [wow, saturation, hiss, crackle, tone, chorus] = values;
+            Tape {
+                wow,
+                saturation,
+                hiss,
+                crackle,
+                tone,
+                chorus,
+            }
+        },
+    };
+    if rules
+        .chord_bars
+        .iter()
+        .any(|(bars, _)| *bars > rules.phrase_bars)
+    {
+        return Err(PieceError {
+            line,
+            message: format!(
+                "a chord may last longer than the phrase of {} bars: shorten it in « lasts », or lengthen the phrase",
+                rules.phrase_bars
+            ),
+        });
+    }
+    Ok(rules)
+}
+
+/// A part being written.
+struct PartDraft {
+    name: String,
+    line: usize,
+    loops: Option<usize>,
+    register: Option<(i32, i32)>,
+    notes: Notes,
+    level: f64,
+    shyness: f64,
+    loop_seconds: Option<(f64, f64)>,
+    hold_seconds: Option<(f64, f64)>,
+    attack_seconds: (f64, f64),
+    release_seconds: (f64, f64),
+    /// The fewest and most notes of a phrase; `None` for single notes.
+    phrase: Option<(usize, usize)>,
+    contour: Contour,
+    spacing_seconds: Option<(f64, f64)>,
+    grid: usize,
+    instrument: Instrument,
+    stand_in: Option<Instrument>,
+    brightness: f32,
+    breath: f32,
+    vibrato: Option<(f32, Option<f32>)>,
+}
+
+/// The most loops one part, and a whole generated piece, may call for.
+const MOST_LOOPS: usize = 32;
+const MOST_LOOPS_IN_ALL: usize = 64;
+
+/// A range written as two numbers, the smaller first; one number alone
+/// is a range of that single value.
+fn range(value: &str, what: &str, low: f64, high: f64) -> Read<(f64, f64)> {
+    let mut numbers = value.split_whitespace();
+    let first: f64 = number(numbers.next().unwrap_or(""), what)?;
+    let second: f64 = match numbers.next() {
+        Some(text) => number(text, what)?,
+        None => first,
+    };
+    if numbers.next().is_some() {
+        return Err(format!("{what} is one number or two, the smaller first"));
+    }
+    if first > second {
+        return Err(format!("« {value} »: the smaller number comes first"));
+    }
+    if first < low || second > high {
+        return Err(format!("{what} stays between {low} and {high}"));
+    }
+    Ok((first, second))
+}
+
+fn set_part(part: &mut PartDraft, key: &str, value: &str) -> Read<()> {
+    match key {
+        "loops" => {
+            let loops: usize = number(value, "a number of loops")?;
+            if !(1..=MOST_LOOPS).contains(&loops) {
+                return Err(format!("a part has between 1 and {MOST_LOOPS} loops"));
+            }
+            part.loops = Some(loops);
+        }
+        "register" => {
+            let (low, high) = value
+                .split_once(char::is_whitespace)
+                .ok_or("a register is two notes, the lowest and the highest, as in c3 c6")?;
+            let (low, high) = (note(low.trim())?, note(high.trim())?);
+            if high - low < 12 {
+                return Err(
+                    "a register spans at least an octave, so that every note of the scale falls in it"
+                        .into(),
+                );
+            }
+            part.register = Some((low, high));
+        }
+        "notes" => {
+            part.notes = match value {
+                "consonant" => Notes::Consonant,
+                "colour" => Notes::Colour,
+                _ => {
+                    return Err(format!(
+                        "« {value} »: a part plays the consonant notes of the scale, or its two colour notes"
+                    ))
+                }
+            }
+        }
+        "level" => part.level = range(value, "a level", 0.0, 1.0)?.0,
+        "shyness" => part.shyness = range(value, "a shyness", -1.0, 2.0)?.0,
+        "loop" => part.loop_seconds = Some(range(value, "a loop length in seconds", 1.0, 600.0)?),
+        "hold" => part.hold_seconds = Some(range(value, "a hold in seconds", 0.05, 120.0)?),
+        "attack" => part.attack_seconds = range(value, "an attack in seconds", 0.005, 30.0)?,
+        "release" => part.release_seconds = range(value, "a release in seconds", 0.02, 60.0)?,
+        "spacing" => {
+            part.spacing_seconds = Some(range(value, "a spacing in seconds", 0.05, 30.0)?);
+        }
+        "instrument" => {
+            // A sampled instrument may name what plays in its place when
+            // there is no bank: « sampled cello or ensemble ».
+            let (value, stand_in) = match value.split_once(" or ") {
+                Some((value, stand_in)) => (value.trim(), Some(stand_in.trim())),
+                None => (value, None),
+            };
+            part.stand_in = match stand_in {
+                None => None,
+                Some(name) => Some(
+                    Instrument::named(name)
+                        .filter(|own| !matches!(own, Instrument::Sampled(_)))
+                        .filter(|_| value.starts_with("sampled "))
+                        .ok_or_else(|| {
+                            format!(
+                                "« or {name} »: after a sampled instrument, « or » names the engine's own that plays when there is no bank, as in « sampled cello or strings »"
+                            )
+                        })?,
+                ),
+            };
+            part.instrument = Instrument::named(value).ok_or_else(|| {
+                let known: Vec<&str> = Instrument::NAMED.iter().map(|(name, _)| *name).collect();
+                format!(
+                    "« {value} » is not an instrument: a part plays {}, or « sampled » and the name or the number of a sampled instrument, as in « sampled cello »",
+                    known.join(", ")
+                )
+            })?;
+        }
+        "brightness" => part.brightness = range(value, "a brightness", 0.0, 2.0)?.0 as f32,
+        "breath" => part.breath = range(value, "a breath", 0.0, 2.0)?.0 as f32,
+        "vibrato" => {
+            let mut words = value.split_whitespace();
+            let cents: f32 = number(words.next().unwrap_or(""), "a depth in cents")?;
+            let hertz = match words.next() {
+                None => None,
+                Some(hertz) => Some(number::<f32>(hertz, "a rate in hertz")?),
+            };
+            if !(0.0..=50.0).contains(&cents) || hertz.is_some_and(|hz| !(0.5..=12.0).contains(&hz))
+            {
+                return Err(
+                    "a vibrato is a depth from 0 to 50 cents, and if wanted a rate from 0.5 to 12 hertz, as in « vibrato 8 5.5 »"
+                        .into(),
+                );
+            }
+            part.vibrato = Some((cents, hertz));
+        }
+        "grid" => {
+            let grid: usize = number(value, "a number of steps")?;
+            if !(1..=64).contains(&grid) {
+                return Err(
+                    "a grid is between 1 and 64 steps: 4 puts every note on a beat, 2 on a half beat"
+                        .into(),
+                );
+            }
+            part.grid = grid;
+        }
+        "figure" => {
+            let mut words = value.split_whitespace();
+            match words.next() {
+                Some("note") => part.phrase = None,
+                Some("phrase") => {
+                    let rest: Vec<&str> = words.collect();
+                    let notes = range(&rest.join(" "), "a number of notes", 2.0, 8.0)?;
+                    part.phrase = Some((notes.0 as usize, notes.1 as usize));
+                }
+                _ => {
+                    return Err(
+                        "a figure is « note », or « phrase » and how many notes, as in phrase 3 4"
+                            .into(),
+                    )
+                }
+            }
+        }
+        "contour" => {
+            part.contour = match value {
+                "wander" => Contour::Wander,
+                "arpeggio" => Contour::Arpeggio,
+                _ => return Err(format!("« {value} »: a contour is wander or arpeggio")),
+            }
+        }
+        _ => {
+            return Err(format!(
+                "« {key} » means nothing in a part: expected loops, register, notes, level, shyness, loop, hold, attack, release, figure, contour, spacing, grid, instrument, brightness, breath or vibrato"
+            ))
+        }
+    }
+    Ok(())
+}
+
+fn finish_part(draft: PartDraft) -> Result<Part, PieceError> {
+    let fail = |message: String| PieceError {
+        line: draft.line,
+        message,
+    };
+    let missing = |what: &str, example: &str| {
+        fail(format!(
+            "part « {} » does not say {what}: add a line such as « {example} »",
+            draft.name
+        ))
+    };
+    let figure = match draft.phrase {
+        None => Figure::Note,
+        Some(notes) => Figure::Phrase {
+            notes,
+            spacing_seconds: draft.spacing_seconds.ok_or_else(|| {
+                missing(
+                    "how far apart the notes of its phrase are",
+                    "spacing 1.4 2.8",
+                )
+            })?,
+            contour: draft.contour,
+        },
+    };
+    let part = Part {
+        loops: draft
+            .loops
+            .ok_or_else(|| missing("how many loops it has", "loops 4"))?,
+        figure,
+        register: draft
+            .register
+            .ok_or_else(|| missing("where it plays", "register c3 c6"))?,
+        notes: draft.notes,
+        level: draft.level,
+        shyness: draft.shyness,
+        loop_seconds: draft
+            .loop_seconds
+            .ok_or_else(|| missing("how long its loops are", "loop 22 41"))?,
+        hold_seconds: draft
+            .hold_seconds
+            .ok_or_else(|| missing("how long its notes are held", "hold 2.5 6"))?,
+        attack_seconds: draft.attack_seconds,
+        release_seconds: draft.release_seconds,
+        grid: draft.grid,
+        instrument: draft.instrument,
+        stand_in: draft.stand_in,
+        brightness: draft.brightness,
+        breath: draft.breath,
+        vibrato: draft.vibrato,
+        name: draft.name.clone(),
+    };
+    // A loop must outlast its own music, or it starts on top of itself.
+    if part.longest_music() > part.loop_seconds.0 {
+        return Err(fail(format!(
+            "part « {} »: its music can last {:.1} s, counting the time a note takes to die away, but its loop may be as short as {} s: lengthen the loop, or shorten the hold or the release",
+            part.name,
+            part.longest_music(),
+            part.loop_seconds.0
+        )));
+    }
+    Ok(part)
+}
+
+fn drone_layer(value: &str) -> Read<DroneLayer> {
+    let words: Vec<&str> = value.split_whitespace().collect();
+    let [interval, detune, level] = words[..] else {
+        return Err(
+            "a layer is three numbers: semitones from the root, a detune in cents, and a level, as in « layer -12 2 0.1 »"
+                .into(),
+        );
+    };
+    let interval: i32 = number(interval, "a number of semitones")?;
+    let detune_cents: f64 = number(detune, "a detune in cents")?;
+    let level: f32 = number(level, "a level")?;
+    if !(-36..=36).contains(&interval) {
+        return Err("a layer sits within three octaves of the root".into());
+    }
+    if !(0.0..=30.0).contains(&detune_cents) {
+        return Err("a detune stays between 0 and 30 cents".into());
+    }
+    if !(0.0..=1.0).contains(&level) {
+        return Err("a level goes from 0 to 1".into());
+    }
+    Ok(DroneLayer {
+        interval,
+        detune_cents,
+        level,
+    })
+}
+
+/// The range a setting of a sound must stay in; unbounded for a name that
+/// is no setting.
+#[cfg(test)]
+fn sound_range(name: &str) -> (f32, f32) {
+    Setting::named(name).map_or((f32::MIN, f32::MAX), Setting::range)
+}
+
+/// A value for a setting, checked against the setting's range.
+fn setting_value(setting: Setting, name: &str, value: &str) -> Read<f32> {
+    let value: f32 = number(value, "a number")?;
+    let (low, high) = setting.range();
+    if (low..=high).contains(&value) {
+        Ok(value)
+    } else {
+        Err(format!("{name} must be between {low} and {high}"))
+    }
+}
+
+fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Read<()> {
+    // So is what its filter lets through.
+    if name == "filter" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « filter »")),
+        };
+        patch.filter = Pass::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, pass)| *pass)
+            .ok_or_else(|| {
+                format!("« {value} » is not a filter: a synthesiser's is low, band or high")
+            })?;
+        return Ok(());
+    }
+    // And what its slow oscillator moves.
+    if name == "lfo" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « lfo »")),
+        };
+        patch.lfo = Lfo::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, lfo)| *lfo)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not something a slow oscillator moves: it moves cutoff, pitch, level or width, or is off"
+                )
+            })?;
+        return Ok(());
+    }
+    // A vowel is a choice too, and the strings have one as well: with
+    // it they are a choir.
+    if name == "vowel" {
+        let vowel = match machine {
+            "sequence" => &mut sounds.sequence.vowel,
+            "bass" => &mut sounds.bass.vowel,
+            "lead" => &mut sounds.lead.vowel,
+            "sequence2" => &mut sounds.sequence2.vowel,
+            "lead2" => &mut sounds.lead2.vowel,
+            "pad" => &mut sounds.pad.vowel,
+            "strings" => &mut sounds.strings_vowel,
+            _ => return Err(format!("the {machine} has no setting called « vowel »")),
+        };
+        *vowel = Vowel::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, vowel)| *vowel)
+            .ok_or_else(|| format!("« {value} » is not a vowel: write a, e, i, o or u, or off"))?;
+        return Ok(());
+    }
+    // A synthesiser's shape is a choice, not a number.
+    if name == "wave" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « wave »")),
+        };
+        patch.wave = Wave::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, wave)| *wave)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle or sine"
+                )
+            })?;
+        return Ok(());
+    }
+    // The other setting that is a choice rather than a number.
+    if (machine, name) == ("drums", "kit") {
+        sounds.drums_kit = match value {
+            "box" => DrumKit::Box,
+            "recorded" => DrumKit::Recorded,
+            "hand" => DrumKit::Hand,
+            "deep" => DrumKit::Deep,
+            "dry" => DrumKit::Dry,
+            _ => {
+                return Err(format!(
+                    "« {value} » is not a kit: the drums are « box », the synthesised rhythm box, « deep », the box long and low, « dry », the box cut short, « recorded », a real kit, or « hand », a hand drum"
+                ))
+            }
+        };
+        return Ok(());
+    }
+    let unknown = || format!("the {machine} has no setting called « {name} »");
+    let setting = Setting::named(name).ok_or_else(unknown)?;
+    let machine_id = Machine::named(machine).ok_or_else(unknown)?;
+    let slot = sounds.slot(machine_id, setting).ok_or_else(unknown)?;
+    *slot = setting_value(setting, name, value)?;
+    Ok(())
+}
+
+/// Reads a curve: what it moves, written `wind` or `machine.setting`, and
+/// the values it travels through, separated by `>`.
+/// One value of `arp.fill`: how much of the arpeggiator's motif sounds.
+fn arp_fill(written: &str) -> Read<f32> {
+    let fill: f32 = number(written.trim(), "a share")?;
+    if !(0.0..=1.0).contains(&fill) {
+        return Err("arp.fill is the share of the motif that sounds, from 0 to 1".into());
+    }
+    Ok(fill)
+}
+
+fn curve(name: &str, written: &str) -> Read<Curve> {
+    let (aim, range, label) = if name == "wind" {
+        (Aim::Wind, (0.0, 1.0), "the wind".to_string())
+    } else {
+        let (machine_name, setting_name) = name.split_once('.').unwrap_or((name, ""));
+        let machine = Machine::named(machine_name).ok_or_else(|| {
+            format!(
+                "there is no machine called « {machine_name} »: a curve is written machine.setting, with sequence, bass, lead, sequence2, lead2, pad, strings or drums"
+            )
+        })?;
+        let unknown = || format!("the {machine_name} has no setting called « {setting_name} »");
+        let setting = Setting::named(setting_name).ok_or_else(unknown)?;
+        // Asked of a scratch copy: only whether the machine has it.
+        Sounds::default()
+            .slot(machine, setting)
+            .ok_or_else(unknown)?;
+        (
+            Aim::Sound(machine, setting),
+            setting.range(),
+            setting_name.to_string(),
+        )
+    };
+    let mut points = Vec::new();
+    for value in written.split('>') {
+        let value = value.trim();
+        if value.is_empty() {
+            return Err("a curve is values separated by >, as in 400 > 1600".into());
+        }
+        let point: f32 = number(value, "a number")?;
+        if !(range.0..=range.1).contains(&point) {
+            return Err(format!(
+                "{label} must be between {} and {}",
+                range.0, range.1
+            ));
+        }
+        points.push(point);
+    }
+    if points.len() < 2 {
+        return Err(
+            "a curve needs at least two values, where it starts and where it ends, as in 400 > 1600"
+                .into(),
+        );
+    }
+    Ok(Curve { aim, points })
+}
+
+/// The pitch classes of the chord sounding on a step of a track of
+/// chords, which comes round every `length` steps.
+fn chord_on(chords: &Track, step: usize) -> Vec<i32> {
+    let step = step % chords.length.max(1);
+    chords
+        .marks
+        .iter()
+        .find(|mark| mark.at <= step && step < mark.at + mark.steps)
+        .and_then(|mark| match mark.what {
+            What::Chord { notes, count } => Some(
+                notes[..count]
+                    .iter()
+                    .map(|note| note.rem_euclid(12))
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+/// One more take of a version: the same marks, with each of its varied
+/// motifs played another way. A take that would leave the keyboard keeps
+/// the motif as written.
+fn taken(
+    version: &Track,
+    varied: &[Varied],
+    key: (i32, Scale),
+    chords: Option<&Track>,
+    rng: &mut Rng,
+) -> Track {
+    let octave = key.1.steps().len() as i32;
+    let mut marks = Vec::with_capacity(version.marks.len());
+    let mut copied = 0;
+    for motif in varied {
+        marks.extend_from_slice(&version.marks[copied..motif.marks.0]);
+        copied = motif.marks.0 + motif.marks.1;
+        let written: Vec<Tone> = motif
+            .notes
+            .iter()
+            .map(|note| Tone {
+                pitch: match note.pitch {
+                    Some(MotifPitch::Degree { degree, alter }) => Some((degree, alter)),
+                    _ => None,
+                },
+                steps: note.steps,
+                velocity: note.velocity,
+                slide: note.slide,
+            })
+            .collect();
+        // The chord its last note falls on: where the motif lands.
+        let mut at = motif.at;
+        let mut landing = at;
+        for tone in &written {
+            if tone.pitch.is_some() {
+                landing = at;
+            }
+            at += tone.steps;
+        }
+        let chord = chords
+            .map(|chords| chord_on(chords, landing))
+            .unwrap_or_default();
+        let in_chord = |degree: i32| {
+            let class = note_of_degree(key, degree, 0).rem_euclid(12);
+            if chord.is_empty() {
+                // No chord is written there: the key's own.
+                matches!((class - key.0).rem_euclid(12), 0 | 3 | 4 | 7)
+            } else {
+                chord.contains(&class)
+            }
+        };
+        let mut made = Vec::new();
+        let mut inside = true;
+        let mut at = motif.at;
+        let ground = Ground {
+            octave,
+            in_chord: &in_chord,
+            semitones: &|degree| note_of_degree(key, degree, 0),
+        };
+        for tone in variation::take(&written, motif.amount, motif.busy, &ground, rng) {
+            if let Some((degree, alter)) = tone.pitch {
+                let note = note_of_degree(key, degree, alter);
+                inside &= (12..=120).contains(&note);
+                made.push(Mark {
+                    at,
+                    steps: tone.steps,
+                    velocity: tone.velocity,
+                    what: What::Note {
+                        layer: motif.layer,
+                        note,
+                        slide: tone.slide,
+                    },
+                });
+            }
+            at += tone.steps;
+        }
+        if inside {
+            marks.append(&mut made);
+        } else {
+            marks.extend_from_slice(&version.marks[motif.marks.0..copied]);
+        }
+    }
+    marks.extend_from_slice(&version.marks[copied..]);
+    Track {
+        marks,
+        length: version.length,
+    }
+}
+
+fn finish(
+    draft: SectionDraft,
+    tempo: f64,
+    key: Option<(i32, Scale)>,
+) -> Result<Section, PieceError> {
+    let fail = |message: String| PieceError {
+        line: draft.line,
+        message,
+    };
+    let bars = draft.bars.ok_or_else(|| {
+        fail(format!(
+            "section « {} » does not say how long it is: add a line such as « bars 8 »",
+            draft.name
+        ))
+    })?;
+    let steps = bars * BAR;
+    let mut tracks = Vec::new();
+    let (mut motif, mut harmony, mut strings) = (None, None, None);
+    let mut written_sequence = false;
+    // The chords a varied motif lands on: the harmony if the section
+    // writes one, else what the strings play.
+    let chords: Option<Track> = [Kind::Harmony, Kind::Chords].into_iter().find_map(|kind| {
+        let track = draft.tracks.iter().find(|track| track.kind == kind)?;
+        Some(Track {
+            marks: track.marks.clone(),
+            length: track.length,
+        })
+    });
+    for track in draft.tracks {
+        let mut versions = track.earlier;
+        versions.push(Track {
+            marks: track.marks,
+            length: track.length,
+        });
+        let mut varied = track.earlier_varied;
+        varied.push(track.varied);
+        if let (true, Some(key)) = (varied.iter().any(|motifs| !motifs.is_empty()), key) {
+            // Every version gives as many takes, varied or not, so that
+            // each still has its even share of the passes.
+            let mut takes = Vec::with_capacity(versions.len() * TAKES);
+            for (index, (version, varied)) in versions.iter().zip(&varied).enumerate() {
+                takes.push(version.clone());
+                for take in 1..TAKES {
+                    if varied.is_empty() {
+                        takes.push(version.clone());
+                        continue;
+                    }
+                    // The takes are the piece's own: the same for every
+                    // seed, which only picks among them. They are drawn
+                    // from the names of the section and of the track,
+                    // never from where the section is written: a comment
+                    // added above it must not change the music.
+                    let mut seed = (index as u64) << 8 | take as u64;
+                    for byte in draft.name.bytes().chain([0]).chain(track.name.bytes()) {
+                        seed = seed.wrapping_mul(0x0100_0000_01B3) ^ u64::from(byte);
+                    }
+                    let mut rng = Rng::new(seed);
+                    takes.push(taken(version, varied, key, chords.as_ref(), &mut rng));
+                }
+            }
+            versions = takes;
+        }
+        for version in &versions {
+            if version.length == 0 {
+                return Err(fail(format!(
+                    "the {} track of « {} » is empty",
+                    track.name, draft.name
+                )));
+            }
+            if version.length > steps {
+                return Err(fail(format!(
+                    "the {} track of « {} » is {} steps long, but the section has only {steps} ({bars} bars)",
+                    track.name, draft.name, version.length
+                )));
+            }
+        }
+        let line = Line { versions };
+        match track.kind {
+            // The motif and its harmony belong to the arpeggiator, not to
+            // the tracks that are played as written.
+            Kind::Ranks => motif = Some(line),
+            // The harmony has one version only: an « or: » is refused.
+            Kind::Harmony => harmony = line.versions.into_iter().next(),
+            Kind::Chords => {
+                strings = line.versions.first().cloned();
+                tracks.push(line);
+            }
+            kind => {
+                written_sequence |= kind == Kind::Notes(Layer::Sequence);
+                tracks.push(line);
+            }
+        }
+    }
+    // What the generated loops follow: the chords written for that, or
+    // else those the strings play.
+    let section_harmony = harmony.clone().or_else(|| strings.clone());
+    let arp = match motif {
+        None => None,
+        Some(motif) => {
+            if written_sequence {
+                return Err(fail(format!(
+                    "« {} » has both an arp and a sequence track: they are the same instrument, keep one",
+                    draft.name
+                )));
+            }
+            // The arp reads its own chords if the section gives it some,
+            // and otherwise the chords the strings play.
+            let harmony = harmony.or(strings).ok_or_else(|| {
+                fail(format!(
+                    "the arp of « {} » has no chords to play: add a strings track, or a chords track that only the arp reads",
+                    draft.name
+                ))
+            })?;
+            Some(Arp {
+                motif,
+                harmony,
+                octave: draft.arp_octave,
+                vary: draft.arp_vary,
+                fill: draft.arp_fill,
+                turn: draft.arp_turn,
+            })
+        }
+    };
+    Ok(Section {
+        name: draft.name,
+        steps,
+        tempo: draft.tempo.unwrap_or(tempo),
+        wind: draft.wind,
+        echo: draft.echo,
+        tracks,
+        curves: draft.curves,
+        arp,
+        harmony: section_harmony,
+        parts: Vec::new(),
+        drone: draft.drone.map_or(1.0, |(_, level)| level),
+        band: draft.band.map_or([1.0; PLAYERS], |(_, band)| band),
+    })
+}
+
+impl Piece {
+    /// Reads a piece from its text; see the `notation` module for how it
+    /// is written. The error says which line is wrong and why.
+    pub fn parse(text: &str) -> Result<Self, PieceError> {
+        Self::read(text, false, &|name| {
+            Err(format!(
+                "the album « {name} » is a file beside the piece, and this piece was read from its text alone: open the piece from its file"
+            ))
+        })
+    }
+
+    /// Reads a piece from a file. Unlike [`Piece::parse`], it can follow
+    /// an `album` line to the file the piece shares its motifs and its
+    /// sounds with, which is looked for beside the piece.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, PieceError> {
+        let path = path.as_ref();
+        let whole = |message: String| PieceError { line: 0, message };
+        let text = std::fs::read_to_string(path).map_err(|error| whole(error.to_string()))?;
+        Self::read(&text, false, &|name| {
+            let album = path.with_file_name(name);
+            std::fs::read_to_string(&album).map_err(|error| {
+                format!("the album « {} » cannot be read: {error}", album.display())
+            })
+        })
+    }
+
+    /// The files a piece at `path` is made of: itself, and its album if
+    /// it names one. For whoever watches a piece for changes.
+    pub fn sources(path: impl AsRef<Path>) -> Vec<PathBuf> {
+        let path = path.as_ref();
+        let mut files = vec![path.to_path_buf()];
+        if let Ok(text) = std::fs::read_to_string(path) {
+            if let Some((_, name)) = album_named(&text) {
+                files.push(path.with_file_name(name));
+            }
+        }
+        files
+    }
+
+    /// Reads a piece. `shipped` is for the engine's own lofi style: its
+    /// groove must then say everything, since it is where the other
+    /// grooves find what they leave out.
+    pub(crate) fn read(text: &str, shipped: bool, album: Album) -> Result<Self, PieceError> {
+        let mut title = String::new();
+        let mut tempo = 100.0f64;
+        let mut loop_name: Option<(usize, String)> = None;
+        let mut play: Option<(usize, String)> = None;
+        let mut sounds = Sounds::default();
+        let mut seconds: Vec<(String, String, String, usize)> = Vec::new();
+        let mut sections: Vec<Section> = Vec::new();
+        let mut drafts: Vec<SectionDraft> = Vec::new();
+        let mut parts: Vec<PartDraft> = Vec::new();
+        let mut drone: Vec<DroneLayer> = Vec::new();
+        let mut drone_instrument = Instrument::default();
+        let mut piece_key: Option<(i32, Scale)> = None;
+        let mut groove: Option<RulesDraft> = None;
+        let mut motifs = Motifs::default();
+        let mut swing: Option<f64> = None;
+        let mut level = 1.0f32;
+        let mut shimmer = 0.0f32;
+        let mut air = 1.0f32;
+        let mut block = Block::Top;
+
+        let tempo_of = |value: &str| -> Read<f64> {
+            let tempo: f64 = number(value, "a tempo")?;
+            if (20.0..=300.0).contains(&tempo) {
+                Ok(tempo)
+            } else {
+                Err("a tempo must be between 20 and 300 beats per minute".into())
+            }
+        };
+
+        // The album's lines are read where the piece names it, as if they
+        // were written there: what follows in the piece may then use its
+        // motifs, and retouch its sounds.
+        let named = album_named(text);
+        let shared = match named {
+            Some((line, name)) => {
+                Some(album(name).map_err(|message| PieceError { line, message })?)
+            }
+            None => None,
+        };
+        let mut lines: Vec<(usize, Option<usize>, &str)> = Vec::new();
+        for (index, raw) in text.lines().enumerate() {
+            match (&shared, named) {
+                (Some(shared), Some((at, _))) if at == index + 1 => {
+                    lines.extend(
+                        shared
+                            .lines()
+                            .enumerate()
+                            .map(|(inside, raw)| (at, Some(inside + 1), raw)),
+                    );
+                }
+                _ => lines.push((index + 1, None, raw)),
+            }
+        }
+        let mut in_album = false;
+
+        for (line, inside, raw) in lines {
+            // An error in the album is reported at the line that names
+            // it, with where in the album it is.
+            let fail = |message: String| PieceError {
+                line,
+                message: match (inside, named) {
+                    (Some(inside), Some((_, name))) => {
+                        format!("in the album « {name} », line {inside}: {message}")
+                    }
+                    _ => message,
+                },
+            };
+            // The album ends where the piece resumes, whatever block its
+            // last line was in.
+            if in_album && inside.is_none() {
+                block = Block::Top;
+            }
+            in_album = inside.is_some();
+            // A sharp note also uses « # », so only a word that starts with
+            // one opens a comment.
+            let words: Vec<&str> = raw
+                .split_whitespace()
+                .take_while(|word| !word.starts_with('#'))
+                .collect();
+            let content = words.join(" ");
+            let content = content.as_str();
+            if content.is_empty() {
+                continue;
+            }
+
+            if let Some(header) = content.strip_prefix('[') {
+                let name = header
+                    .strip_suffix(']')
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .ok_or_else(|| {
+                        fail(
+                            "a section starts with its name between brackets, as in [intro]".into(),
+                        )
+                    })?;
+                if in_album
+                    && !(name.starts_with("sound ")
+                        || name.starts_with("motif ")
+                        || name.starts_with("backing "))
+                {
+                    return Err(fail(format!(
+                        "an album holds motifs, sounds and backings, which its pieces share: [{name}] belongs in a piece"
+                    )));
+                }
+                if let Some(machine) = name.strip_prefix("sound ") {
+                    let machine = machine.trim();
+                    if !matches!(
+                        machine,
+                        "sequence"
+                            | "bass"
+                            | "lead"
+                            | "sequence2"
+                            | "lead2"
+                            | "pad"
+                            | "strings"
+                            | "drums"
+                    ) {
+                        return Err(fail(format!(
+                            "there is no machine called « {machine} »: the sounds are sequence, bass, lead, sequence2, lead2, pad, strings and drums"
+                        )));
+                    }
+                    block = Block::Sound(machine.to_string());
+                } else if let Some(part) = name.strip_prefix("part ") {
+                    let part = part.trim();
+                    if parts.iter().any(|other| other.name == part) {
+                        return Err(fail(format!("there are two parts called « {part} »")));
+                    }
+                    parts.push(PartDraft {
+                        name: part.to_string(),
+                        line,
+                        loops: None,
+                        register: None,
+                        notes: Notes::Consonant,
+                        level: 0.1,
+                        shyness: 0.0,
+                        loop_seconds: None,
+                        hold_seconds: None,
+                        attack_seconds: (0.6, 1.3),
+                        release_seconds: (1.5, 2.6),
+                        phrase: None,
+                        contour: Contour::Wander,
+                        spacing_seconds: None,
+                        grid: 0,
+                        instrument: Instrument::default(),
+                        stand_in: None,
+                        brightness: 1.0,
+                        breath: 1.0,
+                        vibrato: None,
+                    });
+                    block = Block::Part;
+                } else if let Some(motif) = name.strip_prefix("motif ") {
+                    let motif = motif.trim();
+                    let free = !motif.is_empty()
+                        && motif
+                            .chars()
+                            .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+                        && !motif.starts_with(|c: char| c.is_ascii_digit())
+                        && !TRANSFORMS.contains(&motif)
+                        && note(motif).is_err();
+                    if !free {
+                        return Err(fail(format!(
+                            "« {motif} » cannot name a motif: a name is one word of letters, not a note such as a4, and not one of the words that change a motif ({})",
+                            TRANSFORMS.join(", ")
+                        )));
+                    }
+                    if motifs.find(motif).is_some() {
+                        return Err(fail(format!("there are two motifs called « {motif} »")));
+                    }
+                    motifs.named.push((motif.to_string(), line, Vec::new()));
+                    block = Block::Motif;
+                } else if name == "drone" {
+                    block = Block::Drone;
+                } else if name == "lofi" || name.starts_with("lofi ") {
+                    let which = match name.strip_prefix("lofi").unwrap_or("").trim() {
+                        "" => GrooveBlock::Pulse,
+                        "chords" => GrooveBlock::Chords,
+                        "keys" => GrooveBlock::Keys,
+                        "bass" => GrooveBlock::Bass,
+                        "melody" => GrooveBlock::Melody,
+                        "tape" => GrooveBlock::Tape,
+                        other => {
+                            return Err(fail(format!(
+                                "a lofi groove has no « {other} »: its blocks are [lofi], [lofi chords], [lofi keys], [lofi bass], [lofi melody] and [lofi tape]"
+                            )))
+                        }
+                    };
+                    let draft = groove.get_or_insert_with(RulesDraft::default);
+                    if draft.line == 0 {
+                        draft.line = line;
+                    }
+                    block = Block::Groove(which);
+                } else {
+                    let (name, backing) = match name.strip_prefix("backing ") {
+                        Some(name) => (name.trim(), true),
+                        None => (name, false),
+                    };
+                    if let Some(other) = drafts.iter().find(|draft| draft.name == name) {
+                        return Err(fail(match (backing, other.backing) {
+                            (false, false) => format!("there are two sections called « {name} »"),
+                            (true, true) => format!("there are two backings called « {name} »"),
+                            _ => format!("« {name} » names both a section and a backing"),
+                        }));
+                    }
+                    drafts.push(SectionDraft {
+                        name: name.to_string(),
+                        line,
+                        backing,
+                        begun: false,
+                        taken_curves: Vec::new(),
+                        bars: None,
+                        tempo: None,
+                        wind: 0.0,
+                        echo: 3.0,
+                        tracks: Vec::new(),
+                        last_track: None,
+                        curves: Vec::new(),
+                        arp_octave: 0,
+                        arp_vary: 0.0,
+                        arp_fill: vec![1.0],
+                        arp_turn: 0.0,
+                        parts: None,
+                        drone: None,
+                        band: None,
+                    });
+                    block = Block::Section;
+                }
+                continue;
+            }
+
+            // In a motif every line is notes.
+            if let Block::Motif = block {
+                let notes = &mut motifs
+                    .named
+                    .last_mut()
+                    .expect("a motif block has a motif")
+                    .2;
+                motif_line(notes, content).map_err(fail)?;
+                continue;
+            }
+
+            if let Some((name, written)) = content
+                .split_once(':')
+                .filter(|(name, _)| !name.contains(char::is_whitespace) && !name.contains('['))
+            {
+                if !matches!(block, Block::Section) {
+                    return Err(fail(format!(
+                        "the {name} track is outside any section: start one first, as in [intro]"
+                    )));
+                }
+                let (draft, above) = drafts
+                    .split_last_mut()
+                    .expect("a section block has a section");
+                draft.begun = true;
+                // How much of the arpeggiator's motif sounds, as it travels.
+                if name == "arp.fill" {
+                    let points = written
+                        .split('>')
+                        .map(arp_fill)
+                        .collect::<Read<Vec<f32>>>()
+                        .map_err(fail)?;
+                    if points.len() < 2 {
+                        return Err(fail(
+                            "a curve needs at least two values, where it starts and where it ends, as in « arp.fill: 0.3 > 1 »".into(),
+                        ));
+                    }
+                    draft.arp_fill = points;
+                    continue;
+                }
+                // A name with a dot, or the wind, is a curve and not a track.
+                if name == "wind" || name.contains('.') {
+                    let curve = curve(name, written).map_err(fail)?;
+                    if let Some(at) = draft.taken_curves.iter().position(|aim| *aim == curve.aim) {
+                        // The one taken with a « like » line gives way.
+                        draft.taken_curves.remove(at);
+                        draft.curves.retain(|other| other.aim != curve.aim);
+                    }
+                    if draft.curves.iter().any(|other| other.aim == curve.aim) {
+                        return Err(fail(format!("{name} already has a curve in this section")));
+                    }
+                    if curve.aim == Aim::Wind {
+                        draft.wind = curve.points[0];
+                    }
+                    draft.curves.push(curve);
+                    continue;
+                }
+                // « or: » writes another version of the track written last.
+                if name == "or" {
+                    let at = draft.last_track.ok_or_else(|| {
+                        fail("an « or: » line gives another version of the track above it, and there is none".into())
+                    })?;
+                    let track = &mut draft.tracks[at];
+                    if matches!(track.kind, Kind::Chords | Kind::Harmony) {
+                        return Err(fail(format!(
+                            "the {} track has one version only: to change the chords, write another section and let the play line choose",
+                            track.name
+                        )));
+                    }
+                    if track.length == 0 {
+                        return Err(fail(format!(
+                            "the {} track is empty: write a version before giving another",
+                            track.name
+                        )));
+                    }
+                    let closed = Track {
+                        marks: std::mem::take(&mut track.marks),
+                        length: std::mem::take(&mut track.length),
+                    };
+                    track.earlier.push(closed);
+                    let varied = std::mem::take(&mut track.varied);
+                    track.earlier_varied.push(varied);
+                    track.write(written, &motifs).map_err(fail)?;
+                    continue;
+                }
+                let kind = kind(name).ok_or_else(|| {
+                    fail(format!(
+                        "there is no track called « {name} »: the tracks are strings, sequence, bass, lead, kick, snare, hat, arp and chords"
+                    ))
+                })?;
+                let fresh = || Draft {
+                    name: name.to_string(),
+                    kind,
+                    taken: false,
+                    marks: Vec::new(),
+                    length: 0,
+                    earlier: Vec::new(),
+                    varied: Vec::new(),
+                    earlier_varied: Vec::new(),
+                };
+                // « bass: as dawn » plays what the section above wrote.
+                let from = written.trim().strip_prefix("as ").map(str::trim);
+                let copied = match from {
+                    None => None,
+                    Some(from) => {
+                        let source = above.iter().find(|other| other.name == from).ok_or_else(|| {
+                            fail(format!(
+                                "« {name}: as {from} » takes the {name} track of « {from} », and no section or backing of that name is written above this line"
+                            ))
+                        })?;
+                        let track = source.tracks.iter().find(|track| track.name == name).ok_or_else(|| {
+                            fail(format!("« {from} » has no {name} track to take"))
+                        })?;
+                        Some(Draft {
+                            taken: false,
+                            ..track.clone()
+                        })
+                    }
+                };
+                let at = match draft.tracks.iter().position(|track| track.name == name) {
+                    Some(at) => {
+                        let track = &mut draft.tracks[at];
+                        if track.taken {
+                            *track = fresh();
+                        } else if copied.is_some() {
+                            return Err(fail(format!(
+                                "the {name} track is already written in this section: « as » takes a whole track, and comes first"
+                            )));
+                        }
+                        at
+                    }
+                    None => {
+                        draft.tracks.push(fresh());
+                        draft.tracks.len() - 1
+                    }
+                };
+                draft.last_track = Some(at);
+                match copied {
+                    Some(copied) => draft.tracks[at] = copied,
+                    None => draft.tracks[at].write(written, &motifs).map_err(fail)?,
+                }
+                continue;
+            }
+
+            let (key, value) = content
+                .split_once(char::is_whitespace)
+                .map(|(key, value)| (key, value.trim()))
+                .unwrap_or((content, ""));
+            if in_album && matches!(block, Block::Top) && key != "format" {
+                return Err(fail(format!(
+                    "an album holds motifs and sounds, which its pieces share: « {key} » belongs in a piece"
+                )));
+            }
+            match (&block, key) {
+                // A second sequence or lead starts from what the piece
+                // makes of the first, wherever its block stands: it is
+                // set once the whole piece has been read.
+                (Block::Sound(machine), _) if machine.ends_with('2') => {
+                    seconds.push((machine.clone(), key.to_string(), value.to_string(), line));
+                }
+                (Block::Sound(machine), _) => {
+                    set_sound(&mut sounds, machine, key, value).map_err(fail)?;
+                }
+                (Block::Part, _) => {
+                    let part = parts.last_mut().expect("a part block has a part");
+                    set_part(part, key, value).map_err(fail)?;
+                }
+                // A motif's lines are notes, taken above.
+                (Block::Motif, _) => {}
+                (Block::Groove(which), _) => {
+                    let draft = groove.as_mut().expect("a groove block has a groove");
+                    set_groove(draft, *which, key, value).map_err(fail)?;
+                }
+                (Block::Drone, "instrument") => {
+                    let instrument = Instrument::named(value)
+                        .filter(|instrument| instrument.sustains())
+                        .ok_or_else(|| {
+                            fail(format!(
+                                "« {value} » cannot play a drone, which holds its notes for the whole piece: a drone plays pad, strings, flute or reed"
+                            ))
+                        })?;
+                    drone_instrument = instrument;
+                }
+                (Block::Drone, "layer") => {
+                    if drone.len() == 8 {
+                        return Err(fail("a drone has eight layers at most".into()));
+                    }
+                    drone.push(drone_layer(value).map_err(fail)?);
+                }
+                (Block::Drone, _) => {
+                    return Err(fail(format!(
+                        "« {key} » means nothing in a drone: it is made of lines such as « layer -12 2 0.1 », and may name its instrument"
+                    )))
+                }
+                (Block::Top, "format") => {
+                    let version: u32 = number(value, "a format version").map_err(fail)?;
+                    if version != FORMAT {
+                        return Err(fail(format!(
+                            "this piece is written for format {version}, and this engine reads format {FORMAT}"
+                        )));
+                    }
+                }
+                (Block::Top, "album") => {
+                    return Err(fail(
+                        "a piece has one album, named once: put what the two hold in one file".into(),
+                    ))
+                }
+                (Block::Top, "title") => title = value.to_string(),
+                (Block::Top, "tempo") => tempo = tempo_of(value).map_err(fail)?,
+                (Block::Top, "loop") => loop_name = Some((line, value.to_string())),
+                (Block::Top, "play") => play = Some((line, value.to_string())),
+                (Block::Top, "key") => {
+                    piece_key = Some(key_of(value).map_err(fail)?);
+                    motifs.key = piece_key;
+                }
+                (Block::Top, "level") => {
+                    level = range(value, "a level", 0.25, 4.0).map_err(fail)?.0 as f32;
+                }
+                (Block::Top, "shimmer") => {
+                    shimmer = range(value, "a shimmer", 0.0, 1.0).map_err(fail)?.0 as f32;
+                }
+                (Block::Top, "air") => {
+                    air = range(value, "an air", 0.0, 1.0).map_err(fail)?.0 as f32;
+                }
+                (Block::Top, "swing") => {
+                    swing = Some(range(value, "a swing", 0.0, 0.5).map_err(fail)?.0);
+                }
+                (Block::Section, "like") => {
+                    let (draft, above) = drafts
+                        .split_last_mut()
+                        .expect("a section block has a section");
+                    if draft.begun {
+                        return Err(fail(
+                            "a « like » line comes first in its section: what follows it changes what was taken".into(),
+                        ));
+                    }
+                    let (from, without) = match value.split_once(" without ") {
+                        Some((from, without)) => (from.trim(), without),
+                        None => (value, ""),
+                    };
+                    let source = above.iter().find(|other| other.name == from).ok_or_else(|| {
+                        fail(format!(
+                            "« like {from} »: no section or backing called « {from} » is written above this line"
+                        ))
+                    })?;
+                    let mut taken = SectionDraft {
+                        name: std::mem::take(&mut draft.name),
+                        line: draft.line,
+                        backing: draft.backing,
+                        begun: true,
+                        last_track: None,
+                        taken_curves: source.curves.iter().map(|curve| curve.aim).collect(),
+                        parts: source.parts.clone().map(|(_, parts)| (line, parts)),
+                        drone: source.drone.map(|(_, drone)| (line, drone)),
+                        band: source.band.map(|(_, band)| (line, band)),
+                        ..source.clone()
+                    };
+                    for track in &mut taken.tracks {
+                        track.taken = true;
+                    }
+                    for name in without.split_whitespace() {
+                        let at = taken.tracks.iter().position(|track| track.name == name).ok_or_else(|| {
+                            fail(format!("« {from} » has no {name} track to leave out"))
+                        })?;
+                        taken.tracks.remove(at);
+                    }
+                    *draft = taken;
+                }
+                (Block::Section, _) => {
+                    let draft = drafts.last_mut().expect("a section block has a section");
+                    draft.begun = true;
+                    match key {
+                        "bars" => {
+                            let bars: usize = number(value, "a number of bars").map_err(fail)?;
+                            if !(1..=MOST_BARS).contains(&bars) {
+                                return Err(fail(format!(
+                                    "a section lasts between 1 and {MOST_BARS} bars"
+                                )));
+                            }
+                            draft.bars = Some(bars);
+                        }
+                        "tempo" => draft.tempo = Some(tempo_of(value).map_err(fail)?),
+                        "wind" => {
+                            let wind: f32 = number(value, "a level").map_err(fail)?;
+                            if !(0.0..=1.0).contains(&wind) {
+                                return Err(fail("the wind goes from 0 to 1".into()));
+                            }
+                            draft.wind = wind;
+                        }
+                        "parts" => draft.parts = Some((line, value.to_string())),
+                        "band" => draft.band = Some((line, band_of(value).map_err(fail)?)),
+                        "drone" => {
+                            let level: f32 = number(value, "a level").map_err(fail)?;
+                            if !(0.0..=2.0).contains(&level) {
+                                return Err(fail("the drone goes from 0 to 2".into()));
+                            }
+                            draft.drone = Some((line, level));
+                        }
+                        "echo" => {
+                            let echo: f64 = number(value, "a number of steps").map_err(fail)?;
+                            if !(0.25..=16.0).contains(&echo) {
+                                return Err(fail("the echo lasts between 0.25 and 16 steps".into()));
+                            }
+                            draft.echo = echo;
+                        }
+                        "arp.octave" => {
+                            let octave: i32 = number(value, "a number of octaves").map_err(fail)?;
+                            if !(-3..=4).contains(&octave) {
+                                return Err(fail(
+                                    "an arp plays between 3 octaves below its chords and 4 above".into(),
+                                ));
+                            }
+                            draft.arp_octave = octave;
+                        }
+                        "arp.fill" => {
+                            draft.arp_fill = vec![arp_fill(value).map_err(fail)?];
+                        }
+                        "arp.turn" => {
+                            let turn: f32 = number(value, "a chance").map_err(fail)?;
+                            if !(0.0..=1.0).contains(&turn) {
+                                return Err(fail("arp.turn is a chance, from 0 to 1".into()));
+                            }
+                            draft.arp_turn = turn;
+                        }
+                        "arp.vary" => {
+                            let vary: f32 = number(value, "a chance").map_err(fail)?;
+                            if !(0.0..=1.0).contains(&vary) {
+                                return Err(fail("arp.vary is a chance, from 0 to 1".into()));
+                            }
+                            draft.arp_vary = vary;
+                        }
+                        _ => {
+                            return Err(fail(format!(
+                                "« {key} » means nothing in a section: expected bars, tempo, wind, echo, like, arp.octave, arp.vary, arp.fill, arp.turn, or a track such as « lead: a4:4 »"
+                            )))
+                        }
+                    }
+                }
+                (Block::Top, _) => {
+                    return Err(fail(format!(
+                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, swing, key, album, play, loop, or a section such as [intro]"
+                    )))
+                }
+            }
+        }
+
+        // What each section says of the generated parts, kept aside until
+        // the parts themselves are known.
+        let mut asked: Vec<Asked> = Vec::new();
+        // The first section to ask something of a band, if any does.
+        let band_line = drafts
+            .iter()
+            .filter(|draft| !draft.backing)
+            .find_map(|draft| draft.band.map(|(line, _)| line));
+        for draft in drafts {
+            if draft.backing {
+                continue;
+            }
+            asked.push(Asked {
+                parts: draft.parts.clone(),
+                drone_line: draft.drone.map(|(line, _)| line),
+            });
+            sections.push(finish(draft, tempo, piece_key)?);
+        }
+        // The generated side of the piece: its parts and its drone.
+        let score = if parts.is_empty() {
+            if !drone.is_empty() {
+                return Err(PieceError {
+                    line: 0,
+                    message: "a drone alone is not a piece: give it parts, as in [part body]"
+                        .into(),
+                });
+            }
+            None
+        } else {
+            // Written notes are in a key; loops left to find their own
+            // would be in another.
+            if !sections.is_empty() && piece_key.is_none() {
+                return Err(PieceError {
+                    line: 0,
+                    message: "the piece has parts beside its sections but does not say its key, so the loops could not agree with the written notes: add a line such as « key d minor » at the top"
+                        .into(),
+                });
+            }
+            let mut finished = Vec::new();
+            for part in parts {
+                finished.push(finish_part(part)?);
+            }
+            let loops: usize = finished.iter().map(|part| part.loops).sum();
+            if loops > MOST_LOOPS_IN_ALL {
+                return Err(PieceError {
+                    line: 0,
+                    message: format!(
+                        "the parts call for {loops} loops in all, and a piece has {MOST_LOOPS_IN_ALL} at most"
+                    ),
+                });
+            }
+            Some(Score {
+                parts: finished,
+                drone,
+                drone_instrument,
+            })
+        };
+        // Which parts play in each section: all of them unless it says.
+        for (section, Asked { parts, drone_line }) in sections.iter_mut().zip(asked) {
+            let Some(score) = &score else {
+                if let Some(line) = parts.map(|(line, _)| line).or(drone_line) {
+                    return Err(PieceError {
+                        line,
+                        message: "the piece has no parts and no drone to speak of: write them first, as in [part body] and [drone]"
+                            .into(),
+                    });
+                }
+                continue;
+            };
+            let Some((line, names)) = parts else {
+                continue;
+            };
+            section.parts = vec![0.0; score.parts.len()];
+            for word in names.split_whitespace() {
+                // A name alone plays the part as it says; a level after a
+                // colon makes it louder or quieter here.
+                let (name, level) = match word.split_once(':') {
+                    None => (word, 1.0f32),
+                    Some((name, level)) => {
+                        let fail = |message: String| PieceError { line, message };
+                        let level: f32 = number(level, "a level").map_err(fail)?;
+                        if !(0.0..=2.0).contains(&level) {
+                            return Err(fail(format!(
+                                "« {word} »: the level of a part in a section goes from 0 to 2"
+                            )));
+                        }
+                        (name, level)
+                    }
+                };
+                match name {
+                    "none" => {}
+                    "all" => section.parts.fill(level),
+                    _ => {
+                        let part = score
+                            .parts
+                            .iter()
+                            .position(|part| part.name == name)
+                            .ok_or_else(|| {
+                                let known: Vec<&str> =
+                                    score.parts.iter().map(|part| part.name.as_str()).collect();
+                                PieceError {
+                                    line,
+                                    message: format!(
+                                        "« {name} » is not a part of the piece: its parts are {}; « all » and « none » are understood too",
+                                        known.join(", ")
+                                    ),
+                                }
+                            })?;
+                        section.parts[part] = level;
+                    }
+                }
+            }
+        }
+        // A groove: the lofi style's band, alone or under written sections.
+        let rules = match groove {
+            None => None,
+            Some(draft) => {
+                if sections.is_empty() && score.is_some() {
+                    return Err(PieceError {
+                        line: draft.line,
+                        message: "a band and parts need sections to say who plays where: write one, as in [intro], or keep only one of the two"
+                            .into(),
+                    });
+                }
+                // Written notes are in a key, and so must the band be.
+                if !sections.is_empty() && piece_key.is_none() {
+                    return Err(PieceError {
+                        line: draft.line,
+                        message: "the piece has a band beside its sections but does not say its key, so the band could not agree with the written notes: add a line such as « key d dorian » at the top"
+                            .into(),
+                    });
+                }
+                // The band builds its chords in thirds, which takes the
+                // seven notes of a scale: five or six do not stack that way.
+                if let Some((_, scale)) = piece_key {
+                    if scale.steps().len() != 7 {
+                        return Err(PieceError {
+                            line: draft.line,
+                            message: "the band builds its chords on a scale of seven notes, and the key of the piece has fewer: keep the band for a seven-note key, or leave the harmony to parts, which play any scale"
+                                .into(),
+                        });
+                    }
+                }
+                let base = (!shipped).then(Rules::lofi);
+                Some(finish_rules(draft, base.as_ref())?)
+            }
+        };
+        if let (None, Some(line)) = (&rules, band_line) {
+            return Err(PieceError {
+                line,
+                message: "the piece has no band to speak of: give it one with a [lofi] block, which may be empty"
+                    .into(),
+            });
+        }
+        // A grid counts the steps of a tempo, and loops alone have none.
+        if let (true, Some(score)) = (sections.is_empty(), &score) {
+            if let Some(part) = score.parts.iter().find(|part| part.grid > 0) {
+                return Err(PieceError {
+                    line: 0,
+                    message: format!(
+                        "part « {} » has a grid, but the piece has no section and so no tempo to count steps by: remove the grid, or write a section",
+                        part.name
+                    ),
+                });
+            }
+        }
+        if sections.is_empty() && score.is_none() && rules.is_none() {
+            return Err(PieceError {
+                line: 0,
+                message:
+                    "the piece has no section: write one, starting with a line such as [intro]"
+                        .into(),
+            });
+        }
+        let named = |name: &str| sections.iter().position(|section| section.name == name);
+
+        // The order the sections are played in: the play line if there is
+        // one, and otherwise each section once, as written.
+        let order: Vec<Slot> = match &play {
+            None => (0..sections.len())
+                .map(|section| Slot {
+                    choices: vec![section],
+                })
+                .collect(),
+            Some((line, written)) => {
+                let fail = |message: String| PieceError {
+                    line: *line,
+                    message,
+                };
+                let mut order = Vec::new();
+                for place in written.split(|c: char| c.is_whitespace() || c == ',') {
+                    if place.is_empty() {
+                        continue;
+                    }
+                    let (names, times) = match place.split_once('*') {
+                        Some((names, times)) => {
+                            let times: usize = times
+                                .parse()
+                                .ok()
+                                .filter(|times| (1..=MOST_TIMES).contains(times))
+                                .ok_or_else(|| {
+                                    fail(format!(
+                                        "« {place} »: after the * comes how many times, from 1 to {MOST_TIMES}"
+                                    ))
+                                })?;
+                            (names, times)
+                        }
+                        None => (place, 1),
+                    };
+                    let mut choices = Vec::new();
+                    for name in names.split('|') {
+                        choices.push(named(name).ok_or_else(|| {
+                            fail(format!(
+                                "play names « {name} », which is not a section of the piece"
+                            ))
+                        })?);
+                    }
+                    for _ in 0..times {
+                        order.push(Slot {
+                            choices: choices.clone(),
+                        });
+                    }
+                }
+                if order.is_empty() {
+                    return Err(fail(
+                        "play lists the sections in the order they are played, as in « play intro theme*2 end »"
+                            .into(),
+                    ));
+                }
+                // A section written and never played is a slip more often
+                // than a draft.
+                for (index, section) in sections.iter().enumerate() {
+                    if !order.iter().any(|slot| slot.choices.contains(&index)) {
+                        return Err(fail(format!(
+                            "section « {} » is never played: add it to the play line or remove it",
+                            section.name
+                        )));
+                    }
+                }
+                order
+            }
+        };
+        let loop_from = match loop_name {
+            None => 0,
+            Some((line, name)) => {
+                let fail = |message: String| PieceError { line, message };
+                let section = named(&name).ok_or_else(|| {
+                    fail(format!(
+                        "loop names « {name} », which is not a section of the piece"
+                    ))
+                })?;
+                order
+                    .iter()
+                    .position(|slot| slot.choices.contains(&section))
+                    .ok_or_else(|| {
+                        fail(format!(
+                            "loop names « {name} », which the play line never plays"
+                        ))
+                    })?
+            }
+        };
+        sounds.sequence2 = sounds.sequence;
+        sounds.lead2 = sounds.lead;
+        for (machine, key, value, line) in &seconds {
+            set_sound(&mut sounds, machine, key, value).map_err(|message| PieceError {
+                line: *line,
+                message,
+            })?;
+        }
+        Ok(Self {
+            title,
+            sections,
+            order,
+            loop_from,
+            sounds,
+            score,
+            rules,
+            swing,
+            key: piece_key,
+            level,
+            shimmer,
+            air,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TAKING: &str = "tempo 100
+[dawn]
+bars 2
+wind 0.4
+strings: [a2 e3 a3]:32
+bass: a1:16 e1:16
+kick: x... x... x... x...
+lead.cutoff: 200 > 800
+";
+
+    fn section<'a>(piece: &'a Piece, name: &str) -> &'a Section {
+        piece
+            .sections
+            .iter()
+            .find(|section| section.name == name)
+            .unwrap_or_else(|| panic!("no section {name}"))
+    }
+
+    #[test]
+    fn a_section_is_like_another_but_for_what_it_writes() {
+        let text = format!("{TAKING}[day]\nlike dawn\nbass: e1:32\nlead: a4:32\nlead.cutoff: 500 > 1000\n");
+        let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+        let (dawn, day) = (section(&piece, "dawn"), section(&piece, "day"));
+        assert_eq!(day.steps, dawn.steps);
+        assert_eq!(day.wind, dawn.wind);
+        // Strings and kick as they were, the bass replaced, a lead added.
+        assert_eq!(day.tracks.len(), dawn.tracks.len() + 1);
+        assert_eq!(day.tracks[0], dawn.tracks[0]);
+        assert_ne!(day.tracks[1], dawn.tracks[1]);
+        assert_eq!(day.tracks[1].versions[0].marks.len(), 1);
+        assert_eq!(day.tracks[2], dawn.tracks[2]);
+        assert_eq!(day.curves.len(), 1);
+        assert_eq!(day.curves[0].points, vec![500.0, 1000.0]);
+        // Dawn itself is as it was written.
+        assert_eq!(dawn.curves[0].points, vec![200.0, 800.0]);
+    }
+
+    #[test]
+    fn a_section_leaves_out_tracks_of_the_one_it_is_like() {
+        let text = format!("{TAKING}[bare]\nlike dawn without kick bass\n");
+        let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(section(&piece, "bare").tracks.len(), 1);
+        let wrong = Piece::parse(&format!("{TAKING}[bare]\nlike dawn without hat\n")).unwrap_err();
+        assert!(wrong.message.contains("no hat track"), "{wrong}");
+    }
+
+    #[test]
+    fn a_track_plays_as_another_section_wrote_it() {
+        let text = format!("{TAKING}[day]\nbars 4\nbass: as dawn\nlead: a4:64\n");
+        let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+        let (dawn, day) = (section(&piece, "dawn"), section(&piece, "day"));
+        assert_eq!(day.tracks[0], dawn.tracks[1]);
+        assert_eq!(day.tracks.len(), 2);
+    }
+
+    #[test]
+    fn a_backing_is_taken_and_never_played() {
+        let text = "tempo 100
+[backing floor]
+bars 2
+strings: [a2 e3 a3]:32
+kick: x... x... x... x...
+[one]
+like floor
+lead: a4:32
+[two]
+bars 4
+kick: as floor
+";
+        let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+        let names: Vec<&str> = piece.sections.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["one", "two"]);
+        assert_eq!(section(&piece, "one").tracks.len(), 3);
+        assert_eq!(section(&piece, "one").steps, 2 * BAR);
+        let played = Piece::parse(&format!("play floor one\n{text}")).unwrap_err();
+        assert!(played.message.contains("floor"), "{played}");
+    }
+
+    #[test]
+    fn taking_from_a_section_is_refused_when_it_cannot_be_meant() {
+        let refused = |end: &str, part: &str| {
+            let error = Piece::parse(&format!("{TAKING}{end}")).unwrap_err();
+            assert!(error.message.contains(part), "{error}");
+        };
+        // Only from what is written above: a section cannot take from
+        // itself, nor two from each other.
+        refused("[day]\nlike dusk\n[dusk]\nbars 2\nlead: a4:32\n", "written above");
+        refused("[day]\nlike day\n", "written above");
+        refused("[day]\nbars 2\nlike dawn\n", "comes first");
+        refused("[day]\nbars 2\nlead: as dawn\n", "no lead track");
+        refused("[day]\nbars 2\nbass: e1:16\nbass: as dawn\n", "already written");
+        refused("[day]\nbars 1\nbass: as dawn\n", "32 steps long");
+        refused("[backing dawn]\nbars 2\n", "both a section and a backing");
+    }
+
+    fn error(text: &str) -> PieceError {
+        Piece::parse(text).expect_err("this text should be refused")
+    }
+
+    #[test]
+    fn note_names_are_the_usual_ones() {
+        assert_eq!(note("a4"), Ok(69));
+        assert_eq!(note("c4"), Ok(60));
+        assert_eq!(note("C4"), Ok(60));
+        assert_eq!(note("bb3"), Ok(58));
+        assert_eq!(note("b3"), Ok(59));
+        assert_eq!(note("f#2"), Ok(42));
+        assert_eq!(note("eb5"), Ok(75));
+        assert!(note("h4").is_err());
+        assert!(note("c").is_err());
+        assert!(note("c99").is_err());
+    }
+
+    #[test]
+    fn a_piece_reads_as_it_is_written() {
+        let piece = Piece::parse(
+            "format 1
+             title A test # with a comment
+             tempo 90
+
+             [sound lead]
+             glide 0.2
+             cutoff 900
+
+             [sound strings]
+             phaser 0.3
+             level 0.5
+
+             [sound drums]
+             level 1.5
+
+             [sound bass]
+             level 0
+
+             [one]
+             bars 2
+             tempo 60
+             wind 0.5
+             echo 4
+             strings: [c3 g3 e4]:16 -:16
+             lead: f#4:4! ~g4:4? a4:8 |
+             lead: -:8
+             hat: x.X. o...
+             lead.cutoff: 600 > 2400 > 900
+             wind: 0.2 > 0.8
+            ",
+        )
+        .unwrap();
+        assert_eq!(piece.title(), "A test");
+        assert_eq!(piece.sounds.lead.glide, 0.2);
+        assert_eq!(piece.sounds.lead.cutoff, 900.0);
+        assert_eq!(piece.sounds.phaser, 0.3);
+        assert_eq!(piece.sounds.strings_level, 0.5);
+        assert_eq!(piece.sounds.drums_level, 1.5);
+        assert_eq!(piece.sounds.bass.level, 0.0);
+        assert_eq!(piece.sounds.lead.level, 1.0);
+        // Untouched settings keep their defaults.
+        assert_eq!(piece.sounds.sequence, Sounds::default().sequence);
+
+        let section = &piece.sections[0];
+        // The wind's curve takes over from the plain setting: the section
+        // starts where the curve does.
+        assert_eq!(
+            (section.steps, section.tempo, section.wind, section.echo),
+            (32, 60.0, 0.2, 4.0)
+        );
+        let [strings, lead, hat] = &section.tracks[..] else {
+            panic!("three tracks expected");
+        };
+        let (strings, lead, hat) = (&strings.versions[0], &lead.versions[0], &hat.versions[0]);
+        // A silence on the strings is written down: it stops the chord.
+        assert_eq!(strings.marks.len(), 2);
+        assert!(matches!(
+            strings.marks[1].what,
+            What::Chord { count: 0, .. }
+        ));
+        // The two lead lines are one track of 24 steps.
+        assert_eq!(lead.length, 24);
+        let heard: Vec<(usize, usize, f32)> = lead
+            .marks
+            .iter()
+            .map(|mark| (mark.at, mark.steps, mark.velocity))
+            .collect();
+        assert_eq!(heard, [(0, 4, ACCENT), (4, 4, SOFT), (8, 8, NORMAL)]);
+        let slides: Vec<bool> = lead
+            .marks
+            .iter()
+            .map(|mark| matches!(mark.what, What::Note { slide: true, .. }))
+            .collect();
+        assert_eq!(slides, [false, true, false]);
+        assert_eq!(hat.length, 8);
+        let hits: Vec<(usize, f32)> = hat.marks.iter().map(|m| (m.at, m.velocity)).collect();
+        assert_eq!(hits, [(0, NORMAL), (2, ACCENT), (4, SOFT)]);
+        assert_eq!(
+            section.curves,
+            [
+                Curve {
+                    aim: Aim::Sound(Machine::Lead, Setting::Cutoff),
+                    points: vec![600.0, 2400.0, 900.0],
+                },
+                Curve {
+                    aim: Aim::Wind,
+                    points: vec![0.2, 0.8],
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn what_is_wrong_is_refused_with_its_line_and_a_reason() {
+        let cases = [
+            ("[a]\nbars 1\nlead: h4", 3, "is not a note"),
+            ("[a]\nbars 1\nlead: a4:3 | a4", 3, "has 3 steps, not 16"),
+            ("[a]\nbars 1\nflute: a4", 3, "no track called"),
+            ("[a]\nlead: a4", 1, "does not say how long"),
+            ("[a]\nbars 1\nlead: a4:17", 1, "17 steps long"),
+            ("[a]\nbars 1\nlead: [a4 c5]", 3, "one note at a time"),
+            ("[a]\nbars 1\nstrings: a4", 3, "is not a chord"),
+            ("[a]\nbars 1\nstrings: [a4 c5", 3, "never closed"),
+            ("[a]\nbars 1\nlead: a4 ~-", 3, "slides into a note"),
+            (
+                "[a]\nbars 1\nlead: a4!:4",
+                3,
+                "goes after the duration, as in a4:4!",
+            ),
+            (
+                "[a]\nbars 1\nstrings: [c3 e3]:16\narp: 1?:2",
+                4,
+                "as in 1:2?",
+            ),
+            (
+                "[a]\nbars 1\nstrings: [c3 e3]:16\narp: 1 0 2",
+                4,
+                "is not a rank",
+            ),
+            (
+                "[a]\nbars 1\nstrings: [c3 e3]:16\narp: 1 c4",
+                4,
+                "is not a rank",
+            ),
+            ("[a]\nbars 1\narp: 1 2 3", 1, "no chords to play"),
+            (
+                "[a]\nbars 1\nstrings: [c3 e3]:16\nsequence: c4\narp: 1 2",
+                1,
+                "both an arp and a sequence",
+            ),
+            ("[a]\nbars 1\narp.octave 9", 3, "between 3 octaves below"),
+            ("[a]\nbars 1\nor: a4", 3, "there is none"),
+            (
+                "[a]\nbars 1\nstrings: [c3 e3]:16\nor: [d3 f3]:16",
+                4,
+                "one version only",
+            ),
+            ("[a]\nbars 1\nlead: a4:8\nor: a4:17", 1, "17 steps long"),
+            ("play a b\n[a]\nbars 1", 1, "not a section"),
+            ("play a\n[a]\nbars 1\n[b]\nbars 1", 1, "never played"),
+            ("play a*0\n[a]\nbars 1", 1, "how many times"),
+            ("play\n[a]\nbars 1", 1, "lists the sections"),
+            (
+                "play a\nloop b\n[a]\nbars 1\n[b]\nbars 1",
+                1,
+                "never played",
+            ),
+            ("[a]\nbars 1\narp.vary 2", 3, "from 0 to 1"),
+            ("[a]\nbars 1\narp.turn 2", 3, "from 0 to 1"),
+            ("[a]\nbars 1\narp.fill 2", 3, "from 0 to 1"),
+            ("[a]\nbars 1\narp.fill: 0.5", 3, "at least two values"),
+            ("[a]\nbars 1\narp.fill: 0.5 > 3", 3, "from 0 to 1"),
+            ("[a]\nbars 1\nstrings: ~[a4 c5]", 3, "slides into a note"),
+            ("[a]\nbars 1\nkick: x.y.", 3, "no place in a drum grid"),
+            ("[a]\nbars 0", 2, "between 1 and"),
+            ("[a]\nbars 1\nwind 3", 3, "from 0 to 1"),
+            ("lead: a4", 1, "outside any section"),
+            ("tempo fast", 1, "is not a tempo"),
+            ("speed 3", 1, "means nothing here"),
+            ("[a]\nbars 1\n[a]\nbars 1", 3, "two sections called"),
+            ("loop end\n[a]\nbars 1", 1, "not a section"),
+            ("[sound flute]", 1, "no machine called"),
+            ("[sound lead]\nwarmth 3", 2, "no setting called"),
+            ("[sound lead]\ncutoff 5", 2, "must be between"),
+            ("[sound lead]\nlevel 3", 2, "must be between"),
+            ("[sound drums]\ntone 900", 2, "no setting called"),
+            ("[sound strings]\nglide 0.1", 2, "no setting called"),
+            ("[a]\nbars 1\nlead.cutoff: 800", 3, "at least two values"),
+            (
+                "[a]\nbars 1\nlead.cutoff: 800 > ",
+                3,
+                "values separated by >",
+            ),
+            (
+                "[a]\nbars 1\nlead.cutoff: 800 > 99999",
+                3,
+                "must be between",
+            ),
+            ("[a]\nbars 1\nlead.warmth: 1 > 2", 3, "no setting called"),
+            ("[a]\nbars 1\nflute.level: 1 > 2", 3, "no machine called"),
+            (
+                "[a]\nbars 1\ndrums.cutoff: 100 > 200",
+                3,
+                "no setting called",
+            ),
+            ("[a]\nbars 1\nwind: 0.2 > 3", 3, "the wind must be between"),
+            (
+                "[a]\nbars 1\nlead.level: 0 > 1\nlead.level: 1 > 0",
+                4,
+                "already has a curve",
+            ),
+            ("title Nothing", 0, "no section"),
+            ("format 2\n[a]\nbars 1", 1, "written for format 2"),
+            ("format one", 1, "is not a format version"),
+        ];
+        for (text, line, reason) in cases {
+            let error = error(text);
+            assert_eq!(error.line, line, "{text:?}: {error}");
+            assert!(error.message.contains(reason), "{text:?}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_sharp_is_not_a_comment_but_a_word_starting_with_one_is() {
+        let piece =
+            Piece::parse("[a]\nbars 1\nlead: f#4:8 c#5:8 # the end\n# nothing here").unwrap();
+        assert_eq!(piece.sections[0].tracks[0].versions[0].marks.len(), 2);
+    }
+
+    /// The complete pieces a document gives as examples: the fenced
+    /// blocks it marks `piece`.
+    fn examples(document: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut inside: Option<String> = None;
+        for line in document.lines() {
+            match &mut inside {
+                None if line.trim() == "```piece" => inside = Some(String::new()),
+                None => {}
+                Some(text) if line.trim() == "```" => {
+                    found.push(std::mem::take(text));
+                    inside = None;
+                }
+                Some(text) => {
+                    text.push_str(line);
+                    text.push('\n');
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
+        let english = examples(include_str!("../docs/notation.md"));
+        let french = examples(include_str!("../docs/notation.fr.md"));
+        assert_eq!(english.len(), 11);
+        // The two languages show the same music.
+        assert_eq!(english, french);
+        for example in english {
+            let piece = Piece::parse(&example).unwrap_or_else(|error| {
+                panic!("an example of the reference is refused: {error}\n{example}")
+            });
+            assert!(!piece.sections.is_empty() || piece.is_generated());
+        }
+    }
+
+    const GENERATED: &str = "format 1
+        title Loops
+        [part body]
+        loops 3
+        register c3 c6
+        loop 22 41
+        hold 2.5 6
+        [part tune]
+        loops 2
+        figure phrase 3 4
+        contour arpeggio
+        spacing 0.5 1
+        register c4 c6
+        notes colour
+        level 0.2
+        shyness 0.4
+        loop 30 40
+        hold 1
+        release 1 2
+        [drone]
+        layer -12 2 0.1
+        layer 7 4 0.07";
+
+    #[test]
+    fn a_generated_piece_reads_its_parts_and_its_drone() {
+        let piece = Piece::parse(GENERATED).expect("a generated piece");
+        assert!(piece.is_generated());
+        assert!(piece.sections().is_empty());
+        assert_eq!(piece.parts(), vec![("body", 3), ("tune", 2)]);
+        let score = piece.score.as_ref().expect("a score");
+        // What is left out takes its default.
+        let body = &score.parts[0];
+        assert_eq!(body.figure, Figure::Note);
+        assert_eq!(body.instrument, Instrument::Pad);
+        assert_eq!((body.level, body.shyness), (0.1, 0.0));
+        assert_eq!(body.attack_seconds, (0.6, 1.3));
+        assert_eq!(body.register, (48, 84));
+        let tune = &score.parts[1];
+        assert_eq!(
+            tune.figure,
+            Figure::Phrase {
+                notes: (3, 4),
+                spacing_seconds: (0.5, 1.0),
+                contour: Contour::Arpeggio,
+            }
+        );
+        // One number alone is a range of that single value.
+        assert_eq!(tune.hold_seconds, (1.0, 1.0));
+        assert_eq!(score.drone.len(), 2);
+        assert_eq!(score.drone[1].interval, 7);
+    }
+
+    #[test]
+    fn a_piece_may_have_loops_beside_its_written_sections() {
+        let text = format!(
+            "{GENERATED}
+             [still]
+             bars 16
+             [walk]
+             bars 16
+             parts tune
+             drone 0.4
+             kick: x.......x.......
+             [bare]
+             bars 4
+             parts none"
+        );
+        let mixed = text.replace("title Loops", "key f# dorian");
+        let piece = Piece::parse(&mixed).expect("a mixed piece");
+        assert!(!piece.is_generated());
+        assert_eq!(piece.key, Some((6, Scale::Mode(-3))));
+        assert_eq!(piece.sections().len(), 3);
+        assert_eq!(piece.parts().len(), 2);
+        // A section that says nothing plays every part, at the drone's level.
+        assert!(piece.sections[0].parts.is_empty());
+        assert_eq!(piece.sections[0].drone, 1.0);
+        assert_eq!(piece.sections[1].parts, vec![0.0, 1.0]);
+        assert_eq!(piece.sections[1].drone, 0.4);
+        assert_eq!(piece.sections[2].parts, vec![0.0, 0.0]);
+
+        // The loops are cast once: another key or another part is another piece.
+        assert!(Piece::parse(&mixed.replace("drone 0.4", "drone 0.9"))
+            .unwrap()
+            .keeps_loops_of(&piece));
+        assert!(!Piece::parse(&mixed.replace("f# dorian", "g minor"))
+            .unwrap()
+            .keeps_loops_of(&piece));
+        assert!(!Piece::parse(&mixed.replace("loops 3", "loops 4"))
+            .unwrap()
+            .keeps_loops_of(&piece));
+
+        for (wrong, said) in [
+            (text.clone(), "does not say its key"),
+            (
+                mixed.replace("parts tune", "parts tuna"),
+                "its parts are body, tune",
+            ),
+            (mixed.replace("drone 0.4", "drone 3"), "from 0 to 2"),
+            (mixed.replace("f# dorian", "f# blues"), "the scales are"),
+            (mixed.replace("f# dorian", "h minor"), "is not a key"),
+        ] {
+            let error = error(&wrong);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        // A level after a colon, the chords the loops follow, and a grid.
+        let shaped = mixed
+            .replace("parts tune", "parts body:0.5 tune:1.5")
+            .replace(
+                "kick: x.......x.......",
+                "chords: [a2 c3 e3]:32 [f2 a2 c3]:32",
+            )
+            .replace("shyness 0.4", "grid 4");
+        let piece = Piece::parse(&shaped).expect("levels, chords and a grid");
+        assert_eq!(piece.sections[1].parts, vec![0.5, 1.5]);
+        assert_eq!(piece.score.as_ref().unwrap().parts[1].grid, 4);
+        // A, C and E, then F, A and C; no chord where none is written.
+        let walk = &piece.sections[1];
+        assert_eq!(walk.chord_notes(0), 1 << 9 | 1 | 1 << 4);
+        assert_eq!(walk.chord_notes(40), 1 << 5 | 1 << 9 | 1);
+        assert_eq!(walk.chord_notes(64), walk.chord_notes(0));
+        assert_eq!(piece.sections[0].chord_notes(0), 0);
+        // Without a chords track, the strings say where the harmony is.
+        let strung = shaped.replace("chords:", "strings:");
+        assert_eq!(
+            Piece::parse(&strung).unwrap().sections[1].chord_notes(0),
+            walk.chord_notes(0)
+        );
+        for (wrong, said) in [
+            (mixed.replace("parts tune", "parts tune:3"), "from 0 to 2"),
+            (mixed.replace("shyness 0.4", "grid 0"), "between 1 and 64"),
+            (
+                GENERATED.replace("shyness 0.4", "grid 4"),
+                "no tempo to count steps by",
+            ),
+        ] {
+            let error = error(&wrong);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+
+        // Parts asked of a piece that has none.
+        let none = error("format 1\n[intro]\nbars 1\nparts body\nlead: a4:16");
+        assert!(none.message.contains("has no parts"), "{none}");
+        assert_eq!(none.line, 4);
+    }
+
+    #[test]
+    fn the_shipped_lofi_style_says_everything_and_reads_as_it_always_played() {
+        // Read alone, with nothing to fall back on.
+        let rules = Rules::lofi();
+        assert_eq!(rules.tempo, (64.0, 84.0));
+        assert_eq!(rules.swing, (0.12, 0.26));
+        assert_eq!(
+            (rules.phrase_bars, rules.phrase_returns, rules.ninths),
+            (16, 0.4, 0.6)
+        );
+        // Degrees are written from 1 and kept from 0.
+        assert_eq!(rules.openings, vec![(0, 3.0), (5, 2.0), (1, 2.0), (3, 2.0)]);
+        assert_eq!(rules.chord_bars, vec![(2, 6.0), (1, 1.2), (4, 1.2)]);
+        assert_eq!(
+            rules.chord_moves[1],
+            vec![(4, 4.0), (3, 1.0), (6, 0.7), (0, 0.5)]
+        );
+        assert_eq!(rules.chord_moves[6], vec![(0, 2.0), (2, 2.0), (4, 1.0)]);
+        assert_eq!(rules.comping.len(), 9);
+        assert_eq!(rules.comping[3], vec![0, 3, 10]);
+        assert_eq!(rules.comping[5], vec![2, 8, 14]);
+        assert_eq!(rules.arpeggios[1], [0, 2, 1, 3, 2, 1, 0, 2]);
+        assert_eq!(rules.key_places, [55, 61, 65, 69, 73]);
+        assert_eq!((rules.bass_place, rules.melody_register), (36, (62, 83)));
+        assert_eq!(
+            rules.melody_steps,
+            vec![0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14]
+        );
+        assert_eq!(
+            (rules.melody_answers, rules.melody_answer_level),
+            (0.4, 0.75)
+        );
+        let entrances = rules.entrances;
+        assert_eq!(
+            (
+                entrances.bass,
+                entrances.hats,
+                entrances.drums,
+                entrances.melody
+            ),
+            (0.22, 0.34, 0.46, 0.6)
+        );
+        // Through the public door it is the same groove, and a piece.
+        let piece = Piece::parse(include_str!("../styles/lofi.txt")).expect("the style");
+        assert!(piece.is_groove() && piece.is_generated());
+        assert_eq!(piece.rules, Some(rules));
+    }
+
+    #[test]
+    fn a_groove_says_what_it_changes_and_takes_the_rest_from_the_style() {
+        let text = "format 1
+            [lofi]
+            tempo 70
+            melody 0.9
+            [lofi chords]
+            phrase 8
+            from 5 to 1:1
+            [lofi keys]
+            strike x.......x.......
+            [lofi melody]
+            steps x...x...x...x...";
+        let rules = Piece::parse(text).expect("a groove").rules.expect("rules");
+        let shipped = Rules::lofi();
+        assert_eq!(rules.tempo, (70.0, 70.0));
+        assert_eq!(rules.entrances.melody, 0.9);
+        assert_eq!(rules.entrances.bass, shipped.entrances.bass);
+        assert_eq!(rules.phrase_bars, 8);
+        assert_eq!(rules.chord_moves[4], vec![(0, 1.0)]);
+        assert_eq!(rules.chord_moves[0], shipped.chord_moves[0]);
+        // Its own ways of striking replace the style's; the walks stay.
+        assert_eq!(rules.comping, vec![vec![0, 8]]);
+        assert_eq!(rules.arpeggios, shipped.arpeggios);
+        assert_eq!(rules.melody_steps, vec![0, 4, 8, 12]);
+        assert_eq!(rules.swing, shipped.swing);
+
+        let with = |from: &str, to: &str| text.replace(from, to);
+        for (wrong, said) in [
+            (with("tempo 70", "tempo 500"), "between 20 and 300"),
+            (with("tempo 70", "speed 70"), "means nothing here"),
+            (
+                with("from 5 to 1:1", "from 8 to 1:1"),
+                "from 1, the tonic, to 7",
+            ),
+            (with("from 5 to 1:1", "from 5 to 1"), "with its weight"),
+            (with("from 5 to 1:1", "from 5 1:1"), "a move is written"),
+            (
+                with("from 5 to 1:1", "lasts 12:1"),
+                "longer than the phrase",
+            ),
+            (
+                with("strike x.......x.......", "strike x..x"),
+                "a grid of 16 steps",
+            ),
+            (with("strike x.......x.......", "walk 1 2 3"), "eight notes"),
+            (
+                with("x...x...x...x...", "x...x...x......."),
+                "at least four steps",
+            ),
+            (
+                with("[lofi keys]", "[lofi horns]"),
+                "groove has no « horns »",
+            ),
+            (
+                format!("{text}\n[a]\nbars 1\nlead: a4:16"),
+                "does not say its key",
+            ),
+            (
+                format!("{text}\n{}", &GENERATED[GENERATED.find("[part").unwrap()..]),
+                "need sections to say who plays where",
+            ),
+        ] {
+            let error = error(&wrong);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        // The style itself may leave nothing out.
+        let bare = Piece::read("[lofi]\ntempo 70", true, &|_| Err(String::new()))
+            .expect_err("an incomplete style");
+        assert!(bare.message.contains("the groove does not say"), "{bare}");
+    }
+
+    #[test]
+    fn a_piece_gives_its_sections_a_band_and_says_who_plays_in_each() {
+        let text = "format 1
+            tempo 80
+            swing 0.2
+            key d dorian
+            [lofi chords]
+            phrase 8
+            [alone]
+            bars 4
+            band keys
+            [join]
+            bars 4
+            band keys:0.5 bass hats:1.5
+            [full]
+            bars 4
+            [quiet]
+            bars 4
+            band none";
+        let piece = Piece::parse(text).expect("a piece with a band");
+        assert!(piece.is_groove() && !piece.is_generated());
+        assert_eq!(piece.swing, Some(0.2));
+        assert_eq!(piece.rules.as_ref().unwrap().phrase_bars, 8);
+        // Keys, bass, hats, drums, melody.
+        assert_eq!(piece.sections[0].band, [1.0, 0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(piece.sections[1].band, [0.5, 1.0, 1.5, 0.0, 0.0]);
+        // A section that says nothing has everyone.
+        assert_eq!(piece.sections[2].band, [1.0; 5]);
+        assert_eq!(piece.sections[3].band, [0.0; 5]);
+        // The band's rules are cast once, like loops.
+        assert!(Piece::parse(&text.replace("band none", "band all"))
+            .unwrap()
+            .keeps_loops_of(&piece));
+        assert!(!Piece::parse(&text.replace("phrase 8", "phrase 4"))
+            .unwrap()
+            .keeps_loops_of(&piece));
+
+        let with = |from: &str, to: &str| text.replace(from, to);
+        for (wrong, said) in [
+            (
+                with("band keys\n", "band horns\n"),
+                "is not a player of the band",
+            ),
+            (with("hats:1.5", "hats:5"), "from 0 to 2"),
+            (with("key d dorian", ""), "does not say its key"),
+            (with("swing 0.2", "swing 0.9"), "between 0 and 0.5"),
+            (
+                with("[lofi chords]\n            phrase 8", ""),
+                "has no band to speak of",
+            ),
+        ] {
+            let error = error(&wrong);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        // A written piece may swing without a band.
+        let swung = Piece::parse("swing 0.25\n[a]\nbars 1\nhat: x.x.").unwrap();
+        assert_eq!(swung.swing, Some(0.25));
+    }
+
+    /// A piece in D minor with one lead line, and what the line plays:
+    /// each note as its place, its length and its MIDI number.
+    fn lead_of(motifs: &str, line: &str) -> Vec<(usize, usize, i32)> {
+        let text = format!("key d minor\n{motifs}\n[a]\nbars 16\nlead: {line}");
+        let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{line}: {error}"));
+        piece.sections[0].tracks[0].versions[0]
+            .marks
+            .iter()
+            .map(|mark| match mark.what {
+                What::Note { note, .. } => (mark.at, mark.steps, note),
+                _ => panic!("a lead plays notes"),
+            })
+            .collect()
+    }
+
+    const THEME: &str = "[motif theme]\na4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |";
+
+    #[test]
+    fn a_motif_is_named_once_and_played_as_if_written_out() {
+        let written = lead_of("", "a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |");
+        assert_eq!(lead_of(THEME, "theme"), written);
+        // Twice, with notes of the track's own between: it takes its
+        // place in the line like any note.
+        let twice = lead_of(THEME, "theme a4:16 theme");
+        assert_eq!(twice.len(), 11);
+        assert_eq!(twice[5], (32, 16, 69));
+        assert_eq!(twice[6], (48, 6, 69));
+        // Its marks come with it: the slide, and the strength.
+        let piece = Piece::parse(&format!("{THEME}\n[a]\nbars 2\nlead: theme")).unwrap();
+        let marks = &piece.sections[0].tracks[0].versions[0].marks;
+        assert!(matches!(marks[4].what, What::Note { slide: true, .. }));
+        assert!(matches!(marks[0].what, What::Note { slide: false, .. }));
+        // Any of the three synthesisers may play it.
+        let piece = Piece::parse(&format!("{THEME}\n[a]\nbars 2\nbass: theme")).unwrap();
+        assert!(matches!(
+            piece.sections[0].tracks[0].versions[0].marks[0].what,
+            What::Note {
+                layer: Layer::Bass,
+                note: 69,
+                ..
+            }
+        ));
+        // Nebula is written with its motifs, and its second part with
+        // nothing else.
+        let nebula = shipped_piece(include_str!("../pieces/nebula.txt")).expect("Nebula");
+        assert_eq!(nebula.sections().len(), 5);
+    }
+
+    #[test]
+    fn a_motif_is_moved_slowed_turned_over_and_cut_down() {
+        let notes = |line: &str| -> Vec<i32> {
+            lead_of(THEME, line)
+                .iter()
+                .map(|(_, _, note)| *note)
+                .collect()
+        };
+        let lengths = |line: &str| -> Vec<usize> {
+            lead_of(THEME, line)
+                .iter()
+                .map(|(_, steps, _)| *steps)
+                .collect()
+        };
+        // A, D, F, E, D in D minor.
+        assert_eq!(notes("theme"), [69, 74, 77, 76, 74]);
+        // By degrees of the scale, not by semitones: two up is C, F, A,
+        // G, F, where B is flat because the key says so.
+        assert_eq!(notes("theme up 2"), [72, 77, 81, 79, 77]);
+        assert_eq!(notes("theme down 1"), [67, 72, 76, 74, 72]);
+        assert_eq!(notes("theme up 7"), [81, 86, 89, 88, 86]);
+        // Turned over around its first note: what rose a fourth falls one.
+        assert_eq!(notes("theme mirror"), [69, 64, 60, 62, 64]);
+        // Backwards, its silence first.
+        assert_eq!(notes("theme reversed"), [74, 76, 77, 74, 69]);
+        assert_eq!(lead_of(THEME, "theme reversed")[0].0, 4);
+        assert_eq!(lengths("theme slower"), [12, 4, 8, 8, 24]);
+        assert_eq!(lengths("theme faster"), [3, 1, 2, 2, 6]);
+        // A fragment: its first notes, or its last.
+        assert_eq!(notes("theme first 2"), [69, 74]);
+        assert_eq!(notes("theme last 2"), [76, 74]);
+        // Several at once, in the order written.
+        assert_eq!(notes("theme mirror up 7 slower"), [81, 76, 72, 74, 76]);
+        assert_eq!(lengths("theme mirror up 7 slower"), [12, 4, 8, 8, 24]);
+        assert_eq!(notes("theme first 3 reversed"), [77, 74, 69]);
+        // A note outside the scale keeps its sharp as it moves: the C
+        // sharp of the last chord, a degree lower, is B natural.
+        let sharp = "[motif close]\ne5:6 c#5:2 a4:8";
+        let moved: Vec<i32> = lead_of(sharp, "close down 1").iter().map(|n| n.2).collect();
+        assert_eq!(moved, [74, 71, 67]);
+        let same: Vec<i32> = lead_of(sharp, "close").iter().map(|n| n.2).collect();
+        assert_eq!(same, [76, 73, 69]);
+    }
+
+    #[test]
+    fn a_motif_moves_by_the_notes_of_whatever_scale_the_key_names() {
+        let notes = |key: &str, motif: &str, line: &str| -> Result<Vec<i32>, String> {
+            let text = format!("key {key}\n[motif m]\n{motif}\n[a]\nbars 4\nsequence: {line}");
+            let piece = Piece::parse(&text).map_err(|error| error.message)?;
+            Ok(piece.sections[0].tracks[0].versions[0]
+                .marks
+                .iter()
+                .filter_map(|mark| match mark.what {
+                    What::Note { note, .. } => Some(note),
+                    _ => None,
+                })
+                .collect())
+        };
+        let pulse = "1:2 5:2 1':2 5:2 3:2 5:2 1':2 5:2";
+        // In the harmonic minor the figure on the fifth degree is a major
+        // chord: the leading note is in the scale, where the natural
+        // minor has to write it out.
+        assert_eq!(
+            notes("d harmonic-minor", pulse, "m down 3").unwrap(),
+            [57, 64, 69, 64, 61, 64, 69, 64]
+        );
+        assert_eq!(
+            notes("d minor", pulse, "m down 3").unwrap(),
+            [57, 64, 69, 64, 60, 64, 69, 64]
+        );
+        // A written note outside the scale keeps its place and its
+        // alteration: C natural in D harmonic minor is the seventh,
+        // lowered, and stays C natural when nothing moves it.
+        assert_eq!(
+            notes("d harmonic-minor", "d4 c4 c#4 eb4", "m").unwrap(),
+            [62, 60, 61, 63]
+        );
+        assert_eq!(
+            notes("d harmonic-minor", "d4 c4 c#4 eb4", "m up 1").unwrap(),
+            [64, 61, 62, 65]
+        );
+        // Five notes make the octave of a pentatonic scale: the mark of
+        // an octave still means an octave, and a step is a step of five.
+        assert_eq!(
+            notes("c pentatonic", "1 2 3 4 5 1'", "m").unwrap(),
+            [60, 62, 64, 67, 69, 72]
+        );
+        assert_eq!(
+            notes("c pentatonic", "1 2 3 4 5 1'", "m up 1").unwrap(),
+            [62, 64, 67, 69, 72, 74]
+        );
+        assert_eq!(
+            notes("c pentatonic", "c4 e4 g4", "m up 5").unwrap(),
+            [72, 76, 79]
+        );
+        assert_eq!(
+            notes("c whole-tone", "1 6 1'", "m down 1").unwrap(),
+            [58, 68, 70]
+        );
+        // It has no sixth degree, and says so rather than wrapping round.
+        let refused = notes("c pentatonic", "1 6", "m").unwrap_err();
+        assert!(
+            refused.contains("degree 6") && refused.contains("pentatonic has only 5"),
+            "{refused}"
+        );
+        // The band's chords want seven notes; parts play any scale.
+        let band = |key: &str| {
+            Piece::parse(&format!(
+                "key {key}\n[lofi]\n[a]\nbars 4\nband keys\nlead: d4:16"
+            ))
+        };
+        assert!(band("d harmonic-minor").is_ok());
+        let refused = band("d minor-pentatonic").unwrap_err();
+        assert!(refused.message.contains("seven notes"), "{refused}");
+        let parts = "key d minor-pentatonic\n[part body]\nloops 4\nregister c3 c6\nlevel 0.14\nloop 22 41\nhold 2.5 6\nattack 0.6 1.3\nrelease 1.5 2.6\n[a]\nbars 4\nparts body\nlead: d4:16";
+        assert_eq!(
+            Piece::parse(parts).unwrap().key,
+            Some((2, Scale::MinorPentatonic))
+        );
+    }
+
+    #[test]
+    fn mirage_is_written_in_a_scale_off_the_chain_and_never_leaves_it() {
+        let piece = Piece::parse(include_str!("../pieces/mirage.txt")).expect("Mirage");
+        let (root, scale) = piece.key.expect("it names its key");
+        assert_eq!((root, scale), (4, Scale::PhrygianDominant));
+        // Every note its motifs come to, moved up, down, turned over or
+        // played backwards, is a note of the scale.
+        let mut heard = std::collections::BTreeSet::new();
+        for section in &piece.sections {
+            for track in &section.tracks {
+                for mark in &track.versions[0].marks {
+                    if let What::Note { note, .. } = mark.what {
+                        let step = (note - root).rem_euclid(12);
+                        assert!(scale.steps().contains(&step), "{}: {note}", section.name);
+                        heard.insert(step);
+                    }
+                }
+            }
+        }
+        // And it uses all seven, the flat second and the major third
+        // that make the scale among them.
+        assert_eq!(heard.into_iter().collect::<Vec<_>>(), scale.steps());
+    }
+
+    #[test]
+    fn the_takes_of_a_varied_line_do_not_depend_on_where_its_section_is_written() {
+        let written = |above: &str, section: &str| {
+            Piece::parse(&format!(
+                "key d minor\n[motif theme]\na4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |\n{above}[{section}]\nbars 4\nstrings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32\nlead: theme theme varied 0.4"
+            ))
+            .unwrap()
+            .sections[0]
+                .tracks[1]
+                .clone()
+        };
+        // A comment and an empty line above the section: the same takes.
+        assert_eq!(written("", "a"), written("# a word\n\n# another\n", "a"));
+        // They are the section's: under another name, others.
+        assert_ne!(written("", "a"), written("", "b"));
+    }
+
+    #[test]
+    fn a_varied_motif_gives_the_track_takes_of_the_same_length_in_the_scale() {
+        let motif = "[motif theme]\na4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |";
+        let piece = |line: &str| {
+            Piece::parse(&format!(
+                "key d minor\n{motif}\n[a]\nbars 4\nstrings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32\n{line}"
+            ))
+        };
+        let lead = |line: &str| piece(line).unwrap().sections[0].tracks[1].clone();
+        // As written: one version, as before.
+        assert_eq!(lead("lead: theme theme").versions.len(), 1);
+        assert_eq!(
+            lead("lead: theme varied 0 theme"),
+            lead("lead: theme theme")
+        );
+        // Varied: the take as written first, then others.
+        let line = lead("lead: theme theme varied 0.4");
+        assert_eq!(line.versions.len(), TAKES);
+        assert_eq!(line.versions[0], lead("lead: theme theme").versions[0]);
+        let scale = [2, 4, 5, 7, 9, 10, 0];
+        for (index, take) in line.versions.iter().enumerate().skip(1) {
+            assert_eq!(take.length, 64, "take {index}");
+            assert_ne!(take, &line.versions[0], "take {index}");
+            // The motif played plainly, in the first two bars, is not
+            // touched; marks follow each other without overlapping.
+            assert_eq!(take.marks[..5], line.versions[0].marks[..5], "take {index}");
+            let mut end = 0;
+            for mark in &take.marks {
+                assert!(mark.at >= end && mark.steps >= 1, "take {index}: {mark:?}");
+                end = mark.at + mark.steps;
+                let What::Note { note, .. } = mark.what else {
+                    panic!("a lead plays notes");
+                };
+                assert!(scale.contains(&note.rem_euclid(12)), "take {index}: {note}");
+            }
+            assert!(end <= 64);
+            // The first note of the varied motif is the theme's own A,
+            // in its octave or the next.
+            let first = take.marks.iter().find(|mark| mark.at >= 32).unwrap();
+            assert_eq!(first.at, 32);
+            assert!(
+                matches!(
+                    first.what,
+                    What::Note {
+                        note: 57 | 69 | 81,
+                        ..
+                    }
+                ),
+                "take {index}: {first:?}"
+            );
+        }
+        // The takes are the piece's own: read twice, they are the same.
+        assert_eq!(line, lead("lead: theme theme varied 0.4"));
+        // The other words still apply, before the variation.
+        let moved = lead("lead: theme up 2 varied 0.3 theme");
+        assert_eq!(moved.versions.len(), TAKES);
+        assert_eq!(
+            moved.versions[0],
+            lead("lead: theme up 2 theme").versions[0]
+        );
+        // Beside an « or », every version has as many takes.
+        let both = lead("lead: theme varied 0.5 theme\nor: a4:32");
+        assert_eq!(both.versions.len(), 2 * TAKES);
+        assert!(both.versions[TAKES..]
+            .iter()
+            .all(|take| take == &both.versions[TAKES]));
+        // What it says when it is not understood.
+        for (line, said) in [
+            ("lead: theme varied", "from 0 to 1"),
+            ("lead: theme varied 2", "from 0 to 1"),
+            ("lead: theme varied lots", "from 0 to 1"),
+            ("lead: theme varied 0.2 varied 0.4", "varied once"),
+            ("lead: theme varied 0.2 busy", "busy » is followed"),
+            ("lead: theme varied 0.2 busy 3", "busy » is followed"),
+            ("lead: theme busy 0.8", "write « varied »"),
+        ] {
+            let error = piece(line).unwrap_err();
+            assert!(error.message.contains(said), "{line}: {error}");
+        }
+        // It moves within the scale, so the piece must say which.
+        let keyless = Piece::parse(&format!("{motif}\n[a]\nbars 4\nlead: theme varied 0.3"));
+        assert!(keyless
+            .unwrap_err()
+            .message
+            .contains("varied within the scale"));
+    }
+
+    #[test]
+    fn a_motif_written_in_degrees_follows_the_key() {
+        let pulse = "[motif pulse]\n1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |";
+        let notes = |key: &str, line: &str| -> Vec<i32> {
+            let text = format!("key {key}\n{pulse}\n[a]\nbars 1\nsequence: {line}");
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{key}: {error}"));
+            piece.sections[0].tracks[0].versions[0]
+                .marks
+                .iter()
+                .map(|mark| match mark.what {
+                    What::Note { note, .. } => note,
+                    _ => panic!("a sequence plays notes"),
+                })
+                .collect()
+        };
+        // D, A, D, A, F, A, D, A: Nebula's own bar.
+        assert_eq!(notes("d minor", "pulse"), [62, 69, 74, 69, 65, 69, 74, 69]);
+        // The same figure under B flat and under G minor.
+        assert_eq!(
+            notes("d minor", "pulse down 2"),
+            [58, 65, 70, 65, 62, 65, 70, 65]
+        );
+        assert_eq!(notes("d minor", "pulse down 4")[..3], [55, 62, 67]);
+        // In another key it is another colour: the third is major.
+        assert_eq!(notes("f major", "pulse"), [65, 72, 77, 72, 69, 72, 77, 72]);
+        // Raised, lowered, and an octave down.
+        let altered = "[motif m]\n7+:4 3-:4 5,:4 1'':4";
+        let text = format!("key d minor\n{altered}\n[a]\nbars 1\nlead: m");
+        let piece = Piece::parse(&text).unwrap();
+        let played: Vec<i32> = piece.sections[0].tracks[0].versions[0]
+            .marks
+            .iter()
+            .map(|mark| match mark.what {
+                What::Note { note, .. } => note,
+                _ => 0,
+            })
+            .collect();
+        // C sharp, F flat, the A below, the D two octaves up.
+        assert_eq!(played, [73, 64, 57, 86]);
+    }
+
+    #[test]
+    fn a_motif_that_cannot_be_played_says_why() {
+        let piece =
+            |motifs: &str, line: &str| format!("key d minor\n{motifs}\n[a]\nbars 16\nlead: {line}");
+        for (text, said) in [
+            (piece(THEME, "thema"), "neither a note nor a motif"),
+            (
+                piece(THEME, "theme faster faster"),
+                "half a step does not exist",
+            ),
+            (piece(THEME, "theme first 9"), "has 5 notes"),
+            (
+                piece(THEME, "theme up"),
+                "is followed by a number of degrees",
+            ),
+            (piece(THEME, "theme down 20 down 20"), "outside the range"),
+            (piece("[motif up]\na4", "up"), "cannot name a motif"),
+            (piece("[motif a4]\na4", "a4"), "cannot name a motif"),
+            (
+                piece(&format!("{THEME}\n{THEME}"), "theme"),
+                "two motifs called",
+            ),
+            (piece("[motif m]\n9:4", "m"), "is not a degree"),
+            (piece("[motif m]\na4:6 d5:2 |", "m"), "has 8 steps, not 16"),
+            // Without a key, degrees mean nothing.
+            (
+                format!("{THEME}\n[a]\nbars 16\nlead: theme up 2"),
+                "does not say its key",
+            ),
+            (
+                "[motif m]\n1:4 5:4\n[a]\nbars 16\nlead: m".to_string(),
+                "is written in degrees of the scale",
+            ),
+            // A motif is for the synthesisers.
+            (
+                format!("key d minor\n{THEME}\n[a]\nbars 16\nstrings: theme"),
+                "is not a chord",
+            ),
+        ] {
+            let error = error(&text);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        // A motif written with notes alone needs no key to be played or
+        // slowed.
+        let keyless = format!("{THEME}\n[a]\nbars 16\nlead: theme slower reversed first 2");
+        assert!(Piece::parse(&keyless).is_ok());
+    }
+
+    #[test]
+    fn each_synthesiser_has_effects_of_its_own() {
+        let piece = Piece::parse(
+            "[sound bass]\ndrive 0.4\nreverb 0.5\n\
+             [sound pad]\nchorus 0.6\necho 0.3\n\
+             [sound lead]\necho 0\n\
+             [a]\nbars 1\nlead.chorus: 0 > 1\npad.reverb: 1 > 2\nlead: a4:16",
+        )
+        .unwrap();
+        let sounds = piece.sounds;
+        assert_eq!((sounds.bass.drive, sounds.bass.reverb), (0.4, 0.5));
+        assert_eq!((sounds.pad.chorus, sounds.pad.echo), (0.6, 0.3));
+        // An echo of its own, a chorus with its pace and depth, and what
+        // the strings and the drums have of all this.
+        let more = Piece::parse(
+            "[sound lead]\ndelay 3\nchorus 0.5\nchorus_rate 2\nchorus_depth 0.5\n\
+             [sound strings]\necho 0.5\nreverb 1.5\n\
+             [sound drums]\necho 0.3\nreverb 0.8\ndrive 0.4\n\
+             [a]\nbars 1\nlead.delay: 3 > 6\ndrums.reverb: 0 > 1\nstrings.echo: 0 > 1\nlead: a4:16",
+        )
+        .unwrap()
+        .sounds;
+        assert_eq!(
+            (
+                more.lead.delay,
+                more.lead.chorus_rate,
+                more.lead.chorus_depth
+            ),
+            (3.0, 2.0, 0.5)
+        );
+        assert_eq!((more.strings_echo, more.strings_reverb), (0.5, 1.5));
+        assert_eq!(
+            (more.drums_echo, more.drums_reverb, more.drums_drive),
+            (0.3, 0.8, 0.4)
+        );
+        let usual = Sounds::default();
+        assert_eq!((usual.lead.delay, usual.lead.chorus_rate), (0.0, 0.4));
+        assert_eq!((usual.strings_echo, usual.strings_reverb), (0.0, 1.0));
+        assert_eq!(
+            (usual.drums_echo, usual.drums_reverb, usual.drums_drive),
+            (0.0, 0.0, 0.0)
+        );
+        // A second lead takes the first's, effects included.
+        assert_eq!((sounds.lead.echo, sounds.lead2.echo), (0.0, 0.0));
+        // Unless told: the sequence and the lead go to the echo and the
+        // room, the bass to neither, the pad to the room only.
+        let plain = Sounds::default();
+        for (patch, echo, reverb) in [
+            (plain.sequence, 1.0, 1.0),
+            (plain.bass, 0.0, 0.0),
+            (plain.lead, 1.0, 1.0),
+            (plain.pad, 0.0, 1.0),
+        ] {
+            assert_eq!((patch.echo, patch.reverb), (echo, reverb));
+            assert_eq!((patch.drive, patch.chorus), (0.0, 0.0));
+        }
+        for (text, said) in [
+            (
+                "[sound lead]\ndrive 2\n[a]\nbars 1\nlead: a4:16",
+                "drive must be between",
+            ),
+            (
+                "[sound lead]\necho 3\n[a]\nbars 1\nlead: a4:16",
+                "echo must be between",
+            ),
+            (
+                "[sound strings]\nchorus 1\n[a]\nbars 1\nlead: a4:16",
+                "no setting called « chorus »",
+            ),
+            (
+                "[sound drums]\nchorus 1\n[a]\nbars 1\nlead: a4:16",
+                "no setting called « chorus »",
+            ),
+            (
+                "[sound strings]\ndrive 1\n[a]\nbars 1\nlead: a4:16",
+                "no setting called « drive »",
+            ),
+            (
+                "[sound lead]\ndelay 20\n[a]\nbars 1\nlead: a4:16",
+                "delay must be between",
+            ),
+        ] {
+            let error = Piece::parse(text).unwrap_err();
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_second_lead_and_a_second_sequence_start_from_the_first() {
+        // The second's block stands before the first's: it still starts
+        // from what the piece makes of the first, and changes only what
+        // it says.
+        let piece = Piece::parse(
+            "key a minor\n[motif m]\n1:8 5:8 |\n\
+             [sound lead2]\nwave triangle\nlevel 0.5\n\
+             [sound lead]\ncutoff 2222\nattack 0.2\n\
+             [sound sequence]\nresonance 3\n\
+             [a]\nbars 1\nlead2.cutoff: 500 > 900\n\
+             lead: a4:16\nlead2: ~c5:8 m first 1\nsequence: a3:16\nsequence2: e4:16",
+        )
+        .unwrap();
+        let sounds = piece.sounds;
+        assert_eq!((sounds.lead2.cutoff, sounds.lead2.attack), (2222.0, 0.2));
+        assert_eq!(
+            (sounds.lead2.wave, sounds.lead2.level),
+            (Wave::Triangle, 0.5)
+        );
+        assert_eq!((sounds.lead.wave, sounds.lead.level), (Wave::Saw, 1.0));
+        assert_eq!(sounds.sequence2, sounds.sequence);
+        assert_eq!(sounds.sequence2.resonance, 3.0);
+        // Left alone, each second is the first.
+        let plain = Sounds::default();
+        assert_eq!((plain.lead2, plain.sequence2), (plain.lead, plain.sequence));
+        // Each track is a track of its own, with its notes, slides and
+        // motifs.
+        let layers: Vec<Layer> = piece.sections[0]
+            .tracks
+            .iter()
+            .filter_map(|line| match line.versions[0].marks[0].what {
+                What::Note { layer, .. } => Some(layer),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            layers,
+            [Layer::Lead, Layer::Lead2, Layer::Sequence, Layer::Sequence2]
+        );
+        for (text, said) in [
+            (
+                "[sound lead2]\nwave round\n[a]\nbars 1\nlead2: a4:16",
+                "is not a wave",
+            ),
+            (
+                "[sound lead2]\ntone 900\n[a]\nbars 1\nlead2: a4:16",
+                "no setting called « tone »",
+            ),
+            (
+                "[sound bass2]\nlevel 1\n[a]\nbars 1\nlead: a4:16",
+                "no machine called",
+            ),
+            ("[a]\nbars 1\nlead2: [a3 c4]:16", "one note at a time"),
+        ] {
+            let error = Piece::parse(text).unwrap_err();
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+    }
+
+    #[test]
+    fn the_pad_is_written_in_chords_or_notes_and_set_like_a_synthesiser() {
+        let piece = Piece::parse(
+            "[sound pad]\nwave square\nfilter band\nlfo cutoff\nvowel o\nattack 1\nlevel 0.5\n\
+             [a]\nbars 2\npad.cutoff: 400 > 2000\npad: [a2 e3 a3 c4]:16 e4:8! -:4 [c3 g3]:4\nor: [f2 c3 f3]:32",
+        )
+        .unwrap();
+        let pad = piece.sounds.pad;
+        assert_eq!(
+            (pad.wave, pad.filter, pad.lfo, pad.vowel),
+            (Wave::Square, Pass::Band, Lfo::Cutoff, Vowel::O)
+        );
+        assert_eq!((pad.attack, pad.level), (1.0, 0.5));
+        // Unless told, it is a slow swell of three oscillators a note.
+        let plain = Sounds::default().pad;
+        assert!(plain.attack > 0.2 && plain.rising > 0.0 && plain.voices == 3.0);
+        // A chord, a note alone, a rest that takes its time, a chord.
+        let line = &piece.sections[0].tracks[0];
+        assert_eq!(line.versions.len(), 2);
+        let marks: Vec<(usize, usize, usize)> = line.versions[0]
+            .marks
+            .iter()
+            .map(|mark| match mark.what {
+                What::Stack { count, .. } => (mark.at, mark.steps, count),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(marks, [(0, 16, 4), (16, 8, 1), (28, 4, 2)]);
+        // They reach the pad as one event a chord, held its written length.
+        let mut playhead = crate::piece::Playhead::seeded(1);
+        let mut events = crate::events::Events::new();
+        playhead.advance(&piece, &mut events);
+        let stacks = events
+            .iter()
+            .filter(|event| matches!(event, crate::piece::Event::Stack { .. }))
+            .count();
+        assert_eq!(stacks, 1);
+        for (text, said) in [
+            ("[a]\nbars 1\npad: [a2 e3:16", "never closed"),
+            ("[a]\nbars 1\npad: []:16", "an empty chord"),
+            (
+                "[a]\nbars 1\npad: [c2 c3 c4 c5 c6 c7 c8]:16",
+                "notes at most",
+            ),
+            ("[a]\nbars 1\nlead: [a3 c4]:16", "on the pad or the strings"),
+            (
+                "[sound pad]\ntone 900\n[a]\nbars 1\npad: a3:16",
+                "no setting called « tone »",
+            ),
+        ] {
+            let error = Piece::parse(text).unwrap_err();
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_synthesiser_is_given_a_shape_and_what_goes_with_it() {
+        let piece = |lines: &str| format!("[sound lead]\n{lines}\n[a]\nbars 1\nlead: a4:16");
+        // Unless told, it is what it always was.
+        let plain = Piece::parse(&piece("")).unwrap().sounds.lead;
+        assert_eq!(plain.wave, Wave::Saw);
+        assert_eq!(
+            (plain.width, plain.pwm, plain.interval, plain.noise),
+            (0.5, 0.0, 0.0, 0.0)
+        );
+        for (name, wave) in Wave::NAMED {
+            let lead = Piece::parse(&piece(&format!("wave {name}")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(lead.wave, wave);
+        }
+        let lead = Piece::parse(&piece(
+            "wave square\nwidth 0.2\npwm 0.1\ninterval -12\nnoise 0.3",
+        ))
+        .unwrap()
+        .sounds
+        .lead;
+        assert_eq!(
+            (lead.width, lead.pwm, lead.interval, lead.noise),
+            (0.2, 0.1, -12.0, 0.3)
+        );
+        // The other two synthesisers have it too; the strings do not.
+        let bass = "[sound bass]\nwave triangle\n[a]\nbars 1\nbass: a2:16";
+        assert_eq!(Piece::parse(bass).unwrap().sounds.bass.wave, Wave::Triangle);
+        for (lines, said) in [
+            ("wave organ", "is not a wave"),
+            ("width 0", "width must be between"),
+            ("interval 40", "interval must be between"),
+            ("noise 2", "noise must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        let strings = error("[sound strings]\nwave square\n[a]\nbars 1\nlead: a4:16");
+        assert!(
+            strings.message.contains("no setting called « wave »"),
+            "{strings}"
+        );
+        // What the filter lets through is a choice too, and how it opens
+        // two numbers.
+        assert_eq!(plain.filter, Pass::Low);
+        assert_eq!((plain.rising, plain.track), (0.0, 0.0));
+        for (name, pass) in Pass::NAMED {
+            let lead = Piece::parse(&piece(&format!("filter {name}")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(lead.filter, pass);
+        }
+        let lead = Piece::parse(&piece("rising 0.15\ntrack 0.5"))
+            .unwrap()
+            .sounds
+            .lead;
+        assert_eq!((lead.rising, lead.track), (0.15, 0.5));
+        for (lines, said) in [
+            ("filter notch", "is not a filter"),
+            ("rising 20", "rising must be between"),
+            ("track 2", "track must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.rising: 0.1 > 2").is_ok());
+        // What the slow oscillator moves is a choice; how fast and how
+        // far are numbers, and follow curves.
+        assert_eq!(plain.lfo, Lfo::Off);
+        for (name, lfo) in Lfo::NAMED {
+            let lead = Piece::parse(&piece(&format!("lfo {name}")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(lead.lfo, lfo);
+        }
+        let lead = Piece::parse(&piece("lfo cutoff\nrate 0.05\ndepth 0.8"))
+            .unwrap()
+            .sounds
+            .lead;
+        assert_eq!((lead.lfo, lead.rate, lead.depth), (Lfo::Cutoff, 0.05, 0.8));
+        for (lines, said) in [
+            ("lfo resonance", "is not something a slow oscillator moves"),
+            ("rate 50", "rate must be between"),
+            ("depth 2", "depth must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.depth: 0 > 1").is_ok());
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.lfo: 0 > 1").is_err());
+        // A width is a number and can follow a curve; a shape cannot.
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.width: 0.5 > 0.1").is_ok());
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.wave: 0 > 1").is_err());
+    }
+
+    #[test]
+    fn a_sound_is_given_voices_and_a_vowel() {
+        let piece = |lines: &str| format!("{lines}\n[a]\nbars 1\nlead: a4:16");
+        let read = Piece::parse(&piece(
+            "[sound lead]\nvoices 7\nvowel o\n[sound strings]\nvowel a",
+        ))
+        .unwrap();
+        assert_eq!(
+            (read.sounds.lead.voices, read.sounds.lead.vowel),
+            (7.0, Vowel::O)
+        );
+        assert_eq!(read.sounds.strings_vowel, Vowel::A);
+        assert_eq!(read.sounds.sequence.vowel, Vowel::Off);
+        for (lines, said) in [
+            ("[sound lead]\nvowel y", "is not a vowel"),
+            ("[sound drums]\nvowel a", "no setting called « vowel »"),
+            ("[sound lead]\nvoices 9", "voices"),
+            ("[sound strings]\nvoices 3", "no setting called « voices »"),
+        ] {
+            let wrong = error(&piece(lines));
+            assert!(wrong.message.contains(said), "{said}: {wrong}");
+        }
+        // The number of voices is a number: a curve may move it. The
+        // vowel is a choice, and none does.
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.voices: 2 > 7").is_ok());
+        let curved = error("[a]\nbars 1\nlead: a4:16\nlead.vowel: 0 > 1");
+        assert!(curved.message.contains("no setting called"), "{curved}");
+    }
+
+    #[test]
+    fn a_groove_says_how_worn_its_tape_is() {
+        // What a groove leaves out is the shipped style's.
+        let shipped = Rules::lofi().tape;
+        assert!(shipped.saturation > 0.0 && shipped.hiss > 0.0 && shipped.chorus > 0.0);
+        let own = Piece::parse("[lofi tape]\nsaturation 0\nhiss 0.8\ntone 4000").unwrap();
+        let tape = own.rules.expect("a groove").tape;
+        assert_eq!((tape.saturation, tape.hiss, tape.tone), (0.0, 0.8, 4000.0));
+        assert_eq!(
+            (tape.wow, tape.crackle, tape.chorus),
+            (shipped.wow, shipped.crackle, shipped.chorus)
+        );
+        for (line, said) in [
+            ("saturation 2", "saturation"),
+            ("tone 200", "tone"),
+            (
+                "flutter 1",
+                "expected wow, saturation, hiss, crackle, tone or chorus",
+            ),
+        ] {
+            let wrong = error(&format!("[lofi tape]\n{line}"));
+            assert!(wrong.message.contains(said), "{said}: {wrong}");
+        }
+        // The shipped style itself must say all of it.
+        let bare = include_str!("../styles/lofi.txt").replace("hiss 0.25", "");
+        let missing = Piece::read(&bare, true, &|_| Err(String::new())).unwrap_err();
+        assert!(
+            missing.message.contains("how much the tape hisses"),
+            "{missing}"
+        );
+    }
+
+    #[test]
+    fn the_drums_are_the_box_or_the_recorded_kit() {
+        let piece = |kit: &str| format!("[sound drums]\n{kit}\n[a]\nbars 1\nkick: x...");
+        assert_eq!(
+            Piece::parse(&piece("")).unwrap().sounds.drums_kit,
+            DrumKit::Box
+        );
+        for (kit, played_by) in [
+            ("kit box", DrumKit::Box),
+            ("kit recorded", DrumKit::Recorded),
+            ("kit hand", DrumKit::Hand),
+            ("kit deep", DrumKit::Deep),
+            ("kit dry", DrumKit::Dry),
+        ] {
+            assert_eq!(
+                Piece::parse(&piece(kit)).unwrap().sounds.drums_kit,
+                played_by
+            );
+        }
+        let wrong = error(&piece("kit jazz"));
+        assert!(wrong.message.contains("is not a kit"), "{wrong}");
+        // It is a choice, not a number: no curve moves it.
+        let curved = error("[a]\nbars 1\nkick: x...\ndrums.kit: 0 > 1");
+        assert!(curved.message.contains("no setting called"), "{curved}");
+    }
+
+    #[test]
+    fn a_part_names_its_instrument() {
+        for (name, instrument) in Instrument::NAMED {
+            let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {name}"));
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
+            let score = piece.score.expect("a score");
+            assert_eq!(score.parts[0].instrument, instrument);
+            // The other part keeps the default.
+            assert_eq!(score.parts[1].instrument, Instrument::Pad);
+        }
+        // A part sets its instrument, and a drone names its own.
+        let text = GENERATED
+            .replace(
+                "loops 3",
+                "loops 3\nbrightness 0.5\nbreath 1.5\nvibrato 8 5.5",
+            )
+            .replace("[drone]", "[drone]\ninstrument reed");
+        let score = Piece::parse(&text)
+            .expect("a set part")
+            .score
+            .expect("a score");
+        let body = &score.parts[0];
+        assert_eq!((body.brightness, body.breath), (0.5, 1.5));
+        assert_eq!(body.vibrato, Some((8.0, Some(5.5))));
+        assert_eq!(score.parts[1].vibrato, None);
+        assert_eq!(score.drone_instrument, Instrument::Reed);
+        for (wrong, said) in [
+            (
+                text.replace("brightness 0.5", "brightness 5"),
+                "between 0 and 2",
+            ),
+            (
+                text.replace("vibrato 8 5.5", "vibrato 80"),
+                "from 0 to 50 cents",
+            ),
+            (
+                text.replace("vibrato 8 5.5", "vibrato 8 40"),
+                "from 0.5 to 12 hertz",
+            ),
+            // A drone holds its notes: nothing struck, nothing outboard.
+            (
+                text.replace("instrument reed", "instrument glass"),
+                "cannot play a drone",
+            ),
+            (
+                text.replace("instrument reed", "instrument keys"),
+                "cannot play a drone",
+            ),
+        ] {
+            let error = error(&wrong);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+
+        // A sampled instrument is named, or numbered as General MIDI does.
+        for (written, program) in [
+            ("sampled cello", 42),
+            ("sampled 73", 73),
+            ("sampled  harp", 46),
+        ] {
+            let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {written}"));
+            let score = Piece::parse(&text)
+                .expect("a sampled part")
+                .score
+                .expect("a score");
+            assert_eq!(score.parts[0].instrument, Instrument::Sampled(program));
+        }
+        for wrong in ["sampled kazoo", "sampled 128", "sampled"] {
+            let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {wrong}"));
+            let error = error(&text);
+            assert!(
+                error.message.contains("as in « sampled cello »"),
+                "{wrong}: {error}"
+            );
+        }
+        // A part may choose what stands in for its sampled instrument.
+        let chosen = GENERATED.replace("loops 3", "loops 3\ninstrument sampled cello or ensemble");
+        let piece = Piece::parse(&chosen).expect("a chosen stand-in");
+        let part = &piece.score.as_ref().expect("a score").parts[0];
+        assert_eq!(part.instrument, Instrument::Sampled(42));
+        assert_eq!(part.stand_in, Some(Instrument::Ensemble));
+        // Without a bank the piece says who really plays.
+        assert_eq!(
+            piece.players(None, 48_000),
+            vec![
+                ("body", "sampled cello".to_string(), "ensemble".to_string()),
+                ("tune", "pad".to_string(), "pad".to_string()),
+            ]
+        );
+        for wrong in [
+            "sampled cello or sampled viola",
+            "sampled cello or kazoo",
+            // Only a sampled instrument needs a stand-in.
+            "flute or reed",
+        ] {
+            let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {wrong}"));
+            let error = error(&text);
+            assert!(
+                error.message.contains("names the engine's own"),
+                "{wrong}: {error}"
+            );
+        }
+
+        // A drone holds its notes on one of the engine's own.
+        let droned = GENERATED.replace("[drone]", "[drone]\ninstrument sampled cello");
+        assert!(error(&droned).message.contains("cannot play a drone"));
+        // Chapel is all sampled, and reads without any bank.
+        let chapel = Piece::parse(include_str!("../pieces/chapel.txt")).expect("Chapel");
+        assert!(chapel
+            .score
+            .expect("a score")
+            .parts
+            .iter()
+            .all(|part| matches!(part.instrument, Instrument::Sampled(_))));
+
+        // Cloister uses five of them.
+        let cloister = Piece::parse(include_str!("../pieces/cloister.txt")).expect("Cloister");
+        let used: Vec<Instrument> = cloister
+            .score
+            .expect("a score")
+            .parts
+            .iter()
+            .map(|part| part.instrument)
+            .collect();
+        assert_eq!(
+            used,
+            [
+                Instrument::Strings,
+                Instrument::Reed,
+                Instrument::Flute,
+                Instrument::Glass,
+                Instrument::Pluck
+            ]
+        );
+    }
+
+    #[test]
+    fn the_shipped_style_reads_through_the_same_door_as_any_piece() {
+        let piece = Piece::parse(include_str!("../styles/ambient.txt")).expect("the style");
+        assert_eq!(piece.score, Some(Score::ambient()));
+    }
+
+    #[test]
+    fn a_generated_piece_is_refused_with_what_to_change() {
+        let without = |line: &str| GENERATED.replace(line, "");
+        let with = |from: &str, to: &str| GENERATED.replace(from, to);
+        for (text, said) in [
+            (without("loops 3"), "how many loops"),
+            (without("register c3 c6"), "where it plays"),
+            (without("loop 22 41"), "how long its loops are"),
+            (without("hold 2.5 6"), "how long its notes are held"),
+            (without("spacing 0.5 1"), "how far apart"),
+            // A loop shorter than its own music would start on top of itself.
+            (with("loop 22 41", "loop 12 41"), "lengthen the loop"),
+            (
+                with("loop 22 41", "loop 41 22"),
+                "the smaller number comes first",
+            ),
+            (
+                with("register c3 c6", "register c3 g3"),
+                "at least an octave",
+            ),
+            (with("notes colour", "notes blue"), "consonant"),
+            (
+                with("contour arpeggio", "contour zigzag"),
+                "wander or arpeggio",
+            ),
+            (with("loops 3", "loops 40"), "between 1 and 32"),
+            (
+                with("loops 3", "loops 3\ninstrument kazoo"),
+                "a part plays pad, flute, strings, reed, glass, pluck, keys, ensemble, sequence, bass, lead",
+            ),
+            (with("[part tune]", "[part body]"), "two parts called"),
+            (with("layer 7 4 0.07", "layer 7 4"), "three numbers"),
+            (
+                with("layer 7 4 0.07", "pitch 7"),
+                "means nothing in a drone",
+            ),
+            (with("shyness 0.4", "tempo 90"), "means nothing in a part"),
+        ] {
+            let error = error(&text);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        // A drone alone, and parts beside sections, are not pieces.
+        let drone = error("format 1\n[drone]\nlayer 0 2 0.1");
+        assert!(drone.message.contains("give it parts"), "{drone}");
+        let mixed = error(&format!("{GENERATED}\n[intro]\nbars 1\nlead: a4:16"));
+        assert!(mixed.message.contains("does not say its key"), "{mixed}");
+    }
+
+    /// A shipped piece, with its album found where the pieces are.
+    fn shipped_piece(text: &str) -> Result<Piece, PieceError> {
+        Piece::read(text, false, &|name| {
+            let path = format!("{}/pieces/{name}", env!("CARGO_MANIFEST_DIR"));
+            std::fs::read_to_string(path).map_err(|error| error.to_string())
+        })
+    }
+
+    #[test]
+    fn a_piece_takes_its_motifs_and_its_sounds_from_the_album_it_names() {
+        const ALBUM: &str =
+            "format 1\n# shared\n[motif call]\na4:8 d5:8 |\n[sound lead]\ncutoff 900\nglide 0.2";
+        let read = |piece: &str, album: &str| {
+            Piece::read(piece, false, &|name| match name {
+                "shared.txt" => Ok(album.to_string()),
+                other => Err(format!("no file called {other}")),
+            })
+        };
+        let notes = |piece: &Piece| -> Vec<i32> {
+            piece.sections[0].tracks[0].versions[0]
+                .marks
+                .iter()
+                .filter_map(|mark| match mark.what {
+                    What::Note { note, .. } => Some(note),
+                    _ => None,
+                })
+                .collect()
+        };
+        // The album's motif is played, and moved, as if written here; its
+        // sound is the piece's, and the piece may retouch it for itself.
+        const PIECE: &str = "key d minor\nalbum shared.txt  # the album\n[sound lead]\ncutoff 1200\n[a]\nbars 2\nlead: call call up 1";
+        let piece = read(PIECE, ALBUM).unwrap();
+        assert_eq!(notes(&piece), [69, 74, 70, 76]);
+        assert_eq!(piece.sounds.lead.cutoff, 1200.0);
+        assert_eq!(piece.sounds.lead.glide, 0.2);
+        // It is the same piece as one that wrote all of it out.
+        let whole = "key d minor\n[motif call]\na4:8 d5:8 |\n[sound lead]\ncutoff 1200\nglide 0.2\n[a]\nbars 2\nlead: call call up 1";
+        assert_eq!(piece, Piece::parse(whole).unwrap());
+        // What goes wrong says where, in the album or in the piece.
+        for (piece, album, line, said) in [
+            (
+                PIECE,
+                "[motif call]\na4:8 h5:8 |",
+                2,
+                "in the album « shared.txt », line 2",
+            ),
+            (PIECE, "tempo 90", 2, "« tempo » belongs in a piece"),
+            (PIECE, "[intro]\nbars 2", 2, "[intro] belongs in a piece"),
+            (PIECE, "album other.txt", 2, "belongs in a piece"),
+            (
+                &PIECE.replace("shared", "lost"),
+                ALBUM,
+                2,
+                "no file called lost.txt",
+            ),
+            (
+                &PIECE.replace("[sound lead]", "[motif call]\na4:16 |\n[sound lead]"),
+                ALBUM,
+                3,
+                "two motifs called « call »",
+            ),
+            (
+                &PIECE.replace("[sound", "album shared.txt\n[sound"),
+                ALBUM,
+                3,
+                "one album",
+            ),
+        ] {
+            let error = read(piece, album).unwrap_err();
+            assert!(error.message.contains(said), "{said}: {error}");
+            assert_eq!(error.line, line, "{said}: {error}");
+        }
+        // A text alone has no file beside it to look in.
+        let alone = Piece::parse(PIECE).unwrap_err();
+        assert!(
+            alone.message.contains("open the piece from its file"),
+            "{alone}"
+        );
+        // From a file, the album is looked for beside the piece.
+        let nebula = Piece::open(concat!(env!("CARGO_MANIFEST_DIR"), "/pieces/nebula-2.txt"));
+        assert_eq!(nebula.expect("Nebula II").title(), "Nebula II");
+        let files = Piece::sources(concat!(env!("CARGO_MANIFEST_DIR"), "/pieces/nebula.txt"));
+        assert_eq!(files.len(), 2);
+        assert!(files[1].ends_with("pieces/nebula-album.txt"), "{files:?}");
+    }
+
+    #[test]
+    fn the_third_part_of_nebula_plays_the_album_theme_in_the_major() {
+        let piece = shipped_piece(include_str!("../pieces/nebula-3.txt")).expect("Nebula III");
+        let lead = |section: &str| -> Vec<i32> {
+            let section = piece
+                .sections
+                .iter()
+                .find(|other| other.name == section)
+                .expect("the section");
+            section
+                .tracks
+                .iter()
+                .flat_map(|track| &track.versions[0].marks)
+                .filter_map(|mark| match mark.what {
+                    What::Note { note, .. } if note >= 69 => Some(note),
+                    _ => None,
+                })
+                .collect()
+        };
+        // The theme is written A D F E D, in D minor. A third higher in
+        // F major it is C F A G F: the same degrees of a major key.
+        let clearing = lead("clearing");
+        assert!(
+            clearing
+                .windows(5)
+                .any(|notes| notes == [72, 77, 81, 79, 77]),
+            "{clearing:?}"
+        );
+        // The memory plays it where the first part wrote it, and closes
+        // on the C sharp of A major, which the key does not hold.
+        let memory = lead("memory");
+        assert!(
+            memory.windows(5).any(|notes| notes == [69, 74, 77, 76, 74]),
+            "{memory:?}"
+        );
+        assert!(memory.contains(&73), "{memory:?}");
+    }
+
+    #[test]
+    fn the_second_part_of_nebula_plays_the_two_ideas_chosen_by_ear() {
+        let piece = shipped_piece(include_str!("../pieces/nebula-2.txt")).expect("Nebula II");
+        let section = piece
+            .sections
+            .iter()
+            .find(|section| section.name == "second")
+            .expect("the section");
+        // The lead is the highest track of notes: everything from A4 up.
+        let lead: Vec<i32> = section
+            .tracks
+            .iter()
+            .flat_map(|track| &track.versions[0].marks)
+            .filter_map(|mark| match mark.what {
+                What::Note { note, .. } if note >= 67 => Some(note),
+                _ => None,
+            })
+            .collect();
+        // The second theme as it was heard and kept, then the question,
+        // whose last phrase is the third a degree higher and stops on
+        // the leading note.
+        let descent = [
+            86, 84, 82, 81, 82, 81, 79, 77, 79, 77, 76, 74, 82, 81, 79, 76, 73,
+        ];
+        let question = [
+            74, 86, 84, 81, 82, 81, 77, 74, 82, 81, 77, 79, 77, 74, 67, 79, 77, 74, 76, 74, 70, 69,
+            81, 79, 76, 77, 76, 73,
+        ];
+        let heard = |notes: &[i32]| lead.windows(notes.len()).any(|window| window == notes);
+        assert!(heard(&descent), "{lead:?}");
+        assert!(heard(&question), "{lead:?}");
+        // The climb goes up a step each phrase, to a top it reaches on
+        // the last chord; and the first theme is nowhere in this part,
+        // so that it is missed before it comes back.
+        let whole: Vec<i32> = piece
+            .sections
+            .iter()
+            .flat_map(|section| &section.tracks)
+            .flat_map(|track| &track.versions[0].marks)
+            .filter_map(|mark| match mark.what {
+                What::Note {
+                    layer: Layer::Lead,
+                    note,
+                    ..
+                } => Some(note),
+                _ => None,
+            })
+            .collect();
+        let has = |notes: &[i32]| whole.windows(notes.len()).any(|window| window == notes);
+        assert!(has(&[
+            74, 76, 77, 81, 76, 77, 79, 84, 77, 79, 81, 86, 88, 86, 85, 81
+        ]));
+        assert!(!has(&[69, 74, 77, 76, 74]), "the first theme: {whole:?}");
+    }
+
+    #[test]
+    fn the_fourth_part_of_nebula_plays_the_dance_and_the_theme_at_twice_its_speed() {
+        let piece = shipped_piece(include_str!("../pieces/nebula-4.txt")).expect("Nebula IV");
+        // The lead of a section: its notes from A4 up, with their lengths.
+        let lead = |name: &str| -> Vec<(i32, usize)> {
+            let section = piece
+                .sections
+                .iter()
+                .find(|section| section.name == name)
+                .expect("the section");
+            section
+                .tracks
+                .iter()
+                .flat_map(|track| &track.versions[0].marks)
+                .filter_map(|mark| match mark.what {
+                    What::Note { note, .. } if note >= 69 => Some((note, mark.steps)),
+                    _ => None,
+                })
+                .collect()
+        };
+        // The dance as it was heard: threes against a bar of four.
+        let dance = lead("dance");
+        let first = [
+            (74, 3),
+            (77, 3),
+            (81, 2),
+            (79, 3),
+            (76, 3),
+            (77, 6),
+            (74, 2),
+            (69, 8),
+        ];
+        assert!(
+            dance.windows(first.len()).any(|notes| notes == first),
+            "{dance:?}"
+        );
+        // The first theme, every length halved.
+        let turn = lead("turn");
+        let theme = [(69, 3), (74, 1), (77, 2), (76, 2), (74, 6)];
+        assert!(
+            turn.windows(theme.len()).any(|notes| notes == theme),
+            "{turn:?}"
+        );
+    }
+
+    #[test]
+    fn the_sixth_part_of_nebula_plays_two_melodies_of_its_own_with_no_slide() {
+        let piece = shipped_piece(include_str!("../pieces/nebula-6.txt")).expect("Nebula VI");
+        // The lead of a section: its notes, and whether each is slid
+        // into.
+        let lead = |name: &str| -> Vec<(i32, bool)> {
+            let section = piece
+                .sections
+                .iter()
+                .find(|section| section.name == name)
+                .expect("the section");
+            section
+                .tracks
+                .iter()
+                .flat_map(|track| &track.versions[0].marks)
+                .filter_map(|mark| match mark.what {
+                    What::Note {
+                        layer: Layer::Lead,
+                        note,
+                        slide,
+                        ..
+                    } => Some((note, slide)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let notes = |lead: &[(i32, bool)]| lead.iter().map(|note| note.0).collect::<Vec<_>>();
+        let slides = |lead: &[(i32, bool)]| lead.iter().filter(|note| note.1).count();
+        // The cradle song, in A minor, as it was chosen.
+        let cradle = lead("cradle");
+        assert_eq!(
+            notes(&cradle),
+            [
+                76, 72, 76, 81, 79, 76, 77, 72, 77, 81, 79, 72, 76, 79, 84, 83, 81, 79, 74, 79, 83,
+                81, 79
+            ]
+        );
+        // The arrival, in D Lydian: its G sharp is not of the piece's
+        // key, and is kept.
+        let arrival = lead("arrival");
+        assert_eq!(notes(&arrival)[..6], [78, 78, 81, 80, 78, 76]);
+        // Asked for by ear, twice: these two melodies are not slid into
+        // at all, where the album's other themes slide into their long
+        // notes.
+        assert_eq!((slides(&cradle), slides(&arrival)), (0, 0));
+        // And the rhythm comes in by steps, not at once: a hat, then a
+        // bass drum, and the snare only for the second time round.
+        let grids = |name: &str| -> usize {
+            let section = piece.sections.iter().find(|section| section.name == name);
+            section.expect("the section").tracks.len()
+        };
+        assert!(grids("waking") < grids("arrival") && grids("arrival") < grids("joy"));
+    }
+
+    #[test]
+    fn the_finale_of_nebula_brings_back_every_melody_and_the_first_theme_last() {
+        let piece = shipped_piece(include_str!("../pieces/nebula-8.txt")).expect("the finale");
+        let lead = |name: &str| -> Vec<i32> {
+            let section = piece
+                .sections
+                .iter()
+                .find(|section| section.name == name)
+                .expect("the section");
+            section
+                .tracks
+                .iter()
+                .flat_map(|track| &track.versions[0].marks)
+                .filter_map(|mark| match mark.what {
+                    What::Note {
+                        layer: Layer::Lead,
+                        note,
+                        ..
+                    } => Some(note),
+                    _ => None,
+                })
+                .collect()
+        };
+        let starts = |name: &str, notes: &[i32]| {
+            let lead = lead(name);
+            assert!(
+                lead.windows(notes.len()).any(|window| window == notes),
+                "{name}: {lead:?}"
+            );
+        };
+        // The question, the second theme and the dance, as they were.
+        starts("rise", &[74, 86, 84, 81]);
+        starts("run", &[86, 84, 82, 81]);
+        starts("run", &[74, 77, 81, 79, 76]);
+        // The cradle song was in A minor: a fourth higher it is in D
+        // minor, its F become B flat with no note rewritten.
+        starts("cradle", &[81, 77, 81, 86, 84, 81, 82, 77, 82, 86]);
+        // The first theme is kept for the end: it is in none of the
+        // sections before the chase.
+        let theme = [69, 74, 77, 76, 74];
+        for early in ["rise", "run", "cradle"] {
+            let lead = lead(early);
+            assert!(!lead.windows(5).any(|window| window == theme), "{early}");
+        }
+        starts("return", &theme);
+    }
+
+    #[test]
+    fn every_shipped_piece_is_accepted_and_names_its_format() {
+        let shipped = [
+            ("Nebula", 5, include_str!("../pieces/nebula.txt")),
+            ("Lantern", 3, include_str!("../pieces/lantern.txt")),
+            ("Tide", 3, include_str!("../pieces/tide.txt")),
+            ("Shore", 4, include_str!("../pieces/shore.txt")),
+            ("Attic", 4, include_str!("../pieces/attic.txt")),
+            ("Nebula II", 4, include_str!("../pieces/nebula-2.txt")),
+            ("Nebula III", 3, include_str!("../pieces/nebula-3.txt")),
+            ("Nebula IV", 5, include_str!("../pieces/nebula-4.txt")),
+            ("Nebula V", 4, include_str!("../pieces/nebula-5.txt")),
+            ("Nebula VI", 7, include_str!("../pieces/nebula-6.txt")),
+            ("Nebula VII", 4, include_str!("../pieces/nebula-7.txt")),
+            ("Nebula VIII", 7, include_str!("../pieces/nebula-8.txt")),
+            (
+                "Nebula, the run",
+                4,
+                include_str!("../pieces/nebula-run.txt"),
+            ),
+            ("Mirage", 8, include_str!("../pieces/mirage.txt")),
+            ("Shapes", 4, include_str!("../pieces/shapes.txt")),
+            ("Swell", 3, include_str!("../pieces/swell.txt")),
+            ("Drift", 3, include_str!("../pieces/drift.txt")),
+            ("Halo", 2, include_str!("../pieces/halo.txt")),
+            ("Braid", 2, include_str!("../pieces/braid.txt")),
+            ("Distance", 3, include_str!("../pieces/distance.txt")),
+        ];
+        for (title, sections, text) in shipped {
+            assert!(
+                text.lines()
+                    .any(|line| line.trim() == format!("format {FORMAT}")),
+                "{title} does not name its format"
+            );
+            let piece = shipped_piece(text).unwrap_or_else(|error| panic!("{title}: {error}"));
+            assert_eq!(piece.title(), title);
+            assert_eq!(piece.sections().len(), sections);
+        }
+    }
+
+    #[test]
+    fn the_reference_gives_the_settings_and_defaults_the_code_has() {
+        let defaults = Sounds::default();
+        for document in [
+            include_str!("../docs/notation.md"),
+            include_str!("../docs/notation.fr.md"),
+        ] {
+            // Each row of the synthesisers' table: range, then the three
+            // defaults.
+            let rows = [
+                (
+                    "cutoff",
+                    defaults.sequence.cutoff,
+                    defaults.bass.cutoff,
+                    defaults.lead.cutoff,
+                ),
+                (
+                    "opening",
+                    defaults.sequence.opening,
+                    defaults.bass.opening,
+                    defaults.lead.opening,
+                ),
+                (
+                    "closing",
+                    defaults.sequence.closing,
+                    defaults.bass.closing,
+                    defaults.lead.closing,
+                ),
+                (
+                    "rising",
+                    defaults.sequence.rising,
+                    defaults.bass.rising,
+                    defaults.lead.rising,
+                ),
+                (
+                    "track",
+                    defaults.sequence.track,
+                    defaults.bass.track,
+                    defaults.lead.track,
+                ),
+                (
+                    "resonance",
+                    defaults.sequence.resonance,
+                    defaults.bass.resonance,
+                    defaults.lead.resonance,
+                ),
+                (
+                    "attack",
+                    defaults.sequence.attack,
+                    defaults.bass.attack,
+                    defaults.lead.attack,
+                ),
+                (
+                    "release",
+                    defaults.sequence.release,
+                    defaults.bass.release,
+                    defaults.lead.release,
+                ),
+                (
+                    "glide",
+                    defaults.sequence.glide,
+                    defaults.bass.glide,
+                    defaults.lead.glide,
+                ),
+                (
+                    "vibrato",
+                    defaults.sequence.vibrato,
+                    defaults.bass.vibrato,
+                    defaults.lead.vibrato,
+                ),
+                (
+                    "vibrato_rate",
+                    defaults.sequence.vibrato_rate,
+                    defaults.bass.vibrato_rate,
+                    defaults.lead.vibrato_rate,
+                ),
+                (
+                    "vibrato_delay",
+                    defaults.sequence.vibrato_delay,
+                    defaults.bass.vibrato_delay,
+                    defaults.lead.vibrato_delay,
+                ),
+                (
+                    "swell",
+                    defaults.sequence.swell,
+                    defaults.bass.swell,
+                    defaults.lead.swell,
+                ),
+                (
+                    "detune",
+                    defaults.sequence.detune,
+                    defaults.bass.detune,
+                    defaults.lead.detune,
+                ),
+                (
+                    "width",
+                    defaults.sequence.width,
+                    defaults.bass.width,
+                    defaults.lead.width,
+                ),
+                (
+                    "pwm",
+                    defaults.sequence.pwm,
+                    defaults.bass.pwm,
+                    defaults.lead.pwm,
+                ),
+                (
+                    "interval",
+                    defaults.sequence.interval,
+                    defaults.bass.interval,
+                    defaults.lead.interval,
+                ),
+                (
+                    "noise",
+                    defaults.sequence.noise,
+                    defaults.bass.noise,
+                    defaults.lead.noise,
+                ),
+                (
+                    "rate",
+                    defaults.sequence.rate,
+                    defaults.bass.rate,
+                    defaults.lead.rate,
+                ),
+                (
+                    "depth",
+                    defaults.sequence.depth,
+                    defaults.bass.depth,
+                    defaults.lead.depth,
+                ),
+                (
+                    "drive",
+                    defaults.sequence.drive,
+                    defaults.bass.drive,
+                    defaults.lead.drive,
+                ),
+                (
+                    "chorus",
+                    defaults.sequence.chorus,
+                    defaults.bass.chorus,
+                    defaults.lead.chorus,
+                ),
+                (
+                    "echo",
+                    defaults.sequence.echo,
+                    defaults.bass.echo,
+                    defaults.lead.echo,
+                ),
+                (
+                    "reverb",
+                    defaults.sequence.reverb,
+                    defaults.bass.reverb,
+                    defaults.lead.reverb,
+                ),
+                (
+                    "delay",
+                    defaults.sequence.delay,
+                    defaults.bass.delay,
+                    defaults.lead.delay,
+                ),
+                (
+                    "chorus_rate",
+                    defaults.sequence.chorus_rate,
+                    defaults.bass.chorus_rate,
+                    defaults.lead.chorus_rate,
+                ),
+                (
+                    "chorus_depth",
+                    defaults.sequence.chorus_depth,
+                    defaults.bass.chorus_depth,
+                    defaults.lead.chorus_depth,
+                ),
+                (
+                    "sub",
+                    defaults.sequence.sub,
+                    defaults.bass.sub,
+                    defaults.lead.sub,
+                ),
+                (
+                    "level",
+                    defaults.sequence.level,
+                    defaults.bass.level,
+                    defaults.lead.level,
+                ),
+            ];
+            for (name, sequence, bass, lead) in rows {
+                let row = document
+                    .lines()
+                    .find(|line| line.starts_with(&format!("| `{name}` |")))
+                    .unwrap_or_else(|| panic!("no row for {name}"));
+                let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+                let (low, high) = sound_range(name);
+                let range = cells[3].replace(" to ", " ").replace(" à ", " ");
+                let bounds: Vec<f32> = range.split(' ').map(|n| n.parse().unwrap()).collect();
+                assert_eq!(bounds, [low, high], "{name}: range");
+                let written: Vec<f32> = cells[4..7].iter().map(|n| n.parse().unwrap()).collect();
+                assert_eq!(written, [sequence, bass, lead], "{name}: defaults");
+            }
+            for (name, value) in [("tone", defaults.strings_tone), ("phaser", defaults.phaser)] {
+                let row = document
+                    .lines()
+                    .find(|line| line.starts_with(&format!("| `{name}` |")))
+                    .unwrap_or_else(|| panic!("no row for {name}"));
+                let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+                assert_eq!(cells[4].parse::<f32>().unwrap(), value, "{name}: default");
+            }
+        }
+    }
+
+    #[test]
+    fn an_arp_is_read_with_its_motif_its_chords_and_its_settings() {
+        let piece = Piece::parse(
+            "[a]
+             bars 4
+             strings: [a2 e3 a3 c4]:32 [f2 c3 f3 a3]:32
+             arp: 1! 3 5:2 ~4? - 2
+             arp.octave 1
+             arp.vary 0.25
+
+             [b]
+             bars 2
+             strings: [c3 g3 e4]:32
+             chords: [c3 e3 g3 b3]:32
+             arp: 1 2 3 4",
+        )
+        .unwrap();
+        let first = piece.sections[0].arp.as_ref().unwrap();
+        assert_eq!((first.octave, first.vary), (1, 0.25));
+        assert_eq!(first.motif.versions[0].length, 7);
+        let ranks: Vec<(usize, usize, bool)> = first.motif.versions[0]
+            .marks
+            .iter()
+            .map(|mark| match mark.what {
+                What::Rank { rank, slide } => (mark.at, rank, slide),
+                _ => panic!("a motif holds ranks"),
+            })
+            .collect();
+        // Written from 1, kept from 0; the rest leaves no mark.
+        assert_eq!(
+            ranks,
+            [
+                (0, 0, false),
+                (1, 2, false),
+                (2, 4, false),
+                (4, 3, true),
+                (6, 1, false)
+            ]
+        );
+        // With no chords track, the arp reads the strings', which are
+        // still played.
+        assert_eq!(first.harmony, piece.sections[0].tracks[0].versions[0]);
+        assert_eq!(piece.sections[0].tracks.len(), 1);
+
+        // With one, it reads that instead, and nothing plays it.
+        let second = &piece.sections[1];
+        let arp = second.arp.as_ref().unwrap();
+        assert_eq!(second.tracks.len(), 1);
+        assert_ne!(arp.harmony, second.tracks[0].versions[0]);
+        assert!(matches!(
+            arp.harmony.marks[0].what,
+            What::Chord { count: 4, .. }
+        ));
+    }
+
+    #[test]
+    fn the_play_line_sets_the_order_with_repeats_and_choices() {
+        let piece = Piece::parse(
+            "play intro, a*2 b|c a
+             loop b
+             [a]
+             bars 1
+             [b]
+             bars 1
+             [c]
+             bars 1
+             [intro]
+             bars 1",
+        )
+        .unwrap();
+        // Sections are numbered as written: a 0, b 1, c 2, intro 3.
+        let order: Vec<&[usize]> = piece.order.iter().map(|slot| &slot.choices[..]).collect();
+        assert_eq!(order, [&[3][..], &[0], &[0], &[1, 2], &[0]]);
+        // The loop goes back to the first place that may play b.
+        assert_eq!(piece.loop_from, 3);
+
+        // Without a play line: each section once, as written.
+        let plain = Piece::parse("loop b\n[a]\nbars 1\n[b]\nbars 1").unwrap();
+        let order: Vec<&[usize]> = plain.order.iter().map(|slot| &slot.choices[..]).collect();
+        assert_eq!(order, [&[0][..], &[1]]);
+        assert_eq!(plain.loop_from, 1);
+    }
+
+    #[test]
+    fn an_or_line_gives_another_version_of_the_track_above_it() {
+        let piece = Piece::parse(
+            "[a]
+             bars 2
+             lead: a4:16 |
+             lead: c5:16 |
+             or: e5:8 -:8 |
+             or: -:16
+             kick: x...x...x...x...
+             or: x.......x.......
+             strings: [c3 g3]:32",
+        )
+        .unwrap();
+        let [lead, kick, strings] = &piece.sections[0].tracks[..] else {
+            panic!("three tracks expected");
+        };
+        // The two lead lines are one version; each or: is another.
+        let lengths: Vec<usize> = lead.versions.iter().map(|version| version.length).collect();
+        assert_eq!(lengths, [32, 16, 16]);
+        // A version may be a silence: the track then sits a pass out.
+        assert!(lead.versions[2].marks.is_empty());
+        assert_eq!(kick.versions.len(), 2);
+        assert_eq!(kick.versions[1].marks.len(), 2);
+        assert_eq!(strings.versions.len(), 1);
+    }
+}

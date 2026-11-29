@@ -1,0 +1,1483 @@
+//! Building a bank of sampled instruments of our own.
+//!
+//! The engine plays sampled instruments from one SoundFont. The good ones
+//! are spread over several files, each far larger than what this music
+//! needs: a piano recorded at sixteen strengths weighs over a gigabyte,
+//! and this music is played softly. This module reads SoundFonts, keeps
+//! the chosen instruments of each, cuts them down, and writes them into
+//! one file.
+//!
+//! What goes into that file is written down in a *recipe*, a text file
+//! kept with the code: where each source is fetched from, how to know it
+//! is the right file, its licence and credits, and which instruments are
+//! taken from it and how. The sources themselves are never kept with the
+//! code. [`build`] reads the recipe and the sources and returns the bank
+//! and the notices that must travel with it.
+//!
+//! A SoundFont (SF2) is a RIFF file of three parts: some text, the
+//! recordings end to end as 16-bit samples, and nine tables saying which
+//! recording plays for which note and strength. An instrument of the
+//! bank (a *preset*) is a list of zones, each pointing at an instrument
+//! of the file, itself a list of zones each pointing at a recording.
+//! Taking a preset is following those pointers and renumbering them.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// What a zone points at: in a preset, an instrument; in an instrument, a
+/// recording. It is always the last entry of its zone.
+const INSTRUMENT: u16 = 41;
+const SAMPLE: u16 = 53;
+/// The notes and the strengths a zone answers to, lowest in the low byte.
+const KEY_RANGE: u16 = 43;
+const VELOCITY_RANGE: u16 = 44;
+
+/// Silent samples the format wants after each recording.
+const PADDING: usize = 46;
+
+type Name = [u8; 20];
+
+/// One entry of a zone: what it sets, and to what.
+type Entry = (u16, u16);
+
+#[derive(Debug, Clone, PartialEq)]
+struct Zone {
+    entries: Vec<Entry>,
+    /// Modulators, kept as they are: ten bytes each.
+    modulators: Vec<[u8; 10]>,
+}
+
+impl Zone {
+    fn get(&self, what: u16) -> Option<u16> {
+        self.entries
+            .iter()
+            .find(|(entry, _)| *entry == what)
+            .map(|(_, amount)| *amount)
+    }
+
+    /// A range the zone answers to, as its lowest and highest value; a
+    /// zone that does not say answers to everything.
+    fn range(&self, what: u16) -> (u8, u8) {
+        self.get(what).map_or((0, 127), |amount| {
+            ((amount & 0xFF) as u8, (amount >> 8) as u8)
+        })
+    }
+
+    fn set_range(&mut self, what: u16, range: (u8, u8)) {
+        let amount = u16::from(range.0) | u16::from(range.1) << 8;
+        if let Some(entry) = self.entries.iter_mut().find(|(entry, _)| *entry == what) {
+            entry.1 = amount;
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Preset {
+    name: Name,
+    program: u16,
+    bank: u16,
+    /// Three numbers the format keeps for later use.
+    reserved: [u32; 3],
+    zones: Vec<Zone>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Instrument {
+    name: Name,
+    zones: Vec<Zone>,
+}
+
+/// One recording. Its samples are borrowed from the file it was read
+/// from: a bank of a gigabyte is not copied to be cut down.
+#[derive(Debug, Clone, PartialEq)]
+struct Recording<'a> {
+    name: Name,
+    /// The samples, 16 bits each, low byte first.
+    data: &'a [u8],
+    /// Where the loop starts and ends, in samples from the start.
+    looped: (u32, u32),
+    rate: u32,
+    pitch: u8,
+    correction: i8,
+    /// The other side of a stereo pair, by its place in the bank.
+    link: u16,
+    kind: u16,
+}
+
+/// A SoundFont, read. Borrowed from the bytes of its file.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Bank<'a> {
+    presets: Vec<Preset>,
+    instruments: Vec<Instrument>,
+    recordings: Vec<Recording<'a>>,
+}
+
+/// How an instrument is cut down as it is taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Cut {
+    /// The hardest strength kept, from 1 to 127: recordings made only for
+    /// harder ones are left out, and the hardest kept answers for them.
+    pub loudest: Option<u8>,
+    /// The lowest and highest note kept, as MIDI notes: recordings that
+    /// serve only notes outside are left out.
+    pub keys: Option<(u8, u8)>,
+}
+
+fn u16_at(bytes: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([bytes[at], bytes[at + 1]])
+}
+
+fn u32_at(bytes: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+}
+
+fn name_at(bytes: &[u8], at: usize) -> Name {
+    let mut name = [0; 20];
+    name.copy_from_slice(&bytes[at..at + 20]);
+    name
+}
+
+fn text(name: &Name) -> String {
+    let end = name.iter().position(|byte| *byte == 0).unwrap_or(20);
+    String::from_utf8_lossy(&name[..end]).trim().to_string()
+}
+
+/// A chunk of a RIFF file: its four-letter name, and what it holds.
+type Chunk<'a> = (&'a [u8], &'a [u8]);
+
+/// The chunks of a RIFF list.
+fn chunks(bytes: &[u8]) -> Result<Vec<Chunk<'_>>, String> {
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at + 8 <= bytes.len() {
+        let size = u32_at(bytes, at + 4) as usize;
+        let end = at + 8 + size;
+        if end > bytes.len() {
+            return Err("the file is cut short".into());
+        }
+        found.push((&bytes[at..at + 4], &bytes[at + 8..end]));
+        // Chunks start on even bytes.
+        at = end + (size & 1);
+    }
+    Ok(found)
+}
+
+/// The records of a table, all of one size.
+fn records<'a>(table: &'a [u8], size: usize, what: &str) -> Result<Vec<&'a [u8]>, String> {
+    if table.is_empty() || !table.len().is_multiple_of(size) {
+        return Err(format!("its table of {what} is not whole"));
+    }
+    Ok(table.chunks_exact(size).collect())
+}
+
+/// The zones of presets or of instruments: each owner says where its
+/// zones start in the table of zones, and each zone where its entries
+/// and its modulators start in theirs. The last record of every table
+/// only marks the end.
+fn zones(
+    owners: &[usize],
+    bags: &[&[u8]],
+    entries: &[&[u8]],
+    modulators: &[&[u8]],
+) -> Result<Vec<Vec<Zone>>, String> {
+    let broken = || "its tables do not agree with one another".to_string();
+    let mut all = Vec::new();
+    for pair in owners.windows(2) {
+        let (first, last) = (pair[0], pair[1]);
+        if first > last || last >= bags.len() {
+            return Err(broken());
+        }
+        let mut owned = Vec::new();
+        for bag in first..last {
+            let entry = (
+                u16_at(bags[bag], 0) as usize,
+                u16_at(bags[bag + 1], 0) as usize,
+            );
+            let modulator = (
+                u16_at(bags[bag], 2) as usize,
+                u16_at(bags[bag + 1], 2) as usize,
+            );
+            if entry.0 > entry.1
+                || entry.1 > entries.len()
+                || modulator.0 > modulator.1
+                || modulator.1 > modulators.len()
+            {
+                return Err(broken());
+            }
+            owned.push(Zone {
+                entries: entries[entry.0..entry.1.min(entries.len())]
+                    .iter()
+                    .map(|record| (u16_at(record, 0), u16_at(record, 2)))
+                    .collect(),
+                modulators: modulators[modulator.0..modulator.1.min(modulators.len())]
+                    .iter()
+                    .map(|record| {
+                        let mut bytes = [0; 10];
+                        bytes.copy_from_slice(record);
+                        bytes
+                    })
+                    .collect(),
+            });
+        }
+        all.push(owned);
+    }
+    Ok(all)
+}
+
+impl<'a> Bank<'a> {
+    /// Reads a SoundFont from the bytes of its file. Fails with a reason
+    /// if the bytes are not an SF2 file whose tables hold together.
+    pub fn read(bytes: &'a [u8]) -> Result<Self, String> {
+        let not = |why: &str| format!("not a SoundFont this tool reads: {why}");
+        if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"sfbk" {
+            return Err(not("it does not start as one"));
+        }
+        let mut samples: &[u8] = &[];
+        let mut tables: BTreeMap<[u8; 4], &[u8]> = BTreeMap::new();
+        for (name, list) in chunks(&bytes[12..]).map_err(|why| not(&why))? {
+            if name != b"LIST" || list.len() < 4 {
+                continue;
+            }
+            for (name, chunk) in chunks(&list[4..]).map_err(|why| not(&why))? {
+                match (&list[..4], name) {
+                    (b"sdta", b"smpl") => samples = chunk,
+                    (b"pdta", name) => {
+                        tables.insert([name[0], name[1], name[2], name[3]], chunk);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let table = |name: &[u8; 4], size: usize, what: &str| {
+            let chunk = tables
+                .get(name)
+                .ok_or_else(|| not(&format!("it has no table of {what}")))?;
+            records(chunk, size, what).map_err(|why| not(&why))
+        };
+        let phdr = table(b"phdr", 38, "presets")?;
+        let pbag = table(b"pbag", 4, "preset zones")?;
+        let pmod = table(b"pmod", 10, "preset modulators")?;
+        let pgen = table(b"pgen", 4, "preset entries")?;
+        let inst = table(b"inst", 22, "instruments")?;
+        let ibag = table(b"ibag", 4, "instrument zones")?;
+        let imod = table(b"imod", 10, "instrument modulators")?;
+        let igen = table(b"igen", 4, "instrument entries")?;
+        let shdr = table(b"shdr", 46, "recordings")?;
+
+        // The last record of each table only marks its end.
+        let ends = |records: &[&'a [u8]]| records[..records.len() - 1].to_vec();
+        let preset_starts: Vec<usize> = phdr.iter().map(|r| u16_at(r, 24) as usize).collect();
+        let instrument_starts: Vec<usize> = inst.iter().map(|r| u16_at(r, 20) as usize).collect();
+        let preset_zones =
+            zones(&preset_starts, &pbag, &ends(&pgen), &ends(&pmod)).map_err(|why| not(&why))?;
+        let instrument_zones = zones(&instrument_starts, &ibag, &ends(&igen), &ends(&imod))
+            .map_err(|why| not(&why))?;
+
+        let presets = phdr[..phdr.len() - 1]
+            .iter()
+            .zip(preset_zones)
+            .map(|(record, zones)| Preset {
+                name: name_at(record, 0),
+                program: u16_at(record, 20),
+                bank: u16_at(record, 22),
+                reserved: [u32_at(record, 26), u32_at(record, 30), u32_at(record, 34)],
+                zones,
+            })
+            .collect();
+        let instruments = inst[..inst.len() - 1]
+            .iter()
+            .zip(instrument_zones)
+            .map(|(record, zones)| Instrument {
+                name: name_at(record, 0),
+                zones,
+            })
+            .collect();
+        let mut recordings = Vec::new();
+        for record in &shdr[..shdr.len() - 1] {
+            let (start, end) = (u32_at(record, 20) as usize, u32_at(record, 24) as usize);
+            let kind = u16_at(record, 44);
+            // A recording kept in a sound card's memory has no samples
+            // here: it is read as an empty one.
+            let data = if kind & 0x8000 != 0 {
+                &[][..]
+            } else {
+                if start > end || 2 * end > samples.len() {
+                    return Err(not("a recording lies outside the file"));
+                }
+                &samples[2 * start..2 * end]
+            };
+            recordings.push(Recording {
+                name: name_at(record, 0),
+                data,
+                looped: (
+                    u32_at(record, 28).saturating_sub(start as u32),
+                    u32_at(record, 32).saturating_sub(start as u32),
+                ),
+                rate: u32_at(record, 36),
+                pitch: record[40],
+                correction: record[41] as i8,
+                link: u16_at(record, 42),
+                kind,
+            });
+        }
+        Ok(Self {
+            presets,
+            instruments,
+            recordings,
+        })
+    }
+
+    /// The instruments of the bank: for each, its General MIDI program,
+    /// its bank number and its name.
+    pub fn programs(&self) -> Vec<(u16, u16, String)> {
+        self.presets
+            .iter()
+            .map(|preset| (preset.program, preset.bank, text(&preset.name)))
+            .collect()
+    }
+
+    /// How many bytes of recordings the bank holds.
+    pub fn weight(&self) -> usize {
+        self.recordings.iter().map(|r| r.data.len()).sum()
+    }
+
+    /// A bank of one instrument: the one this bank has at `program`, in
+    /// its main bank, with everything it needs and nothing else, cut down
+    /// as asked and numbered `as_program`. `None` if the bank has no such
+    /// instrument.
+    pub fn take(&self, program: u8, as_program: u8, cut: Cut) -> Option<Bank<'a>> {
+        let mut preset = self
+            .presets
+            .iter()
+            .find(|preset| preset.bank == 0 && preset.program == u16::from(program))?
+            .clone();
+        preset.program = u16::from(as_program);
+
+        // The instruments the preset points at, renumbered as met.
+        let mut instruments: Vec<Instrument> = Vec::new();
+        let mut seen: BTreeMap<u16, u16> = BTreeMap::new();
+        for zone in &mut preset.zones {
+            for entry in &mut zone.entries {
+                if entry.0 != INSTRUMENT {
+                    continue;
+                }
+                let place = match seen.get(&entry.1) {
+                    Some(place) => *place,
+                    None => {
+                        let mut instrument = self.instruments.get(entry.1 as usize)?.clone();
+                        trim(&mut instrument, cut);
+                        instruments.push(instrument);
+                        let place = (instruments.len() - 1) as u16;
+                        seen.insert(entry.1, place);
+                        place
+                    }
+                };
+                entry.1 = place;
+            }
+        }
+
+        // The recordings those instruments point at, and the other side
+        // of each stereo pair.
+        let mut wanted: Vec<u16> = instruments
+            .iter()
+            .flat_map(|instrument| &instrument.zones)
+            .filter_map(|zone| zone.get(SAMPLE))
+            .collect();
+        wanted.sort_unstable();
+        wanted.dedup();
+        let mut at = 0;
+        while at < wanted.len() {
+            let recording = self.recordings.get(wanted[at] as usize)?;
+            // 1 is a recording alone; the others are one side of a pair.
+            let paired = recording.kind & 0x7FFF != 1;
+            if paired && (recording.link as usize) < self.recordings.len() {
+                if let Err(place) = wanted.binary_search(&recording.link) {
+                    wanted.insert(place, recording.link);
+                    // Start again: the places have moved.
+                    at = 0;
+                    continue;
+                }
+            }
+            at += 1;
+        }
+        let place_of = |old: u16| wanted.binary_search(&old).ok().map(|place| place as u16);
+        let mut recordings = Vec::new();
+        for old in &wanted {
+            let mut recording = self.recordings[*old as usize].clone();
+            recording.link = place_of(recording.link).unwrap_or(0);
+            recordings.push(recording);
+        }
+        for instrument in &mut instruments {
+            for zone in &mut instrument.zones {
+                for entry in &mut zone.entries {
+                    if entry.0 == SAMPLE {
+                        entry.1 = place_of(entry.1)?;
+                    }
+                }
+            }
+        }
+        Some(Bank {
+            presets: vec![preset],
+            instruments,
+            recordings,
+        })
+    }
+
+    /// Adds another bank's instruments to this one. Fails if the two have
+    /// an instrument at the same program, or if together they outgrow
+    /// what the format can number.
+    pub fn add(&mut self, other: Bank<'a>) -> Result<(), String> {
+        for preset in &other.presets {
+            if self
+                .presets
+                .iter()
+                .any(|mine| (mine.bank, mine.program) == (preset.bank, preset.program))
+            {
+                return Err(format!(
+                    "two instruments are numbered {}: number one of them otherwise with « as »",
+                    preset.program
+                ));
+            }
+        }
+        let instruments = self.instruments.len();
+        let recordings = self.recordings.len();
+        if instruments + other.instruments.len() > 60_000
+            || recordings + other.recordings.len() > 60_000
+        {
+            return Err("the bank outgrows what a SoundFont can number".into());
+        }
+        for mut preset in other.presets {
+            for zone in &mut preset.zones {
+                for entry in &mut zone.entries {
+                    if entry.0 == INSTRUMENT {
+                        entry.1 += instruments as u16;
+                    }
+                }
+            }
+            self.presets.push(preset);
+        }
+        for mut instrument in other.instruments {
+            for zone in &mut instrument.zones {
+                for entry in &mut zone.entries {
+                    if entry.0 == SAMPLE {
+                        entry.1 += recordings as u16;
+                    }
+                }
+            }
+            self.instruments.push(instrument);
+        }
+        for mut recording in other.recordings {
+            recording.link += recordings as u16;
+            self.recordings.push(recording);
+        }
+        Ok(())
+    }
+
+    /// Writes the bank as the bytes of an SF2 file. `title` and `comment`
+    /// go into the file's own text. Fails if the bank outgrows what the
+    /// format can number.
+    pub fn write(&self, title: &str, comment: &str) -> Result<Vec<u8>, String> {
+        let too_big = || "the bank outgrows what a SoundFont can number".to_string();
+
+        // The recordings end to end, each followed by a little silence.
+        let mut samples: Vec<u8> = Vec::with_capacity(self.weight() + 4096);
+        let mut shdr = Vec::new();
+        for recording in &self.recordings {
+            let start = (samples.len() / 2) as u32;
+            samples.extend_from_slice(recording.data);
+            let end = (samples.len() / 2) as u32;
+            samples.resize(samples.len() + 2 * PADDING, 0);
+            shdr.extend_from_slice(&recording.name);
+            for value in [
+                start,
+                end,
+                start + recording.looped.0,
+                start + recording.looped.1,
+                recording.rate,
+            ] {
+                shdr.extend_from_slice(&value.to_le_bytes());
+            }
+            shdr.push(recording.pitch);
+            shdr.push(recording.correction as u8);
+            shdr.extend_from_slice(&recording.link.to_le_bytes());
+            shdr.extend_from_slice(&recording.kind.to_le_bytes());
+        }
+        if samples.len() / 2 > u32::MAX as usize / 2 {
+            return Err(too_big());
+        }
+        let mut last = [0u8; 46];
+        last[..3].copy_from_slice(b"EOS");
+        shdr.extend_from_slice(&last);
+
+        // The zones of the presets, then of the instruments.
+        let tables = |owners: &[&[Zone]]| -> Result<[Vec<u8>; 3], String> {
+            let (mut bags, mut entries, mut modulators) = (Vec::new(), Vec::new(), Vec::new());
+            let (mut entry_count, mut modulator_count) = (0usize, 0usize);
+            for zone in owners.iter().flat_map(|zones| zones.iter()) {
+                bags.extend_from_slice(
+                    &u16::try_from(entry_count)
+                        .map_err(|_| too_big())?
+                        .to_le_bytes(),
+                );
+                bags.extend_from_slice(
+                    &u16::try_from(modulator_count)
+                        .map_err(|_| too_big())?
+                        .to_le_bytes(),
+                );
+                for (what, amount) in &zone.entries {
+                    entries.extend_from_slice(&what.to_le_bytes());
+                    entries.extend_from_slice(&amount.to_le_bytes());
+                }
+                for modulator in &zone.modulators {
+                    modulators.extend_from_slice(modulator);
+                }
+                entry_count += zone.entries.len();
+                modulator_count += zone.modulators.len();
+            }
+            bags.extend_from_slice(
+                &u16::try_from(entry_count)
+                    .map_err(|_| too_big())?
+                    .to_le_bytes(),
+            );
+            bags.extend_from_slice(
+                &u16::try_from(modulator_count)
+                    .map_err(|_| too_big())?
+                    .to_le_bytes(),
+            );
+            entries.extend_from_slice(&[0; 4]);
+            modulators.extend_from_slice(&[0; 10]);
+            Ok([bags, entries, modulators])
+        };
+        let preset_zones: Vec<&[Zone]> = self.presets.iter().map(|p| p.zones.as_slice()).collect();
+        let instrument_zones: Vec<&[Zone]> = self
+            .instruments
+            .iter()
+            .map(|i| i.zones.as_slice())
+            .collect();
+        let [pbag, pgen, pmod] = tables(&preset_zones)?;
+        let [ibag, igen, imod] = tables(&instrument_zones)?;
+
+        let mut phdr = Vec::new();
+        let mut zone = 0usize;
+        for preset in &self.presets {
+            phdr.extend_from_slice(&preset.name);
+            phdr.extend_from_slice(&preset.program.to_le_bytes());
+            phdr.extend_from_slice(&preset.bank.to_le_bytes());
+            phdr.extend_from_slice(&u16::try_from(zone).map_err(|_| too_big())?.to_le_bytes());
+            for value in preset.reserved {
+                phdr.extend_from_slice(&value.to_le_bytes());
+            }
+            zone += preset.zones.len();
+        }
+        let mut last = [0u8; 38];
+        last[..3].copy_from_slice(b"EOP");
+        last[24..26].copy_from_slice(&u16::try_from(zone).map_err(|_| too_big())?.to_le_bytes());
+        phdr.extend_from_slice(&last);
+
+        let mut inst = Vec::new();
+        let mut zone = 0usize;
+        for instrument in &self.instruments {
+            inst.extend_from_slice(&instrument.name);
+            inst.extend_from_slice(&u16::try_from(zone).map_err(|_| too_big())?.to_le_bytes());
+            zone += instrument.zones.len();
+        }
+        let mut last = [0u8; 22];
+        last[..3].copy_from_slice(b"EOI");
+        last[20..22].copy_from_slice(&u16::try_from(zone).map_err(|_| too_big())?.to_le_bytes());
+        inst.extend_from_slice(&last);
+
+        // A piece of text of the file: ended by a zero, of even length.
+        let words = |text: &str| {
+            let mut bytes: Vec<u8> = text
+                .bytes()
+                .filter(|byte| byte.is_ascii())
+                .take(60_000)
+                .collect();
+            bytes.push(0);
+            if bytes.len() % 2 == 1 {
+                bytes.push(0);
+            }
+            bytes
+        };
+        let chunk = |name: &[u8; 4], body: &[u8]| {
+            let mut bytes = Vec::with_capacity(body.len() + 9);
+            bytes.extend_from_slice(name);
+            bytes.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            bytes.extend_from_slice(body);
+            if body.len() % 2 == 1 {
+                bytes.push(0);
+            }
+            bytes
+        };
+        let list = |name: &[u8; 4], chunks: &[Vec<u8>]| {
+            let mut body = name.to_vec();
+            for chunk in chunks {
+                body.extend_from_slice(chunk);
+            }
+            chunk(b"LIST", &body)
+        };
+        let info = list(
+            b"INFO",
+            &[
+                // Version 2.01 of the format.
+                chunk(b"ifil", &[2, 0, 1, 0]),
+                chunk(b"isng", &words("EMU8000")),
+                chunk(b"INAM", &words(title)),
+                chunk(b"ICMT", &words(comment)),
+            ],
+        );
+        let sdta = list(b"sdta", &[chunk(b"smpl", &samples)]);
+        drop(samples);
+        let pdta = list(
+            b"pdta",
+            &[
+                chunk(b"phdr", &phdr),
+                chunk(b"pbag", &pbag),
+                chunk(b"pmod", &pmod),
+                chunk(b"pgen", &pgen),
+                chunk(b"inst", &inst),
+                chunk(b"ibag", &ibag),
+                chunk(b"imod", &imod),
+                chunk(b"igen", &igen),
+                chunk(b"shdr", &shdr),
+            ],
+        );
+        let size = 4 + info.len() + sdta.len() + pdta.len();
+        let size = u32::try_from(size)
+            .map_err(|_| "the bank is over 4 GB, more than a SoundFont can be".to_string())?;
+        let mut file = Vec::with_capacity(size as usize + 8);
+        file.extend_from_slice(b"RIFF");
+        file.extend_from_slice(&size.to_le_bytes());
+        file.extend_from_slice(b"sfbk");
+        file.extend_from_slice(&info);
+        file.extend_from_slice(&sdta);
+        file.extend_from_slice(&pdta);
+        Ok(file)
+    }
+}
+
+/// Cuts an instrument down: leaves out the zones that serve only what is
+/// not kept. The zone that says nothing of a recording is the
+/// instrument's own settings, and always stays.
+fn trim(instrument: &mut Instrument, cut: Cut) {
+    if let Some((low, high)) = cut.keys {
+        instrument.zones.retain(|zone| {
+            let (from, to) = zone.range(KEY_RANGE);
+            zone.get(SAMPLE).is_none() || (from <= high && to >= low)
+        });
+    }
+    let Some(loudest) = cut.loudest else {
+        return;
+    };
+    instrument
+        .zones
+        .retain(|zone| zone.get(SAMPLE).is_none() || zone.range(VELOCITY_RANGE).0 <= loudest);
+    // The hardest strength kept now answers for all the harder ones, or
+    // a hard note would find no recording and be silent. This is done
+    // note by note: recordings are not made at the same strengths all
+    // along the keyboard.
+    let top_for = |zones: &[Zone], key: (u8, u8)| {
+        zones
+            .iter()
+            .filter(|zone| zone.get(SAMPLE).is_some() && zone.range(KEY_RANGE) == key)
+            .map(|zone| zone.range(VELOCITY_RANGE).1)
+            .max()
+            .unwrap_or(127)
+    };
+    let tops: Vec<u8> = instrument
+        .zones
+        .iter()
+        .map(|zone| top_for(&instrument.zones, zone.range(KEY_RANGE)))
+        .collect();
+    for (zone, top) in instrument.zones.iter_mut().zip(tops) {
+        let (from, to) = zone.range(VELOCITY_RANGE);
+        if zone.get(SAMPLE).is_some() && to == top && top < 127 {
+            zone.set_range(VELOCITY_RANGE, (from, 127));
+        }
+    }
+}
+
+/// One instrument a recipe takes from a source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Take {
+    pub program: u8,
+    pub as_program: u8,
+    pub cut: Cut,
+    /// The line of the recipe that asks for it.
+    pub line: usize,
+}
+
+/// One source of a recipe: a SoundFont fetched from somewhere.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Source {
+    pub name: String,
+    /// The file, as a path under the folder the sources are kept in.
+    pub file: String,
+    /// Where it is fetched from. An archive is unpacked by the script
+    /// that fetches it.
+    pub url: String,
+    /// Its size in bytes and its SHA-256, by which the right file is
+    /// known from another.
+    pub size: u64,
+    pub sha256: String,
+    pub licence: String,
+    pub credits: Vec<String>,
+    pub takes: Vec<Take>,
+}
+
+/// What goes into a bank: its name, and its sources.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Recipe {
+    pub name: String,
+    pub sources: Vec<Source>,
+}
+
+impl Recipe {
+    /// Reads a recipe from its text. The error names the line at fault.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let mut recipe = Recipe::default();
+        for (index, raw) in text.lines().enumerate() {
+            let line = index + 1;
+            let fail = |message: String| format!("line {line}: {message}");
+            let content = raw.split(" #").next().unwrap_or("").trim();
+            if content.is_empty() || content.starts_with('#') {
+                continue;
+            }
+            if let Some(name) = content.strip_prefix('[') {
+                let name = name
+                    .strip_suffix(']')
+                    .and_then(|name| name.strip_prefix("source "))
+                    .ok_or_else(|| fail("a source starts as [source NAME]".into()))?
+                    .trim();
+                if recipe.sources.iter().any(|source| source.name == name) {
+                    return Err(fail(format!("there are two sources called « {name} »")));
+                }
+                recipe.sources.push(Source {
+                    name: name.to_string(),
+                    ..Source::default()
+                });
+                continue;
+            }
+            let (key, value) = content
+                .split_once(char::is_whitespace)
+                .map(|(key, value)| (key, value.trim()))
+                .unwrap_or((content, ""));
+            let Some(source) = recipe.sources.last_mut() else {
+                match key {
+                    "name" => recipe.name = value.to_string(),
+                    _ => return Err(fail(format!("« {key} » means nothing before the first source: expected name, or [source NAME]"))),
+                }
+                continue;
+            };
+            match key {
+                "file" => source.file = value.to_string(),
+                "url" => source.url = value.to_string(),
+                "size" => {
+                    source.size = value
+                        .parse()
+                        .map_err(|_| fail(format!("« {value} » is not a size in bytes")))?;
+                }
+                "sha256" => {
+                    if value.len() != 64 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                        return Err(fail("a sha256 is 64 hexadecimal digits".into()));
+                    }
+                    source.sha256 = value.to_ascii_lowercase();
+                }
+                "licence" => source.licence = value.to_string(),
+                "credit" => source.credits.push(value.to_string()),
+                "take" => source.takes.push(take(value, line).map_err(fail)?),
+                _ => return Err(fail(format!("« {key} » means nothing in a source: expected file, url, size, sha256, licence, credit or take"))),
+            }
+        }
+        if recipe.name.is_empty() {
+            return Err(
+                "the recipe does not name its bank: add a line such as « name Our bank »".into(),
+            );
+        }
+        for source in &recipe.sources {
+            let missing = |what: &str| format!("source « {} » does not say {what}", source.name);
+            if source.file.is_empty() {
+                return Err(missing("its file"));
+            }
+            if source.url.is_empty() {
+                return Err(missing("where it is fetched from (url)"));
+            }
+            if source.size == 0 || source.sha256.is_empty() {
+                return Err(missing(
+                    "its size and its sha256, by which the right file is known",
+                ));
+            }
+            if source.licence.is_empty() || source.credits.is_empty() {
+                return Err(missing("its licence and at least one credit"));
+            }
+            if source.takes.is_empty() {
+                return Err(missing("what is taken from it"));
+            }
+        }
+        if recipe.sources.is_empty() {
+            return Err("the recipe has no source".into());
+        }
+        Ok(recipe)
+    }
+}
+
+/// A MIDI note written as in a piece: a letter, a sharp or a flat, an
+/// octave. Middle C is `c4`, note 60.
+fn key(name: &str) -> Option<u8> {
+    let name = name.to_ascii_lowercase();
+    let mut letters = name.chars();
+    let mut note: i32 = match letters.next()? {
+        'c' => 0,
+        'd' => 2,
+        'e' => 4,
+        'f' => 5,
+        'g' => 7,
+        'a' => 9,
+        'b' => 11,
+        _ => return None,
+    };
+    let rest = letters.as_str();
+    let octave = match rest.strip_prefix('#') {
+        Some(octave) => {
+            note += 1;
+            octave
+        }
+        None => match rest.strip_prefix('b') {
+            Some(octave) => {
+                note -= 1;
+                octave
+            }
+            None => rest,
+        },
+    };
+    let octave: i32 = octave.parse().ok()?;
+    u8::try_from(note + 12 * (octave + 1))
+        .ok()
+        .filter(|key| *key < 128)
+}
+
+/// One « take » line: an instrument, and how it is taken.
+fn take(value: &str, line: usize) -> Result<Take, String> {
+    let wrong = || {
+        "a take names an instrument and how it is taken, as in « take piano as 0 loudest 80 keys a0 c7 »".to_string()
+    };
+    let program = |name: &str| {
+        crate::soundfont::program(name).ok_or_else(|| {
+            format!("« {name} » is not an instrument: write a name such as cello, or a General MIDI number from 0 to 127")
+        })
+    };
+    let mut words = value.split_whitespace();
+    let taken = program(words.next().ok_or_else(wrong)?)?;
+    let mut take = Take {
+        program: taken,
+        as_program: taken,
+        cut: Cut::default(),
+        line,
+    };
+    while let Some(word) = words.next() {
+        match word {
+            "as" => take.as_program = program(words.next().ok_or_else(wrong)?)?,
+            "loudest" => {
+                let loudest: u8 = words
+                    .next()
+                    .and_then(|word| word.parse().ok())
+                    .filter(|loudest| (1..=127).contains(loudest))
+                    .ok_or("« loudest » is followed by a strength from 1 to 127")?;
+                take.cut.loudest = Some(loudest);
+            }
+            "keys" => {
+                let mut one = || words.next().and_then(key);
+                let (low, high) = one().zip(one()).filter(|(low, high)| low <= high).ok_or(
+                    "« keys » is followed by the lowest and the highest note kept, as in a0 c7",
+                )?;
+                take.cut.keys = Some((low, high));
+            }
+            _ => return Err(wrong()),
+        }
+    }
+    Ok(take)
+}
+
+/// SHA-256 of some bytes, as lower-case hexadecimal: how a source is
+/// known to be the file the recipe means.
+pub fn sha256(bytes: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut state: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+    let mut block = |chunk: &[u8]| {
+        let mut w = [0u32; 64];
+        for (word, bytes) in w.iter_mut().zip(chunk.chunks_exact(4)) {
+            *word = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        }
+        for t in 16..64 {
+            let s0 = w[t - 15].rotate_right(7) ^ w[t - 15].rotate_right(18) ^ (w[t - 15] >> 3);
+            let s1 = w[t - 2].rotate_right(17) ^ w[t - 2].rotate_right(19) ^ (w[t - 2] >> 10);
+            w[t] = w[t - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[t - 7])
+                .wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = state;
+        for t in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let choice = (e & f) ^ (!e & g);
+            let first = h
+                .wrapping_add(s1)
+                .wrapping_add(choice)
+                .wrapping_add(K[t])
+                .wrapping_add(w[t]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let majority = (a & b) ^ (a & c) ^ (b & c);
+            let second = s0.wrapping_add(majority);
+            (h, g, f, e, d, c, b, a) = (
+                g,
+                f,
+                e,
+                d.wrapping_add(first),
+                c,
+                b,
+                a,
+                first.wrapping_add(second),
+            );
+        }
+        for (now, add) in state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
+            *now = now.wrapping_add(add);
+        }
+    };
+    let whole = bytes.len() - bytes.len() % 64;
+    for chunk in bytes[..whole].chunks_exact(64) {
+        block(chunk);
+    }
+    // The end: a one bit, zeros, and the length in bits.
+    let mut tail = bytes[whole..].to_vec();
+    tail.push(0x80);
+    while tail.len() % 64 != 56 {
+        tail.push(0);
+    }
+    tail.extend_from_slice(&(8 * bytes.len() as u64).to_be_bytes());
+    for chunk in tail.chunks_exact(64) {
+        block(chunk);
+    }
+    state.iter().map(|word| format!("{word:08x}")).collect()
+}
+
+/// A bank built from a recipe.
+pub struct Built {
+    /// The bytes of the SF2 file.
+    pub file: Vec<u8>,
+    /// The licences and credits of what is in it, to be shipped with it.
+    pub notices: String,
+    /// What was taken, in words, a line for each instrument.
+    pub report: Vec<String>,
+}
+
+/// Builds the bank a recipe describes, from the sources in `folder`. A
+/// source that is missing, or that is not the file the recipe means, is
+/// refused: a bank is never built from something else than what the
+/// recipe says.
+pub fn build(recipe: &Recipe, folder: &Path) -> Result<Built, String> {
+    // Every source is read and checked before anything is built.
+    let mut files = Vec::new();
+    for source in &recipe.sources {
+        let path = folder.join(&source.file);
+        let bytes = std::fs::read(&path).map_err(|error| {
+            format!(
+                "{}: {error}: fetch the sources first, with the fetch script beside the recipe",
+                path.display()
+            )
+        })?;
+        if bytes.len() as u64 != source.size {
+            return Err(format!(
+                "{}: this is not the file the recipe means: it is {} bytes, not {}",
+                path.display(),
+                bytes.len(),
+                source.size
+            ));
+        }
+        let found = sha256(&bytes);
+        if found != source.sha256 {
+            return Err(format!(
+                "{}: this is not the file the recipe means: its sha256 is {found}, not {}",
+                path.display(),
+                source.sha256
+            ));
+        }
+        files.push(bytes);
+    }
+    let mut bank = Bank::default();
+    let mut report = Vec::new();
+    for (source, bytes) in recipe.sources.iter().zip(&files) {
+        let read = Bank::read(bytes).map_err(|error| format!("{}: {error}", source.file))?;
+        for take in &source.takes {
+            let taken = read
+                .take(take.program, take.as_program, take.cut)
+                .ok_or_else(|| {
+                    format!(
+                        "line {}: source « {} » has no instrument numbered {}",
+                        take.line, source.name, take.program
+                    )
+                })?;
+            report.push(format!(
+                "{} from {}: {}, {:.1} MB",
+                crate::soundfont::program_name(take.as_program),
+                source.name,
+                taken
+                    .programs()
+                    .first()
+                    .map_or(String::new(), |(_, _, name)| name.clone()),
+                taken.weight() as f64 / 1e6
+            ));
+            bank.add(taken)
+                .map_err(|error| format!("line {}: {error}", take.line))?;
+        }
+    }
+    let mut notices = format!(
+        "{}\n\nThis bank of sampled instruments was assembled from the sources below.\nEach keeps its own licence, and its credits must travel with the bank.\n",
+        recipe.name
+    );
+    for source in &recipe.sources {
+        notices.push_str(&format!(
+            "\n{}\n  from {}\n  licence: {}\n",
+            source.name, source.url, source.licence
+        ));
+        for credit in &source.credits {
+            notices.push_str(&format!("  {credit}\n"));
+        }
+        let taken: Vec<String> = source
+            .takes
+            .iter()
+            .map(|take| crate::soundfont::program_name(take.as_program))
+            .collect();
+        notices.push_str(&format!("  instruments taken: {}\n", taken.join(", ")));
+    }
+    let comment = "Assembled from several SoundFonts; see the notices shipped with this file for their licences and credits.";
+    let file = bank.write(&recipe.name, comment)?;
+    Ok(Built {
+        file,
+        notices,
+        report,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(text: &str) -> Name {
+        let mut name = [0; 20];
+        name[..text.len()].copy_from_slice(text.as_bytes());
+        name
+    }
+
+    fn range(what: u16, low: u8, high: u8) -> Entry {
+        (what, u16::from(low) | u16::from(high) << 8)
+    }
+
+    /// Recordings of `frames` samples, each filled with its own number.
+    fn sounds(count: u8, frames: usize) -> Vec<Vec<u8>> {
+        (0..count).map(|n| vec![n + 1; 2 * frames]).collect()
+    }
+
+    /// A small bank: two instruments. The piano has a note recorded at
+    /// three strengths and another at two; the bell has a stereo pair.
+    fn small(sounds: &[Vec<u8>]) -> Bank<'_> {
+        let recording = |index: usize, kind: u16, link: u16| Recording {
+            name: named(&format!("rec{index}")),
+            data: &sounds[index],
+            looped: (2, 6),
+            rate: 44_100,
+            pitch: 60,
+            correction: 0,
+            link,
+            kind,
+        };
+        let zone = |entries: Vec<Entry>| Zone {
+            entries,
+            modulators: Vec::new(),
+        };
+        Bank {
+            presets: vec![
+                Preset {
+                    name: named("Piano"),
+                    program: 0,
+                    bank: 0,
+                    reserved: [0; 3],
+                    zones: vec![zone(vec![(INSTRUMENT, 0)])],
+                },
+                Preset {
+                    name: named("Bell"),
+                    program: 14,
+                    bank: 0,
+                    reserved: [0; 3],
+                    zones: vec![zone(vec![(INSTRUMENT, 1)])],
+                },
+            ],
+            instruments: vec![
+                Instrument {
+                    name: named("piano"),
+                    zones: vec![
+                        // The instrument's own settings: no recording.
+                        zone(vec![(8, 9000)]),
+                        zone(vec![
+                            range(KEY_RANGE, 0, 59),
+                            range(VELOCITY_RANGE, 0, 40),
+                            (SAMPLE, 0),
+                        ]),
+                        zone(vec![
+                            range(KEY_RANGE, 0, 59),
+                            range(VELOCITY_RANGE, 41, 90),
+                            (SAMPLE, 1),
+                        ]),
+                        zone(vec![
+                            range(KEY_RANGE, 0, 59),
+                            range(VELOCITY_RANGE, 91, 127),
+                            (SAMPLE, 2),
+                        ]),
+                        zone(vec![
+                            range(KEY_RANGE, 60, 127),
+                            range(VELOCITY_RANGE, 0, 70),
+                            (SAMPLE, 3),
+                        ]),
+                        zone(vec![
+                            range(KEY_RANGE, 60, 127),
+                            range(VELOCITY_RANGE, 71, 127),
+                            (SAMPLE, 4),
+                        ]),
+                    ],
+                },
+                Instrument {
+                    name: named("bell"),
+                    // Only the left side is pointed at: the right comes
+                    // with it.
+                    zones: vec![zone(vec![(SAMPLE, 5)])],
+                },
+            ],
+            recordings: vec![
+                recording(0, 1, 0),
+                recording(1, 1, 0),
+                recording(2, 1, 0),
+                recording(3, 1, 0),
+                recording(4, 1, 0),
+                recording(5, 4, 6),
+                recording(6, 2, 5),
+            ],
+        }
+    }
+
+    #[test]
+    fn a_bank_written_is_the_bank_read_back() {
+        let sounds = sounds(7, 50);
+        let bank = small(&sounds);
+        let file = bank.write("Small", "A test").expect("a file");
+        assert_eq!(&file[..4], b"RIFF");
+        assert_eq!(u32_at(&file, 4) as usize, file.len() - 8);
+        let read = Bank::read(&file).expect("the file is a SoundFont");
+        assert_eq!(read, bank);
+        assert_eq!(
+            read.programs(),
+            vec![(0, 0, "Piano".to_string()), (14, 0, "Bell".to_string())]
+        );
+        // Written again, it is the same file: nothing is lost on the way.
+        assert_eq!(read.write("Small", "A test").unwrap(), file);
+    }
+
+    #[test]
+    fn an_instrument_is_taken_with_what_it_needs_and_nothing_else() {
+        let sounds = sounds(7, 50);
+        let bank = small(&sounds);
+        // The bell alone: its two sides, renumbered, and no piano.
+        let bell = bank.take(14, 9, Cut::default()).expect("a bell");
+        assert_eq!(bell.programs(), vec![(9, 0, "Bell".to_string())]);
+        assert_eq!(bell.instruments.len(), 1);
+        assert_eq!(bell.recordings.len(), 2);
+        assert_eq!(bell.instruments[0].zones[0].get(SAMPLE), Some(0));
+        assert_eq!((bell.recordings[0].link, bell.recordings[1].link), (1, 0));
+        assert_eq!(bell.recordings[0].data, sounds[5].as_slice());
+        // What is taken is a SoundFont in its own right.
+        let file = bell.write("Bell", "").unwrap();
+        assert_eq!(Bank::read(&file).unwrap(), bell);
+        assert!(bank.take(77, 77, Cut::default()).is_none());
+    }
+
+    #[test]
+    fn the_strengths_never_played_are_left_out_and_the_hardest_kept_answers_for_them() {
+        let sounds = sounds(7, 50);
+        let bank = small(&sounds);
+        let whole = bank.take(0, 0, Cut::default()).unwrap();
+        assert_eq!(whole.recordings.len(), 5);
+        // Nothing harder than 60: the low note loses its hardest
+        // recording, the high note keeps one of two.
+        let soft = bank
+            .take(
+                0,
+                0,
+                Cut {
+                    loudest: Some(60),
+                    ..Cut::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(soft.recordings.len(), 3);
+        assert!(soft.weight() < whole.weight());
+        let zones = &soft.instruments[0].zones;
+        // Its own settings stay.
+        assert_eq!(zones[0].get(SAMPLE), None);
+        assert_eq!(zones[0].get(8), Some(9000));
+        let ranges: Vec<((u8, u8), (u8, u8))> = zones[1..]
+            .iter()
+            .map(|zone| (zone.range(KEY_RANGE), zone.range(VELOCITY_RANGE)))
+            .collect();
+        // Each note's hardest kept recording now reaches 127, so that a
+        // hard note still sounds.
+        assert_eq!(
+            ranges,
+            vec![
+                ((0, 59), (0, 40)),
+                ((0, 59), (41, 127)),
+                ((60, 127), (0, 127))
+            ]
+        );
+        // A range of notes: only the recordings that serve it.
+        let low = bank
+            .take(
+                0,
+                0,
+                Cut {
+                    keys: Some((20, 50)),
+                    ..Cut::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(low.recordings.len(), 3);
+    }
+
+    #[test]
+    fn instruments_of_several_banks_make_one() {
+        let sounds = sounds(7, 50);
+        let bank = small(&sounds);
+        let mut ours = Bank::default();
+        ours.add(bank.take(14, 14, Cut::default()).unwrap())
+            .unwrap();
+        ours.add(bank.take(0, 0, Cut::default()).unwrap()).unwrap();
+        assert_eq!(ours.programs().len(), 2);
+        assert_eq!((ours.instruments.len(), ours.recordings.len()), (2, 7));
+        // The piano came second: its pointers moved past the bell's.
+        assert_eq!(ours.presets[1].zones[0].get(INSTRUMENT), Some(1));
+        assert_eq!(ours.instruments[1].zones[1].get(SAMPLE), Some(2));
+        assert_eq!(ours.recordings[2].data, sounds[0].as_slice());
+        let file = ours.write("Ours", "").unwrap();
+        assert_eq!(Bank::read(&file).unwrap(), ours);
+        // Two instruments cannot share a number.
+        let twice = ours.add(bank.take(0, 0, Cut::default()).unwrap());
+        assert!(twice.unwrap_err().contains("number one of them otherwise"));
+        assert!(ours.add(bank.take(0, 1, Cut::default()).unwrap()).is_ok());
+    }
+
+    /// A second bank laid over the first: what it holds is played from
+    /// it, and the rest still from the first.
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn a_bank_laid_over_another_plays_its_own_and_leaves_the_rest() {
+        use crate::soundfont::{Sampled, SoundBank};
+        const RATE: f64 = 44_100.0;
+        let quiet = sounds(7, 400);
+        let general = small(&quiet);
+        // The same piano, recorded otherwise, alone in a bank of its own.
+        let loud: Vec<Vec<u8>> = (0..7).map(|_| vec![90; 800]).collect();
+        let detailed = small(&loud).take(0, 0, Cut::default()).unwrap();
+        let read = |bank: &Bank| SoundBank::read(&bank.write("Test", "").unwrap()).unwrap();
+        let (under, over) = (read(&general), read(&detailed));
+        let both = under.clone().improved_by(over.clone());
+
+        let play = |bank: &SoundBank, program: u8| {
+            let mut part = Sampled::new(bank, program, 0.0, RATE)?;
+            part.play(48, 0.1, 1.0, RATE);
+            let mut out = Vec::new();
+            for _ in 0..40 {
+                part.control();
+                for _ in 0..32 {
+                    out.push(part.tick());
+                }
+            }
+            Some(out)
+        };
+        let heard = |out: &[(f32, f32)]| out.iter().any(|(left, _)| *left != 0.0);
+
+        // The piano is the second bank's, not the first's.
+        let piano = play(&both, 0).expect("a piano");
+        assert!(heard(&piano));
+        assert_eq!(piano, play(&over, 0).unwrap());
+        assert_ne!(piano, play(&under, 0).unwrap());
+        // The bell, which the second lacks, is still the first's.
+        let bell = play(&both, 14).expect("a bell");
+        assert!(heard(&bell));
+        assert_eq!(bell, play(&under, 14).unwrap());
+        assert!(!over.has(14) && play(&over, 14).is_none());
+        // What neither holds is held by neither.
+        assert!(both.has(0) && both.has(14) && !both.has(40));
+        // Laid the other way round, the first given is at the bottom.
+        let reversed = over.improved_by(under.clone());
+        assert_eq!(play(&reversed, 0).unwrap(), play(&under, 0).unwrap());
+    }
+
+    #[test]
+    fn what_is_not_a_soundfont_is_refused_and_never_panics() {
+        assert!(Bank::read(b"").is_err());
+        assert!(Bank::read(b"RIFF\0\0\0\0WAVE").is_err());
+        let sounds = sounds(7, 50);
+        let file = small(&sounds).write("Small", "").unwrap();
+        // Cut anywhere, it is refused with a reason rather than read
+        // wrong.
+        for cut in (0..file.len()).step_by(37) {
+            let _ = Bank::read(&file[..cut]);
+        }
+        assert!(Bank::read(&file[..file.len() - 30]).is_err());
+    }
+
+    #[test]
+    fn sha256_is_the_usual_one() {
+        assert_eq!(
+            sha256(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        // Longer than a block, and the length that needs a second one.
+        assert_eq!(
+            sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+        assert_eq!(
+            sha256(&[b'a'; 1_000]),
+            "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3"
+        );
+    }
+
+    const RECIPE: &str = "# A bank
+        name Test bank
+
+        [source small]
+        file small.sf2
+        url https://example.org/small.sf2
+        size SIZE
+        sha256 SHA
+        licence MIT
+        credit Somebody, 2020
+        credit Somebody else
+        take piano loudest 60 keys c1 c7   # the soft piano
+        take tubular-bells as glockenspiel";
+
+    #[test]
+    fn a_recipe_reads_as_it_is_written_and_says_what_is_wrong() {
+        let text = RECIPE
+            .replace("SIZE", "1234")
+            .replace("SHA", &"ab".repeat(32));
+        let recipe = Recipe::parse(&text).expect("a recipe");
+        assert_eq!(recipe.name, "Test bank");
+        let source = &recipe.sources[0];
+        assert_eq!((source.name.as_str(), source.size), ("small", 1234));
+        assert_eq!(source.credits.len(), 2);
+        assert_eq!(
+            source.takes[0].cut,
+            Cut {
+                loudest: Some(60),
+                keys: Some((24, 96)),
+            }
+        );
+        assert_eq!(
+            (source.takes[1].program, source.takes[1].as_program),
+            (14, 9)
+        );
+        for (from, to, said) in [
+            ("take piano", "take kazoo", "is not an instrument"),
+            ("loudest 60", "loudest 200", "from 1 to 127"),
+            ("keys c1 c7", "keys c7 c1", "the lowest and the highest"),
+            ("size 1234", "size big", "is not a size"),
+            ("licence MIT", "", "its licence"),
+            (
+                "url https://example.org/small.sf2",
+                "",
+                "where it is fetched from",
+            ),
+            ("[source small]", "[small]", "a source starts as"),
+            ("name Test bank", "", "does not name its bank"),
+            ("licence MIT", "colour blue", "means nothing in a source"),
+        ] {
+            let error = Recipe::parse(&text.replace(from, to)).expect_err(said);
+            assert!(error.contains(said), "{said}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_bank_is_built_only_from_the_files_the_recipe_means() {
+        let sounds = sounds(7, 50);
+        let source = small(&sounds).write("Small", "").unwrap();
+        let folder = std::env::temp_dir().join(format!("traceline-bank-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("small.sf2"), &source).unwrap();
+        let text = RECIPE
+            .replace("SIZE", &source.len().to_string())
+            .replace("SHA", &sha256(&source));
+        let built = build(&Recipe::parse(&text).unwrap(), &folder).expect("a bank");
+        let bank = Bank::read(&built.file).expect("a SoundFont");
+        // The piano, soft, and the bells under another number.
+        assert_eq!(
+            bank.programs(),
+            vec![(0, 0, "Piano".to_string()), (9, 0, "Bell".to_string())]
+        );
+        assert_eq!(bank.recordings.len(), 3 + 2);
+        assert_eq!(built.report.len(), 2);
+        for said in [
+            "Test bank",
+            "licence: MIT",
+            "Somebody, 2020",
+            "Somebody else",
+            "https://example.org/small.sf2",
+            "piano, glockenspiel",
+        ] {
+            assert!(built.notices.contains(said), "{said}:\n{}", built.notices);
+        }
+        // Another file of the same name is not the source.
+        let wrong_size = text.replace(&source.len().to_string(), "5");
+        let error = build(&Recipe::parse(&wrong_size).unwrap(), &folder)
+            .err()
+            .unwrap();
+        assert!(error.contains("not the file the recipe means"), "{error}");
+        let wrong_sum = text.replace(&sha256(&source), &"0".repeat(64));
+        let error = build(&Recipe::parse(&wrong_sum).unwrap(), &folder)
+            .err()
+            .unwrap();
+        assert!(error.contains("its sha256 is"), "{error}");
+        // A missing source says how to get it, and one without the
+        // instrument says which line asks for it.
+        let missing = text.replace("small.sf2", "absent.sf2");
+        let error = build(&Recipe::parse(&missing).unwrap(), &folder)
+            .err()
+            .unwrap();
+        assert!(error.contains("fetch the sources first"), "{error}");
+        let absent = text.replace("take piano", "take cello");
+        let error = build(&Recipe::parse(&absent).unwrap(), &folder)
+            .err()
+            .unwrap();
+        assert!(
+            error.contains("line 12") && error.contains("no instrument numbered 42"),
+            "{error}"
+        );
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+}

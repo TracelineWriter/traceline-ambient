@@ -1,0 +1,275 @@
+//! Small signal-processing parts shared by the voices and the place: noise
+//! sources and one filter.
+
+use crate::rng::Rng;
+
+/// White noise from a 32-bit xorshift: cheap enough to run per frame.
+pub(crate) struct Noise(u32);
+
+impl Noise {
+    pub(crate) fn new(rng: &mut Rng) -> Self {
+        Self((rng.next_u64() as u32) | 1)
+    }
+
+    pub(crate) fn white(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        self.0 as i32 as f32 / 2_147_483_648.0
+    }
+}
+
+/// White noise tilted to equal energy per octave (Paul Kellet's economy
+/// filter), which is what wind and rain sound like.
+pub(crate) struct Pink {
+    noise: Noise,
+    state: [f32; 3],
+}
+
+impl Pink {
+    pub(crate) fn new(rng: &mut Rng) -> Self {
+        Self {
+            noise: Noise::new(rng),
+            state: [0.0; 3],
+        }
+    }
+
+    pub(crate) fn tick(&mut self) -> f32 {
+        let white = self.noise.white();
+        let s = &mut self.state;
+        s[0] = 0.997_65 * s[0] + white * 0.099_046;
+        s[1] = 0.963 * s[1] + white * 0.296_516_4;
+        s[2] = 0.57 * s[2] + white * 1.052_691_3;
+        0.2 * (s[0] + s[1] + s[2] + white * 0.1848)
+    }
+}
+
+/// Below this frequency a stereo sound is left as narrow as it is: the
+/// bass belongs in the middle, and loudspeakers do not place it anyway.
+const WIDE_ABOVE: f32 = 200.0;
+
+/// Seconds over which the breadth of a sound is taken, and over which
+/// the widening follows it: slow, so that it is a setting that finds
+/// itself and not something heard to move.
+const WIDTH_SECONDS: f32 = 4.0;
+
+/// Makes a stereo sound as wide as it should be, for loudspeakers.
+///
+/// A stereo sound is what its two sides share, the middle, and what they
+/// do not, which is what is heard as breadth. This turns up the second
+/// and leaves the first alone, so the sound is the same heard on one
+/// loudspeaker, and wider on two.
+///
+/// How much it turns it up is not fixed: pieces differ. One built on an
+/// arpeggio and its echo is wide as it is; one carried by a bass and a
+/// beat is narrow, because those are in the middle. So it listens to how
+/// much breadth there is against the middle, and widens only what falls
+/// short of a mark, up to a limit. It never narrows.
+pub(crate) struct Widen {
+    /// How much breadth is wanted against the middle, as a ratio of
+    /// energies, and the most the sound may be widened to get it.
+    wanted: f32,
+    most: f32,
+    /// How much is being added to what the two sides do not share: `0.4`
+    /// makes it 1.4 times what it was.
+    more: f32,
+    low: f32,
+    split: f32,
+    /// The energy of the middle and of the breadth, of late.
+    middle: f32,
+    breadth: f32,
+    follow: f32,
+}
+
+impl Widen {
+    /// `wanted` is the breadth to reach against the middle, in decibels,
+    /// a negative number; `most` how many times wider the sound may be
+    /// made to reach it. A `most` of `1` changes nothing.
+    pub(crate) fn new(wanted: f32, most: f32, sample_rate: f32) -> Self {
+        Self {
+            wanted: 10f32.powf(wanted / 10.0),
+            most: most.max(1.0),
+            more: 0.0,
+            low: 0.0,
+            split: 1.0 - (-std::f32::consts::TAU * WIDE_ABOVE / sample_rate).exp(),
+            middle: 0.0,
+            breadth: 0.0,
+            follow: 1.0 - (-1.0 / (WIDTH_SECONDS * sample_rate)).exp(),
+        }
+    }
+
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let middle = 0.5 * (left + right);
+        let side = 0.5 * (left - right);
+        self.low += self.split * (side - self.low);
+        let high = side - self.low;
+        self.middle += self.follow * (middle * middle - self.middle);
+        self.breadth += self.follow * (high * high - self.breadth);
+        // How many times wider would reach the mark, kept within bounds.
+        let needed = if self.breadth > 1e-12 {
+            (self.wanted * self.middle / self.breadth).sqrt()
+        } else {
+            self.most
+        };
+        let aim = needed.clamp(1.0, self.most) - 1.0;
+        self.more += self.follow * (aim - self.more);
+        let more = self.more * high;
+        (left + more, right - more)
+    }
+}
+
+/// A state-variable filter in its trapezoidal form, which stays stable
+/// while its frequency is moved.
+#[derive(Default)]
+pub(crate) struct Filter {
+    a1: f32,
+    a2: f32,
+    a3: f32,
+    k: f32,
+    s1: f32,
+    s2: f32,
+}
+
+/// Low-pass, band-pass and high-pass of the same input.
+pub(crate) struct Bands {
+    pub(crate) low: f32,
+    pub(crate) band: f32,
+    pub(crate) high: f32,
+}
+
+impl Filter {
+    pub(crate) fn new(hz: f32, q: f32, sample_rate: f32) -> Self {
+        let mut filter = Self::default();
+        filter.set(hz, q, sample_rate);
+        filter
+    }
+
+    pub(crate) fn set(&mut self, hz: f32, q: f32, sample_rate: f32) {
+        let g = (std::f32::consts::PI * (hz / sample_rate).min(0.45)).tan();
+        self.k = 1.0 / q;
+        self.a1 = 1.0 / (1.0 + g * (g + self.k));
+        self.a2 = g * self.a1;
+        self.a3 = g * self.a2;
+    }
+
+    /// The input with a dip cut into it around the filter's frequency:
+    /// `depth` is how much is taken out at the centre, `0` nothing and `1`
+    /// all of it. The filter's `q` sets how wide the dip is.
+    pub(crate) fn dip(&mut self, input: f32, depth: f32) -> f32 {
+        let centre = self.k * self.tick(input).band;
+        input - depth * centre
+    }
+
+    pub(crate) fn tick(&mut self, input: f32) -> Bands {
+        let v3 = input - self.s2;
+        let v1 = self.a1 * self.s1 + self.a2 * v3;
+        let v2 = self.s2 + self.a2 * self.s1 + self.a3 * v3;
+        self.s1 = 2.0 * v1 - self.s1;
+        self.s2 = 2.0 * v2 - self.s2;
+        Bands {
+            low: v2,
+            band: v1,
+            high: input - self.k * v1 - v2,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_narrow_sound_is_widened_to_the_mark_and_a_wide_one_left_alone() {
+        let rate = 48_000.0;
+        let tone =
+            |hertz: f32, frame: usize| (frame as f32 * hertz / rate * std::f32::consts::TAU).sin();
+        // Thirty seconds of a tone in the middle and another, `breadth`
+        // times as strong, on the left only; what comes out in the last
+        // five: the breadth against the middle, in decibels, and the
+        // middle itself.
+        let heard = |breadth: f32, most: f32| {
+            let mut widen = Widen::new(-7.0, most, rate);
+            let (mut middle, mut side) = (0.0f64, 0.0f64);
+            let mut kept = Vec::new();
+            for frame in 0..30 * 48_000 {
+                let centre = tone(330.0, frame);
+                let off = breadth * tone(1_700.0, frame);
+                let (l, r) = widen.tick(centre + off, centre);
+                if frame >= 25 * 48_000 {
+                    middle += f64::from(0.25 * (l + r) * (l + r));
+                    side += f64::from(0.25 * (l - r) * (l - r));
+                    kept.push(0.5 * (l + r));
+                }
+            }
+            (10.0 * (side / middle).log10(), kept)
+        };
+        // Narrow, and allowed to be widened: it comes to the mark.
+        let (plain, untouched) = heard(0.3, 1.0);
+        assert!(plain < -15.0, "{plain}");
+        let (widened, middle) = heard(0.3, 3.0);
+        assert!((widened + 7.0).abs() < 1.0, "{widened}");
+        // The middle is not touched: one loudspeaker hears the same.
+        for (was, is) in untouched.iter().zip(&middle) {
+            assert!((was - is).abs() < 1e-5);
+        }
+        // Narrower than the limit can reach: widened as far as allowed.
+        let (limited, _) = heard(0.3, 1.5);
+        assert!(
+            (limited - plain - 3.5).abs() < 0.3,
+            "{limited} from {plain}"
+        );
+        // Wide already: left as it is, never narrowed.
+        let (wide, _) = heard(2.0, 1.0);
+        let (still, _) = heard(2.0, 3.0);
+        assert!(
+            wide > -7.0 && (still - wide).abs() < 0.05,
+            "{still} from {wide}"
+        );
+        // A sound in the middle has no breadth to turn up.
+        let mut widen = Widen::new(-7.0, 3.0, rate);
+        for frame in 0..48_000 {
+            let x = tone(440.0, frame);
+            assert_eq!(widen.tick(x, x), (x, x));
+        }
+    }
+
+    #[test]
+    fn the_filter_splits_a_signal_into_three_bands_that_stay_bounded() {
+        let mut filter = Filter::new(1_000.0, 0.7, 48_000.0);
+        let mut noise = Noise(12345);
+        for frame in 0..48_000 {
+            // Sweep it while it runs: the form must stay stable.
+            if frame % 32 == 0 {
+                filter.set(200.0 + frame as f32 * 0.2, 0.7, 48_000.0);
+            }
+            let bands = filter.tick(noise.white());
+            for value in [bands.low, bands.band, bands.high] {
+                assert!(value.is_finite() && value.abs() < 8.0);
+            }
+        }
+    }
+
+    /// How loud a sine of that pitch comes out of a dip, as a ratio.
+    fn through_a_dip(hz: f32) -> f32 {
+        let rate = 48_000.0;
+        let mut filter = Filter::new(450.0, 0.8, rate);
+        let mut peak = 0.0f32;
+        for frame in 0..48_000 {
+            let input = (frame as f32 * hz / rate * std::f32::consts::TAU).sin();
+            let output = filter.dip(input, 0.44);
+            if frame > 24_000 {
+                peak = peak.max(output.abs());
+            }
+        }
+        peak
+    }
+
+    #[test]
+    fn a_dip_takes_out_its_centre_and_leaves_the_rest() {
+        // 0.44 out of 1 at the centre: 5 dB down.
+        assert!((through_a_dip(450.0) - 0.56).abs() < 0.02);
+        // Three octaves either side it is all but untouched.
+        assert!(through_a_dip(56.0) > 0.97);
+        assert!(through_a_dip(3_600.0) > 0.97);
+    }
+}

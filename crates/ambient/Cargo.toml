@@ -1,0 +1,32 @@
+[package]
+name = "traceline-ambient"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Endless generative ambient music: a seeded, allocation-free synthesis engine."
+
+# The engine has no dependencies on purpose: it is arithmetic on buffers it
+# owns. Sending those buffers to a sound card is the `playback` feature, kept
+# optional so that building the engine never needs a system audio library.
+#
+# Playing parts on sampled instruments is the `soundfont` feature, optional
+# for the same reason: the engine alone synthesises everything it plays.
+[features]
+playback = ["dep:cpal"]
+soundfont = ["dep:rustysynth"]
+
+[dependencies]
+cpal = { workspace = true, optional = true }
+rustysynth = { workspace = true, optional = true }
+
+[[example]]
+name = "play"
+required-features = ["playback"]
+
+[[example]]
+name = "bank"
+required-features = ["soundfont"]

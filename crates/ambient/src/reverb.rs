@@ -1,0 +1,464 @@
+//! Space: a feedback delay network sized for sustained tones.
+//!
+//! A reverb built for speech or drums wants short delays, so that echoes
+//! pile up fast after a transient. This music has no transients; it has
+//! sines held for several seconds, and those expose the opposite weakness:
+//! a network with little total delay has few resonances, and a held note
+//! either lands on one and booms or falls between two and vanishes. The
+//! cure is resonances packed closer than they are wide, which means a lot
+//! of delay: sixteen lines of 0.1 to 0.3 seconds, about three seconds in
+//! all, against a decay short enough to keep each resonance broad.
+//!
+//! The lines feed back through a Hadamard matrix, which is orthogonal:
+//! with every line's gain below one the network cannot grow, whatever it
+//! is fed and however long it runs.
+//!
+//! Half of the lines breathe: their length moves by a third of a
+//! millisecond, each at its own slow rate. A network of fixed lengths has
+//! fixed resonances, and a long tail through them takes on a metallic
+//! ring; moving the lengths keeps the resonances from ever settling, and
+//! detunes each pass through a line by a cent or two, which is the slow
+//! chorus heard in a lush reverb. A moving line is read between two
+//! samples by a weighted mean of them, which can only lose energy, so the
+//! guarantee above holds.
+
+const LINES: usize = 16;
+
+/// Line lengths in seconds, each 7.6 % longer than the one before.
+///
+/// Not evenly spaced: lengths that grow by the same step all hold a whole
+/// number of periods of the note whose period is that step, and the
+/// network then rings on it. They once grew by about 12 ms, and a held
+/// E2, 82 Hz, came back up to 28 dB louder than it was sent, where its
+/// neighbours came back 7 to 20.
+const LENGTHS: [f64; LINES] = [
+    0.0971, 0.1045, 0.1125, 0.1211, 0.1303, 0.1403, 0.1510, 0.1625, 0.1749, 0.1883, 0.2026, 0.2181, 0.2347, 0.2527, 0.2719, 0.2927,
+];
+
+/// Seconds for the tail to fall by 60 dB at low frequencies.
+const DECAY_SECONDS: f64 = 7.0;
+
+/// Above this frequency, in hertz, each pass through a line absorbs more
+/// and more: the top of the tail dies first, as in a real room, but late
+/// enough to leave it air.
+const DAMPING_HERTZ: f64 = 9_000.0;
+
+/// How far a breathing line's length moves either side of its middle, in
+/// seconds. It only ever grows from its length at rest, by up to twice
+/// this.
+const BREATH_SECONDS: f64 = 0.0003;
+
+/// The rate of the slowest breathing line and the step to the next one, in
+/// hertz: eight rates from 0.23 to 1 Hz, none a multiple of another.
+const BREATH_HERTZ: (f64, f64) = (0.23, 0.11);
+
+/// Whether line `index` breathes: two in four, so each channel has four
+/// moving lines and four still ones.
+fn breathes(index: usize) -> bool {
+    (index / 2).is_multiple_of(2)
+}
+
+pub(crate) struct Reverb {
+    lines: [Box<[f32]>; LINES],
+    /// Where each line is written next.
+    position: [usize; LINES],
+    /// Each line's length at rest, in frames.
+    length: [usize; LINES],
+    gain: [f32; LINES],
+    damping: f32,
+    damped: [f32; LINES],
+    /// How far a breathing line moves, in frames.
+    breath: f32,
+    /// Each breathing line's slow oscillator, as a point turning on a
+    /// circle, and how far it turns per frame.
+    sway: [(f32, f32); LINES],
+    turn: [f32; LINES],
+}
+
+/// The seconds of sound a grain of the shimmer is cut from, and the
+/// frequency above which what climbs is let go, in hertz, twice over. An
+/// octave up, that is 3 kHz and falling fast above it. With the top left
+/// open, a held note came back as a thin whistle where the ear is most
+/// tender, and each turn round put another above it.
+const GRAIN_SECONDS: f64 = 0.085;
+const SHIMMER_TOP_HERTZ: f64 = 1_500.0;
+
+/// What is under this frequency does not climb: an octave above a bass is
+/// mud, not light.
+const SHIMMER_FLOOR_HERTZ: f64 = 250.0;
+
+/// What makes a reverberation shimmer: it gives back what it is fed an
+/// octave higher, to be sent round the reverberation again, so that a
+/// tail climbs as it dies.
+///
+/// It reads its own memory twice as fast as it writes it, from two places
+/// half a grain apart, each faded in and out as it runs out of memory, so
+/// that the two together are always whole.
+pub(crate) struct Shimmer {
+    memory: [Box<[f32]>; 2],
+    position: usize,
+    /// How far through its grain the first reader is, in frames.
+    grain: usize,
+    /// One-pole memories: the top taken off and the bottom, for each side.
+    top: [[f32; 2]; 2],
+    floor: [f32; 2],
+    top_share: f32,
+    floor_share: f32,
+}
+
+impl Shimmer {
+    pub(crate) fn new(sample_rate: f64) -> Self {
+        let frames = ((GRAIN_SECONDS * sample_rate) as usize).max(4) & !1;
+        let share = |hertz: f64| (1.0 - (-std::f64::consts::TAU * hertz / sample_rate).exp()) as f32;
+        Self {
+            memory: [0, 1].map(|_| vec![0.0; frames + 1].into_boxed_slice()),
+            position: 0,
+            grain: 0,
+            top: [[0.0; 2]; 2],
+            floor: [0.0; 2],
+            top_share: share(SHIMMER_TOP_HERTZ).min(1.0),
+            floor_share: share(SHIMMER_FLOOR_HERTZ),
+        }
+    }
+
+    /// One frame in, the same an octave higher out.
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let size = self.memory[0].len();
+        let frames = size - 1;
+        for (side, input) in [left, right].into_iter().enumerate() {
+            let mut kept = input;
+            for pole in &mut self.top[side] {
+                *pole += self.top_share * (kept - *pole);
+                kept = *pole;
+            }
+            self.floor[side] += self.floor_share * (kept - self.floor[side]);
+            self.memory[side][self.position] = kept - self.floor[side];
+        }
+        let mut out = [0.0f32; 2];
+        for reader in 0..2 {
+            // A reader starts a whole grain behind and catches up one
+            // frame for each frame written: twice the speed, an octave.
+            let through = (self.grain + reader * frames / 2) % frames;
+            let behind = frames - through;
+            let at = (self.position + size - behind) % size;
+            let place = through as f32 / frames as f32;
+            let fade = (std::f32::consts::PI * place).sin().powi(2);
+            for (side, sample) in out.iter_mut().enumerate() {
+                *sample += fade * self.memory[side][at];
+            }
+        }
+        self.position = (self.position + 1) % size;
+        self.grain = (self.grain + 1) % frames;
+        (out[0], out[1])
+    }
+}
+
+fn next_prime(mut n: usize) -> usize {
+    loop {
+        if n >= 2
+            && (2..)
+                .take_while(|d| d * d <= n)
+                .all(|d| !n.is_multiple_of(d))
+        {
+            return n;
+        }
+        n += 1;
+    }
+}
+
+impl Reverb {
+    pub(crate) fn new(sample_rate: f64) -> Self {
+        let length = LENGTHS.map(|seconds| next_prime((seconds * sample_rate) as usize));
+        let breath = (BREATH_SECONDS * sample_rate) as f32;
+        // Room for the longest reach of a breathing line, and the sample
+        // beyond it that the reading between samples needs.
+        let room = (2.0 * breath).ceil() as usize + 2;
+        let mut sway = [(0.0, 1.0); LINES];
+        let mut turn = [0.0; LINES];
+        let breathing_lines = (0..LINES).filter(|index| breathes(*index));
+        for (breathing, index) in breathing_lines.enumerate() {
+            let hertz = BREATH_HERTZ.0 + BREATH_HERTZ.1 * breathing as f64;
+            turn[index] = (std::f64::consts::TAU * hertz / sample_rate) as f32;
+            let start = 0.9 * breathing as f32;
+            sway[index] = (start.sin(), start.cos());
+        }
+        Self {
+            lines: std::array::from_fn(|index| {
+                let extra = if breathes(index) { room } else { 0 };
+                vec![0.0; length[index] + extra].into_boxed_slice()
+            }),
+            position: [0; LINES],
+            length,
+            gain: length.map(|length| {
+                10f64.powf(-3.0 * length as f64 / sample_rate / DECAY_SECONDS) as f32
+            }),
+            damping: (1.0 - (-std::f64::consts::TAU * DAMPING_HERTZ / sample_rate).exp()).min(1.0)
+                as f32,
+            damped: [0.0; LINES],
+            breath,
+            sway,
+            turn,
+        }
+    }
+
+    /// What line `index` holds from one length ago.
+    fn read(&mut self, index: usize) -> f32 {
+        let line = &self.lines[index];
+        let size = line.len();
+        let back = |frames: usize| {
+            let at = self.position[index] + size - frames;
+            line[if at >= size { at - size } else { at }]
+        };
+        if self.turn[index] == 0.0 {
+            return back(self.length[index]);
+        }
+        // Turn the oscillator: a rotation by a small angle, which neither
+        // grows nor decays over any length of time that matters here.
+        let (sine, cosine) = &mut self.sway[index];
+        *sine += self.turn[index] * *cosine;
+        *cosine -= self.turn[index] * *sine;
+        let reach = self.breath * (1.0 + sine.clamp(-1.0, 1.0));
+        let whole = reach as usize;
+        let between = reach - whole as f32;
+        let near = back(self.length[index] + whole);
+        let far = back(self.length[index] + whole + 1);
+        near + (far - near) * between
+    }
+
+    /// One frame in, one fully wet frame out.
+    // Each line is several parallel arrays read at one index: clearer than
+    // a zip.
+    #[allow(clippy::needless_range_loop)]
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let mut taps = [0.0f32; LINES];
+        let (mut out_left, mut out_right) = (0.0, 0.0);
+        for i in 0..LINES {
+            let tap = self.read(i);
+            let damped = self.damped[i] + self.damping * (tap - self.damped[i]);
+            // A tail left alone decays for ever towards zero; cut it off
+            // before the numbers turn denormal and slow.
+            self.damped[i] = if damped.abs() < 1e-20 { 0.0 } else { damped };
+            taps[i] = self.damped[i] * self.gain[i];
+            if i % 2 == 0 {
+                out_left += tap;
+            } else {
+                out_right += tap;
+            }
+        }
+        hadamard(&mut taps);
+        for i in 0..LINES {
+            let input = if i % 2 == 0 { left } else { right };
+            self.lines[i][self.position[i]] = input + taps[i];
+            self.position[i] += 1;
+            if self.position[i] == self.lines[i].len() {
+                self.position[i] = 0;
+            }
+        }
+        (out_left, out_right)
+    }
+}
+
+/// In-place fast Walsh–Hadamard transform, scaled to be orthonormal.
+fn hadamard(values: &mut [f32; LINES]) {
+    let mut span = 1;
+    while span < LINES {
+        for block in (0..LINES).step_by(span * 2) {
+            for i in block..block + span {
+                let (a, b) = (values[i], values[i + span]);
+                values[i] = a + b;
+                values[i + span] = a - b;
+            }
+        }
+        span *= 2;
+    }
+    for value in values {
+        *value *= 0.25;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How much louder than it went in a held sine comes back, in
+    /// decibels, once the network has settled on it.
+    fn answer(hz: f64) -> f64 {
+        let rate = 48_000.0;
+        let mut reverb = Reverb::new(rate);
+        let (mut sent, mut back) = (0.0f64, 0.0f64);
+        for frame in 0..(14.0 * rate) as usize {
+            let sample = (frame as f64 * hz * std::f64::consts::TAU / rate).sin() as f32;
+            let (left, right) = reverb.tick(sample, sample);
+            if frame as f64 > 10.0 * rate {
+                sent += 2.0 * f64::from(sample * sample);
+                back += f64::from(left * left + right * right);
+            }
+        }
+        10.0 * (back / sent).log10()
+    }
+
+    #[test]
+    #[ignore = "a measure, printed"]
+    fn how_unevenly_low_held_notes_come_back() {
+        for (name, notes) in [("low", 36..60), ("middle", 60..84)] {
+            let answers: Vec<f64> = notes
+                .map(|note| answer(440.0 * 2f64.powf((f64::from(note) - 69.0) / 12.0)))
+                .collect();
+            let mean = answers.iter().sum::<f64>() / answers.len() as f64;
+            let most = answers.iter().copied().fold(f64::MIN, f64::max);
+            let least = answers.iter().copied().fold(f64::MAX, f64::min);
+            eprintln!("{name}: mean {mean:.1} dB, from {least:.1} to {most:.1}: {answers:.0?}");
+        }
+    }
+
+    #[test]
+    fn the_shimmer_gives_back_a_note_an_octave_higher() {
+        let rate = 48_000.0;
+        let mut shimmer = Shimmer::new(rate);
+        // How much of `hz` there is in what comes back of a note at 440.
+        let mut heard = Vec::new();
+        for frame in 0..(2.0 * rate) as usize {
+            let sample = (frame as f64 * 440.0 * std::f64::consts::TAU / rate).sin() as f32;
+            let (left, right) = shimmer.tick(sample, sample);
+            assert_eq!(left, right);
+            if frame as f64 > rate {
+                heard.push(left);
+            }
+        }
+        let at = |hz: f64| {
+            let (mut sine, mut cosine) = (0.0f64, 0.0f64);
+            for (frame, sample) in heard.iter().enumerate() {
+                let angle = frame as f64 * hz * std::f64::consts::TAU / rate;
+                sine += f64::from(*sample) * angle.sin();
+                cosine += f64::from(*sample) * angle.cos();
+            }
+            (sine * sine + cosine * cosine).sqrt() / heard.len() as f64
+        };
+        // Its bands, a few hertz wide: grains do not line up to the cycle.
+        let around = |hz: f64| (-6..=6).map(|step| at(hz + 2.0 * f64::from(step))).sum::<f64>();
+        let (octave, same) = (around(880.0), around(440.0));
+        assert!(octave > 0.05, "{octave}");
+        assert!(octave > 8.0 * same, "{octave} against {same}");
+    }
+
+    #[test]
+    fn no_low_note_fits_most_of_the_lines() {
+        // A line rings on a note when it holds a whole number of its
+        // periods. Sixteen lines taken at random hold one, to within a
+        // twelfth of a period, for two or three of them.
+        let fitting = |hz: f64| {
+            LENGTHS
+                .iter()
+                .filter(|&&seconds| {
+                    let periods = seconds * hz;
+                    (periods - periods.round()).abs() < 1.0 / 12.0
+                })
+                .count()
+        };
+        let (worst, hz) = (400..4000)
+            .map(|tenth| f64::from(tenth) / 10.0)
+            .map(|hz| (fitting(hz), hz))
+            .max_by_key(|&(count, _)| count)
+            .unwrap();
+        assert!(worst <= 8, "{worst} lines of {LINES} ring on {hz} Hz");
+    }
+
+    #[test]
+    fn the_feedback_matrix_preserves_energy() {
+        let mut values: [f32; LINES] = std::array::from_fn(|i| (i as f32 * 0.37).sin());
+        let before: f32 = values.iter().map(|v| v * v).sum();
+        hadamard(&mut values);
+        let after: f32 = values.iter().map(|v| v * v).sum();
+        assert!((before - after).abs() < 1e-4, "{before} -> {after}");
+    }
+
+    #[test]
+    fn an_impulse_dies_away() {
+        let sample_rate = 8_000.0;
+        let mut reverb = Reverb::new(sample_rate);
+        reverb.tick(1.0, 1.0);
+        let mut loudest_over = |seconds: f64| {
+            (0..(seconds * sample_rate) as usize)
+                .map(|_| {
+                    let (l, r) = reverb.tick(0.0, 0.0);
+                    l.abs().max(r.abs())
+                })
+                .fold(0.0f32, f32::max)
+        };
+        let early = loudest_over(2.0);
+        loudest_over(DECAY_SECONDS);
+        let late = loudest_over(1.0);
+        assert!(early > 0.0);
+        assert!(late < early * 0.01, "early {early}, late {late}");
+    }
+
+    #[test]
+    fn breathing_lines_never_make_the_network_grow() {
+        let sample_rate = 8_000.0;
+        let mut reverb = Reverb::new(sample_rate);
+        let mut state = 1u32;
+        let mut loudest = 0.0f32;
+        // A minute of full-scale noise: far longer than the decay, so the
+        // network is as full as it can get.
+        for _ in 0..60 * sample_rate as usize {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let noise = state as i32 as f32 / 2_147_483_648.0;
+            let (l, r) = reverb.tick(noise, -noise);
+            assert!(l.is_finite() && r.is_finite());
+            loudest = loudest.max(l.abs()).max(r.abs());
+        }
+        assert!(loudest < 60.0, "peak {loudest}");
+        // The oscillators are still on their circle.
+        for (index, (sine, cosine)) in reverb.sway.iter().enumerate() {
+            if breathes(index) {
+                let radius = (sine * sine + cosine * cosine).sqrt();
+                assert!((0.9..1.1).contains(&radius), "line {index}: {radius}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_breathing_line_reaches_no_further_than_its_buffer() {
+        for sample_rate in [8_000.0, 44_100.0, 96_000.0, 384_000.0] {
+            let mut reverb = Reverb::new(sample_rate);
+            // Ten seconds of turning covers every rate's full swing.
+            for _ in 0..(10.0 * sample_rate) as usize {
+                reverb.tick(0.1, 0.1);
+            }
+        }
+    }
+
+    /// The correlation between the two outputs for a given input.
+    fn width_of(mut input: impl FnMut(usize) -> (f32, f32)) -> f64 {
+        let sample_rate = 48_000.0;
+        let mut reverb = Reverb::new(sample_rate);
+        let (mut ll, mut rr, mut lr) = (0.0f64, 0.0f64, 0.0f64);
+        for frame in 0..20 * sample_rate as usize {
+            let (x, y) = input(frame);
+            let (l, r) = reverb.tick(x, y);
+            let (l, r) = (f64::from(l), f64::from(r));
+            ll += l * l;
+            rr += r * r;
+            lr += l * r;
+        }
+        lr / (ll * rr).sqrt()
+    }
+
+    #[test]
+    fn a_centred_sound_comes_back_wide_but_not_opposed() {
+        // Noise has no fixed pitch, so this measures the network itself.
+        // A held tone would not: each frequency comes back with its own
+        // fixed phase in each ear, anywhere from the same to opposite.
+        let mut state = 7u32;
+        let noise = width_of(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let x = state as i32 as f32 / 2_147_483_648.0;
+            (x, x)
+        });
+        assert!(noise.abs() < 0.15, "correlation {noise}");
+    }
+}

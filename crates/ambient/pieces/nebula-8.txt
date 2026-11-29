@@ -1,0 +1,181 @@
+# Nebula, part eight — the return. Everything the album has said comes back
+# over the arpeggio of « the run », a piece made of the first theme alone
+# (see nebula-run.txt): the question, the
+# second theme, the dance, the cradle song brought into D minor, and last
+# the first theme, which the album has kept away from since its middle.
+#
+# Play it:
+#   cargo run -p traceline-ambient --release --features playback \
+#       --example play -- --piece crates/ambient/pieces/nebula-8.txt
+#
+# Or at the end of the album, as one piece of music:
+#   ... --example play -- --playlist crates/ambient/playlists/nebula.txt
+
+format 1
+title Nebula VIII
+tempo 116
+key d minor
+play rise run cradle chase held return fade
+loop run
+
+# The motifs of the whole album, and its voice: after six parts that
+# each gave the lead a colour, it is the first part's again.
+album nebula-album.txt
+
+# The pulse on A major, written out: this piece is in the natural minor,
+# whose seventh is C, so the album's pulse cannot be moved onto that chord.
+[motif pulse-a]
+a3:2! e4:2 a4:2 e4:2 c#4:2 e4:2 a4:2 e4:2 |
+
+# A square wave whose width sways: hollow and moving, for an arpeggio that
+# runs under every melody of the album in turn.
+[sound sequence]
+wave square
+pwm 0.25
+cutoff 700
+opening 3
+closing 0.14
+resonance 1.6
+release 0.1
+level 1.2
+
+# Out of the wind on an arpeggio, and the question is asked once more.
+[rise]
+bars 8
+echo 3
+wind: 0.6 > 0.3 > 0.1
+strings.level: 0.4 > 1
+sequence.cutoff: 350 > 700
+sequence.level: 0.6 > 1.2
+strings: as round
+arp: 1! 3 5 4 6 5 3 2 1 3 5 6 7 5 3 2
+arp.octave 1
+arp.fill: 0.2 > 0.5 > 1        # a few notes at first, then the whole figure
+lead: -:64 leap reach
+
+# The run. The arpeggio runs, the bass walks under it, and two melodies
+# pass over it whole: the second theme, then the dance.
+[run]
+bars 16
+echo 3
+wind 0.1
+sequence.cutoff: 700 > 1000 > 700
+lead.cutoff: 1500 > 1900 > 1700
+strings: as round
+arp: 1! 3 5 4 6 5 3 2 1 3 5 6 7 5 3 2
+or: 1! 3 4 5 6 4 5 3 1 4 5 6 7 6 5 3
+arp.octave 1
+arp.vary 0.15
+arp.turn 0.3                   # now and then upside down, or a rank away
+bass: ground varied 0.2        # the bass walks a little differently each time
+bass: ground down 2 varied 0.2
+bass: ground down 4 varied 0.2
+bass: ground down 3 varied 0.2
+# Both come back « varied »: remembered, not recited.
+lead: descent varied 0.25 sink varied 0.25 turn varied 0.25 rest varied 0.25
+lead: dance varied 0.3 sway varied 0.3 spin varied 0.3 land varied 0.3
+kick:  x... .... x... ....
+hat:   ..o. ..o. ..o. ..oo
+
+# The cradle song, a fourth higher: in D minor, where it has never been
+# heard, and over the arpeggio instead of its slow pulse. The drums and
+# the bass step out for it.
+[cradle]
+bars 8
+echo 4
+wind 0.15
+sequence.cutoff: 600 > 900
+sequence.level: 0.8 > 1.2
+strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32 [f3 a3 c4 f4]:32 [c3 g3 c4 e4]:32
+arp: 1! 3 5 4 6 5 3 2 1 3 5 6 7 5 3 2
+arp.octave 1
+arp.fill: 0.45 > 0.7           # thinner under the cradle song
+lead: lull up 3 hush up 3 rise up 3 settle up 3
+
+# The chase. The chords turn twice as fast, and the first theme is back:
+# it is the sequence, at double speed, and over it the lead plays it at
+# half speed, and once turned upside down.
+[chase]
+bars 16
+echo 3
+wind 0.08
+sequence.cutoff: 800 > 1300 > 900 > 1500 > 900
+sequence.width: 0.5 > 0.3 > 0.5      # it thins as the chase tightens, and comes back
+lead.cutoff: 1400 > 2200 > 1700
+strings: [d3 a3 d4 f4]:16 [bb2 f3 bb3 d4]:16 [g2 d3 g3 bb3]:16 [a2 e3 a3 c#4]:16
+sequence: theme faster answer faster fall faster close faster
+bass: ground faster
+bass: ground faster down 2
+bass: ground faster down 4
+bass: ground faster down 3
+lead: theme slower
+lead: answer slower
+lead: theme mirror up 7 slower
+lead: close slower
+kick:  x... .... x.x. ....
+snare: .... x... .... x...
+hat:   x.x. x.x. x.x. x.X.
+
+# Held: the chase stops dead. No sequence, no drum: two long notes over
+# two chords, four bars each, the second the dominant, and the lead's
+# waver deepening on the note it waits on. It is the breath before the
+# theme, as the air was the promise of it at the start of the album; and
+# with nothing to count, the slower tempo of the return is already here.
+[held]
+bars 8
+tempo 104
+echo 6
+wind: 0.08 > 0.3 > 0.15
+lead.vibrato: 0.016 > 0.016
+lead.vibrato_delay: 4 > 4       # all there only late in a note of four bars
+lead.swell: 0.7 > 0.7
+lead.cutoff: 1500 > 1200 > 1900
+strings.level: 1 > 0.7 > 1
+strings: [g2 d3 g3 bb3]:64 [a2 e3 a3 c#4]:64
+bass: g1:60? -:4 a1:60? -:4
+lead: d5:32 ~bb5:28 -:4 | a5:60 -:4 |
+
+# The return: the first theme as the first part played it, over its own
+# pulse and its own rhythm, and climbing higher the second time.
+[return]
+bars 16
+tempo 104
+echo 3
+wind 0.12
+sequence.cutoff: 900 > 650 > 650 > 1100 > 650
+# The lead is five oscillators here, and further apart, where it has been
+# two all through the album: they no longer beat, they shimmer, and the
+# theme comes back wider than it was ever stated.
+lead.voices: 5 > 5
+lead.detune: 14 > 14
+lead.cutoff: 1300 > 1700 > 2300 > 1700
+strings: as round
+# The pulse is « varied », as the first part plays it under its theme: a
+# note of the chord slips in now and then, and none moves in time.
+sequence: pulse varied 0.25 busy 0.8 pulse varied 0.25 busy 0.8
+sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
+sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
+sequence: pulse-a varied 0.25 busy 0.8 pulse-a varied 0.25 busy 0.8
+bass: d2:6 d2:2 d2:4 a2:4 | d2:6 d2:2 d2:4 d3:4 |
+bass: bb1:6 bb1:2 bb1:4 f2:4 | bb1:6 bb1:2 bb1:4 bb2:4 |
+bass: g1:6 g1:2 g1:4 d2:4 | g1:6 g1:2 g1:4 g2:4 |
+bass: a1:6 a1:2 a1:4 e2:4 | a1:6 a1:2 a1:4 a2:4 |
+lead: theme answer fall close
+lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
+lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
+lead: g5:4 a5:4 ~bb5:4 a5:4 | g5:8 ~d5:8 |
+lead: e5:6 c#5:2 e5:4 ~a5:4! | a5:16 |
+kick:  x... .... x.x. ....
+snare: .... x... .... x...
+hat:   x.x. x.x. x.x. x.X.
+
+# What is left when everything stops: the theme read backwards, over the
+# strings and the wind.
+[fade]
+bars 8
+echo 6
+wind: 0.1 > 0.6 > 0.7
+strings.tone: 2500 > 1500
+strings: as round
+lead: theme reversed -:32
+lead: answer reversed -:32

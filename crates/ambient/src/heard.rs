@@ -1,0 +1,316 @@
+//! Which of a piece's sounds are heard: what a listener asks for with
+//! « solo » and « mute ». The names are decided here; the engine and the
+//! machines only ask whether a sound is in or out.
+
+use crate::piece::Piece;
+use crate::score::Score;
+
+/// The machines of a written piece, in the order of their place in a
+/// [`Heard`].
+const MACHINES: [&str; 9] = [
+    "strings",
+    "pad",
+    "sequence",
+    "sequence2",
+    "bass",
+    "lead",
+    "lead2",
+    "drums",
+    "wind",
+];
+
+pub(crate) const STRINGS: u32 = 0;
+pub(crate) const PAD: u32 = 1;
+pub(crate) const SEQUENCE: u32 = 2;
+pub(crate) const SEQUENCE2: u32 = 3;
+pub(crate) const BASS: u32 = 4;
+pub(crate) const LEAD: u32 = 5;
+pub(crate) const LEAD2: u32 = 6;
+pub(crate) const DRUMS: u32 = 7;
+pub(crate) const WIND: u32 = 8;
+/// The drone of a generated piece.
+pub(crate) const DRONE: u32 = 9;
+/// The band of a groove, as a whole.
+pub(crate) const BAND: u32 = 10;
+/// The place the atmosphere sets: rain, fire, birdsong, and the air.
+pub(crate) const PLACE: u32 = 11;
+/// Where the generated parts start, in the order the piece writes them.
+const PARTS_FROM: u32 = 16;
+
+/// Other words for a sound: what a track is called where its machine has
+/// another name.
+const ALSO: [(&str, u32); 4] = [
+    ("kick", DRUMS),
+    ("snare", DRUMS),
+    ("hat", DRUMS),
+    ("arp", SEQUENCE),
+];
+
+/// The sounds that are not machines, with their names.
+const OTHERS: [(&str, u32); 3] = [("drone", DRONE), ("band", BAND), ("place", PLACE)];
+
+/// Which of a piece's sounds are heard.
+///
+/// A piece is worked on one sound at a time: the lead alone to hear what
+/// a slide does, everything but the drums to hear whether the bass holds
+/// the bar without them. This is that choice. It silences what is left
+/// out and changes nothing else: the piece goes on as it would, every
+/// machine plays its notes, and a sound let back in is where it would
+/// have been.
+///
+/// What is left out is turned down before its echo and its share of the
+/// reverberation, so that a sound heard alone is heard with its own echo
+/// and its own room, and not through those of the others.
+///
+/// Build one from names with [`Heard::only`], and combine them with
+/// [`Heard::with`] and [`Heard::without`]. [`Heard::ALL`] is the piece as
+/// it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Heard(u64);
+
+impl Default for Heard {
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
+impl Heard {
+    /// Everything: the piece as it is.
+    pub const ALL: Self = Self(u64::MAX);
+
+    /// Nothing at all.
+    pub const NONE: Self = Self(0);
+
+    /// Whether nothing is left out.
+    pub fn is_all(self) -> bool {
+        self == Self::ALL
+    }
+
+    /// As a number, for whoever has to carry it between threads.
+    pub fn bits(self) -> u64 {
+        self.0
+    }
+
+    /// From the number [`Heard::bits`] gave.
+    pub fn from_bits(bits: u64) -> Self {
+        Self(bits)
+    }
+
+    /// These sounds and those of `other`.
+    #[must_use]
+    pub fn with(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// These sounds, less those of `other`.
+    #[must_use]
+    pub fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
+    /// Whether the sound at this place is heard.
+    pub(crate) fn has(self, place: u32) -> bool {
+        self.0 & (1 << place) != 0
+    }
+
+    /// Whether a generated part is heard, by its place in the score. A
+    /// part past what a `Heard` can name is always heard.
+    pub(crate) fn part(self, index: usize) -> bool {
+        match u32::try_from(index) {
+            Ok(index) if index < u64::BITS - PARTS_FROM => self.has(PARTS_FROM + index),
+            _ => true,
+        }
+    }
+
+    /// The names of a piece's generated parts: its own, or those of the
+    /// ambient style where there is no piece or it writes none.
+    fn parts(piece: Option<&Piece>) -> Vec<String> {
+        let named = |score: &Score| -> Vec<String> {
+            score.parts.iter().map(|part| part.name.clone()).collect()
+        };
+        match piece.map(|piece| piece.score.as_ref()) {
+            Some(Some(score)) => named(score),
+            // All written: no part plays.
+            Some(None) if piece.is_some_and(|piece| !piece.is_generated()) => Vec::new(),
+            _ => named(&Score::ambient()),
+        }
+    }
+
+    /// Every name a listener can ask for in this piece, or in the styles
+    /// the engine ships when there is no piece: the machines, the
+    /// generated parts by the names the piece gives them, then `drone`,
+    /// `band` and `place`.
+    pub fn names(piece: Option<&Piece>) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        if piece.is_some_and(|piece| !piece.is_generated()) {
+            names.extend(MACHINES.iter().map(|name| (*name).to_string()));
+        }
+        // A part named like a machine, or like another part whatever the
+        // case, is asked for with it: one name is enough.
+        for part in Self::parts(piece) {
+            if !names.iter().any(|known| known.eq_ignore_ascii_case(&part)) {
+                names.push(part);
+            }
+        }
+        for (name, _) in OTHERS {
+            if !names.iter().any(|known| known == name) {
+                names.push(name.to_string());
+            }
+        }
+        names
+    }
+
+    /// The sounds named, and no other. A name is a machine (`strings`,
+    /// `pad`, `sequence`, `sequence2`, `bass`, `lead`, `lead2`, `drums`,
+    /// `wind`), a generated part by the name the piece gives it, `drone`,
+    /// `band` or `place`; `kick`, `snare` and `hat` are the drums, which
+    /// share one level, and `arp` is the sequence, whose machine plays
+    /// it. A part named like a machine is taken with it.
+    ///
+    /// # Errors
+    ///
+    /// A name the piece does not have is refused, with the names it has.
+    pub fn only(piece: Option<&Piece>, names: &[&str]) -> Result<Self, String> {
+        let parts = Self::parts(piece);
+        let mut heard = Self::NONE;
+        for name in names {
+            let name = name.trim().to_lowercase();
+            let mut found = Self::NONE;
+            let fixed = MACHINES
+                .iter()
+                .zip(0u32..)
+                .map(|(machine, place)| (*machine, place))
+                .chain(OTHERS)
+                .chain(ALSO);
+            for (known, place) in fixed {
+                if known == name {
+                    found = found.with(Self(1 << place));
+                }
+            }
+            for (place, part) in (PARTS_FROM..u64::BITS).zip(&parts) {
+                if part.to_lowercase() == name {
+                    found = found.with(Self(1 << place));
+                }
+            }
+            if found == Self::NONE {
+                let known = Self::names(piece);
+                let (last, first) = known.split_last().map_or(("", &[][..]), |(l, f)| (l, f));
+                return Err(format!(
+                    "« {name} » is not a sound of this piece: {} or {last}",
+                    first.join(", ")
+                ));
+            }
+            heard = heard.with(found);
+        }
+        Ok(heard)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIXED: &str = "
+        tempo 100
+        key a minor
+
+        [part glint]
+        loops 2
+        loop 22 41
+        hold 2.5 6
+        register a4 a5
+
+        [part Pad]
+        loops 1
+        loop 30 50
+        hold 4 8
+        register a2 a3
+
+        [a]
+        bars 1
+        lead: a4:16
+        kick: x...x...x...x...
+    ";
+
+    #[test]
+    fn a_sound_is_asked_for_by_the_name_the_piece_gives_it() {
+        let piece = Piece::parse(MIXED).unwrap_or_else(|error| panic!("{error}"));
+        let only = |names: &[&str]| Heard::only(Some(&piece), names);
+
+        let lead = only(&["lead"]).unwrap();
+        assert!(lead.has(LEAD) && !lead.has(BASS) && !lead.has(DRONE));
+        assert!(!lead.part(0) && !lead.part(1));
+
+        // A track's name where its machine has another one.
+        assert_eq!(only(&["kick"]), only(&["drums"]));
+        assert_eq!(only(&["hat", "snare"]), only(&["drums"]));
+        assert_eq!(only(&["arp"]), only(&["sequence"]));
+
+        // A generated part, by its name and whatever its case.
+        let glint = only(&["Glint"]).unwrap();
+        assert!(glint.part(0) && !glint.part(1) && !glint.has(LEAD));
+
+        // A part named like a machine comes with it.
+        let pad = only(&["pad"]).unwrap();
+        assert!(pad.has(PAD) && pad.part(1) && !pad.part(0));
+
+        // Several names are heard together.
+        let both = only(&["lead", "drone"]).unwrap();
+        assert!(both.has(LEAD) && both.has(DRONE) && !both.has(DRUMS));
+    }
+
+    #[test]
+    fn a_name_the_piece_does_not_have_is_refused_with_those_it_has() {
+        let piece = Piece::parse(MIXED).unwrap_or_else(|error| panic!("{error}"));
+        let wrong = Heard::only(Some(&piece), &["lead", "guitar"]).unwrap_err();
+        assert!(wrong.contains("« guitar »"), "{wrong}");
+        for name in ["strings", "lead2", "glint", "drone", "band", "or place"] {
+            assert!(wrong.contains(name), "{name} is missing from: {wrong}");
+        }
+        assert_eq!(
+            Heard::names(Some(&piece)),
+            [
+                "strings",
+                "pad",
+                "sequence",
+                "sequence2",
+                "bass",
+                "lead",
+                "lead2",
+                "drums",
+                "wind",
+                "glint",
+                "drone",
+                "band",
+                "place"
+            ]
+        );
+    }
+
+    #[test]
+    fn with_no_piece_the_names_are_those_of_the_shipped_style() {
+        let names = Heard::names(None);
+        // No machine plays: the parts of the ambient style, by name.
+        assert!(!names.iter().any(|name| name == "lead"));
+        let parts = Score::ambient().parts;
+        assert!(!parts.is_empty());
+        for part in &parts {
+            assert!(names.contains(&part.name), "{}", part.name);
+            assert!(Heard::only(None, &[&part.name]).is_ok());
+        }
+        assert!(Heard::only(None, &["drone"]).unwrap().has(DRONE));
+    }
+
+    #[test]
+    fn sounds_are_added_and_taken_away() {
+        let piece = Piece::parse(MIXED).unwrap_or_else(|error| panic!("{error}"));
+        let drums = Heard::only(Some(&piece), &["drums"]).unwrap();
+        let rest = Heard::ALL.without(drums);
+        assert!(!rest.has(DRUMS) && rest.has(LEAD) && rest.part(0));
+        assert_eq!(rest.with(drums), Heard::ALL);
+        assert!(Heard::ALL.is_all() && !rest.is_all());
+        assert_eq!(Heard::from_bits(rest.bits()), rest);
+        // A part past what can be named is never silenced.
+        assert!(Heard::NONE.part(200));
+    }
+}

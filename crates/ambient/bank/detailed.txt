@@ -1,0 +1,26 @@
+# The recipe of a second bank: the instruments we have in more detail
+# than the general bank gives them.
+#
+# The engine takes a bank and, laid over it, any number of others: an
+# instrument is played from the last bank given that holds it. This one
+# is made to be laid over the bank of recipe.txt, and is far heavier,
+# which is why it is apart: a piece plays without it, on the general
+# bank's piano.
+#
+#   crates/ambient/bank/fetch.sh crates/ambient/bank/detailed.txt \
+#       target/ambient/bank-sources target/ambient/traceline-ambient-detailed.sf2
+#
+# See recipe.txt for what a take may say.
+
+name Traceline Ambient Detailed
+
+# One piano, recorded at sixteen strengths. Only the soft ones are kept.
+[source salamander]
+file SalamanderGrandPiano-SF2-V3+20200602/SalamanderGrandPiano-V3+20200602.sf2
+url https://freepats.zenvoid.org/Piano/SalamanderGrandPiano/SalamanderGrandPiano-SF2-V3+20200602.tar.xz
+size 1266462334
+sha256 712d0e681efbe5203a8014e9b3e84168f1908c82f2f6fb13bd2c77d6d72c70b7
+licence Creative Commons Attribution 3.0 (CC BY 3.0)
+credit Salamander Grand Piano by Alexander Holm
+credit SF2 version assembled by roberto@zenvoid.org for the FreePats project
+take piano loudest 80

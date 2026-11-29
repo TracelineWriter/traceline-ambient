@@ -1,0 +1,329 @@
+//! Renders a stretch of a piece to a WAV file, to listen to it: 32-bit
+//! float, or 16-bit with `--bits 16`, which every player reads.
+//!
+//! ```text
+//! cargo run -p traceline-ambient --release --example render -- \
+//!     --seed 7 --minutes 5 --out target/ambient/ambient-7.wav
+//! ```
+//!
+//! Add `--lofi` for the lofi style, `--piece FILE` for a written piece, `--binaural` for the headphone placement, `--atmosphere noir` (or
+//! thriller, scifi, forest, cave, fireside) and `--intensity 0.8` for the mood, and
+//! `--density 0.2` (sparse) to `--density 0.9` (full).
+//!
+//! `--from 1:35` starts the render at that time in the piece, which is
+//! then exactly what it is there: with `--minutes 0.25`, the fifteen
+//! seconds around a moment marked while listening. `--solo lead,bass`
+//! renders those sounds alone and `--mute drums` the piece without them,
+//! by the names the player's `solo` lists: one sound of a piece in a file
+//! of its own, to be measured or mixed elsewhere.
+//!
+//! `--playlist FILE` renders a playlist instead. One that ends, its last
+//! entry counted in passes and `repeat no`, is rendered whole and to its
+//! end unless `--minutes` says otherwise: an album, in one file.
+//!
+//! ```text
+//! cargo run -p traceline-ambient --release --example render -- \
+//!     --playlist crates/ambient/playlists/nebula.txt --bits 16 \
+//!     --out target/ambient/nebula.wav
+//! ```
+//!
+//! `--finish` gives the render what a record is given before it is
+//! published: the loudness streaming services play at (-14 LUFS, or
+//! `--loudness -16`), no peak above `--ceiling -1` decibels, and a gentle
+//! compressor (`--glue 0` to `1`, 0.5 unless said). The piece is rendered
+//! three times for it. A whole playlist finished this way keeps its quiet
+//! parts quieter than its loud ones.
+
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use traceline_ambient::finish::{finish, Finish};
+use traceline_ambient::{
+    AmbientConfig, AmbientEngine, Atmosphere, Heard, Piece, Playlist, PlaylistRun, SoundBank,
+    Spatial, Style,
+};
+
+/// What fills a buffer with the next stretch of a render.
+type Source<'a> = Box<dyn FnMut(&mut [f32]) + 'a>;
+
+/// A time as it is written: seconds, or minutes and seconds.
+fn time(text: &str) -> Option<f64> {
+    let seconds = match text.split_once(':') {
+        Some((minutes, seconds)) => {
+            let seconds: f64 = seconds.parse().ok().filter(|s| (0.0..60.0).contains(s))?;
+            60.0 * f64::from(minutes.parse::<u32>().ok()?) + seconds
+        }
+        None => text.parse().ok()?,
+    };
+    (seconds.is_finite() && seconds >= 0.0).then_some(seconds)
+}
+
+/// The sounds named in a list, between commas, for the piece rendered.
+fn sounds(piece: Option<&Piece>, flag: &str, list: &str) -> Heard {
+    let names: Vec<&str> = list.split(',').filter(|name| !name.is_empty()).collect();
+    Heard::only(piece, &names).unwrap_or_else(|error| {
+        eprintln!("{flag}: {error}");
+        std::process::exit(1);
+    })
+}
+
+fn main() -> std::io::Result<()> {
+    let mut seed = 1u64;
+    let mut minutes: Option<f64> = None;
+    let mut bits = 32u16;
+    let mut sample_rate = 48_000u32;
+    let mut out = String::from("ambient.wav");
+
+    let mut spatial = Spatial::Stereo;
+    let mut style = Style::Ambient;
+    let mut atmosphere = Atmosphere::NEUTRAL;
+    let mut intensity = 0.5f32;
+    let mut density = 0.5f32;
+    let mut piece: Option<Piece> = None;
+    let mut bank: Option<SoundBank> = None;
+    let mut playlist: Option<Playlist> = None;
+    let mut finishing: Option<Finish> = None;
+    let mut from = 0.0f64;
+    // The sounds to hear alone and those to leave out, as they are
+    // written: they are read against the piece once all flags are.
+    let mut solo: Option<String> = None;
+    let mut mute: Option<String> = None;
+
+    let mut args = std::env::args().skip(1);
+    while let Some(flag) = args.next() {
+        if flag == "--binaural" {
+            spatial = Spatial::Binaural;
+            continue;
+        }
+        if flag == "--lofi" {
+            style = Style::Lofi;
+            continue;
+        }
+        if flag == "--finish" {
+            finishing.get_or_insert_with(Finish::default);
+            continue;
+        }
+        let value = args.next().unwrap_or_default();
+        let finishing = &mut finishing;
+        let mut finish_with = |set: fn(&mut Finish, f64)| {
+            value
+                .parse()
+                .map(|v| set(finishing.get_or_insert_with(Finish::default), v))
+                .is_ok()
+        };
+        let ok = match flag.as_str() {
+            "--seed" => value.parse().map(|v| seed = v).is_ok(),
+            "--playlist" => match Playlist::open(&value) {
+                Ok(read) => {
+                    playlist = Some(read);
+                    true
+                }
+                Err(error) => {
+                    eprintln!("{error}");
+                    std::process::exit(1);
+                }
+            },
+            "--soundfont" => match SoundBank::open(&value) {
+                // A second bank is laid over the first: its instruments
+                // are played in place of the first's.
+                Ok(read) => {
+                    bank = Some(match bank.take() {
+                        Some(under) => under.improved_by(read),
+                        None => read,
+                    });
+                    true
+                }
+                Err(error) => {
+                    eprintln!("{error}");
+                    std::process::exit(1);
+                }
+            },
+            "--minutes" => value.parse().map(|v| minutes = Some(v)).is_ok(),
+            "--bits" => match value.as_str() {
+                "16" => {
+                    bits = 16;
+                    true
+                }
+                "32" => true,
+                _ => false,
+            },
+            "--loudness" => finish_with(|finish, v| finish.loudness = v),
+            "--ceiling" => finish_with(|finish, v| finish.ceiling = v),
+            "--glue" => finish_with(|finish, v| finish.glue = v),
+            "--rate" => value.parse().map(|v| sample_rate = v).is_ok(),
+            "--intensity" => value.parse().map(|v| intensity = v).is_ok(),
+            "--density" => value.parse().map(|v| density = v).is_ok(),
+            "--piece" => match Piece::open(&value) {
+                Ok(read) => {
+                    piece = Some(read);
+                    true
+                }
+                Err(error) => {
+                    eprintln!("{value}: {error}");
+                    std::process::exit(1);
+                }
+            },
+            "--atmosphere" => Atmosphere::named(&value).map(|v| atmosphere = v).is_some(),
+            "--out" => {
+                out = value.clone();
+                !value.is_empty()
+            }
+            "--from" => time(&value).map(|seconds| from = seconds).is_some(),
+            "--solo" => {
+                solo = Some(value.clone());
+                !value.is_empty()
+            }
+            "--mute" => {
+                mute = Some(value.clone());
+                !value.is_empty()
+            }
+            _ => false,
+        };
+        if !ok {
+            let names: Vec<&str> = Atmosphere::NAMED.iter().map(|(name, _)| *name).collect();
+            eprintln!(
+                "usage: render [--seed N] [--minutes M] [--rate HZ] [--binaural] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--playlist FILE] \
+                 [--atmosphere {}] [--intensity 0..1] [--density 0..1] \
+                 [--from TIME] [--solo NAMES] [--mute NAMES] \
+                 [--finish] [--loudness LUFS] [--ceiling DB] [--glue 0..1] [--bits 16|32] [--out FILE]",
+                names.join("|")
+            );
+            std::process::exit(2);
+        }
+    }
+
+    let config = AmbientConfig {
+        seed,
+        style,
+        sample_rate,
+        spatial,
+        atmosphere,
+        intensity,
+        density,
+    };
+    // A playlist is rendered through: a place to start from and a choice
+    // of sounds are for one piece.
+    if playlist.is_some() && (from > 0.0 || solo.is_some() || mute.is_some()) {
+        eprintln!("--from, --solo and --mute are for a piece, not for a playlist");
+        std::process::exit(2);
+    }
+    let mut heard = Heard::ALL;
+    if let Some(list) = &solo {
+        heard = sounds(piece.as_ref(), "--solo", list);
+    }
+    if let Some(list) = &mute {
+        heard = heard.without(sounds(piece.as_ref(), "--mute", list));
+    }
+    // What is rendered: a playlist, moving from entry to entry by the
+    // clock, or one piece. Finishing hears it more than once, so this
+    // starts it again from its first frame each time it is asked.
+    let open = || -> (u32, Source<'_>) {
+        if let Some(playlist) = &playlist {
+            let mut run = PlaylistRun::new(playlist, config, bank.as_ref());
+            return (run.sample_rate(), Box::new(move |out| run.render(out)));
+        }
+        let mut engine = match (piece.clone(), &bank) {
+            (piece, Some(bank)) => AmbientEngine::with_bank(config, piece, bank),
+            (Some(piece), None) => AmbientEngine::with_piece(config, piece),
+            (None, None) => AmbientEngine::new(config),
+        };
+        engine.set_heard(heard);
+        if from > 0.0 {
+            engine.start_from(from);
+        }
+        (
+            engine.sample_rate(),
+            Box::new(move |out| engine.render(out)),
+        )
+    };
+    let sample_rate = open().0;
+    // A playlist that ends is rendered to its end, with a moment of
+    // silence after it; anything else for the minutes asked, or three.
+    let whole = playlist.as_ref().and_then(Playlist::whole_seconds);
+    let minutes = match (minutes, whole) {
+        (Some(minutes), _) => minutes,
+        (None, Some(whole)) => (whole + 1.5) / 60.0,
+        (None, None) => 3.0,
+    };
+    let frames = (minutes * 60.0 * f64::from(sample_rate)) as u64;
+    let sample_bytes = u64::from(bits / 8);
+    let data_bytes = u32::try_from(frames * 2 * sample_bytes).map_err(|_| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "too long for a WAV file")
+    })?;
+
+    let mut file = BufWriter::new(File::create(&out)?);
+    file.write_all(b"RIFF")?;
+    file.write_all(&(36 + data_bytes).to_le_bytes())?;
+    file.write_all(b"WAVEfmt ")?;
+    file.write_all(&16u32.to_le_bytes())?;
+    // IEEE float, or whole numbers for 16 bits.
+    file.write_all(&(if bits == 32 { 3u16 } else { 1u16 }).to_le_bytes())?;
+    file.write_all(&2u16.to_le_bytes())?; // stereo
+    file.write_all(&sample_rate.to_le_bytes())?;
+    file.write_all(&(sample_rate * 2 * u32::from(bits / 8)).to_le_bytes())?;
+    file.write_all(&(2 * bits / 8).to_le_bytes())?;
+    file.write_all(&bits.to_le_bytes())?;
+    file.write_all(b"data")?;
+    file.write_all(&data_bytes.to_le_bytes())?;
+
+    let (mut peak, mut energy) = (0.0f32, 0.0f64);
+    // The noise that rounding to 16 bits is hidden in: two draws of a
+    // small generator, whose difference is spread like a triangle.
+    let mut dither = 0x2545_F491_4F6C_DD1Du64;
+    let mut draw = move || {
+        dither ^= dither << 13;
+        dither ^= dither >> 7;
+        dither ^= dither << 17;
+        (dither >> 40) as f32 / (1u64 << 24) as f32
+    };
+    let mut write = |samples: &[f32]| -> std::io::Result<()> {
+        for sample in samples {
+            peak = peak.max(sample.abs());
+            energy += f64::from(sample * sample);
+            if bits == 32 {
+                file.write_all(&sample.to_le_bytes())?;
+            } else {
+                let rounded = (sample * 32767.0 + draw() - draw()).round();
+                file.write_all(&(rounded.clamp(-32768.0, 32767.0) as i16).to_le_bytes())?;
+            }
+        }
+        Ok(())
+    };
+    let finished = match &finishing {
+        Some(settings) => Some(finish(
+            settings,
+            f64::from(sample_rate),
+            frames,
+            || open().1,
+            &mut write,
+        )?),
+        None => {
+            let mut render = open().1;
+            let mut block = [0.0f32; 2048];
+            let mut remaining = frames;
+            while remaining > 0 {
+                let count = remaining.min(block.len() as u64 / 2) as usize;
+                let samples = &mut block[..count * 2];
+                render(samples);
+                write(samples)?;
+                remaining -= count as u64;
+            }
+            None
+        }
+    };
+    file.flush()?;
+
+    let rms = (energy / (frames * 2) as f64).sqrt();
+    let seconds = frames / u64::from(sample_rate);
+    println!(
+        "{out}: seed {seed}, {}:{:02} at {sample_rate} Hz, {bits} bits, peak {peak:.3}, rms {rms:.3}",
+        seconds / 60,
+        seconds % 60
+    );
+    if let Some(finished) = finished {
+        println!(
+            "finished: {:.1} LUFS (from {:.1}, gain {:+.1} dB), true peak {:.1} dB, limiter down to {:.1} dB",
+            finished.after, finished.before, finished.gain, finished.peak, -finished.limited
+        );
+    }
+    Ok(())
+}

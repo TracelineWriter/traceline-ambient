@@ -1,0 +1,332 @@
+//! Recorded sound: a sample, and a pool of voices that play samples back.
+//!
+//! Synthesis cannot make a struck tine or a snare drum sound like the real
+//! thing; a recording can. A [`Sample`] is one recorded note or hit, and a
+//! [`Sampler`] plays samples at any pitch by reading them faster or
+//! slower, which is how one recorded note serves its neighbours on the
+//! keyboard.
+//!
+//! Everything is allocated when the sampler is built. Playing a note is
+//! writing a few numbers into a voice that was already there.
+
+/// One recorded sound, mono.
+pub(crate) struct Sample {
+    frames: Box<[f32]>,
+    /// The rate it was recorded at, in frames per second.
+    rate: f64,
+}
+
+impl Sample {
+    /// Reads a 16-bit PCM WAV file. Two channels are mixed down to one.
+    pub(crate) fn from_wav(bytes: &[u8]) -> Result<Self, &'static str> {
+        if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+            return Err("not a WAV file");
+        }
+        let u16_at = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+        let u32_at = |at: usize| {
+            u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+        };
+        let (mut channels, mut rate) = (0usize, 0u32);
+        let mut at = 12;
+        while at + 8 <= bytes.len() {
+            let size = u32_at(at + 4) as usize;
+            let body = at + 8;
+            let end = (body + size).min(bytes.len());
+            match &bytes[at..at + 4] {
+                b"fmt " if size >= 16 && end - body >= 16 => {
+                    if u16_at(body) != 1 || u16_at(body + 14) != 16 {
+                        return Err("only 16-bit PCM is read");
+                    }
+                    channels = usize::from(u16_at(body + 2));
+                    rate = u32_at(body + 4);
+                }
+                b"data" => {
+                    if !(1..=2).contains(&channels) || rate == 0 {
+                        return Err("no usable format before the data");
+                    }
+                    let frames = bytes[body..end]
+                        .chunks_exact(2 * channels)
+                        .map(|frame| {
+                            let sum: i32 = frame
+                                .chunks_exact(2)
+                                .map(|s| i32::from(i16::from_le_bytes([s[0], s[1]])))
+                                .sum();
+                            sum as f32 / (32_768.0 * channels as f32)
+                        })
+                        .collect();
+                    return Ok(Self {
+                        frames,
+                        rate: f64::from(rate),
+                    });
+                }
+                _ => {}
+            }
+            at = body + size + (size & 1);
+        }
+        Err("no audio data")
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_frames(frames: Vec<f32>, rate: f64) -> Self {
+        Self {
+            frames: frames.into_boxed_slice(),
+            rate,
+        }
+    }
+
+    /// The sound at a fractional position, read through a curve that
+    /// passes through the four nearest frames (a Hermite spline). Silence
+    /// outside the recording.
+    fn at(&self, position: f64) -> f32 {
+        let whole = position as usize;
+        let t = (position - whole as f64) as f32;
+        let frame = |index: isize| -> f32 {
+            usize::try_from(index)
+                .ok()
+                .and_then(|index| self.frames.get(index))
+                .copied()
+                .unwrap_or(0.0)
+        };
+        let base = whole as isize;
+        let (a, b, c, d) = (
+            frame(base - 1),
+            frame(base),
+            frame(base + 1),
+            frame(base + 2),
+        );
+        let c1 = 0.5 * (c - a);
+        let c2 = a - 2.5 * b + 2.0 * c - 0.5 * d;
+        let c3 = 0.5 * (d - a) + 1.5 * (b - c);
+        ((c3 * t + c2) * t + c1) * t + b
+    }
+}
+
+/// One note to play.
+pub(crate) struct Hit {
+    /// Which sample of the bank.
+    pub sample: usize,
+    /// How much faster than recorded to read it: `2` is an octave up.
+    pub speed: f64,
+    pub gain: f32,
+    /// `-1` hard left, `1` hard right.
+    pub pan: f32,
+    /// Seconds to wait before sounding.
+    pub late: f64,
+    /// Seconds to hold before letting go; a sample that ends first simply
+    /// ends.
+    pub hold: f64,
+    /// Seconds for the sound to die away once let go.
+    pub release: f64,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Voice {
+    active: bool,
+    sample: usize,
+    position: f64,
+    step: f64,
+    delay: u32,
+    hold: u32,
+    level: f32,
+    /// Per-frame multiplier of `level` once the note is let go.
+    fade: f32,
+    left: f32,
+    right: f32,
+}
+
+const VOICES: usize = 32;
+
+pub(crate) struct Sampler {
+    /// The recordings, shared by every sampler made from this one.
+    bank: std::sync::Arc<Vec<Sample>>,
+    voices: [Voice; VOICES],
+    sample_rate: f64,
+}
+
+impl Sampler {
+    pub(crate) fn new(bank: Vec<Sample>, sample_rate: f64) -> Self {
+        Self {
+            bank: std::sync::Arc::new(bank),
+            voices: [Voice::default(); VOICES],
+            sample_rate,
+        }
+    }
+
+    /// Another sampler of the same recordings, with notes of its own.
+    /// Nothing is decoded or copied.
+    pub(crate) fn another(&self) -> Self {
+        Self {
+            bank: self.bank.clone(),
+            voices: [Voice::default(); VOICES],
+            sample_rate: self.sample_rate,
+        }
+    }
+
+    /// Starts a note. If every voice is busy the quietest one is taken.
+    pub(crate) fn play(&mut self, hit: &Hit) {
+        let Some(sample) = self.bank.get(hit.sample) else {
+            return;
+        };
+        let slot = match self.voices.iter().position(|voice| !voice.active) {
+            Some(free) => free,
+            None => (0..VOICES)
+                .min_by(|a, b| self.voices[*a].level.total_cmp(&self.voices[*b].level))
+                .unwrap_or(0),
+        };
+        let angle = (hit.pan.clamp(-1.0, 1.0) + 1.0) * std::f32::consts::FRAC_PI_4;
+        let frames = |seconds: f64| (seconds.max(0.0) * self.sample_rate) as u32;
+        self.voices[slot] = Voice {
+            active: true,
+            sample: hit.sample,
+            position: 0.0,
+            step: hit.speed * sample.rate / self.sample_rate,
+            delay: frames(hit.late),
+            hold: frames(hit.hold),
+            level: hit.gain,
+            // Down by 60 dB over the release.
+            fade: 0.001f64.powf(1.0 / (hit.release.max(0.005) * self.sample_rate)) as f32,
+            left: angle.cos(),
+            right: angle.sin(),
+        };
+    }
+
+    /// One frame of everything playing. `drift` bends every pitch by that
+    /// ratio, for the slow wobble of a tape.
+    pub(crate) fn tick(&mut self, drift: f64) -> (f32, f32) {
+        let (mut left, mut right) = (0.0f32, 0.0f32);
+        for voice in &mut self.voices {
+            if !voice.active {
+                continue;
+            }
+            if voice.delay > 0 {
+                voice.delay -= 1;
+                continue;
+            }
+            let sample = &self.bank[voice.sample];
+            let value = sample.at(voice.position) * voice.level;
+            left += value * voice.left;
+            right += value * voice.right;
+            voice.position += voice.step * drift;
+            if voice.hold > 0 {
+                voice.hold -= 1;
+            } else {
+                voice.level *= voice.fade;
+            }
+            if voice.position >= sample.frames.len() as f64 || voice.level < 1e-5 {
+                voice.active = false;
+            }
+        }
+        (left, right)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wav(channels: u16, samples: &[i16]) -> Vec<u8> {
+        let data: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+        let mut bytes = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
+        bytes.extend(16u32.to_le_bytes());
+        bytes.extend(1u16.to_le_bytes());
+        bytes.extend(channels.to_le_bytes());
+        bytes.extend(44_100u32.to_le_bytes());
+        bytes.extend((44_100 * 2 * u32::from(channels)).to_le_bytes());
+        bytes.extend((2 * channels).to_le_bytes());
+        bytes.extend(16u16.to_le_bytes());
+        bytes.extend(b"data");
+        bytes.extend((data.len() as u32).to_le_bytes());
+        bytes.extend(data);
+        bytes
+    }
+
+    #[test]
+    fn a_wav_file_is_read_and_two_channels_become_one() {
+        let mono = Sample::from_wav(&wav(1, &[16_384, -16_384])).unwrap();
+        assert_eq!(&*mono.frames, &[0.5, -0.5]);
+        assert_eq!(mono.rate, 44_100.0);
+        let stereo = Sample::from_wav(&wav(2, &[16_384, 0, 0, -16_384])).unwrap();
+        assert_eq!(&*stereo.frames, &[0.25, -0.25]);
+        assert!(Sample::from_wav(b"not a wav file at all").is_err());
+    }
+
+    /// Zero crossings, rising, in what the sampler plays for one second.
+    fn pitch_of(speed: f64) -> usize {
+        let rate = 48_000.0;
+        // Two seconds of a 200 Hz sine recorded at the playback rate.
+        let frames = (0..96_000)
+            .map(|i| (i as f32 * 200.0 / 48_000.0 * std::f32::consts::TAU).sin())
+            .collect();
+        let mut sampler = Sampler::new(vec![Sample::from_frames(frames, rate)], rate);
+        sampler.play(&Hit {
+            sample: 0,
+            speed,
+            gain: 1.0,
+            pan: 0.0,
+            late: 0.0,
+            hold: 10.0,
+            release: 0.1,
+        });
+        let mut crossings = 0;
+        let mut before = 0.0f32;
+        for _ in 0..48_000 {
+            let (left, _) = sampler.tick(1.0);
+            if before <= 0.0 && left > 0.0 {
+                crossings += 1;
+            }
+            before = left;
+        }
+        crossings
+    }
+
+    #[test]
+    fn reading_a_sample_faster_raises_its_pitch_in_proportion() {
+        assert!((199..=201).contains(&pitch_of(1.0)));
+        assert!((299..=301).contains(&pitch_of(1.5)));
+        // An octave up reads the two seconds in one.
+        assert!((399..=401).contains(&pitch_of(2.0)));
+    }
+
+    #[test]
+    fn a_note_waits_holds_then_dies_away_and_frees_its_voice() {
+        let rate = 1_000.0;
+        let mut sampler = Sampler::new(vec![Sample::from_frames(vec![1.0; 5_000], rate)], rate);
+        sampler.play(&Hit {
+            sample: 0,
+            speed: 1.0,
+            gain: 0.5,
+            pan: 0.0,
+            late: 0.1,
+            hold: 0.2,
+            release: 0.1,
+        });
+        let heard: Vec<f32> = (0..1_000).map(|_| sampler.tick(1.0).0).collect();
+        assert!(heard[..100].iter().all(|s| *s == 0.0));
+        assert!(heard[110..290].iter().all(|s| *s > 0.3));
+        // The release takes the note 60 dB down in 0.1 s; the voice is freed a
+        // little lower still.
+        assert!(heard[500..].iter().all(|s| *s == 0.0));
+        assert!(sampler.voices.iter().all(|voice| !voice.active));
+    }
+
+    #[test]
+    fn when_every_voice_is_busy_the_quietest_gives_way() {
+        let rate = 1_000.0;
+        let mut sampler = Sampler::new(vec![Sample::from_frames(vec![1.0; 9_000], rate)], rate);
+        let hit = |gain: f32| Hit {
+            sample: 0,
+            speed: 1.0,
+            gain,
+            pan: 0.0,
+            late: 0.0,
+            hold: 5.0,
+            release: 0.1,
+        };
+        sampler.play(&hit(0.01));
+        for _ in 1..VOICES {
+            sampler.play(&hit(0.5));
+        }
+        sampler.play(&hit(0.7));
+        assert!(sampler.voices.iter().all(|voice| voice.level >= 0.5));
+    }
+}

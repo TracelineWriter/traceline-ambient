@@ -1,0 +1,3873 @@
+//! The machines: the instruments of the cosmic style.
+//!
+//! This is the sound of mid-1970s electronic music, and every part of it
+//! was a circuit before it was code, which is why it can be modelled
+//! rather than recorded:
+//!
+//! - a **string ensemble** — sawtooth waves through a slow three-voice
+//!   chorus — played through a **phaser**, the sweeping, hollow sound the
+//!   style is known for;
+//! - three **monophonic synthesisers**, each a sawtooth through a resonant
+//!   filter that closes as the note dies: one for the sequence, one for
+//!   the bass, one for the lead, which glides between notes and wavers;
+//! - a **rhythm box** of synthesised drums;
+//! - **wind**, noise through a filter that sweeps;
+//! - a **tape echo** on the sequence and the lead.
+//!
+//! A written piece says what is played; nothing here decides a note.
+
+use crate::band::{self, Kit};
+use crate::dsp::{Filter, Noise, Widen};
+use crate::groove::Drum;
+use crate::heard::{self, Heard};
+use crate::modal::HandDrum;
+use crate::piece::{DrumKit, Event, Layer, Lfo, Pass, Patch, Sounds, Vowel, Wave};
+use crate::rng::Rng;
+use crate::spatial::{Orbit, Pair};
+use std::f32::consts::{PI, TAU};
+
+// Levels, set by measurement rather than by ear.
+const PAD_LEVEL: f32 = 0.5;
+/// How much of the sequence and of the lead each side of the plain stereo
+/// mix takes: the side each leans to, and the other. Each pair has the
+/// power of the 0.8 and 0.3 they replace, so neither voice is louder or
+/// quieter for having moved.
+const SEQUENCE_NEAR: f32 = 0.70;
+const SEQUENCE_FAR: f32 = 0.49;
+const LEAD_NEAR: f32 = 0.63;
+const LEAD_FAR: f32 = 0.58;
+/// The second lead: as far to the left as the sequence is.
+const SECOND_NEAR: f32 = 0.70;
+const SECOND_FAR: f32 = 0.49;
+const SEQUENCE_LEVEL: f32 = 0.42;
+const BASS_LEVEL: f32 = 0.55;
+const LEAD_LEVEL: f32 = 0.5;
+const DRUMS_LEVEL: f32 = 0.5;
+const WIND_LEVEL: f32 = 0.22;
+const ECHO_LEVEL: f32 = 0.5;
+
+/// Seconds over which the wind goes when a listener leaves it out, and
+/// comes back when it is let back in.
+const HEARD_SECONDS: f32 = 0.03;
+
+/// How much of each reaches the reverberation.
+const PAD_SEND: f32 = 0.3;
+const NOTES_SEND: f32 = 0.22;
+const WIND_SEND: f32 = 0.3;
+
+/// A sawtooth wave with its corners rounded just enough that it does not
+/// fold back from above the highest frequency the sample rate can carry.
+#[derive(Clone, Copy, Default)]
+struct Saw {
+    phase: f32,
+}
+
+impl Saw {
+    fn tick(&mut self, step: f32) -> f32 {
+        let t = self.phase;
+        let mut value = 2.0 * t - 1.0;
+        // The jump of the wave, replaced by a short curve either side.
+        if t < step {
+            let x = t / step;
+            value -= x + x - x * x - 1.0;
+        } else if t > 1.0 - step {
+            let x = (t - 1.0) / step;
+            value -= x * x + x + x + 1.0;
+        }
+        self.phase += step;
+        if self.phase >= 1.0 {
+            self.phase -= 1.0;
+        }
+        value
+    }
+
+    /// One frame of the oscillator in a shape of the patch's choosing.
+    /// `width` is, for a square wave, the share of the cycle spent up.
+    ///
+    /// The sawtooth is [`Saw::tick`], untouched. The square has its two
+    /// jumps rounded the same way. The triangle and the sine have no jump
+    /// to round. Each is scaled to be about as loud as the sawtooth, so
+    /// that changing a sound's shape does not change its place in the mix.
+    fn shaped(&mut self, step: f32, wave: Wave, width: f32) -> f32 {
+        if wave == Wave::Saw {
+            return self.tick(step);
+        }
+        let t = self.phase;
+        self.phase += step;
+        if self.phase >= 1.0 {
+            self.phase -= 1.0;
+        }
+        match wave {
+            Wave::Saw => 0.0,
+            Wave::Square => {
+                // Up for `width` of the cycle, down for the rest, less
+                // what that leaves it off-centre.
+                let mut value = if t < width { 1.0 } else { -1.0 };
+                value += rounding(t, step);
+                value -= rounding((t - width).rem_euclid(1.0), step);
+                SQUARE_LEVEL * (value - (2.0 * width - 1.0))
+            }
+            Wave::Triangle => 4.0 * (t - 0.5).abs() - 1.0,
+            Wave::Sine => SINE_LEVEL * (t * TAU).sin(),
+        }
+    }
+}
+
+/// What rounds a jump upwards at the start of a cycle, `t` being how far
+/// into the cycle the oscillator is and `step` how far it moves a frame:
+/// the same short curve either side as the sawtooth has.
+fn rounding(t: f32, step: f32) -> f32 {
+    if t < step {
+        let x = t / step;
+        x + x - x * x - 1.0
+    } else if t > 1.0 - step {
+        let x = (t - 1.0) / step;
+        x * x + x + x + 1.0
+    } else {
+        0.0
+    }
+}
+
+/// What a square wave and a sine are scaled by to be about as loud as a
+/// sawtooth: a square is full strength all the time, a sawtooth is not.
+const SQUARE_LEVEL: f32 = 0.6;
+const SINE_LEVEL: f32 = 0.82;
+
+/// The note a filter that follows the keyboard is set for: at middle C it
+/// is where its cutoff says, higher above it and lower below.
+const MIDDLE_C: f32 = 261.63;
+
+/// A filter that opens over a time aims this far past fully open, and so
+/// arrives: an approach that only ever halves the distance never does.
+/// The time asked for is divided by the second number to make up for it.
+const SWELL_AIM: f32 = 1.05;
+const SWELL_REACH: f32 = 3.0;
+
+/// How far down a note that swells starts and ends, at a swell of `1`:
+/// half its level, six decibels under where it is fullest.
+const BLOOM_DEPTH: f32 = 0.5;
+/// Where in its length a note that swells is fullest: the power that puts
+/// it at six tenths, a little past the middle.
+const BLOOM_LATE: f32 = 1.357;
+/// Seconds a note must last to take the whole of its patch's swell; a
+/// shorter one takes less of it, in proportion, and a short one none to
+/// speak of.
+const BLOOM_LONG: f32 = 2.0;
+
+/// What a band-pass filter's sound is scaled by: it lets through only
+/// what is near its cutoff, and would otherwise be much the quietest of
+/// the three.
+const BAND_LEVEL: f32 = 1.6;
+
+/// How loud the noise of a patch is at its fullest, against an
+/// oscillator: at `1` there is about as much breath as tone.
+const NOISE_LEVEL: f32 = 0.6;
+
+/// How fast a pulse's width sways when a patch asks it to, in hertz.
+const PWM_HERTZ: f32 = 0.42;
+/// How far a slow oscillator at full depth moves each thing it may move:
+/// the filter in octaves either side, the pitch as a ratio either side (a
+/// semitone), and a pulse's width either side.
+const LFO_OCTAVES: f32 = 2.0;
+const LFO_BEND: f32 = 0.059_46;
+const LFO_WIDTH: f32 = 0.45;
+/// The lowest a slow oscillator brings a filter, in hertz.
+const LFO_FLOOR: f32 = 30.0;
+/// Seconds a slow oscillator takes to come to a new depth. A depth that
+/// changed at once, where one section hands over to the next, would make
+/// the sound jump to wherever the new depth puts it.
+const LFO_EASE: f32 = 0.6;
+
+fn hertz(note: i32) -> f32 {
+    440.0 * 2f32.powf((note - 69) as f32 / 12.0)
+}
+
+/// The per-frame coefficient of a one-pole smoother with that time constant.
+fn smoothing(seconds: f32, sample_rate: f32) -> f32 {
+    1.0 - (-1.0 / (seconds * sample_rate)).exp()
+}
+
+/// The pitch, in hertz, above which a synthesiser's note is treated as a
+/// high one: the A above middle C. Below it nothing is changed.
+const HIGH_FROM: f32 = 440.0;
+
+/// How much a high note is leant back: its level follows the inverse of
+/// its pitch to this power, which is 3 dB down an octave above
+/// [`HIGH_FROM`] and 6 dB down two octaves above.
+const HIGH_LEAN: f32 = 0.5;
+
+/// How far the filter is brought back open on a note that is slid into,
+/// where a note of its own is struck fully open, at `1`. Enough for the
+/// note to stand with the others; not struck, so not a quack.
+const SLID_OPEN: f32 = 0.55;
+
+/// Seconds it takes to get there: several times longer than the slide
+/// itself, so that the filter is not heard to move with the pitch.
+const SLID_SECONDS: f32 = 0.25;
+
+/// What two oscillators are scaled by to be as loud together as one
+/// alone: they are not in step, so their powers add, not their sizes.
+const TWO_AS_ONE: f32 = std::f32::consts::FRAC_1_SQRT_2;
+
+/// One note of the string ensemble: two sawtooths a little apart and a
+/// third an octave above.
+#[derive(Clone, Copy, Default)]
+struct PadVoice {
+    saws: [Saw; 3],
+    steps: [f32; 3],
+    level: f32,
+    target: f32,
+}
+
+const PAD_VOICES: usize = 12;
+
+/// The ensemble effect of a string machine: three copies of the sound on
+/// delays that drift slowly and shiver quickly, a third of a turn apart.
+struct Ensemble {
+    line: Box<[f32]>,
+    write: usize,
+    slow: f32,
+    fast: f32,
+    sample_rate: f32,
+}
+
+impl Ensemble {
+    fn new(sample_rate: f32) -> Self {
+        Self {
+            line: vec![0.0; (0.05 * sample_rate) as usize + 4].into_boxed_slice(),
+            write: 0,
+            slow: 0.0,
+            fast: 0.0,
+            sample_rate,
+        }
+    }
+
+    fn tick(&mut self, input: f32) -> (f32, f32) {
+        let size = self.line.len();
+        self.line[self.write] = input;
+        self.slow = (self.slow + 0.63 / self.sample_rate).fract();
+        self.fast = (self.fast + 6.1 / self.sample_rate).fract();
+        let mut taps = [0.0f32; 3];
+        for (index, tap) in taps.iter_mut().enumerate() {
+            let turn = index as f32 / 3.0;
+            let seconds = 0.012
+                + 0.0035 * ((self.slow + turn) * TAU).sin()
+                + 0.0004 * ((self.fast + turn) * TAU).sin();
+            let back = seconds * self.sample_rate;
+            let whole = back as usize;
+            let between = back - whole as f32;
+            let at = |frames: usize| self.line[(self.write + size - frames) % size];
+            *tap = at(whole) + (at(whole + 1) - at(whole)) * between;
+        }
+        self.write = (self.write + 1) % size;
+        // The middle copy is shared only a little, which keeps the two
+        // sides apart: a string machine fills the room.
+        (
+            0.72 * (taps[0] + 0.3 * taps[1]),
+            0.72 * (taps[2] + 0.3 * taps[1]),
+        )
+    }
+}
+
+const PHASER_STAGES: usize = 6;
+
+/// A phaser: six all-pass stages whose turning point sweeps slowly, mixed
+/// with the sound itself so that notches travel up and down through it.
+struct Phaser {
+    state: [[f32; PHASER_STAGES]; 2],
+    last: [f32; 2],
+    turn: f32,
+    /// Sweeps per second.
+    rate: f32,
+    coefficient: [f32; 2],
+    sample_rate: f32,
+}
+
+impl Phaser {
+    fn new(turn: f32, rate: f32, sample_rate: f32) -> Self {
+        let mut phaser = Self {
+            state: [[0.0; PHASER_STAGES]; 2],
+            last: [0.0; 2],
+            turn,
+            rate,
+            coefficient: [0.0; 2],
+            sample_rate,
+        };
+        phaser.control(0.0);
+        phaser
+    }
+
+    /// Moves the sweep forward; the two sides are a quarter turn apart.
+    fn control(&mut self, dt: f32) {
+        self.turn = (self.turn + self.rate * dt).fract();
+        for (side, coefficient) in self.coefficient.iter_mut().enumerate() {
+            let sweep = 0.5 + 0.5 * ((self.turn + 0.25 * side as f32) * TAU).sin();
+            let hz = 400.0 * 2f32.powf(2.6 * sweep);
+            let g = (PI * (hz / self.sample_rate).min(0.45)).tan();
+            *coefficient = (g - 1.0) / (g + 1.0);
+        }
+    }
+
+    // Left and right run the same chain on parallel arrays.
+    #[allow(clippy::needless_range_loop)]
+    fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let mut out = [left, right];
+        for side in 0..2 {
+            let a = self.coefficient[side];
+            let dry = out[side];
+            let mut value = dry + 0.55 * self.last[side];
+            for z in &mut self.state[side] {
+                let through = a * value + *z;
+                *z = value - a * through;
+                value = through;
+            }
+            self.last[side] = value;
+            out[side] = 0.5 * (dry + value);
+        }
+        (out[0], out[1])
+    }
+}
+
+/// A tape echo: each repeat a little duller than the last, bouncing from
+/// one side to the other. Changing its time bends the pitch of what is
+/// already on the tape, as on the machine.
+struct Echo {
+    lines: [Box<[f32]>; 2],
+    write: usize,
+    delay: f32,
+    goal: f32,
+    dull: [f32; 2],
+    dulling: f32,
+}
+
+impl Echo {
+    fn new(sample_rate: f32) -> Self {
+        let size = (1.5 * sample_rate) as usize + 4;
+        Self {
+            lines: [0, 1].map(|_| vec![0.0; size].into_boxed_slice()),
+            write: 0,
+            delay: 0.4 * sample_rate,
+            goal: 0.4 * sample_rate,
+            dull: [0.0; 2],
+            dulling: 1.0 - (-TAU * 3_000.0 / sample_rate).exp(),
+        }
+    }
+
+    fn set_frames(&mut self, frames: f32) {
+        self.goal = frames.clamp(16.0, self.lines[0].len() as f32 - 4.0);
+    }
+
+    // Left and right run the same chain on parallel arrays.
+    #[allow(clippy::needless_range_loop, clippy::manual_memcpy)]
+    fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        self.delay += (self.goal - self.delay) * 0.000_05;
+        let size = self.lines[0].len();
+        let whole = self.delay as usize;
+        let between = self.delay - whole as f32;
+        let mut heard = [0.0f32; 2];
+        for side in 0..2 {
+            let line = &self.lines[side];
+            let at = |frames: usize| line[(self.write + size - frames) % size];
+            let tap = at(whole) + (at(whole + 1) - at(whole)) * between;
+            self.dull[side] += self.dulling * (tap - self.dull[side]);
+            heard[side] = self.dull[side];
+        }
+        // Each side feeds the other: the repeats cross the room.
+        self.lines[0][self.write] = left + 0.42 * heard[1];
+        self.lines[1][self.write] = right + 0.42 * heard[0];
+        self.write = (self.write + 1) % size;
+        (heard[0], heard[1])
+    }
+}
+
+/// A chorus: two copies of a sound, each a few milliseconds late by an
+/// amount that drifts, one for each side. What comes out is the copies
+/// alone; the sound itself stays where it is.
+struct Chorus {
+    line: Box<[f32]>,
+    write: usize,
+    turn: [f32; 2],
+    sample_rate: f32,
+}
+
+/// How late each copy is at rest and how far that drifts, in seconds,
+/// and how many times a second each drifts round. The two sides differ,
+/// so that they never move together.
+const CHORUS_LATE: [f32; 2] = [0.011, 0.017];
+const CHORUS_DRIFT: f32 = 0.003;
+const CHORUS_HERTZ: [f32; 2] = [0.33, 0.47];
+/// The pace those are for: a chorus set faster or slower keeps the two
+/// sides in the same proportion.
+const CHORUS_USUAL: f32 = 0.4;
+/// How loud the copies are against the sound, at full chorus.
+const CHORUS_LEVEL: f32 = 0.7;
+
+impl Chorus {
+    fn new(sample_rate: f32) -> Self {
+        Self {
+            line: vec![0.0; (0.03 * sample_rate) as usize + 4].into_boxed_slice(),
+            write: 0,
+            turn: [0.0, 0.25],
+            sample_rate,
+        }
+    }
+
+    /// `rate` is how fast the copies drift, in turns a second, and
+    /// `depth` how far, `1` being the usual.
+    fn tick(&mut self, input: f32, rate: f32, depth: f32) -> (f32, f32) {
+        let size = self.line.len();
+        self.line[self.write] = input;
+        let pace = rate / CHORUS_USUAL / self.sample_rate;
+        let mut heard = [0.0f32; 2];
+        for (side, out) in heard.iter_mut().enumerate() {
+            self.turn[side] = (self.turn[side] + CHORUS_HERTZ[side] * pace).fract();
+            let late = (CHORUS_LATE[side] + depth * CHORUS_DRIFT * (self.turn[side] * TAU).sin())
+                * self.sample_rate;
+            let whole = late as usize;
+            let between = late - whole as f32;
+            let at = |frames: usize| self.line[(self.write + size - frames) % size];
+            *out = at(whole) + (at(whole + 1) - at(whole)) * between;
+        }
+        self.write = (self.write + 1) % size;
+        (heard[0], heard[1])
+    }
+}
+
+/// How much harder a sound driven all the way is pushed into its
+/// saturation, and how much it is then turned down, so that driving a
+/// sound changes its colour and not its place in the mix.
+const DRIVE_PUSH: f32 = 7.0;
+const DRIVE_EVEN: f32 = 0.9;
+
+/// How many oscillators a synthesiser has at most.
+const UNISON: usize = 7;
+
+/// How far each oscillator of a wall stands from its even place, as a
+/// share of the gap between two. The outer two stay where they are, so
+/// that the wall is as broad as the detune says.
+const UNEVEN: [f32; UNISON] = [0.0, 0.29, -0.21, 0.13, -0.31, 0.19, -0.11];
+
+/// Up to where the harmonics of a note are counted when a mouth is tuned
+/// to it, in hertz: about where a synthesiser's filter leaves off.
+const VOWEL_TOP: f32 = 5_000.0;
+
+/// The most a mouth makes up for what it holds back. A note far under a
+/// vowel's first band passes almost nothing, and is not brought back from
+/// nothing: that would be the noise between its harmonics.
+const VOWEL_MOST: f32 = 20.0;
+
+/// How sharp the three bands of a vowel are.
+const VOWEL_SHARPNESS: f32 = 9.0;
+
+/// How loud a sound given a vowel is against the same sound without one:
+/// three narrow bands let little of a sound through, and less of it for
+/// the vowels whose first band sits above most notes. Set by measuring
+/// the same chords and the same melody with each.
+fn vowel_level(vowel: Vowel) -> f32 {
+    2.6 * match vowel {
+        Vowel::Off | Vowel::I => 1.0,
+        Vowel::A | Vowel::O => 1.2,
+        Vowel::E => 2.0,
+        Vowel::U => 0.9,
+    }
+}
+
+/// The mouth: three narrow bands, side by side, that a sound is passed
+/// through to be given a vowel.
+struct Mouth {
+    bands: [Filter; 3],
+    gains: [f32; 3],
+    level: f32,
+    vowel: Vowel,
+}
+
+impl Mouth {
+    fn new(vowel: Vowel, sample_rate: f32) -> Self {
+        let mut mouth = Self {
+            bands: [0, 1, 2].map(|_| Filter::default()),
+            gains: [0.0; 3],
+            level: 1.0,
+            vowel: Vowel::Off,
+        };
+        mouth.set(vowel, sample_rate);
+        mouth
+    }
+
+    /// Changes the vowel. The bands keep what rings in them, so that a
+    /// vowel changed under a held note is not a click.
+    fn set(&mut self, vowel: Vowel, sample_rate: f32) {
+        self.vowel = vowel;
+        self.level = vowel_level(vowel);
+        if let Some(formants) = vowel.formants() {
+            for (index, (hertz, gain)) in formants.into_iter().enumerate() {
+                self.bands[index].set(hertz, VOWEL_SHARPNESS, sample_rate);
+                self.gains[index] = gain;
+            }
+        }
+    }
+
+    /// Sets the mouth's level for one note at `hertz`, so that the note
+    /// is as loud with the vowel as without. How much of a note a mouth
+    /// lets through depends on where its harmonics fall against the three
+    /// bands: a note whose fundamental sits in the first band passes
+    /// nearly whole, one well under it loses most of itself. A single
+    /// level for all notes leaves a high line several decibels above a
+    /// low one. This works it out for the note: the strength of each
+    /// harmonic of a sawtooth, with and without the bands.
+    fn tune(&mut self, hertz: f32) {
+        let Some(formants) = self.vowel.formants() else {
+            return;
+        };
+        let (mut plain, mut sung) = (0.0f32, 0.0f32);
+        let mut harmonic = 1.0f32;
+        while harmonic * hertz < VOWEL_TOP && harmonic < 64.0 {
+            let strength = 1.0 / (harmonic * harmonic);
+            plain += strength;
+            // The three bands are added as they stand, and between two
+            // of them they pull opposite ways and cancel: each is kept
+            // as its two parts, and only their sum is measured.
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for (centre, gain) in formants {
+                let at = harmonic * hertz / centre;
+                let (along, across) = (1.0 - at * at, at / VOWEL_SHARPNESS);
+                let size = along * along + across * across;
+                real += gain * across * across / size;
+                imaginary += gain * across * along / size;
+            }
+            sung += strength * (real * real + imaginary * imaginary);
+            harmonic += 1.0;
+        }
+        if sung > 0.0 {
+            self.level = (plain / sung).sqrt().clamp(0.5, VOWEL_MOST);
+        }
+    }
+
+    /// The sound through the mouth; as it is when there is no vowel.
+    fn tick(&mut self, input: f32) -> f32 {
+        if self.vowel == Vowel::Off {
+            return input;
+        }
+        let mut sum = 0.0;
+        for (band, gain) in self.bands.iter_mut().zip(self.gains) {
+            // Each band at its own strength at its centre, whatever its
+            // sharpness.
+            sum += gain * band.tick(input).band / VOWEL_SHARPNESS;
+        }
+        self.level * sum
+    }
+}
+
+struct Mono {
+    patch: Patch,
+    sample_rate: f32,
+    saw: Saw,
+    /// The second oscillator, and how far either side of the note the two
+    /// are tuned, as a ratio.
+    second: Saw,
+    spread: f32,
+    /// The oscillators beyond the first two, for a patch that asks for
+    /// more voices.
+    more: [Saw; UNISON - 2],
+    mouth: Mouth,
+    filter: Filter,
+    pitch: f32,
+    goal: f32,
+    glide: f32,
+    level: f32,
+    peak: f32,
+    hold: u32,
+    age: u32,
+    /// Frames since the note in hand started, slid into or not, and how
+    /// many it was written to last: where a note is in its own length,
+    /// for the swell.
+    since: u32,
+    span: u32,
+    open: f32,
+    /// What the filter is brought up to after a slide, and how fast; see
+    /// [`SLID_OPEN`].
+    lift: f32,
+    lifting: f32,
+    /// Whether the filter is still on its way open after a note started,
+    /// and how fast it gets there; see `Patch::rising`.
+    swelling: bool,
+    rise: f32,
+    closing: f32,
+    attack: f32,
+    release: f32,
+    waver: f32,
+    under: f32,
+    /// Where the sway of the pulse's width is in its cycle.
+    sway: f32,
+    /// How many times higher than the first the second oscillator is
+    /// tuned, when the patch gives it an interval.
+    above: f32,
+    /// Where the slow oscillator is in its cycle, and how deep it goes
+    /// at this moment, which follows the patch's depth without jumping.
+    turn: f32,
+    deep: f32,
+    easing: f32,
+    /// The state of the noise mixed into the sound.
+    hiss: u32,
+    /// A note waiting for its moment: frames, hertz, loudness, frames held,
+    /// and whether it is slid into.
+    next: Option<(u32, f32, f32, u32, bool)>,
+}
+
+impl Mono {
+    fn new(patch: Patch, sample_rate: f32) -> Self {
+        Self {
+            sample_rate,
+            saw: Saw::default(),
+            // Started elsewhere in its cycle, so the two never coincide.
+            second: Saw { phase: 0.37 },
+            // Half the detune each way, so the note stays where it is.
+            spread: 2f32.powf(patch.detune / 2400.0),
+            // Each started elsewhere in its cycle: a wall of oscillators
+            // that began together would begin as one loud one.
+            more: [0.71, 0.13, 0.54, 0.89, 0.26].map(|phase| Saw { phase }),
+            mouth: Mouth::new(patch.vowel, sample_rate),
+            filter: Filter::new(patch.cutoff, patch.resonance, sample_rate),
+            pitch: 110.0,
+            goal: 110.0,
+            glide: if patch.glide > 0.0 {
+                smoothing(patch.glide, sample_rate)
+            } else {
+                1.0
+            },
+            level: 0.0,
+            peak: 0.0,
+            hold: 0,
+            age: 0,
+            since: 0,
+            span: 0,
+            open: 0.0,
+            lift: 0.0,
+            lifting: smoothing(SLID_SECONDS, sample_rate),
+            swelling: false,
+            rise: if patch.rising > 0.0 {
+                smoothing(patch.rising / SWELL_REACH, sample_rate)
+            } else {
+                1.0
+            },
+            closing: (-1.0 / (patch.closing * sample_rate)).exp(),
+            attack: smoothing(patch.attack, sample_rate),
+            release: smoothing(patch.release, sample_rate),
+            waver: 0.0,
+            under: 0.0,
+            sway: 0.0,
+            above: 2f32.powf(patch.interval / 12.0),
+            turn: 0.0,
+            deep: patch.depth,
+            easing: smoothing(LFO_EASE, sample_rate),
+            hiss: 0x2545_F491,
+            next: None,
+            patch,
+        }
+    }
+
+    /// Changes how the synthesiser is set, while it plays.
+    fn set_patch(&mut self, patch: Patch) {
+        let fresh = Self::new(patch, self.sample_rate);
+        self.glide = fresh.glide;
+        self.closing = fresh.closing;
+        self.attack = fresh.attack;
+        self.release = fresh.release;
+        self.spread = fresh.spread;
+        self.above = fresh.above;
+        self.rise = fresh.rise;
+        if patch.vowel != self.patch.vowel {
+            self.mouth.set(patch.vowel, self.sample_rate);
+            self.mouth.tune(self.goal);
+        }
+        self.patch = patch;
+    }
+
+    /// Where the note in hand is in its swell, from 0 to 1, and how much
+    /// of the patch's swell it takes: none for a short note, all of it
+    /// for one of [`BLOOM_LONG`] seconds or more.
+    fn bloom(&self) -> (f32, f32) {
+        if self.patch.swell <= 0.0 || self.span == 0 {
+            return (1.0, 0.0);
+        }
+        let through = (self.since as f32 / self.span as f32).min(1.0);
+        // Fullest a little past the middle, as a bow or a breath is.
+        let bloom = (std::f32::consts::PI * through.powf(BLOOM_LATE))
+            .sin()
+            .max(0.0);
+        let long = (self.span as f32 / (BLOOM_LONG * self.sample_rate)).min(1.0);
+        (bloom, self.patch.swell * long)
+    }
+
+    /// Starts a note. With `slide`, and if a note is still sounding, the
+    /// pitch travels to the new note instead of jumping to it.
+    fn play(&mut self, note: i32, velocity: f32, seconds: f64, late: f64, slide: bool) {
+        let frames = |seconds: f64| (seconds.max(0.0) * f64::from(self.sample_rate)) as u32;
+        self.next = Some((frames(late), hertz(note), velocity, frames(seconds), slide));
+    }
+
+    fn tick(&mut self, brightness: f32) -> f32 {
+        if let Some((wait, hz, velocity, hold, slide)) = self.next {
+            if wait == 0 {
+                // A note starts on pitch unless it is slid into, and there
+                // is a note sounding to slide from.
+                let slid = slide && self.level >= 0.01;
+                if !slid {
+                    self.pitch = hz;
+                    self.age = 0;
+                }
+                self.goal = hz;
+                self.mouth.tune(hz);
+                self.peak = velocity;
+                self.hold = hold;
+                self.since = 0;
+                self.span = hold;
+                // A note slid into is the note before, carried on: its
+                // filter is not struck open again. Opening it while the
+                // pitch travels is a wah, and is heard as a quack. A
+                // synthesiser set not to glide has nothing to carry on,
+                // and strikes every note.
+                if slid && self.patch.glide > 0.0 {
+                    // But it is not left where the note before let it
+                    // fall either: after a long note the filter has all
+                    // but closed, and the note slid into would arrive
+                    // dull and stay behind the others. It is brought up
+                    // slowly instead, as a player leans into a note.
+                    self.lift = SLID_OPEN;
+                } else if self.patch.rising > 0.0 {
+                    // Not struck open but opened, from wherever it is: a
+                    // swell rather than a pluck.
+                    self.swelling = true;
+                    self.lift = 0.0;
+                } else {
+                    self.open = 1.0;
+                    self.lift = 0.0;
+                }
+                self.next = None;
+            } else {
+                self.next = Some((wait - 1, hz, velocity, hold, slide));
+            }
+        }
+        // The slow oscillator turns whether a note sounds or not: it
+        // belongs to the piece, not to the note. `swing` is where it is,
+        // from -1 to 1, already scaled by its depth.
+        let moved = self.patch.lfo;
+        let swing = if moved == Lfo::Off {
+            0.0
+        } else {
+            self.turn = (self.turn + self.patch.rate / self.sample_rate).fract();
+            self.deep += (self.patch.depth - self.deep) * self.easing;
+            self.deep * (self.turn * TAU).sin()
+        };
+        // How far above the top of the middle register the note is: `1`
+        // up to there, less and less above. Four things follow it, all to
+        // keep a short high note from being a bleep: it rises more
+        // slowly, its filter opens less, its two oscillators beat no
+        // faster than lower down, and it is leant back in level.
+        let high = (HIGH_FROM / self.goal).min(1.0);
+        if self.hold > 0 {
+            self.hold -= 1;
+            self.level += (self.peak - self.level) * self.attack * high;
+        } else {
+            self.level -= self.level * self.release;
+            if self.level < 1e-5 {
+                self.level = 0.0;
+                return 0.0;
+            }
+        }
+        self.pitch += (self.goal - self.pitch) * self.glide;
+        if self.swelling {
+            // Aimed a little past fully open, so that it gets there in
+            // the time asked rather than only ever nearer.
+            self.open += (SWELL_AIM - self.open) * self.rise;
+            if self.open >= 1.0 {
+                self.open = 1.0;
+                self.swelling = false;
+            }
+        } else {
+            self.open *= self.closing;
+            if self.lift > self.open {
+                self.open += (self.lift - self.open) * self.lifting;
+            }
+            self.lift *= self.closing;
+        }
+        self.age = self.age.saturating_add(1);
+        self.since = self.since.saturating_add(1);
+        // The waver comes in once the note has been held a while.
+        let onset = self.patch.vibrato_delay.max(0.01) * self.sample_rate;
+        let held = (self.age as f32 / onset).min(1.0);
+        self.waver = (self.waver + self.patch.vibrato_rate / self.sample_rate).fract();
+        // The swell: where the note is in its own length, from 0 at its
+        // ends to 1 past its middle, and how much of it this note takes.
+        let (bloom, swell) = self.bloom();
+        let bend = 1.0 + self.patch.vibrato * held * (self.waver * TAU).sin();
+        let bend = if moved == Lfo::Pitch {
+            bend * (1.0 + LFO_BEND * swing)
+        } else {
+            bend
+        };
+        if self.age % 8 == 1 {
+            let hz = self.patch.cutoff * (1.0 + self.patch.opening * self.open * high) * brightness;
+            // A note that swells brightens as it does, half an octave
+            // either side at the most.
+            let hz = hz * (swell * (bloom - 0.5)).exp2();
+            // A filter that follows the note is as open, against the
+            // note, at the top of the keyboard as at the bottom.
+            let hz = if self.patch.track > 0.0 {
+                (hz * (self.pitch / MIDDLE_C).powf(self.patch.track)).min(0.45 * self.sample_rate)
+            } else {
+                hz
+            };
+            let hz = if moved == Lfo::Cutoff {
+                (hz * (LFO_OCTAVES * swing).exp2()).max(LFO_FLOOR)
+            } else {
+                hz
+            };
+            self.filter.set(hz, self.patch.resonance, self.sample_rate);
+        }
+        let step = self.pitch * bend / self.sample_rate;
+        // The shape, and for a pulse its width, which may sway.
+        let shape = self.patch.wave;
+        let mut width = self.patch.width;
+        if self.patch.pwm > 0.0 {
+            self.sway = (self.sway + PWM_HERTZ / self.sample_rate).fract();
+            width = (width + self.patch.pwm * (self.sway * TAU).sin()).clamp(0.05, 0.95);
+        }
+        if moved == Lfo::Width {
+            width = (width + LFO_WIDTH * swing).clamp(0.05, 0.95);
+        }
+        let wave = if self.patch.interval != 0.0 {
+            // The second oscillator stands an interval above the first,
+            // or below it: a fifth, an octave. The detune, if there is
+            // one, is then all on the second, and the note stays the
+            // first one's.
+            let apart = 1.0 + (self.spread * self.spread - 1.0) * high;
+            TWO_AS_ONE
+                * (self.saw.shaped(step, shape, width)
+                    + self.second.shaped(step * self.above * apart, shape, width))
+        } else if self.patch.detune > 0.0 && self.patch.voices >= 2.5 {
+            // A wall of them, spread evenly from one end of the detune to
+            // the other. Two beat against each other; seven no longer
+            // beat, they shimmer, each pair at its own pace. They are
+            // brought closer above the middle register, as two are.
+            let voices = (self.patch.voices.round() as usize).min(UNISON);
+            let reach = (self.spread - 1.0) * high;
+            let mut sum = 0.0;
+            for (index, uneven) in UNEVEN.into_iter().enumerate().take(voices) {
+                // From -1 to 1 across the wall, and not quite evenly:
+                // evenly spaced, they would all come back together at
+                // once, again and again, and pulse harder than two do.
+                let even = 2.0 / (voices - 1) as f32;
+                let off = if index + 1 == voices { 0.0 } else { uneven };
+                let place = even * index as f32 - 1.0 + even * off;
+                let tuned = step * (1.0 + place * reach);
+                sum += match index {
+                    0 => self.saw.shaped(tuned, shape, width),
+                    1 => self.second.shaped(tuned, shape, width),
+                    more => self.more[more - 2].shaped(tuned, shape, width),
+                };
+            }
+            // As loud as one, as two are.
+            sum / (voices as f32).sqrt()
+        } else if self.patch.detune > 0.0 && self.patch.voices >= 1.5 {
+            // Two sawtooths a few cents either side of the note. They beat
+            // slowly against each other, and that beating is the body of
+            // the sound. A detune in cents beats twice as fast an octave
+            // up: left alone, a slow swell in the middle of the keyboard
+            // is a nervous flutter at the top, and a short high note is
+            // nothing else. So above the middle register the two are
+            // brought closer, and beat no faster than they did there.
+            let spread = 1.0 + (self.spread - 1.0) * high;
+            TWO_AS_ONE
+                * (self.saw.shaped(step / spread, shape, width)
+                    + self.second.shaped(step * spread, shape, width))
+        } else {
+            self.saw.shaped(step, shape, width)
+        };
+        // The breath: noise, mixed in before the filter so that the
+        // filter shapes it with the rest.
+        let wave = if self.patch.noise > 0.0 {
+            self.hiss ^= self.hiss << 13;
+            self.hiss ^= self.hiss >> 17;
+            self.hiss ^= self.hiss << 5;
+            let white = self.hiss as f32 / 2_147_483_648.0 - 1.0;
+            wave + NOISE_LEVEL * self.patch.noise * white
+        } else {
+            wave
+        };
+        // The sub: a pure tone an octave under the note, past the filter.
+        self.under = (self.under + 0.5 * step).fract();
+        let sub = self.patch.sub * (self.under * TAU).sin();
+        // At equal strength a high note pierces: it is leant back a
+        // little, as a player's hand does going up the keyboard.
+        let passed = self.filter.tick(wave);
+        let passed = match self.patch.filter {
+            Pass::Low => passed.low,
+            Pass::Band => BAND_LEVEL * passed.band,
+            Pass::High => passed.high,
+        };
+        // The vowel comes after the filter: the filter is the throat,
+        // which says how bright the voice is, and this is the mouth.
+        let passed = self.mouth.tick(passed);
+        // Driven: pushed into a curve that flattens its peaks, which
+        // adds harmonics the filter had taken away.
+        let passed = if self.patch.drive > 0.0 {
+            let push = 1.0 + DRIVE_PUSH * self.patch.drive;
+            (push * passed).tanh() / (1.0 + DRIVE_EVEN * self.patch.drive)
+        } else {
+            passed
+        };
+        // A tremolo only ever takes away: full at the top of the swing,
+        // down by the depth at the bottom, to silence at `1`.
+        let tremolo = if moved == Lfo::Level {
+            1.0 - 0.5 * (self.deep - swing)
+        } else {
+            1.0
+        };
+        // A swell only ever takes away, as a tremolo does: the note is
+        // at its written level where it is fullest.
+        let leant = 1.0 - BLOOM_DEPTH * swell * (1.0 - bloom);
+        (passed * high.powf(HIGH_LEAN) + sub) * self.level * tremolo * leant
+    }
+}
+
+/// One drum of the rhythm box, synthesised.
+struct Box1 {
+    sample_rate: f32,
+    noise: Noise,
+    band: Filter,
+    phase: f32,
+    age: u32,
+    level: f32,
+    wait: Option<(u32, f32)>,
+    drum: Drum,
+    /// Which box it is: the usual one, the long low one or the dry one.
+    kit: DrumKit,
+}
+
+/// How a drum of the rhythm box is made, for one of its three variants:
+/// the seconds its body takes to die, the pitch it falls to and the pitch
+/// it falls from above that, in hertz, the seconds that fall takes, and
+/// how loud it is beside the usual box.
+struct Shape {
+    fall: f32,
+    hertz: f32,
+    drop: f32,
+    drop_fall: f32,
+    level: f32,
+}
+
+/// The seconds after which a drum of the box is silent, whatever the box.
+const BOX_SECONDS: f32 = 2.5;
+
+fn shape(kit: DrumKit, drum: Drum) -> Shape {
+    let shape = |fall, hertz, drop, drop_fall, level| Shape {
+        fall,
+        hertz,
+        drop,
+        drop_fall,
+        level,
+    };
+    match (kit, drum) {
+        // Long and low: a kick that hums on under the bar, a snare that
+        // is more thud than crack, a hat that breathes.
+        (DrumKit::Deep, Drum::Kick) => shape(0.42, 37.0, 55.0, 0.06, 0.85),
+        (DrumKit::Deep, Drum::Snare) => shape(0.13, 150.0, 0.0, 0.1, 0.9),
+        (DrumKit::Deep, _) => shape(0.04, 0.0, 0.0, 0.0, 0.8),
+        // Dry: every drum over almost as it starts.
+        (DrumKit::Dry, Drum::Kick) => shape(0.055, 52.0, 120.0, 0.014, 1.15),
+        (DrumKit::Dry, Drum::Snare) => shape(0.03, 220.0, 0.0, 0.02, 1.1),
+        (DrumKit::Dry, _) => shape(0.008, 0.0, 0.0, 0.0, 1.1),
+        (_, Drum::Kick) => shape(0.12, 45.0, 85.0, 0.03, 1.0),
+        (_, Drum::Snare) => shape(0.06, 190.0, 0.0, 0.04, 1.0),
+        (_, _) => shape(0.018, 0.0, 0.0, 0.0, 1.0),
+    }
+}
+
+impl Box1 {
+    fn new(drum: Drum, rng: &mut Rng, sample_rate: f32) -> Self {
+        let hz = if drum == Drum::Snare {
+            1_800.0
+        } else {
+            7_000.0
+        };
+        Self {
+            sample_rate,
+            noise: Noise::new(rng),
+            band: Filter::new(hz, 0.8, sample_rate),
+            phase: 0.0,
+            age: u32::MAX,
+            level: 0.0,
+            wait: None,
+            drum,
+            kit: DrumKit::Box,
+        }
+    }
+
+    fn play(&mut self, velocity: f32, late: f64, kit: DrumKit) {
+        self.kit = kit;
+        self.wait = Some((
+            (late.max(0.0) * f64::from(self.sample_rate)) as u32,
+            velocity,
+        ));
+    }
+
+    fn tick(&mut self) -> f32 {
+        if let Some((wait, velocity)) = self.wait {
+            if wait == 0 {
+                self.age = 0;
+                self.level = velocity;
+                self.phase = 0.0;
+                self.wait = None;
+            } else {
+                self.wait = Some((wait - 1, velocity));
+            }
+        }
+        let t = self.age as f32 / self.sample_rate;
+        if t > BOX_SECONDS {
+            return 0.0;
+        }
+        self.age += 1;
+        let fall = |seconds: f32| (-t / seconds).exp();
+        let shape = shape(self.kit, self.drum);
+        let value = match self.drum {
+            Drum::Kick => {
+                // A sine that drops from a thud to a hum.
+                let hz = shape.hertz + shape.drop * fall(shape.drop_fall);
+                self.phase = (self.phase + hz / self.sample_rate).fract();
+                (self.phase * TAU).sin() * fall(shape.fall)
+            }
+            Drum::Snare => {
+                self.phase = (self.phase + shape.hertz / self.sample_rate).fract();
+                self.band.tick(self.noise.white()).band * fall(shape.fall)
+                    + 0.3 * (self.phase * TAU).sin() * fall(shape.drop_fall)
+            }
+            Drum::Hat | Drum::HatPedal => {
+                0.5 * self.band.tick(self.noise.white()).high * fall(shape.fall)
+            }
+        };
+        value * self.level * shape.level
+    }
+}
+
+/// How far down the bass and the pads are brought under a kick at a
+/// `pump` of `1`, and the seconds they take to duck and to come back.
+const PUMP_DEPTH: f32 = 0.8;
+const PUMP_DUCK_SECONDS: f32 = 0.004;
+const PUMP_BACK_SECONDS: f32 = 0.16;
+
+/// What makes the bass and the pads give way under the kick: it ducks at
+/// each one and comes back before the next, which is the breathing of a
+/// groove mixed that way.
+struct Pump {
+    sample_rate: f32,
+    wait: Option<u32>,
+    ducking: bool,
+    /// How far ducked, from `0`, not at all, to `1`.
+    duck: f32,
+}
+
+impl Pump {
+    fn new(sample_rate: f32) -> Self {
+        Self {
+            sample_rate,
+            wait: None,
+            ducking: false,
+            duck: 0.0,
+        }
+    }
+
+    fn play(&mut self, late: f64) {
+        self.wait = Some((late.max(0.0) * f64::from(self.sample_rate)) as u32);
+    }
+
+    fn tick(&mut self) -> f32 {
+        match self.wait {
+            Some(0) => {
+                self.ducking = true;
+                self.wait = None;
+            }
+            Some(wait) => self.wait = Some(wait - 1),
+            None => {}
+        }
+        if self.ducking {
+            self.duck += (1.0 - self.duck) * smoothing(PUMP_DUCK_SECONDS, self.sample_rate);
+            self.ducking = self.duck < 0.98;
+        } else {
+            self.duck -= self.duck * smoothing(PUMP_BACK_SECONDS, self.sample_rate);
+        }
+        self.duck
+    }
+}
+
+/// How loud each machine is in the mix, as the piece sets it.
+/// The six synthesisers of a piece, in the order of [`SYNTHS`].
+fn synths(sounds: &Sounds) -> [Patch; SYNTHS] {
+    [
+        sounds.sequence,
+        sounds.bass,
+        sounds.lead,
+        sounds.sequence2,
+        sounds.lead2,
+        sounds.pad,
+    ]
+}
+
+fn delays(sounds: &Sounds) -> [f32; SYNTHS] {
+    synths(sounds).map(|patch| patch.delay)
+}
+
+fn drifts(sounds: &Sounds) -> [(f32, f32); SYNTHS] {
+    synths(sounds).map(|patch| (patch.chorus_rate, patch.chorus_depth))
+}
+
+/// The synthesisers that have effects of their own, in the order their
+/// amounts are kept: the sequence, the bass, the lead, the second
+/// sequence, the second lead, the pad.
+const SYNTHS: usize = 6;
+
+#[derive(Clone, Copy)]
+struct Mix {
+    /// How much of each synthesiser goes into the echo and into the
+    /// reverberation, and how much chorus each has: see [`SYNTHS`].
+    echo: [f32; SYNTHS],
+    reverb: [f32; SYNTHS],
+    chorus: [f32; SYNTHS],
+    /// The same for the strings and the drums, and the drums' drive.
+    strings_echo: f32,
+    strings_reverb: f32,
+    drums_echo: f32,
+    drums_reverb: f32,
+    drums_drive: f32,
+    drums_pump: f32,
+    sequence2: f32,
+    lead2: f32,
+    pad: f32,
+    strings: f32,
+    sequence: f32,
+    bass: f32,
+    lead: f32,
+    drums: f32,
+}
+
+impl Mix {
+    fn of(sounds: &Sounds) -> Self {
+        let synths = [
+            sounds.sequence,
+            sounds.bass,
+            sounds.lead,
+            sounds.sequence2,
+            sounds.lead2,
+            sounds.pad,
+        ];
+        Self {
+            echo: synths.map(|patch| patch.echo),
+            reverb: synths.map(|patch| patch.reverb),
+            chorus: synths.map(|patch| patch.chorus),
+            strings_echo: sounds.strings_echo,
+            strings_reverb: sounds.strings_reverb,
+            drums_echo: sounds.drums_echo,
+            drums_reverb: sounds.drums_reverb,
+            drums_drive: sounds.drums_drive,
+            drums_pump: sounds.drums_pump,
+            sequence2: sounds.sequence2.level,
+            lead2: sounds.lead2.level,
+            pad: sounds.pad.level,
+            strings: sounds.strings_level,
+            sequence: sounds.sequence.level,
+            bass: sounds.bass.level,
+            lead: sounds.lead.level,
+            drums: sounds.drums_level,
+        }
+    }
+
+    /// Whether any synthesiser is given a chorus, or sends the echo or
+    /// the reverberation something other than the usual.
+    fn has_effects(&self) -> bool {
+        let usual = Mix::of(&Sounds::default());
+        self.chorus.iter().any(|chorus| *chorus > 0.0)
+            || self.echo != usual.echo
+            || self.reverb != usual.reverb
+            || (self.strings_echo, self.strings_reverb)
+                != (usual.strings_echo, usual.strings_reverb)
+            || (self.drums_echo, self.drums_reverb, self.drums_drive)
+                != (usual.drums_echo, usual.drums_reverb, usual.drums_drive)
+    }
+
+    /// These levels with the machines a listener left out at nothing:
+    /// what the mix then glides to. A machine's echo and its share of the
+    /// reverberation are fed from its level, so they go with it.
+    fn only(mut self, heard: Heard) -> Self {
+        let levels = [
+            (&mut self.strings, heard::STRINGS),
+            (&mut self.pad, heard::PAD),
+            (&mut self.sequence, heard::SEQUENCE),
+            (&mut self.sequence2, heard::SEQUENCE2),
+            (&mut self.bass, heard::BASS),
+            (&mut self.lead, heard::LEAD),
+            (&mut self.lead2, heard::LEAD2),
+            (&mut self.drums, heard::DRUMS),
+        ];
+        for (level, place) in levels {
+            if !heard.has(place) {
+                *level = 0.0;
+            }
+        }
+        self
+    }
+
+    /// Moves a little of the way towards `goal`.
+    fn glide(&mut self, goal: &Mix, share: f32) {
+        let step = |now: &mut f32, goal: f32| *now += (goal - *now) * share;
+        for index in 0..SYNTHS {
+            step(&mut self.echo[index], goal.echo[index]);
+            step(&mut self.reverb[index], goal.reverb[index]);
+            step(&mut self.chorus[index], goal.chorus[index]);
+        }
+        step(&mut self.strings_echo, goal.strings_echo);
+        step(&mut self.strings_reverb, goal.strings_reverb);
+        step(&mut self.drums_echo, goal.drums_echo);
+        step(&mut self.drums_reverb, goal.drums_reverb);
+        step(&mut self.drums_drive, goal.drums_drive);
+        step(&mut self.drums_pump, goal.drums_pump);
+        step(&mut self.sequence2, goal.sequence2);
+        step(&mut self.lead2, goal.lead2);
+        step(&mut self.pad, goal.pad);
+        step(&mut self.strings, goal.strings);
+        step(&mut self.sequence, goal.sequence);
+        step(&mut self.bass, goal.bass);
+        step(&mut self.lead, goal.lead);
+        step(&mut self.drums, goal.drums);
+    }
+}
+
+/// One note of the string machine as a generated part plays it: held for
+/// a time and then let go, with a rise and a fall of its own.
+#[derive(Clone, Copy, Default)]
+struct StringNote {
+    saws: [Saw; 3],
+    steps: [f32; 3],
+    level: f32,
+    target: f32,
+    gain: f32,
+    /// Frames left before the note is let go.
+    held: u64,
+    rise: f32,
+    fall: f32,
+}
+
+/// How loud the string machine is against a part's pad at the same level.
+const STRING_MACHINE_LEVEL: f32 = 3.0;
+
+/// The string machine on its own, for generated parts: the ensemble of a
+/// written piece's `strings`, given single notes that come and go.
+pub(crate) struct StringMachine {
+    notes: [StringNote; PAD_VOICES],
+    tone: Filter,
+    mouth: Mouth,
+    ensemble: Ensemble,
+    sample_rate: f32,
+}
+
+impl StringMachine {
+    /// `vowel` is the piece's, for its strings: with one, a part played
+    /// on the string machine is a choir, as the written strings are.
+    pub(crate) fn new(sample_rate: f64, vowel: Vowel) -> Self {
+        let rate = sample_rate as f32;
+        Self {
+            notes: [StringNote::default(); PAD_VOICES],
+            mouth: Mouth::new(vowel, rate),
+            tone: Filter::new(Sounds::default().strings_tone, 0.7, rate),
+            ensemble: Ensemble::new(rate),
+            sample_rate: rate,
+        }
+    }
+
+    /// Starts a note: it rises over `attack` seconds, is held for `hold`,
+    /// and falls over `release`. The quietest note gives way.
+    pub(crate) fn play(&mut self, note: i32, gain: f32, hold: f64, attack: f64, release: f64) {
+        // A note still held is not given up for a new one while another
+        // has been let go: a note that has just begun is the quietest of
+        // all, and going by loudness alone the next note took its voice.
+        let quietest = (0..PAD_VOICES)
+            .min_by(|a, b| {
+                let held = |index: usize| self.notes[index].held > 0;
+                held(*a)
+                    .cmp(&held(*b))
+                    .then(self.notes[*a].level.total_cmp(&self.notes[*b].level))
+            })
+            .unwrap_or(0);
+        let step = hertz(note) / self.sample_rate;
+        let voice = &mut self.notes[quietest];
+        voice.steps = [step * 0.996, step * 1.004, step * 2.002];
+        voice.target = 1.0;
+        voice.gain = gain;
+        voice.held = (hold * f64::from(self.sample_rate)) as u64;
+        voice.rise = smoothing(attack.max(0.02) as f32, self.sample_rate);
+        voice.fall = smoothing(release.max(0.05) as f32, self.sample_rate);
+    }
+
+    /// One frame. `bend` is the ratio by which every pitch is bent, for a
+    /// vibrato; `1` leaves it.
+    pub(crate) fn tick(&mut self, bend: f32) -> (f32, f32) {
+        let mut strings = 0.0f32;
+        for voice in &mut self.notes {
+            if voice.held > 0 {
+                voice.held -= 1;
+            } else {
+                voice.target = 0.0;
+            }
+            let rate = if voice.target > voice.level {
+                voice.rise
+            } else {
+                voice.fall
+            };
+            voice.level += (voice.target - voice.level) * rate;
+            if voice.level < 1e-5 {
+                voice.level = 0.0;
+                continue;
+            }
+            let wave = voice.saws[0].tick(voice.steps[0] * bend)
+                + voice.saws[1].tick(voice.steps[1] * bend)
+                + 0.4 * voice.saws[2].tick(voice.steps[2] * bend);
+            strings += wave * voice.level * voice.gain;
+        }
+        let strings = self.tone.tick(0.2 * strings).low;
+        let strings = self.mouth.tick(strings);
+        let (left, right) = self.ensemble.tick(strings);
+        (STRING_MACHINE_LEVEL * left, STRING_MACHINE_LEVEL * right)
+    }
+}
+
+/// How many notes of a part a synthesiser can sound at once. The machine
+/// of a written piece plays one; loops overlap, so a part is given a few.
+const PART_SYNTH_NOTES: usize = 4;
+
+/// How many notes the pad sounds at once. A chord is six at most; the
+/// rest are for the chord before, still dying away under the new one.
+const POLY_NOTES: usize = 12;
+/// How loud one note of the pad is. Set so that a chord of four sits
+/// where the string machine's does.
+const POLY_LEVEL: f32 = 0.115;
+/// How far to one side each of its notes sits, from `-1`, left, to `1`:
+/// a chord is spread across the two speakers rather than piled in the
+/// middle. And how much of that is heard: at `1` a note would be on one
+/// side only.
+const POLY_SEATS: [f32; POLY_NOTES] = [
+    -0.5, 0.5, -1.0, 1.0, -0.2, 0.2, -0.8, 0.8, -0.35, 0.35, -0.65, 0.65,
+];
+const POLY_SPREAD: f32 = 0.5;
+
+/// The pad: a synthesiser that plays several notes at once. Each note is
+/// a whole synthesiser, set as the piece sets the pad.
+struct Poly {
+    notes: [Mono; POLY_NOTES],
+}
+
+impl Poly {
+    fn new(patch: Patch, sample_rate: f32) -> Self {
+        Self {
+            notes: std::array::from_fn(|index| {
+                let mut note = Mono::new(patch, sample_rate);
+                // No two start at the same place in their cycle: the same
+                // note played by two of them is two notes, not one louder.
+                note.saw.phase = (0.137 * index as f32).fract();
+                note.second.phase = (0.37 + 0.211 * index as f32).fract();
+                note
+            }),
+        }
+    }
+
+    fn set_patch(&mut self, patch: Patch) {
+        for note in &mut self.notes {
+            note.set_patch(patch);
+        }
+    }
+
+    /// Plays `notes` together. A note already sounding is struck again
+    /// where it is; the others take what is free, or failing that what
+    /// has died away the most.
+    fn play(&mut self, notes: &[i32], velocity: f32, seconds: f64, late: f64) {
+        let mut taken = [false; POLY_NOTES];
+        for &note in notes {
+            let hz = hertz(note);
+            let same = (0..POLY_NOTES).find(|&index| {
+                !taken[index] && self.notes[index].level > 0.0 && self.notes[index].goal == hz
+            });
+            let index = same.unwrap_or_else(|| {
+                (0..POLY_NOTES)
+                    .filter(|&index| !taken[index])
+                    .min_by(|&a, &b| {
+                        let level = |index: usize| {
+                            let note = &self.notes[index];
+                            if note.next.is_some() || note.hold > 0 {
+                                f32::MAX
+                            } else {
+                                note.level
+                            }
+                        };
+                        level(a).total_cmp(&level(b))
+                    })
+                    .unwrap_or(0)
+            });
+            taken[index] = true;
+            self.notes[index].play(note, velocity, seconds, late, false);
+        }
+    }
+
+    fn tick(&mut self, brightness: f32) -> (f32, f32) {
+        let (mut left, mut right) = (0.0f32, 0.0f32);
+        for (note, seat) in self.notes.iter_mut().zip(POLY_SEATS) {
+            let heard = note.tick(brightness);
+            left += heard * (1.0 - POLY_SPREAD * seat);
+            right += heard * (1.0 + POLY_SPREAD * seat);
+        }
+        (left, right)
+    }
+}
+
+/// How loud each synthesiser is for a part, against the pad at the same
+/// level: the sequence, the bass, the lead. Set by measurement.
+const PART_SYNTH_LEVEL: [f32; 3] = [0.23, 0.25, 0.17];
+/// The same for the pad, and how many notes a part has of it.
+const PART_PAD_LEVEL: f32 = 0.11;
+const PART_PAD_NOTES: usize = 8;
+
+/// One of the three synthesisers, for a generated part: the same machine
+/// and the same patch as the written piece's, with a few notes to itself.
+pub(crate) struct PartSynth {
+    notes: Vec<Mono>,
+    next: usize,
+    level: f32,
+    /// The chorus its sound asks for: how much, how fast, how far.
+    chorus: Chorus,
+    copies: (f32, f32, f32),
+}
+
+impl PartSynth {
+    pub(crate) fn new(sounds: &Sounds, layer: Layer, sample_rate: f64) -> Self {
+        let rate = sample_rate as f32;
+        let (patch, level) = match layer {
+            Layer::Sequence => (sounds.sequence, PART_SYNTH_LEVEL[0] * SEQUENCE_LEVEL),
+            Layer::Bass => (sounds.bass, PART_SYNTH_LEVEL[1] * BASS_LEVEL),
+            Layer::Lead => (sounds.lead, PART_SYNTH_LEVEL[2] * LEAD_LEVEL),
+            Layer::Sequence2 => (sounds.sequence2, PART_SYNTH_LEVEL[0] * SEQUENCE_LEVEL),
+            Layer::Lead2 => (sounds.lead2, PART_SYNTH_LEVEL[2] * LEAD_LEVEL),
+        };
+        Self {
+            notes: (0..PART_SYNTH_NOTES)
+                .map(|_| Mono::new(patch, rate))
+                .collect(),
+            next: 0,
+            level: level * patch.level,
+            chorus: Chorus::new(rate),
+            copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
+        }
+    }
+
+    /// The pad, for a generated part: the patch the piece gives it, and
+    /// more notes to itself than the others have, since its notes are
+    /// slow to die and a part plays the next before the last is gone.
+    pub(crate) fn pad(sounds: &Sounds, sample_rate: f64) -> Self {
+        let rate = sample_rate as f32;
+        Self {
+            notes: (0..PART_PAD_NOTES)
+                .map(|index| {
+                    let mut note = Mono::new(sounds.pad, rate);
+                    note.saw.phase = (0.137 * index as f32).fract();
+                    note.second.phase = (0.37 + 0.211 * index as f32).fract();
+                    note
+                })
+                .collect(),
+            next: 0,
+            level: PART_PAD_LEVEL * sounds.pad.level,
+            chorus: Chorus::new(rate),
+            copies: (
+                sounds.pad.chorus,
+                sounds.pad.chorus_rate,
+                sounds.pad.chorus_depth,
+            ),
+        }
+    }
+
+    /// Gives every note a vibrato of this depth, as a ratio, in place of
+    /// the patch's.
+    pub(crate) fn set_vibrato(&mut self, depth: f32) {
+        for note in &mut self.notes {
+            let mut patch = note.patch;
+            patch.vibrato = depth;
+            note.set_patch(patch);
+        }
+    }
+
+    /// Starts a note on the synthesiser that played longest ago.
+    pub(crate) fn play(&mut self, note: i32, velocity: f32, seconds: f64) {
+        self.notes[self.next].play(note, velocity, seconds, 0.0, false);
+        self.next = (self.next + 1) % self.notes.len();
+    }
+
+    /// One frame, for each side. `tone`, around `1`, opens or closes
+    /// the filters.
+    pub(crate) fn tick(&mut self, tone: f32) -> (f32, f32) {
+        let mut sum = 0.0;
+        for note in &mut self.notes {
+            sum += note.tick(tone);
+        }
+        let mono = self.level * sum;
+        let (amount, rate, depth) = self.copies;
+        if amount > 0.0 {
+            let copies = self.chorus.tick(mono, rate, depth);
+            (
+                mono + CHORUS_LEVEL * amount * copies.0,
+                mono + CHORUS_LEVEL * amount * copies.1,
+            )
+        } else {
+            (mono, mono)
+        }
+    }
+}
+
+/// How loud the hand drum is against the rhythm box, set by measuring
+/// the same grid on both.
+const HAND_LEVEL: f32 = 0.85;
+
+/// How hard the recorded kit is hit for a strength written in a grid.
+/// The recordings were made at the strengths a drummer uses, which differ
+/// by drum: a hat is barely touched where a kick is stamped. A normal hit
+/// (`x`) lands on each drum's usual recording, a soft one (`o`) on the
+/// one below and an accent (`X`) on the one above.
+fn recorded_strength(drum: Drum, written: f32) -> f32 {
+    /// The strength of a normal hit as the notation writes it.
+    const WRITTEN_NORMAL: f32 = 0.6;
+    let usual = match drum {
+        Drum::Kick => 0.72,
+        Drum::Snare => 0.4,
+        Drum::Hat | Drum::HatPedal => 0.11,
+    };
+    usual * written / WRITTEN_NORMAL
+}
+
+/// Where each machine is heard from on headphones. Every one has a place
+/// of its own around the listener, as players in a room have, and the
+/// wind does not stay still.
+///
+/// A machine placed alone reaches each ear once, so it keeps its colour:
+/// only a mix heard from two places at once is hollowed out, which is why
+/// the machines are placed one by one and not as the stereo mix they make.
+struct Stage {
+    sequence: Orbit,
+    lead: Orbit,
+    sequence2: Orbit,
+    lead2: Orbit,
+    /// The bass and the kick, straight ahead.
+    centre: Orbit,
+    snare: Orbit,
+    hat: Orbit,
+    strings: [Orbit; 2],
+    echo: [Orbit; 2],
+    wind: [Orbit; 2],
+    /// The recorded kit is already mixed in stereo: it is heard as a
+    /// whole, from in front.
+    kit: Pair,
+}
+
+/// Where the machines stand, in degrees from straight ahead, to the right
+/// when positive. The lead is all but straight ahead, a little to the
+/// right, and the sequence a little to the left, as in stereo: the melody
+/// is in front of the listener, not beside him. Each one's echo answers
+/// from far on the other side; the strings are wide; the drums are a kit
+/// seen from in front.
+const SEQUENCE_AT: f64 = -20.0;
+const LEAD_AT: f64 = 7.0;
+/// The second sequence and the second lead, across from the first.
+const SEQUENCE2_AT: f64 = 24.0;
+const LEAD2_AT: f64 = -26.0;
+const SNARE_AT: f64 = 14.0;
+const HAT_AT: f64 = -30.0;
+const STRINGS_AT: f64 = 58.0;
+const ECHO_AT: f64 = 85.0;
+
+/// The wind starts behind the listener, either side, and goes round: the
+/// seconds each of its two halves takes for a turn. They go opposite
+/// ways and at different paces, so that it is never in the same place
+/// twice.
+const WIND_AT: f64 = 125.0;
+const WIND_TURN_SECONDS: (f64, f64) = (57.0, -73.0);
+
+/// What each machine is scaled by when it is placed, so that it weighs
+/// in the piece what it weighs in stereo. There, a machine is in both
+/// sides at levels of its own (the hat at 1.2 and 0.8, the lead at 0.3
+/// and 0.8); placed, each ear hears it according to where it stands. The
+/// two do not come to the same loudness, and left alone the lead comes
+/// out 2 dB up and the hat 3 dB down. Worked out from those levels and
+/// from what each ear hears at each place.
+const SEQUENCE_PLACED: f32 = 0.8;
+const LEAD_PLACED: f32 = 0.8;
+const AHEAD: f32 = 1.3;
+const SNARE_PLACED: f32 = 1.2;
+const HAT_PLACED: f32 = 1.35;
+const STRINGS_PLACED: f32 = 0.92;
+const ECHO_PLACED: f32 = 0.96;
+const WIND_PLACED: f32 = 1.1;
+
+/// What the machines are scaled by as a whole when they are placed, so
+/// that the piece is as loud for headphones as it is in stereo. Set by
+/// measurement.
+const PLACED_LEVEL: f32 = 1.0;
+
+impl Stage {
+    fn new(sample_rate: f64) -> Self {
+        let at = |degrees: f64| Orbit::new((degrees / 360.0).rem_euclid(1.0), 0.0, sample_rate);
+        let moving = |degrees: f64, seconds: f64| {
+            Orbit::new(
+                (degrees / 360.0).rem_euclid(1.0),
+                1.0 / seconds,
+                sample_rate,
+            )
+        };
+        Self {
+            sequence: at(SEQUENCE_AT),
+            lead: at(LEAD_AT),
+            sequence2: at(SEQUENCE2_AT),
+            lead2: at(LEAD2_AT),
+            centre: at(0.0),
+            snare: at(SNARE_AT),
+            hat: at(HAT_AT),
+            strings: [at(-STRINGS_AT), at(STRINGS_AT)],
+            echo: [at(-ECHO_AT), at(ECHO_AT)],
+            wind: [
+                moving(-WIND_AT, WIND_TURN_SECONDS.0),
+                moving(WIND_AT, WIND_TURN_SECONDS.1),
+            ],
+            kit: Pair::new(30.0, sample_rate),
+        }
+    }
+
+    /// Moves what moves.
+    fn advance(&mut self, dt: f64) {
+        for wind in &mut self.wind {
+            wind.advance(dt);
+        }
+    }
+}
+
+/// How wide the machines' stereo mix is made for loudspeakers: what its
+/// two sides do not share against what they share, in decibels, and the
+/// most it may be widened to get there. The records this music is
+/// modelled on, Oxygène, Équinoxe, State Azure, sit between -4 and -7; a
+/// written piece carried by a bass and a beat came out at -10, one built
+/// on an arpeggio at -6. The first is widened and the second left alone.
+///
+/// The most it may be widened went up when the lead came to the middle
+/// and the sequence nearer to it: those two were half of what the sides
+/// did not share. What is widened now is the echo, the strings and the
+/// drums, which is where the records get their width too.
+const STEREO_BREADTH: (f32, f32) = (-6.5, 2.6);
+
+/// What the machines add to one frame.
+pub(crate) struct MachinesFrame {
+    /// Straight to the listener.
+    pub direct: (f32, f32),
+    /// Into the reverberation.
+    pub send: (f32, f32),
+}
+
+pub(crate) struct Machines {
+    sample_rate: f32,
+    brightness: f32,
+    pad: [PadVoice; PAD_VOICES],
+    pad_rise: f32,
+    pad_fall: f32,
+    pad_tone: Filter,
+    pad_tone_hertz: f32,
+    pad_mouth: Mouth,
+    ensemble: Ensemble,
+    phaser: Phaser,
+    sequence: Mono,
+    bass: Mono,
+    lead: Mono,
+    /// A chorus for each synthesiser, and whether the piece gives any of
+    /// them effects other than the usual: until it does, the usual mix
+    /// is made as it always was.
+    chorus: [Chorus; SYNTHS],
+    effects: bool,
+    /// How each synthesiser's chorus drifts: its pace and its depth.
+    drifts: [(f32, f32); SYNTHS],
+    /// An echo for each synthesiser that asks for a time of its own, the
+    /// time each asks for in steps, and how long a step is in seconds.
+    own: [Echo; SYNTHS],
+    delays: [f32; SYNTHS],
+    step_seconds: f32,
+    /// The second sequence and the second lead, and whether the piece
+    /// has played either yet: until it has, they are not run.
+    sequence2: Mono,
+    lead2: Mono,
+    seconds_awake: bool,
+    /// The pad, and whether the piece has played it yet: until it has,
+    /// it is not run.
+    poly: Poly,
+    poly_awake: bool,
+    drums: [Box1; 3],
+    /// The recorded kit, and whether the piece asks for it in place of
+    /// the rhythm box.
+    kit: Kit,
+    played_by: DrumKit,
+    pump: Pump,
+    /// The hand drum, for the pieces that ask for it.
+    hand: HandDrum,
+    echo: Echo,
+    wind: [Noise; 2],
+    wind_band: [Filter; 2],
+    wind_turn: [f32; 2],
+    wind_level: f32,
+    wind_goal: f32,
+    wind_gain: f32,
+    mix: Mix,
+    mix_goal: Mix,
+    mix_glide: f32,
+    /// Where they are heard from, when the piece is for headphones.
+    stage: Option<Stage>,
+    /// What makes their stereo mix wider, when it is for loudspeakers.
+    widen: Widen,
+    /// Which machines are heard, and how much of the wind is let through
+    /// as that changes: the others' levels glide with the mix.
+    heard: Heard,
+    wind_heard: f32,
+}
+
+impl Machines {
+    pub(crate) fn new(mut rng: Rng, sample_rate: f64, sounds: &Sounds) -> Self {
+        let rate = sample_rate as f32;
+        Self {
+            sample_rate: rate,
+            brightness: 0.5,
+            pad: [PadVoice::default(); PAD_VOICES],
+            pad_rise: smoothing(1.4, rate),
+            pad_fall: smoothing(2.2, rate),
+            pad_tone: Filter::new(sounds.strings_tone, 0.7, rate),
+            pad_tone_hertz: sounds.strings_tone,
+            pad_mouth: Mouth::new(sounds.strings_vowel, rate),
+            ensemble: Ensemble::new(rate),
+            phaser: Phaser::new(rng.unit() as f32, sounds.phaser, rate),
+            sequence: Mono::new(sounds.sequence, rate),
+            bass: Mono::new(sounds.bass, rate),
+            lead: Mono::new(sounds.lead, rate),
+            chorus: std::array::from_fn(|_| Chorus::new(rate)),
+            effects: Mix::of(sounds).has_effects() || delays(sounds).iter().any(|d| *d > 0.0),
+            drifts: drifts(sounds),
+            own: std::array::from_fn(|_| Echo::new(rate)),
+            delays: delays(sounds),
+            step_seconds: 0.125,
+            sequence2: Mono::new(sounds.sequence2, rate),
+            lead2: Mono::new(sounds.lead2, rate),
+            seconds_awake: false,
+            poly: Poly::new(sounds.pad, rate),
+            poly_awake: false,
+            drums: [
+                Box1::new(Drum::Kick, &mut rng, rate),
+                Box1::new(Drum::Snare, &mut rng, rate),
+                Box1::new(Drum::Hat, &mut rng, rate),
+            ],
+            kit: Kit::new(sample_rate),
+            played_by: sounds.drums_kit,
+            pump: Pump::new(rate),
+            hand: HandDrum::new(rate),
+            echo: Echo::new(rate),
+            wind: [Noise::new(&mut rng), Noise::new(&mut rng)],
+            wind_band: [0, 1].map(|_| Filter::new(600.0, 3.0, rate)),
+            wind_turn: [rng.unit() as f32, rng.unit() as f32],
+            wind_level: 0.0,
+            wind_goal: 0.0,
+            wind_gain: 0.0,
+            mix: Mix::of(sounds),
+            mix_goal: Mix::of(sounds),
+            mix_glide: smoothing(0.05, rate),
+            stage: None,
+            widen: Widen::new(STEREO_BREADTH.0, STEREO_BREADTH.1, rate),
+            heard: Heard::ALL,
+            wind_heard: 1.0,
+        }
+    }
+
+    /// Chooses which machines are heard; see [`Heard`]. The others play
+    /// on unheard, so that one let back in is where it would have been.
+    pub(crate) fn set_heard(&mut self, heard: Heard) {
+        self.heard = heard;
+    }
+
+    /// Places the machines around the listener, for headphones. Without
+    /// this they play in plain stereo, which is what loudspeakers want.
+    pub(crate) fn for_headphones(&mut self) {
+        self.stage = Some(Stage::new(f64::from(self.sample_rate)));
+    }
+
+    /// Changes how the machines are set, while they play. Notes already
+    /// sounding carry on; the new settings are heard from the next ones.
+    pub(crate) fn set_sounds(&mut self, sounds: &Sounds) {
+        self.sequence.set_patch(sounds.sequence);
+        self.bass.set_patch(sounds.bass);
+        self.lead.set_patch(sounds.lead);
+        self.sequence2.set_patch(sounds.sequence2);
+        self.lead2.set_patch(sounds.lead2);
+        self.poly.set_patch(sounds.pad);
+        self.pad_tone_hertz = sounds.strings_tone;
+        if sounds.strings_vowel != self.pad_mouth.vowel {
+            self.pad_mouth.set(sounds.strings_vowel, self.sample_rate);
+        }
+        self.phaser.rate = sounds.phaser;
+        self.played_by = sounds.drums_kit;
+        // The levels glide to their new values: a jump would click.
+        self.mix_goal = Mix::of(sounds);
+        // Once a piece has asked for effects it keeps them, so that an
+        // amount gliding back to the usual gets there.
+        self.effects |= self.mix_goal.has_effects();
+        self.drifts = drifts(sounds);
+        self.delays = delays(sounds);
+        self.effects |= self.delays.iter().any(|delay| *delay > 0.0);
+        self.time_own_echoes();
+    }
+
+    /// Gives each echo a machine has to itself the time its sound asks.
+    fn time_own_echoes(&mut self) {
+        for (echo, delay) in self.own.iter_mut().zip(self.delays) {
+            if delay > 0.0 {
+                echo.set_frames(delay * self.step_seconds * self.sample_rate);
+            }
+        }
+    }
+
+    /// Sets the level the wind rises or falls to, from `0` to `1`.
+    pub(crate) fn set_wind(&mut self, level: f32) {
+        self.wind_goal = level;
+    }
+
+    /// Hands one event of the piece to the machine it is for.
+    pub(crate) fn play(&mut self, event: &Event) {
+        // Whatever plays it, a kick is what the pump follows.
+        if let Event::Drum {
+            drum: Drum::Kick,
+            late,
+            ..
+        } = *event
+        {
+            self.pump.play(late);
+        }
+        match *event {
+            Event::Chord { notes, count } => {
+                // The chord before fades out under the new one.
+                for voice in &mut self.pad {
+                    voice.target = 0.0;
+                }
+                for note in notes.into_iter().take(count) {
+                    // A voice already given a note of this chord is not
+                    // given another: it has barely begun to rise, so it
+                    // is the quietest of all, and going by loudness alone
+                    // every note of the chord landed on it. Once the
+                    // twelve voices had all been used, a chord of four
+                    // notes was one note.
+                    let quietest = (0..PAD_VOICES)
+                        .min_by(|a, b| {
+                            let taken = |index: usize| self.pad[index].target > 0.0;
+                            taken(*a)
+                                .cmp(&taken(*b))
+                                .then(self.pad[*a].level.total_cmp(&self.pad[*b].level))
+                        })
+                        .unwrap_or(0);
+                    let step = hertz(note) / self.sample_rate;
+                    let voice = &mut self.pad[quietest];
+                    // Seven cents either side, and an octave above.
+                    voice.steps = [step * 0.996, step * 1.004, step * 2.002];
+                    voice.target = 1.0;
+                    // Keep it from being taken again for this chord.
+                    voice.level = voice.level.max(1e-4);
+                }
+            }
+            Event::Stack {
+                notes,
+                count,
+                velocity,
+                seconds,
+                late,
+            } => {
+                self.poly_awake = true;
+                self.poly.play(&notes[..count], velocity, seconds, late);
+            }
+            Event::Note {
+                layer,
+                note,
+                velocity,
+                seconds,
+                late,
+                slide,
+            } => match layer {
+                Layer::Sequence => self.sequence.play(note, velocity, seconds, late, slide),
+                Layer::Bass => self.bass.play(note, velocity, seconds, late, slide),
+                Layer::Lead => self.lead.play(note, velocity, seconds, late, slide),
+                Layer::Sequence2 => {
+                    self.seconds_awake = true;
+                    self.sequence2.play(note, velocity, seconds, late, slide);
+                }
+                Layer::Lead2 => {
+                    self.seconds_awake = true;
+                    self.lead2.play(note, velocity, seconds, late, slide);
+                }
+            },
+            Event::Drum {
+                drum,
+                velocity,
+                late,
+            } if self.played_by == DrumKit::Recorded => {
+                self.kit.play(
+                    drum,
+                    recorded_strength(drum, velocity),
+                    late,
+                    band::DRUMS_LEVEL,
+                );
+            }
+            Event::Drum {
+                drum,
+                velocity,
+                late,
+            } if self.played_by == DrumKit::Hand => self.hand.play(drum, velocity, late),
+            Event::Drum {
+                drum,
+                velocity,
+                late,
+            } => {
+                let index = match drum {
+                    Drum::Kick => 0,
+                    Drum::Snare => 1,
+                    Drum::Hat | Drum::HatPedal => 2,
+                };
+                self.drums[index].play(velocity, late, self.played_by);
+            }
+            Event::Wind { level } => self.set_wind(level),
+            Event::Echo { seconds } => self.echo.set_frames(seconds as f32 * self.sample_rate),
+            Event::Step { seconds } => {
+                self.step_seconds = seconds as f32;
+                self.time_own_echoes();
+            }
+        }
+    }
+
+    /// Moves the slow parts forward by `dt` seconds. `brightness`, from
+    /// `0` to `1`, opens the filters.
+    pub(crate) fn control(&mut self, dt: f64, brightness: f32) {
+        if let Some(stage) = &mut self.stage {
+            stage.advance(dt);
+        }
+        let dt = dt as f32;
+        self.brightness = brightness;
+        self.phaser.control(dt);
+        self.pad_tone.set(
+            self.pad_tone_hertz * (0.45 + 1.1 * brightness),
+            0.7,
+            self.sample_rate,
+        );
+        // The wind rises and falls over several seconds, and its pitch
+        // wanders as it does.
+        self.wind_level += (self.wind_goal - self.wind_level) * (dt / 5.0).min(1.0);
+        for (side, band) in self.wind_band.iter_mut().enumerate() {
+            let rate = [0.047, 0.031][side];
+            self.wind_turn[side] = (self.wind_turn[side] + rate * dt).fract();
+            let hz = 520.0 * 2f32.powf(1.7 * (self.wind_turn[side] * TAU).sin());
+            band.set(hz, 3.0, self.sample_rate);
+        }
+        let wind_heard = if self.heard.has(heard::WIND) {
+            1.0
+        } else {
+            0.0
+        };
+        self.wind_heard += (wind_heard - self.wind_heard) * (dt / HEARD_SECONDS).min(1.0);
+        self.wind_gain = WIND_LEVEL * self.wind_level * self.wind_heard;
+    }
+
+    /// One frame of the machines.
+    pub(crate) fn tick(&mut self) -> MachinesFrame {
+        let mut strings = 0.0f32;
+        for voice in &mut self.pad {
+            let rate = if voice.target > voice.level {
+                self.pad_rise
+            } else {
+                self.pad_fall
+            };
+            voice.level += (voice.target - voice.level) * rate;
+            if voice.level < 1e-5 {
+                voice.level = 0.0;
+                continue;
+            }
+            let wave = voice.saws[0].tick(voice.steps[0])
+                + voice.saws[1].tick(voice.steps[1])
+                + 0.4 * voice.saws[2].tick(voice.steps[2]);
+            strings += wave * voice.level;
+        }
+        let strings = self.pad_tone.tick(0.2 * strings).low;
+        // With a vowel, the string machine is a choir: the same crowd
+        // of sawtooths through a mouth, before the ensemble spreads it.
+        let strings = self.pad_mouth.tick(strings);
+        let (left, right) = self.ensemble.tick(strings);
+        let pad = self.phaser.tick(left, right);
+        let goal = if self.heard.is_all() {
+            self.mix_goal
+        } else {
+            self.mix_goal.only(self.heard)
+        };
+        self.mix.glide(&goal, self.mix_glide);
+        let mix = self.mix;
+        // Under a kick the pads and the bass give way, as much as the
+        // drums' `pump` says.
+        let give = 1.0 - PUMP_DEPTH * mix.drums_pump * self.pump.tick();
+        let pad_level = give * PAD_LEVEL * mix.strings;
+        let pad = (pad_level * pad.0, pad_level * pad.1);
+
+        let tone = 0.6 + 0.8 * self.brightness;
+        // The pad sits with the strings: across both sides, into the
+        // reverberation as they are, and from their seats on headphones.
+        let strings = pad;
+        let poly = if self.poly_awake {
+            let level = give * POLY_LEVEL * mix.pad;
+            let poly = self.poly.tick(tone);
+            (level * poly.0, level * poly.1)
+        } else {
+            (0.0, 0.0)
+        };
+        let pad = if self.poly_awake {
+            (pad.0 + poly.0, pad.1 + poly.1)
+        } else {
+            pad
+        };
+        let sequence = SEQUENCE_LEVEL * mix.sequence * self.sequence.tick(tone);
+        let lead = LEAD_LEVEL * mix.lead * self.lead.tick(tone);
+        let bass = give * BASS_LEVEL * mix.bass * self.bass.tick(1.0);
+        // The lead is all but in the middle, a shade to the right, and
+        // the sequence leans left without being left there; the echo
+        // answers each from the other side, which is where the width
+        // comes from. Further apart, as they were, a whole album has its
+        // melody in one ear and its accompaniment in the other.
+        let notes = (
+            SEQUENCE_NEAR * sequence + LEAD_FAR * lead,
+            SEQUENCE_FAR * sequence + LEAD_NEAR * lead,
+        );
+        // A second line of a kind stands across from the first: the
+        // second lead to the left where the first is a shade right, the
+        // second sequence to the right. Two lines from one place are one
+        // thick line; apart, each can be followed.
+        let (sequence2, lead2) = if self.seconds_awake {
+            (
+                SEQUENCE_LEVEL * mix.sequence2 * self.sequence2.tick(tone),
+                LEAD_LEVEL * mix.lead2 * self.lead2.tick(tone),
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        let notes = if self.seconds_awake {
+            (
+                notes.0 + SEQUENCE_FAR * sequence2 + SECOND_NEAR * lead2,
+                notes.1 + SEQUENCE_NEAR * sequence2 + SECOND_FAR * lead2,
+            )
+        } else {
+            notes
+        };
+        // The hand drum sits where the box does: its low stroke with the
+        // kick, its high one with the snare, its light one with the hat.
+        let hand = self.hand.tick();
+        let kick = self.drums[0].tick() + HAND_LEVEL * hand[0];
+        let snare = self.drums[1].tick() + HAND_LEVEL * hand[1];
+        let hat = self.drums[2].tick() + HAND_LEVEL * hand[2];
+        let drums_level = DRUMS_LEVEL * mix.drums;
+        // The recorded kit keeps its own seats; a hit of either kit that
+        // is still ringing when the piece changes kit is left to finish.
+        let kit = self.kit.tick(1.0);
+        let kit = (mix.drums * kit.0, mix.drums * kit.1);
+        // Driven, each drum is pushed into saturation on its own, as a
+        // synthesiser is.
+        let (kick, snare, hat, kit) = if self.effects && mix.drums_drive > 1e-4 {
+            let push = 1.0 + DRIVE_PUSH * mix.drums_drive;
+            let even = 1.0 + DRIVE_EVEN * mix.drums_drive;
+            let driven = |sound: f32| (push * sound).tanh() / even;
+            (
+                driven(kick),
+                driven(snare),
+                driven(hat),
+                (driven(kit.0), driven(kit.1)),
+            )
+        } else {
+            (kick, snare, hat, kit)
+        };
+        let drums = (
+            drums_level * (kick + 0.8 * snare + 1.2 * hat) + kit.0,
+            drums_level * (kick + snare + 0.8 * hat) + kit.1,
+        );
+
+        // What the echo is fed, what the reverberation is sent, and the
+        // chorus: as the mix has always had them, unless a sound asks
+        // otherwise. Then each synthesiser gives each as much as its
+        // sound says; the bass and the pad, which are in the middle or
+        // on both sides already, go to both sides of each.
+        let (fed, sent, pad, pad_sent, apart) = if self.effects {
+            let dry = [sequence, bass, lead, sequence2, lead2];
+            let near = [SEQUENCE_NEAR, 0.5, LEAD_FAR, SEQUENCE_FAR, SECOND_NEAR];
+            let far = [SEQUENCE_FAR, 0.5, LEAD_NEAR, SEQUENCE_NEAR, SECOND_FAR];
+            let (mut fed, mut sent, mut wet) = ((0.0, 0.0), (0.0, 0.0), (0.0f32, 0.0f32));
+            let mut apart = (0.0f32, 0.0f32);
+            for index in 0..5 {
+                let into = (
+                    near[index] * dry[index] * mix.echo[index],
+                    far[index] * dry[index] * mix.echo[index],
+                );
+                if self.delays[index] > 0.0 {
+                    // An echo of its own, in its own time; its repeats
+                    // are heard with the others'.
+                    let repeats = self.own[index].tick(into.1, into.0);
+                    apart.0 += repeats.0;
+                    apart.1 += repeats.1;
+                } else {
+                    fed.0 += into.0;
+                    fed.1 += into.1;
+                }
+                sent.0 += near[index] * dry[index] * mix.reverb[index];
+                sent.1 += far[index] * dry[index] * mix.reverb[index];
+                if mix.chorus[index] > 1e-4 {
+                    let (rate, depth) = self.drifts[index];
+                    let copies = self.chorus[index].tick(dry[index], rate, depth);
+                    wet.0 += CHORUS_LEVEL * mix.chorus[index] * copies.0;
+                    wet.1 += CHORUS_LEVEL * mix.chorus[index] * copies.1;
+                }
+            }
+            let into = (poly.0 * mix.echo[5], poly.1 * mix.echo[5]);
+            if self.delays[5] > 0.0 {
+                let repeats = self.own[5].tick(into.1, into.0);
+                apart.0 += repeats.0;
+                apart.1 += repeats.1;
+            } else {
+                fed.0 += into.0;
+                fed.1 += into.1;
+            }
+            // The strings and the drums go to both, as much as theirs say.
+            fed.0 += strings.0 * mix.strings_echo + drums.0 * mix.drums_echo;
+            fed.1 += strings.1 * mix.strings_echo + drums.1 * mix.drums_echo;
+            sent.0 += drums.0 * mix.drums_reverb;
+            sent.1 += drums.1 * mix.drums_reverb;
+            if mix.chorus[5] > 1e-4 {
+                let (rate, depth) = self.drifts[5];
+                let copies = self.chorus[5].tick(0.5 * (poly.0 + poly.1), rate, depth);
+                wet.0 += CHORUS_LEVEL * mix.chorus[5] * copies.0;
+                wet.1 += CHORUS_LEVEL * mix.chorus[5] * copies.1;
+            }
+            // The copies are spread wide, where the strings are.
+            (
+                fed,
+                sent,
+                (pad.0 + wet.0, pad.1 + wet.1),
+                (
+                    strings.0 * mix.strings_reverb + poly.0 * mix.reverb[5] + wet.0,
+                    strings.1 * mix.strings_reverb + poly.1 * mix.reverb[5] + wet.1,
+                ),
+                apart,
+            )
+        } else {
+            (notes, notes, pad, pad, (0.0, 0.0))
+        };
+        let echo = self.echo.tick(fed.1, fed.0);
+        let echo = if self.effects {
+            (
+                ECHO_LEVEL * (echo.0 + apart.0),
+                ECHO_LEVEL * (echo.1 + apart.1),
+            )
+        } else {
+            (ECHO_LEVEL * echo.0, ECHO_LEVEL * echo.1)
+        };
+
+        let mut wind = [0.0f32; 2];
+        if self.wind_gain > 1e-5 {
+            for (side, sample) in wind.iter_mut().enumerate() {
+                *sample = self.wind_gain * self.wind_band[side].tick(self.wind[side].white()).band;
+            }
+        }
+
+        let direct = match &mut self.stage {
+            // For loudspeakers: the plain mix, widened if it is narrower
+            // than records of this music are.
+            None => self.widen.tick(
+                pad.0 + notes.0 + echo.0 + bass + drums.0 + wind[0],
+                pad.1 + notes.1 + echo.1 + bass + drums.1 + wind[1],
+            ),
+            Some(stage) => {
+                // Each from its own place; what each ear hears is the sum.
+                let heard = [
+                    stage.sequence.tick(SEQUENCE_PLACED * sequence),
+                    stage.lead.tick(LEAD_PLACED * lead),
+                    stage.centre.tick(AHEAD * (bass + drums_level * kick)),
+                    stage.snare.tick(SNARE_PLACED * drums_level * snare),
+                    stage.hat.tick(HAT_PLACED * drums_level * hat),
+                    stage.strings[0].tick(STRINGS_PLACED * pad.0),
+                    stage.strings[1].tick(STRINGS_PLACED * pad.1),
+                    stage.echo[0].tick(ECHO_PLACED * echo.0),
+                    stage.echo[1].tick(ECHO_PLACED * echo.1),
+                    stage.wind[0].tick(WIND_PLACED * wind[0]),
+                    stage.wind[1].tick(WIND_PLACED * wind[1]),
+                    stage.kit.tick(kit.0, kit.1),
+                ];
+                let (mut left, mut right) = (0.0f32, 0.0f32);
+                for (l, r) in heard {
+                    left += l;
+                    right += r;
+                }
+                if self.seconds_awake {
+                    for (l, r) in [
+                        stage.sequence2.tick(SEQUENCE_PLACED * sequence2),
+                        stage.lead2.tick(SEQUENCE_PLACED * lead2),
+                    ] {
+                        left += l;
+                        right += r;
+                    }
+                }
+                (PLACED_LEVEL * left, PLACED_LEVEL * right)
+            }
+        };
+        MachinesFrame {
+            direct,
+            send: (
+                PAD_SEND * pad_sent.0
+                    + NOTES_SEND * (sent.0 + echo.0)
+                    + WIND_SEND * wind[0]
+                    + band::DRUMS_SEND * kit.0,
+                PAD_SEND * pad_sent.1
+                    + NOTES_SEND * (sent.1 + echo.1)
+                    + WIND_SEND * wind[1]
+                    + band::DRUMS_SEND * kit.1,
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: f64 = 48_000.0;
+
+    fn loudest(machines: &mut Machines, seconds: f64) -> f32 {
+        let mut peak = 0.0f32;
+        for frame in 0..(seconds * RATE) as usize {
+            if frame % 32 == 0 {
+                machines.control(32.0 / RATE, 0.5);
+            }
+            let out = machines.tick();
+            for value in [out.direct.0, out.direct.1, out.send.0, out.send.1] {
+                assert!(value.is_finite());
+                peak = peak.max(value.abs());
+            }
+        }
+        peak
+    }
+
+    #[test]
+    fn the_box_has_a_long_low_variant_and_a_dry_one() {
+        // How much of a kick is left, as a share of its loudest, a
+        // quarter of a second in, and how often it crosses zero.
+        let kick = |drums_kit: DrumKit| {
+            let sounds = Sounds {
+                drums_kit,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Drum {
+                drum: Drum::Kick,
+                velocity: 0.9,
+                late: 0.0,
+            });
+            let heard: Vec<f32> = (0..(0.5 * RATE) as usize)
+                .map(|_| machines.tick().direct.0)
+                .collect();
+            let peak = heard.iter().fold(0.0f32, |peak, v| peak.max(v.abs()));
+            let late = heard[(0.25 * RATE) as usize..(0.3 * RATE) as usize]
+                .iter()
+                .fold(0.0f32, |peak, v| peak.max(v.abs()));
+            let crossings = heard[(0.1 * RATE) as usize..(0.3 * RATE) as usize]
+                .windows(2)
+                .filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0)
+                .count();
+            (late / peak, crossings)
+        };
+        let (usual, deep, dry) = (kick(DrumKit::Box), kick(DrumKit::Deep), kick(DrumKit::Dry));
+        // The long one is still half there when the usual one is nearly
+        // gone, and the dry one is gone.
+        assert!(deep.0 > 0.4, "{deep:?}");
+        assert!(usual.0 < 0.2 && usual.0 > 0.02, "{usual:?}");
+        assert!(dry.0 < 0.02, "{dry:?}");
+        // And it hums lower: fewer turns in the same time.
+        assert!(deep.1 < usual.1, "{deep:?} against {usual:?}");
+    }
+
+    #[test]
+    fn the_bass_and_the_pads_give_way_under_a_kick_as_much_as_asked() {
+        // A held bass note, and a kick too quiet to be heard: what is
+        // measured is the bass alone, just after the kick and well after.
+        let levels = |drums_pump: f32| {
+            let sounds = Sounds {
+                drums_pump,
+                drums_level: 0.0,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Note {
+                layer: Layer::Bass,
+                note: 45,
+                velocity: 0.8,
+                seconds: 3.0,
+                late: 0.0,
+                slide: false,
+            });
+            let rms = |machines: &mut Machines, seconds: f64| {
+                let frames = (seconds * RATE) as usize;
+                let sum: f32 = (0..frames)
+                    .map(|_| {
+                        let out = machines.tick().direct;
+                        out.0 * out.0 + out.1 * out.1
+                    })
+                    .sum();
+                (sum / frames as f32).sqrt()
+            };
+            let before = rms(&mut machines, 1.0);
+            machines.play(&Event::Drum {
+                drum: Drum::Kick,
+                velocity: 0.9,
+                late: 0.0,
+            });
+            rms(&mut machines, 0.02);
+            let under = rms(&mut machines, 0.05);
+            rms(&mut machines, 0.9);
+            (before, under, rms(&mut machines, 0.3))
+        };
+        let (before, under, after) = levels(0.0);
+        assert!((under / before - 1.0).abs() < 0.25, "{before} {under}");
+        assert!((after / before - 1.0).abs() < 0.25, "{before} {after}");
+        // At the most, the bass is well under half of itself under the
+        // kick, and back a second later.
+        let (before, under, after) = levels(1.0);
+        assert!(under < 0.4 * before, "{before} {under}");
+        assert!(after > 0.9 * before, "{before} {after}");
+        // Half as much asked, about half as far down.
+        let (before, under, _) = levels(0.5);
+        assert!(under > 0.45 * before && under < 0.8 * before, "{before} {under}");
+    }
+
+    #[test]
+    fn a_grid_is_played_by_the_box_the_recorded_kit_or_the_hand_drum() {
+        let hit = |drums_kit: DrumKit, velocity: f32| {
+            let sounds = Sounds {
+                drums_kit,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            for drum in [Drum::Kick, Drum::Snare, Drum::Hat] {
+                machines.play(&Event::Drum {
+                    drum,
+                    velocity,
+                    late: 0.0,
+                });
+            }
+            loudest(&mut machines, 0.5)
+        };
+        // Both are heard, neither clips, and an accent is louder than a
+        // soft hit on either.
+        for kit in [
+            DrumKit::Box,
+            DrumKit::Deep,
+            DrumKit::Dry,
+            DrumKit::Recorded,
+            DrumKit::Hand,
+        ] {
+            let (soft, accent) = (hit(kit, 0.38), hit(kit, 0.9));
+            assert!(soft > 0.02, "{kit:?}: a soft hit is lost at {soft}");
+            assert!(accent > soft, "{kit:?}: {accent} against {soft}");
+            assert!(accent < 1.0, "{kit:?}: {accent}");
+        }
+        // The strengths a grid writes land on three different recordings.
+        for drum in [Drum::Kick, Drum::Snare, Drum::Hat] {
+            let seat = |written| recorded_strength(drum, written);
+            assert!(seat(0.38) < seat(0.6) && seat(0.6) < seat(0.9));
+        }
+    }
+
+    #[test]
+    fn every_chord_keeps_all_its_notes_however_many_came_before() {
+        let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+        let chords = [
+            [50, 57, 62, 65],
+            [46, 53, 58, 62],
+            [43, 50, 55, 58],
+            [45, 52, 57, 61],
+        ];
+        // Sixteen chords, two bars each: long after the twelve voices
+        // have all been used once, which is when a chord used to be left
+        // with one note.
+        for turn in 0..16 {
+            let chord = chords[turn % 4];
+            machines.play(&Event::Chord {
+                notes: [chord[0], chord[1], chord[2], chord[3], 0, 0],
+                count: 4,
+            });
+            for frame in 0..220_000 {
+                if frame % 32 == 0 {
+                    machines.control(32.0 / RATE, 0.5);
+                }
+                machines.tick();
+            }
+            let sounding = machines
+                .pad
+                .iter()
+                .filter(|voice| voice.level > 0.5)
+                .count();
+            assert_eq!(sounding, 4, "chord {turn}");
+        }
+        // The string machine a part plays keeps its notes too: one that
+        // has just begun is not taken for the next.
+        let mut strings = StringMachine::new(RATE, Vowel::Off);
+        for round in 0..8 {
+            for note in [50, 57, 62, 65] {
+                strings.play(note + round, 0.5, 2.0, 0.5, 2.0);
+                for _ in 0..2_400 {
+                    strings.tick(1.0);
+                }
+            }
+            let held = strings.notes.iter().filter(|note| note.held > 0).count();
+            assert_eq!(held, 4, "round {round}");
+            for _ in 0..144_000 {
+                strings.tick(1.0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_wall_of_oscillators_shimmers_where_two_beat() {
+        let rate = 48_000.0;
+        let held = |voices: f32| -> Vec<f32> {
+            let patch = Patch {
+                detune: 16.0,
+                voices,
+                vibrato: 0.0,
+                vibrato_rate: 5.2,
+                vibrato_delay: 0.5,
+                swell: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate);
+            lead.play(57, 0.6, 5.0, 0.0, false);
+            (0..192_000).map(|_| lead.tick(1.0)).collect()
+        };
+        let rms = |samples: &[f32]| {
+            (samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32).sqrt()
+        };
+        // Two oscillators beat: the loudness comes round to the same
+        // place once a beat, for ever. At this note and this detune a
+        // beat lasts a second, near enough. Seven, unevenly spread, never
+        // come back to where they were. This is how far the loudness is,
+        // a tenth of a second at a time, from what it was a beat before.
+        let wandering = |samples: &[f32]| {
+            let tenths: Vec<f32> = samples[48_000..].chunks(4_800).map(rms).collect();
+            let apart: f32 = tenths.windows(11).map(|w| (w[10] - w[0]).abs()).sum();
+            apart / tenths.iter().sum::<f32>()
+        };
+        let steadiness = |samples: &[f32]| {
+            let tenths: Vec<f32> = samples[48_000..].chunks(4_800).map(rms).collect();
+            let low = tenths.iter().copied().fold(f32::MAX, f32::min);
+            low / tenths.iter().copied().fold(0.0, f32::max)
+        };
+        let (two, seven) = (held(2.0), held(7.0));
+        assert!(
+            wandering(&seven) > 2.0 * wandering(&two),
+            "{} {}",
+            wandering(&seven),
+            wandering(&two)
+        );
+        // As loud as two, within 2 dB, and never out of bounds.
+        let ratio = rms(&seven[48_000..]) / rms(&two[48_000..]);
+        assert!((0.8..1.26).contains(&ratio), "{ratio}");
+        assert!(seven
+            .iter()
+            .all(|sample| sample.is_finite() && sample.abs() < 1.5));
+        // One voice is one oscillator, whatever the detune; and the
+        // default is the pair there always was.
+        let one = held(1.0);
+        assert!(steadiness(&one) > 0.97, "{}", steadiness(&one));
+        assert_eq!(Sounds::default().lead.voices, 2.0);
+    }
+
+    #[test]
+    fn a_vowel_keeps_three_bands_of_a_sound_and_each_vowel_its_own() {
+        let rate = 48_000.0;
+        let sung = |vowel: Vowel| -> Vec<f32> {
+            let patch = Patch {
+                vowel,
+                cutoff: 4_000.0,
+                opening: 0.0,
+                vibrato: 0.0,
+                vibrato_rate: 5.2,
+                vibrato_delay: 0.5,
+                swell: 0.0,
+                detune: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate);
+            // A low note: its harmonics are close enough together to
+            // fill every band of a mouth.
+            lead.play(40, 0.6, 2.0, 0.0, false);
+            (0..72_000).map(|_| lead.tick(1.0)).skip(24_000).collect()
+        };
+        // How much of the sound sits around `hertz`.
+        let around = |sound: &[f32], hertz: f32| {
+            let mut band = Filter::new(hertz, 4.0, rate);
+            (sound
+                .iter()
+                .map(|s| band.tick(*s).band.powi(2))
+                .sum::<f32>()
+                / sound.len() as f32)
+                .sqrt()
+        };
+        let rms =
+            |sound: &[f32]| (sound.iter().map(|s| s * s).sum::<f32>() / sound.len() as f32).sqrt();
+        let (plain, a, i, u) = (
+            sung(Vowel::Off),
+            sung(Vowel::A),
+            sung(Vowel::I),
+            sung(Vowel::U),
+        );
+        // « i » is thin and bright, « u » dark: more around 2300 Hz in
+        // the one, more around 800 in the other.
+        let bright = |sound: &[f32]| around(sound, 2_300.0) / around(sound, 800.0);
+        assert!(
+            bright(&i) > 3.0 * bright(&u),
+            "{} {}",
+            bright(&i),
+            bright(&u)
+        );
+        // « a » is open in the middle, where neither of them is.
+        let middle = |sound: &[f32]| around(sound, 1_000.0) / rms(sound);
+        assert!(middle(&a) > 1.5 * middle(&i) && middle(&a) > 1.2 * middle(&u));
+        // A vowel is not a way to be much louder or to vanish.
+        for (name, sound) in [("a", &a), ("i", &i), ("u", &u)] {
+            let ratio = rms(sound) / rms(&plain);
+            assert!((0.3..3.0).contains(&ratio), "{name}: {ratio}");
+        }
+        // A voice is as loud as the synthesiser it was, low or high:
+        // the mouth is tuned to each note, since how much of a note it
+        // lets through depends on where the note's harmonics fall.
+        let note = |vowel: Vowel, note: i32| -> f32 {
+            let patch = Patch {
+                vowel,
+                vibrato: 0.0,
+                vibrato_rate: 5.2,
+                vibrato_delay: 0.5,
+                swell: 0.0,
+                detune: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate);
+            lead.play(note, 0.6, 1.0, 0.0, false);
+            let held: Vec<f32> = (0..48_000).map(|_| lead.tick(1.0)).skip(12_000).collect();
+            rms(&held)
+        };
+        for vowel in [Vowel::A, Vowel::O] {
+            for pitch in [45, 52, 57, 64, 69, 76, 81] {
+                let ratio = note(vowel, pitch) / note(Vowel::Off, pitch);
+                assert!((0.6..1.6).contains(&ratio), "{vowel:?} at {pitch}: {ratio}");
+            }
+        }
+        // Without one, the mouth is not there at all.
+        let mut mouth = Mouth::new(Vowel::Off, rate);
+        assert_eq!(mouth.tick(0.37), 0.37);
+        // The strings take one too, and are then a choir.
+        let chord = |vowel: Vowel| -> Vec<f32> {
+            let mut strings = StringMachine::new(f64::from(rate), vowel);
+            for note in [50, 57, 62, 65] {
+                strings.play(note, 0.5, 3.0, 0.2, 0.5);
+            }
+            (0..96_000)
+                .map(|_| strings.tick(1.0).0)
+                .skip(24_000)
+                .collect()
+        };
+        assert!(bright(&chord(Vowel::I)) > 2.0 * bright(&chord(Vowel::U)));
+    }
+
+    /// Rising zero crossings of a sawtooth of that pitch over one second,
+    /// and the loudest it gets.
+    fn saw(hz: f32) -> (usize, f32) {
+        let mut saw = Saw::default();
+        let (mut crossings, mut peak, mut before) = (0, 0.0f32, 0.0f32);
+        for _ in 0..48_000 {
+            let value = saw.tick(hz / 48_000.0);
+            if before < 0.0 && value >= 0.0 {
+                crossings += 1;
+            }
+            peak = peak.max(value.abs());
+            before = value;
+        }
+        (crossings, peak)
+    }
+
+    #[test]
+    fn the_sawtooth_keeps_its_pitch_and_its_size_from_low_to_high() {
+        for hz in [55.0, 440.0, 3_520.0, 9_000.0] {
+            let (crossings, peak) = saw(hz);
+            assert!((crossings as f32 - hz).abs() <= 2.0, "{hz} Hz: {crossings}");
+            // Rounding the corners takes more off the top the higher the
+            // note; what matters is that it never overshoots.
+            assert!((0.4..1.3).contains(&peak), "{hz} Hz peaks at {peak}");
+        }
+    }
+
+    #[test]
+    fn each_machine_sounds_when_played_and_stops_afterwards() {
+        let events = [
+            Event::Chord {
+                notes: [50, 57, 62, 65, 0, 0],
+                count: 4,
+            },
+            Event::Note {
+                layer: Layer::Sequence,
+                note: 62,
+                velocity: 0.6,
+                seconds: 0.2,
+                late: 0.0,
+                slide: false,
+            },
+            Event::Note {
+                layer: Layer::Bass,
+                note: 38,
+                velocity: 0.6,
+                seconds: 0.4,
+                late: 0.01,
+                slide: false,
+            },
+            Event::Note {
+                layer: Layer::Lead,
+                note: 74,
+                velocity: 0.6,
+                seconds: 0.8,
+                late: 0.0,
+                slide: false,
+            },
+            Event::Drum {
+                drum: Drum::Kick,
+                velocity: 0.8,
+                late: 0.0,
+            },
+            Event::Drum {
+                drum: Drum::Snare,
+                velocity: 0.6,
+                late: 0.0,
+            },
+            Event::Drum {
+                drum: Drum::Hat,
+                velocity: 0.4,
+                late: 0.0,
+            },
+            Event::Wind { level: 1.0 },
+        ];
+        for event in events {
+            let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+            machines.play(&event);
+            let sounding = loudest(&mut machines, 8.0);
+            assert!(sounding > 0.01, "{event:?}: silent ({sounding})");
+            assert!(sounding < 1.0, "{event:?} peaks at {sounding}");
+            // Let go of what is held, then wait for the tails.
+            machines.play(&Event::Wind { level: 0.0 });
+            for voice in &mut machines.pad {
+                voice.target = 0.0;
+            }
+            loudest(&mut machines, 60.0);
+            let after = loudest(&mut machines, 1.0);
+            assert!(after < 0.002, "{event:?} never stops: {after}");
+        }
+    }
+
+    #[test]
+    fn the_phaser_and_the_echo_neither_grow_nor_blow_up_on_full_noise() {
+        let mut machines = Machines::new(Rng::new(2), RATE, &Sounds::default());
+        let mut noise = Noise::new(&mut Rng::new(3));
+        let mut peak = 0.0f32;
+        for frame in 0..(20.0 * RATE) as usize {
+            if frame % 32 == 0 {
+                machines.phaser.control(32.0 / RATE as f32);
+            }
+            let x = noise.white();
+            let (l, r) = machines.phaser.tick(x, -x);
+            let (el, er) = machines.echo.tick(x, -x);
+            for value in [l, r, el, er] {
+                assert!(value.is_finite());
+                peak = peak.max(value.abs());
+            }
+        }
+        assert!(peak < 6.0, "peak {peak}");
+    }
+
+    #[test]
+    fn the_pitch_travels_only_into_a_note_marked_as_slid() {
+        let rate = 48_000.0;
+        // Half a second into an A, a note an octave up arrives.
+        let after = |slide: bool, milliseconds: f32| {
+            let mut lead = Mono::new(Sounds::default().lead, rate);
+            lead.play(69, 0.6, 2.0, 0.0, false);
+            for _ in 0..24_000 {
+                lead.tick(1.0);
+            }
+            lead.play(81, 0.6, 2.0, 0.0, slide);
+            for _ in 0..(milliseconds * rate / 1000.0) as usize {
+                lead.tick(1.0);
+            }
+            lead.pitch
+        };
+        // Unmarked, it is on the new pitch at once.
+        assert!((after(false, 1.0) - 880.0).abs() < 1.0);
+        // Slid, it is still on its way after 20 ms and there after 400.
+        let on_the_way = after(true, 20.0);
+        assert!(on_the_way > 460.0 && on_the_way < 840.0, "{on_the_way}");
+        assert!((after(true, 400.0) - 880.0).abs() < 2.0);
+
+        // With nothing sounding there is nothing to slide from.
+        let mut lead = Mono::new(Sounds::default().lead, rate);
+        lead.play(81, 0.6, 1.0, 0.0, true);
+        lead.tick(1.0);
+        assert!((lead.pitch - 880.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn for_headphones_each_machine_is_heard_from_its_own_side() {
+        // How loud each ear hears a machine playing alone.
+        let ears = |event: Event| {
+            let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+            machines.for_headphones();
+            machines.play(&event);
+            let (mut left, mut right) = (0.0f32, 0.0f32);
+            for frame in 0..24_000 {
+                if frame % 32 == 0 {
+                    machines.control(32.0 / RATE, 0.5);
+                }
+                let out = machines.tick();
+                left += out.direct.0 * out.direct.0;
+                right += out.direct.1 * out.direct.1;
+            }
+            (left.sqrt(), right.sqrt())
+        };
+        let note = |layer| Event::Note {
+            layer,
+            note: 69,
+            velocity: 0.6,
+            seconds: 0.3,
+            late: 0.0,
+            slide: false,
+        };
+        let drum = |drum| Event::Drum {
+            drum,
+            velocity: 0.6,
+            late: 0.0,
+        };
+        // The sequence is to the left, heard by both ears: a place, not
+        // a side of the headphones.
+        let (left, right) = ears(note(Layer::Sequence));
+        assert!(left > 1.15 * right && right > 0.3 * left, "{left} {right}");
+        // The lead is in front, a shade to the right: the melody is not
+        // in one ear.
+        let (left, right) = ears(note(Layer::Lead));
+        assert!(right > left && right < 1.15 * left, "{left} {right}");
+        // The bass and the kick are straight ahead: the same in both.
+        for event in [note(Layer::Bass), drum(Drum::Kick)] {
+            let (left, right) = ears(event);
+            assert!((left - right).abs() < 0.02 * left, "{left} {right}");
+        }
+        // The hat is to the left of the kit, the snare a little right.
+        let (left, right) = ears(drum(Drum::Hat));
+        assert!(left > right, "{left} {right}");
+        let (left, right) = ears(drum(Drum::Snare));
+        assert!(right > left, "{left} {right}");
+        // Not placed, a machine is as it always was.
+        let mut plain = Machines::new(Rng::new(1), RATE, &Sounds::default());
+        assert!(plain.stage.is_none());
+        plain.play(&note(Layer::Bass));
+        let out = plain.tick();
+        assert_eq!(out.direct.0, out.direct.1);
+    }
+
+    /// How strong the `harmonic`-th harmonic of a 100 Hz oscillator is.
+    fn harmonic(wave: Wave, width: f32, harmonic: usize) -> f32 {
+        let mut oscillator = Saw::default();
+        let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+        // A whole number of cycles: 480 frames each at 48 kHz.
+        let frames = 48_000;
+        for frame in 0..frames {
+            let value = oscillator.shaped(100.0 / 48_000.0, wave, width);
+            let angle = TAU * (harmonic * frame) as f32 / 480.0;
+            real += value * angle.cos();
+            imaginary += value * angle.sin();
+        }
+        2.0 * (real * real + imaginary * imaginary).sqrt() / frames as f32
+    }
+
+    #[test]
+    fn each_shape_has_the_harmonics_that_make_it_what_it_is() {
+        let of = |wave, n| harmonic(wave, 0.5, n);
+        // A sawtooth has them all, each a little weaker than the last.
+        assert!(of(Wave::Saw, 2) > 0.25 && of(Wave::Saw, 3) > 0.15);
+        // A square has the odd ones only: that is why it is hollow.
+        assert!(of(Wave::Square, 2) < 0.01 && of(Wave::Square, 4) < 0.01);
+        assert!(of(Wave::Square, 3) > 0.15 && of(Wave::Square, 5) > 0.1);
+        // A triangle too, but they fall away much faster.
+        assert!(of(Wave::Triangle, 2) < 0.01);
+        assert!(of(Wave::Triangle, 3) < 0.4 * of(Wave::Square, 3));
+        // A sine has none.
+        for n in 2..=6 {
+            assert!(of(Wave::Sine, n) < 0.005, "harmonic {n}");
+        }
+        // Narrowed, a square gains the even harmonics it lacked, and is
+        // still centred: nothing of it is a constant push on the filter.
+        assert!(harmonic(Wave::Square, 0.2, 2) > 0.2);
+        let mut oscillator = Saw::default();
+        let mean = (0..48_000)
+            .map(|_| oscillator.shaped(100.0 / 48_000.0, Wave::Square, 0.2))
+            .sum::<f32>()
+            / 48_000.0;
+        assert!(mean.abs() < 0.01, "{mean}");
+        // And they are about as loud as one another, within 3 dB.
+        let loudness = |wave| {
+            let mut oscillator = Saw::default();
+            ((0..48_000)
+                .map(|_| oscillator.shaped(100.0 / 48_000.0, wave, 0.5).powi(2))
+                .sum::<f32>()
+                / 48_000.0)
+                .sqrt()
+        };
+        let saw = loudness(Wave::Saw);
+        for wave in [Wave::Square, Wave::Triangle, Wave::Sine] {
+            let ratio = loudness(wave) / saw;
+            assert!((0.7..1.42).contains(&ratio), "{wave:?}: {ratio}");
+        }
+    }
+
+    #[test]
+    fn a_sound_is_driven_given_a_chorus_and_sent_to_the_echo_and_the_room() {
+        // Driven, a pure tone gains the harmonics it did not have, and
+        // stays about where it was in the mix.
+        let rate = 48_000.0;
+        let held = |drive: f32| -> Vec<f32> {
+            let mut synth = Mono::new(
+                Patch {
+                    wave: Wave::Sine,
+                    detune: 0.0,
+                    vibrato: 0.0,
+                    vibrato_rate: 5.2,
+                    vibrato_delay: 0.5,
+                    swell: 0.0,
+                    cutoff: 8_000.0,
+                    opening: 0.0,
+                    drive,
+                    ..Sounds::default().lead
+                },
+                rate,
+            );
+            synth.play(57, 0.6, 3.0, 0.0, false);
+            (0..96_000).map(|_| synth.tick(1.0)).collect()
+        };
+        let at = |samples: &[f32], hertz: f32| {
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for (frame, value) in samples[48_000..].iter().enumerate() {
+                let angle = TAU * hertz * frame as f32 / rate;
+                real += value * angle.cos();
+                imaginary += value * angle.sin();
+            }
+            (real * real + imaginary * imaginary).sqrt() / 24_000.0
+        };
+        let loud = |samples: &[f32]| {
+            (samples[48_000..].iter().map(|s| s * s).sum::<f32>() / 48_000.0).sqrt()
+        };
+        let clean = held(0.0);
+        assert!(at(&clean, 660.0) < 0.01 * at(&clean, 220.0));
+        for drive in [0.3, 1.0] {
+            let driven = held(drive);
+            assert!(at(&driven, 660.0) > 0.05 * at(&driven, 220.0), "{drive}");
+            let ratio = loud(&driven) / loud(&clean);
+            assert!((0.7..1.42).contains(&ratio), "{drive}: {ratio}");
+            assert!(driven.iter().all(|sample| sample.abs() < 1.5));
+        }
+
+        // One short note of the lead, then what is left of it: what goes
+        // straight to the listener, and what is sent to the room.
+        let note = |lead: Patch| {
+            let sounds = Sounds {
+                lead,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Echo { seconds: 0.25 });
+            machines.play(&Event::Note {
+                layer: Layer::Lead,
+                note: 69,
+                velocity: 0.6,
+                seconds: 0.1,
+                late: 0.0,
+                slide: false,
+            });
+            let frames: Vec<MachinesFrame> = (0..96_000)
+                .map(|frame| {
+                    if frame % 32 == 0 {
+                        machines.control(32.0 / RATE, 0.5);
+                    }
+                    machines.tick()
+                })
+                .collect();
+            let energy = |pick: &dyn Fn(&MachinesFrame) -> (f32, f32), from: usize, to: usize| {
+                frames[from..to]
+                    .iter()
+                    .map(|frame| {
+                        let (left, right) = pick(frame);
+                        assert!(left.is_finite() && left.abs() < 1.0);
+                        left * left + right * right
+                    })
+                    .sum::<f32>()
+                    .sqrt()
+            };
+            (
+                // The note itself, its repeats, and what the room is sent.
+                energy(&|frame| frame.direct, 0, 12_000),
+                energy(&|frame| frame.direct, 16_000, 60_000),
+                energy(&|frame| frame.send, 0, 12_000),
+                // How unlike the two sides are while the note sounds.
+                energy(&|frame| (frame.direct.0 - frame.direct.1, 0.0), 0, 12_000),
+            )
+        };
+        // Let go at once, so that what is heard later is the echo alone.
+        let lead = Patch {
+            release: 0.02,
+            ..Sounds::default().lead
+        };
+        let usual = note(lead);
+        assert!(usual.1 > 0.01 * usual.0, "the lead has an echo: {usual:?}");
+        // Kept out of the echo, the note leaves nothing behind it.
+        let dry = note(Patch { echo: 0.0, ..lead });
+        assert!(dry.1 < 0.05 * usual.1, "{dry:?} {usual:?}");
+        assert!((dry.0 / usual.0 - 1.0).abs() < 0.2);
+        // Twice into the echo, twice the repeats.
+        let wet = note(Patch { echo: 2.0, ..lead });
+        assert!(wet.1 > 1.6 * usual.1, "{wet:?} {usual:?}");
+        // Kept out of the room, nothing of it is sent there; twice in,
+        // more is.
+        let near = note(Patch {
+            reverb: 0.0,
+            echo: 0.0,
+            ..lead
+        });
+        assert!(near.2 < 0.01 * usual.2, "{near:?} {usual:?}");
+        let far = note(Patch {
+            reverb: 2.0,
+            ..lead
+        });
+        assert!(far.2 > 1.5 * usual.2, "{far:?} {usual:?}");
+        // A chorus puts copies of the note either side, which the two
+        // sides do not hear alike.
+        let chorused = note(Patch {
+            chorus: 1.0,
+            ..lead
+        });
+        assert!(chorused.3 > 1.5 * usual.3, "{chorused:?} {usual:?}");
+        // The bass has neither echo nor room unless it is given them.
+        let bass = |bass: Patch| {
+            let sounds = Sounds {
+                bass,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Note {
+                layer: Layer::Bass,
+                note: 45,
+                velocity: 0.6,
+                seconds: 0.2,
+                late: 0.0,
+                slide: false,
+            });
+            (0..24_000)
+                .map(|frame| {
+                    if frame % 32 == 0 {
+                        machines.control(32.0 / RATE, 0.5);
+                    }
+                    machines.tick().send.0.abs()
+                })
+                .fold(0.0, f32::max)
+        };
+        let plain = Sounds::default().bass;
+        assert!(bass(plain) < 1e-6);
+        assert!(
+            bass(Patch {
+                reverb: 1.0,
+                ..plain
+            }) > 1e-3
+        );
+    }
+
+    #[test]
+    fn an_echo_of_its_own_a_chorus_set_and_effects_for_strings_and_drums() {
+        // What is heard and what is sent, a tenth of a second at a time,
+        // after one event.
+        let run = |sounds: Sounds, event: Event| -> Vec<(f32, f32)> {
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            // A long tape for the piece, and steps an eighth of a second.
+            machines.play(&Event::Echo { seconds: 1.2 });
+            machines.play(&Event::Step { seconds: 0.125 });
+            machines.play(&event);
+            let frames: Vec<MachinesFrame> = (0..96_000)
+                .map(|frame| {
+                    if frame % 32 == 0 {
+                        machines.control(32.0 / RATE, 0.5);
+                    }
+                    let out = machines.tick();
+                    assert!(out.direct.0.is_finite() && out.direct.0.abs() < 1.0);
+                    out
+                })
+                .collect();
+            frames
+                .chunks(4_800)
+                .map(|chunk| {
+                    let energy = |pick: &dyn Fn(&MachinesFrame) -> (f32, f32)| {
+                        chunk
+                            .iter()
+                            .map(|frame| pick(frame).0.powi(2) + pick(frame).1.powi(2))
+                            .sum::<f32>()
+                            .sqrt()
+                    };
+                    (energy(&|frame| frame.direct), energy(&|frame| frame.send))
+                })
+                .collect()
+        };
+        let note = Event::Note {
+            layer: Layer::Lead,
+            note: 69,
+            velocity: 0.6,
+            seconds: 0.05,
+            late: 0.0,
+            slide: false,
+        };
+        let short = Patch {
+            release: 0.02,
+            ..Sounds::default().lead
+        };
+        let with = |lead: Patch| Sounds {
+            lead,
+            ..Sounds::default()
+        };
+        // On the piece's tape the first repeat is 1.2 seconds away; with
+        // an echo of its own, two steps long, it comes a quarter of a
+        // second after the note.
+        let shared = run(with(short), note);
+        let own = run(
+            with(Patch {
+                delay: 2.0,
+                ..short
+            }),
+            note,
+        );
+        assert!(
+            own[3].0 > 20.0 * shared[3].0,
+            "{:?} {:?}",
+            own[3],
+            shared[3]
+        );
+        assert!(
+            shared[12].0 > 5.0 * own[12].0,
+            "{:?} {:?}",
+            shared[12],
+            own[12]
+        );
+        // A chorus set faster or deeper is another chorus.
+        let chorus = |rate: f32, depth: f32| {
+            run(
+                with(Patch {
+                    chorus: 1.0,
+                    chorus_rate: rate,
+                    chorus_depth: depth,
+                    ..short
+                }),
+                Event::Note {
+                    layer: Layer::Lead,
+                    note: 69,
+                    velocity: 0.6,
+                    seconds: 1.5,
+                    late: 0.0,
+                    slide: false,
+                },
+            )
+        };
+        assert_ne!(chorus(0.4, 1.0), chorus(4.0, 1.0));
+        assert_ne!(chorus(0.4, 1.0), chorus(0.4, 3.0));
+        // The drums are sent to the room and driven only if asked.
+        let kick = Event::Drum {
+            drum: Drum::Kick,
+            velocity: 0.8,
+            late: 0.0,
+        };
+        let dry = run(Sounds::default(), kick);
+        assert!(dry[0].1 < 1e-6);
+        let roomy = run(
+            Sounds {
+                drums_reverb: 1.0,
+                ..Sounds::default()
+            },
+            kick,
+        );
+        assert!(roomy[0].1 > 1e-3);
+        assert!((roomy[0].0 / dry[0].0 - 1.0).abs() < 0.01);
+        let driven = run(
+            Sounds {
+                drums_drive: 0.6,
+                ..Sounds::default()
+            },
+            kick,
+        );
+        assert_ne!(driven[0].0, dry[0].0);
+        let ratio = driven[0].0 / dry[0].0;
+        assert!((0.5..2.0).contains(&ratio), "{ratio}");
+        // The strings go to the echo only if asked: a chord let go leaves
+        // repeats behind it.
+        let chord = Event::Chord {
+            notes: [57, 60, 64, 0, 0, 0],
+            count: 3,
+        };
+        let strings = |echo: f32| {
+            let sounds = Sounds {
+                strings_echo: echo,
+                strings_reverb: 0.0,
+                ..Sounds::default()
+            };
+            run(sounds, chord)
+        };
+        // Nothing of them in the room, and with the echo, something.
+        assert!(strings(0.0)[10].1 < 1e-6);
+        assert!(strings(1.0)[14].1 > 1e-4);
+    }
+
+    #[test]
+    fn a_second_lead_and_a_second_sequence_stand_across_from_the_first() {
+        // How loud each side is with one note held on `layer`.
+        let sides = |layer: Layer, headphones: bool| {
+            let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+            if headphones {
+                machines.for_headphones();
+            }
+            assert!(!machines.seconds_awake);
+            machines.play(&Event::Note {
+                layer,
+                note: 69,
+                velocity: 0.6,
+                seconds: 1.0,
+                late: 0.0,
+                slide: false,
+            });
+            let (mut left, mut right) = (0.0f32, 0.0f32);
+            for frame in 0..24_000 {
+                if frame % 32 == 0 {
+                    machines.control(32.0 / RATE, 0.5);
+                }
+                let out = machines.tick();
+                assert!(out.direct.0.is_finite() && out.direct.0.abs() < 1.0);
+                left += out.direct.0 * out.direct.0;
+                right += out.direct.1 * out.direct.1;
+            }
+            (left.sqrt(), right.sqrt())
+        };
+        for headphones in [false, true] {
+            let (left, right) = sides(Layer::Lead, headphones);
+            assert!(right > left, "lead {headphones}: {left} {right}");
+            let (left, right) = sides(Layer::Lead2, headphones);
+            assert!(left > 1.1 * right, "lead2 {headphones}: {left} {right}");
+            let (left, right) = sides(Layer::Sequence, headphones);
+            assert!(left > right, "sequence {headphones}: {left} {right}");
+            let (left, right) = sides(Layer::Sequence2, headphones);
+            assert!(right > 1.1 * left, "sequence2 {headphones}: {left} {right}");
+        }
+        // A second line is as loud as the first.
+        let loud = |layer| {
+            let (left, right) = sides(layer, false);
+            (left * left + right * right).sqrt()
+        };
+        let ratio = loud(Layer::Lead2) / loud(Layer::Lead);
+        assert!((0.8..1.25).contains(&ratio), "{ratio}");
+    }
+
+    #[test]
+    fn the_pad_plays_every_note_of_a_chord_and_lets_the_one_before_die_under_it() {
+        let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+        // Left alone, it is not there at all.
+        assert!(!machines.poly_awake);
+        let stack = |notes: [i32; 4]| Event::Stack {
+            notes: [notes[0], notes[1], notes[2], notes[3], 0, 0],
+            count: 4,
+            velocity: 0.6,
+            seconds: 2.0,
+            late: 0.0,
+        };
+        let run = |machines: &mut Machines, frames: usize| -> Vec<(f32, f32)> {
+            (0..frames)
+                .map(|frame| {
+                    if frame % 32 == 0 {
+                        machines.control(32.0 / RATE, 0.5);
+                    }
+                    let out = machines.tick();
+                    assert!(out.direct.0.is_finite() && out.direct.0.abs() < 1.0);
+                    out.direct
+                })
+                .collect()
+        };
+        let sounding = |machines: &Machines| {
+            let mut notes: Vec<u32> = machines
+                .poly
+                .notes
+                .iter()
+                .filter(|note| note.level > 0.05)
+                .map(|note| note.goal.round() as u32)
+                .collect();
+            notes.sort_unstable();
+            notes
+        };
+        // A minor, then F: every note of each is a note of its own.
+        machines.play(&stack([57, 60, 64, 69]));
+        let first = run(&mut machines, 72_000);
+        assert_eq!(sounding(&machines), [220, 262, 330, 440]);
+        // It is heard, on both sides, and not the same on each: the
+        // notes of a chord are spread.
+        let loud = |side: &dyn Fn(&(f32, f32)) -> f32| {
+            (first[48_000..].iter().map(|f| side(f).powi(2)).sum::<f32>() / 24_000.0).sqrt()
+        };
+        assert!(loud(&|f| f.0) > 0.01 && loud(&|f| f.1) > 0.01);
+        assert!(loud(&|f| f.0 - f.1) > 0.1 * loud(&|f| f.0));
+        // The chord let go is still dying when the next one starts: for
+        // a moment both are there.
+        run(&mut machines, 28_000);
+        machines.play(&stack([53, 57, 60, 65]));
+        run(&mut machines, 12_000);
+        let both = sounding(&machines);
+        assert!(both.len() > 4, "{both:?}");
+        run(&mut machines, 72_000);
+        // A note the two chords share is struck again where it is, not
+        // doubled. Many chords later every chord still has all its notes.
+        for turn in 0..12 {
+            machines.play(&stack(if turn % 2 == 0 {
+                [57, 60, 64, 69]
+            } else {
+                [53, 57, 60, 65]
+            }));
+            run(&mut machines, 60_000);
+            let held = machines
+                .poly
+                .notes
+                .iter()
+                .filter(|note| note.hold > 0)
+                .count();
+            assert_eq!(held, 4, "chord {turn}");
+        }
+        // Its level is a setting like the others'.
+        let quiet = Sounds {
+            pad: Patch {
+                level: 0.0,
+                ..Sounds::default().pad
+            },
+            ..Sounds::default()
+        };
+        let mut silent = Machines::new(Rng::new(1), RATE, &quiet);
+        silent.play(&stack([57, 60, 64, 69]));
+        assert!(run(&mut silent, 48_000)
+            .iter()
+            .all(|frame| frame.0.abs() < 1e-6));
+    }
+
+    #[test]
+    fn a_slow_oscillator_moves_one_thing_and_turns_whatever_the_notes_do() {
+        let rate = 48_000.0;
+        let base = Patch {
+            detune: 0.0,
+            vibrato: 0.0,
+            vibrato_rate: 5.2,
+            vibrato_delay: 0.5,
+            swell: 0.0,
+            cutoff: 600.0,
+            opening: 0.0,
+            depth: 1.0,
+            ..Sounds::default().lead
+        };
+        // Four seconds of a held A, as the loudness of each tenth of a
+        // second.
+        let held = |patch: Patch| -> Vec<f32> {
+            let mut synth = Mono::new(patch, rate);
+            synth.play(57, 0.6, 4.0, 0.0, false);
+            let samples: Vec<f32> = (0..192_000).map(|_| synth.tick(1.0)).collect();
+            assert!(samples.iter().all(|sample| sample.abs() < 1.5));
+            samples[48_000..]
+                .chunks(4_800)
+                .map(|chunk| (chunk.iter().map(|s| s * s).sum::<f32>() / 4_800.0).sqrt())
+                .collect()
+        };
+        let range = |levels: &[f32]| {
+            let high = levels.iter().copied().fold(0.0f32, f32::max);
+            let low = levels.iter().copied().fold(f32::MAX, f32::min);
+            high / low.max(1e-6)
+        };
+        // Left off, a held note is steady; and setting a rate and a depth
+        // without saying what they move changes nothing at all.
+        let still = held(base);
+        assert!(range(&still) < 1.1, "{}", range(&still));
+        assert_eq!(
+            still,
+            held(Patch {
+                rate: 3.0,
+                depth: 0.2,
+                ..base
+            })
+        );
+        // On the level it is a tremolo, down to silence at full depth.
+        let tremolo = held(Patch {
+            lfo: Lfo::Level,
+            rate: 1.0,
+            ..base
+        });
+        assert!(range(&tremolo) > 8.0, "{}", range(&tremolo));
+        // On the filter the sound opens and closes, which is heard in a
+        // sawtooth as louder and softer too.
+        let swept = held(Patch {
+            lfo: Lfo::Cutoff,
+            rate: 1.0,
+            ..base
+        });
+        assert!(range(&swept) > 1.5, "{}", range(&swept));
+        // On the pitch the note is at times above and at times below.
+        let crossings = |patch: Patch, from: usize| {
+            let mut synth = Mono::new(patch, rate);
+            synth.play(57, 0.6, 4.0, 0.0, false);
+            let samples: Vec<f32> = (0..96_000).map(|_| synth.tick(1.0)).collect();
+            samples[from..from + 9_600]
+                .windows(2)
+                .filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0)
+                .count()
+        };
+        let bent = Patch {
+            lfo: Lfo::Pitch,
+            rate: 1.0,
+            wave: Wave::Sine,
+            ..base
+        };
+        // A quarter of a second in, the swing is at its top; three
+        // quarters in, at its bottom.
+        assert!(crossings(bent, 7_200) > crossings(bent, 31_200) + 3);
+        // And it does not start again with each note: two notes a moment
+        // apart are not at the same place in the swing.
+        let mut synth = Mono::new(
+            Patch {
+                lfo: Lfo::Level,
+                rate: 1.0,
+                release: 0.01,
+                ..base
+            },
+            rate,
+        );
+        let note = |synth: &mut Mono| {
+            synth.play(57, 0.6, 0.1, 0.0, false);
+            let heard: Vec<f32> = (0..36_000).map(|_| synth.tick(1.0)).collect();
+            (heard[..4_800].iter().map(|s| s * s).sum::<f32>() / 4_800.0).sqrt()
+        };
+        let first = note(&mut synth);
+        let second = note(&mut synth);
+        assert!(second < 0.5 * first, "{first} {second}");
+        // A depth that changes is come to, not jumped to: at the bottom
+        // of a full tremolo, taking the depth away does not bring the
+        // note back at once.
+        let deep = Patch {
+            lfo: Lfo::Level,
+            rate: 1.0,
+            ..base
+        };
+        let mut synth = Mono::new(deep, rate);
+        synth.play(57, 0.6, 4.0, 0.0, false);
+        for _ in 0..36_000 {
+            synth.tick(1.0);
+        }
+        synth.set_patch(Patch { depth: 0.0, ..deep });
+        let just_after = (0..480).map(|_| synth.tick(1.0).abs()).fold(0.0, f32::max);
+        for _ in 0..96_000 {
+            synth.tick(1.0);
+        }
+        let later = (0..480).map(|_| synth.tick(1.0).abs()).fold(0.0, f32::max);
+        assert!(just_after < 0.1 * later, "{just_after} {later}");
+    }
+
+    #[test]
+    fn a_second_oscillator_at_an_interval_a_swaying_width_and_noise_are_heard() {
+        let rate = 48_000.0;
+        let held = |patch: Patch| -> Vec<f32> {
+            let mut synth = Mono::new(patch, rate);
+            synth.play(57, 0.6, 3.0, 0.0, false);
+            (0..96_000).map(|_| synth.tick(1.0)).collect()
+        };
+        let base = Patch {
+            wave: Wave::Sine,
+            detune: 0.0,
+            vibrato: 0.0,
+            vibrato_rate: 5.2,
+            vibrato_delay: 0.5,
+            swell: 0.0,
+            cutoff: 8_000.0,
+            opening: 0.0,
+            ..Sounds::default().lead
+        };
+        // How much of a held A at 220 Hz is at `hertz`.
+        let at = |samples: &[f32], hertz: f32| {
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for (frame, value) in samples[48_000..].iter().enumerate() {
+                let angle = TAU * hertz * frame as f32 / rate;
+                real += value * angle.cos();
+                imaginary += value * angle.sin();
+            }
+            (real * real + imaginary * imaginary).sqrt() / 24_000.0
+        };
+        // One sine is one tone; with an interval of an octave there are
+        // two, and the note is still the lower one.
+        let one = held(base);
+        let two = held(Patch {
+            interval: 12.0,
+            ..base
+        });
+        assert!(at(&one, 440.0) < 0.02 * at(&one, 220.0));
+        assert!(at(&two, 440.0) > 0.5 * at(&two, 220.0));
+        // A fifth above is at one and a half times the note.
+        let fifth = held(Patch {
+            interval: 7.0,
+            ..base
+        });
+        assert!(at(&fifth, 329.63) > 0.5 * at(&fifth, 220.0));
+        // Noise is something no tone accounts for.
+        let breathy = held(Patch { noise: 0.5, ..base });
+        assert!(at(&breathy, 1_234.5) > 20.0 * at(&one, 1_234.5));
+        assert!(breathy.iter().all(|sample| sample.abs() < 1.5));
+        // A width that sways changes the sound from one moment to the
+        // next; one that does not, does not.
+        let pulse = Patch {
+            wave: Wave::Square,
+            ..base
+        };
+        let moves = |samples: &[f32]| (at(&samples[..72_000], 440.0) - at(samples, 440.0)).abs();
+        let still = held(pulse);
+        let swept = held(Patch { pwm: 0.3, ..pulse });
+        assert!(moves(&swept) > 10.0 * moves(&still).max(1e-5));
+        // Changed while it plays, the interval follows.
+        let mut synth = Mono::new(base, rate);
+        synth.set_patch(Patch {
+            interval: 12.0,
+            ..base
+        });
+        assert_eq!(synth.above, 2.0);
+    }
+
+    #[test]
+    fn a_filter_lets_through_the_bottom_the_middle_or_the_top() {
+        let rate = 48_000.0;
+        // A low A held, through a filter set at 1 kHz that does not move.
+        let held = |filter: Pass| -> Vec<f32> {
+            let patch = Patch {
+                filter,
+                cutoff: 1_000.0,
+                opening: 0.0,
+                resonance: 0.9,
+                detune: 0.0,
+                vibrato: 0.0,
+                vibrato_rate: 5.2,
+                vibrato_delay: 0.5,
+                swell: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut synth = Mono::new(patch, rate);
+            synth.play(45, 0.6, 3.0, 0.0, false);
+            (0..96_000).map(|_| synth.tick(1.0)).collect()
+        };
+        // How much of it is at one harmonic of the 110 Hz note.
+        let at = |samples: &[f32], harmonic: f32| {
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for (frame, value) in samples[48_000..].iter().enumerate() {
+                let angle = TAU * 110.0 * harmonic * frame as f32 / rate;
+                real += value * angle.cos();
+                imaginary += value * angle.sin();
+            }
+            (real * real + imaginary * imaginary).sqrt() / 24_000.0
+        };
+        let (low, band, high) = (held(Pass::Low), held(Pass::Band), held(Pass::High));
+        // The note itself, at 110 Hz; around the cutoff, at 990; far
+        // above it, at 4400. A sawtooth's own harmonics fall as they go
+        // up, so each filter is judged against the others.
+        let shape = |samples: &[f32]| (at(samples, 1.0), at(samples, 9.0), at(samples, 40.0));
+        let (l, b, h) = (shape(&low), shape(&band), shape(&high));
+        // The low-pass keeps the note and loses the top.
+        assert!(l.0 > 4.0 * b.0 && l.0 > 10.0 * h.0, "{l:?} {b:?} {h:?}");
+        assert!(l.2 < 0.3 * h.2);
+        // The high-pass keeps the top and loses the note.
+        assert!(h.2 > 2.0 * b.2);
+        // The band-pass has less of the bottom than the one and less of
+        // the top than the other, and around the cutoff more than both.
+        assert!(b.0 < 0.3 * l.0 && b.2 < 0.5 * h.2, "{b:?}");
+        assert!(b.1 > l.1 && b.1 > h.1, "{l:?} {b:?} {h:?}");
+        for samples in [&low, &band, &high] {
+            assert!(samples
+                .iter()
+                .all(|sample| sample.is_finite() && sample.abs() < 1.5));
+        }
+    }
+
+    #[test]
+    fn a_filter_is_struck_open_or_opens_over_a_time_and_may_follow_the_note() {
+        let rate = 48_000.0;
+        let lead = Sounds::default().lead;
+        // How open the filter is, milliseconds after a note starts.
+        let open_at = |rising: f32, milliseconds: usize| {
+            let mut synth = Mono::new(Patch { rising, ..lead }, rate);
+            synth.play(69, 0.6, 4.0, 0.0, false);
+            for _ in 0..milliseconds * 48 {
+                synth.tick(1.0);
+            }
+            synth.open
+        };
+        // Struck: fully open at once. This is every sound there was.
+        assert!(open_at(0.0, 1) > 0.99);
+        // Opened over a fifth of a second: barely there after a
+        // millisecond, half-way or so at a third of the time, fully open
+        // by the time asked, and closing after.
+        assert!(open_at(0.2, 1) < 0.05);
+        let third = open_at(0.2, 67);
+        assert!(third > 0.4 && third < 0.85, "{third}");
+        assert!(open_at(0.2, 210) > 0.95);
+        assert!(open_at(0.2, 1_500) < open_at(0.2, 210));
+        // A filter that follows the note: two octaves up, the same sound
+        // is as bright against its own pitch, where one that does not
+        // follow has lost its top.
+        let brightness = |track: f32, note: i32| {
+            let patch = Patch {
+                track,
+                cutoff: 400.0,
+                opening: 0.0,
+                detune: 0.0,
+                vibrato: 0.0,
+                vibrato_rate: 5.2,
+                vibrato_delay: 0.5,
+                swell: 0.0,
+                ..lead
+            };
+            let mut synth = Mono::new(patch, rate);
+            synth.play(note, 0.6, 3.0, 0.0, false);
+            let out: Vec<f32> = (0..72_000).map(|_| synth.tick(1.0)).collect();
+            let hertz = 440.0 * 2f32.powf((note - 69) as f32 / 12.0);
+            let at = |harmonic: f32| {
+                let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+                for (frame, value) in out[24_000..].iter().enumerate() {
+                    let angle = TAU * hertz * harmonic * frame as f32 / rate;
+                    real += value * angle.cos();
+                    imaginary += value * angle.sin();
+                }
+                (real * real + imaginary * imaginary).sqrt()
+            };
+            at(3.0) / at(1.0)
+        };
+        let fixed = brightness(0.0, 81) / brightness(0.0, 57);
+        let following = brightness(1.0, 81) / brightness(1.0, 57);
+        assert!(fixed < 0.5, "{fixed}");
+        assert!(following > 0.8, "{following}");
+        // Changed while it plays, the time to open follows.
+        let mut synth = Mono::new(lead, rate);
+        assert_eq!(synth.rise, 1.0);
+        synth.set_patch(Patch {
+            rising: 0.5,
+            ..lead
+        });
+        assert!(synth.rise < 0.001);
+    }
+
+    #[test]
+    fn two_oscillators_give_a_note_a_body_and_none_changes_nothing() {
+        let rate = 48_000.0;
+        // A second of an A held on the lead, with its oscillators that
+        // far apart.
+        let held = |detune: f32| -> Vec<f32> {
+            let patch = Patch {
+                detune,
+                vibrato: 0.0,
+                vibrato_rate: 5.2,
+                vibrato_delay: 0.5,
+                swell: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate);
+            lead.play(69, 0.6, 3.0, 0.0, false);
+            (0..96_000).map(|_| lead.tick(1.0)).collect()
+        };
+        let rms = |samples: &[f32]| {
+            (samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32).sqrt()
+        };
+        // How much the loudness moves from one tenth of a second to the
+        // next, once the note has settled: the least over the most.
+        let steadiness = |samples: &[f32]| {
+            let tenths: Vec<f32> = samples[48_000..].chunks(4_800).map(rms).collect();
+            let low = tenths.iter().copied().fold(f32::MAX, f32::min);
+            let high = tenths.iter().copied().fold(0.0, f32::max);
+            low / high
+        };
+        let (one, two) = (held(0.0), held(8.0));
+        assert!(two
+            .iter()
+            .all(|sample| sample.is_finite() && sample.abs() < 1.5));
+        // One oscillator is a still sound; two beat against each other.
+        assert!(steadiness(&one) > 0.97, "{}", steadiness(&one));
+        assert!(steadiness(&two) < 0.9, "{}", steadiness(&two));
+        // As loud as one alone, within 2 dB over the whole note.
+        let ratio = rms(&two[48_000..]) / rms(&one[48_000..]);
+        assert!((0.8..1.26).contains(&ratio), "{ratio}");
+        // The lead has a body unless a piece takes it away; the sequence
+        // and the bass are one oscillator, as they were.
+        let defaults = Sounds::default();
+        assert!(defaults.lead.detune > 0.0);
+        assert_eq!((defaults.sequence.detune, defaults.bass.detune), (0.0, 0.0));
+        // Changed while it plays, the spread follows.
+        let mut lead = Mono::new(defaults.lead, rate);
+        lead.set_patch(Patch {
+            detune: 0.0,
+            ..defaults.lead
+        });
+        assert_eq!(lead.spread, 1.0);
+    }
+
+    #[test]
+    fn a_high_note_is_leant_back_and_does_not_flutter() {
+        let rate = 48_000.0;
+        let lead = Patch {
+            vibrato: 0.0,
+            vibrato_rate: 5.2,
+            vibrato_delay: 0.5,
+            swell: 0.0,
+            // Wide open, so that the filter says nothing of the pitch.
+            cutoff: 12_000.0,
+            opening: 0.0,
+            ..Sounds::default().lead
+        };
+        // How far a note has risen a hundredth of a second in, against
+        // where it settles: a high note comes in rounder than a low one.
+        let risen = |note: i32| {
+            let mut synth = Mono::new(lead, rate);
+            synth.play(note, 0.6, 4.0, 0.0, false);
+            for _ in 0..480 {
+                synth.tick(1.0);
+            }
+            synth.level / 0.6
+        };
+        assert!((risen(57) - risen(69)).abs() < 1e-6);
+        assert!(risen(81) < 0.8 * risen(69), "{} {}", risen(81), risen(69));
+        // Two seconds of a held note, once it has settled.
+        let held = |patch: Patch, note: i32| -> Vec<f32> {
+            let mut synth = Mono::new(patch, rate);
+            synth.play(note, 0.6, 4.0, 0.0, false);
+            (0..144_000).map(|_| synth.tick(1.0)).skip(48_000).collect()
+        };
+        let rms = |samples: &[f32]| {
+            (samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32).sqrt()
+        };
+        let decibels = |ratio: f32| 20.0 * ratio.log10();
+        // Up to the A above middle C nothing is touched; an octave above
+        // it a note is 3 dB down, two octaves above, 6.
+        let (low, middle) = (rms(&held(lead, 57)), rms(&held(lead, 69)));
+        assert!(
+            decibels(middle / low).abs() < 1.0,
+            "{}",
+            decibels(middle / low)
+        );
+        let above = decibels(rms(&held(lead, 81)) / middle);
+        assert!((-4.0..-2.0).contains(&above), "{above}");
+        let top = decibels(rms(&held(lead, 93)) / middle);
+        assert!((-7.5..-4.5).contains(&top), "{top}");
+
+        // How many times a second the two oscillators beat: the swells of
+        // the loudness, counted over the two seconds.
+        let beats = |note: i32| {
+            let samples = held(lead, note);
+            let levels: Vec<f32> = samples.chunks(480).map(rms).collect();
+            let mean = levels.iter().sum::<f32>() / levels.len() as f32;
+            let rises = levels
+                .windows(2)
+                .filter(|pair| pair[0] < mean && pair[1] >= mean)
+                .count();
+            rises as f32 / 2.0
+        };
+        // Two a second on the A, and no faster two octaves up, where a
+        // detune left in cents would beat eight times a second.
+        let (middle, top) = (beats(69), beats(93));
+        assert!((1.0..=3.0).contains(&middle), "{middle}");
+        assert!(top <= middle + 1.0, "{top} against {middle}");
+    }
+
+    #[test]
+    fn a_held_note_swells_and_wavers_as_its_patch_says() {
+        let rate = 48_000.0;
+        // The loudest sample of each tenth of a note of four seconds.
+        let tenths = |patch: Patch, seconds: f64| {
+            let mut synth = Mono::new(patch, rate);
+            synth.play(69, 0.6, seconds, 0.0, false);
+            let tenth = (seconds * f64::from(rate) / 10.0) as usize;
+            (0..10)
+                .map(|_| (0..tenth).fold(0.0f32, |peak, _| peak.max(synth.tick(1.0).abs())))
+                .collect::<Vec<f32>>()
+        };
+        // A sound that neither closes nor wavers, so that only the swell
+        // moves it.
+        let level = Patch {
+            opening: 0.0,
+            vibrato: 0.0,
+            ..Sounds::default().lead
+        };
+        let swelled = Patch {
+            swell: 1.0,
+            ..level
+        };
+        let flat = tenths(level, 4.0);
+        let grown = tenths(swelled, 4.0);
+        // It starts well under the note held level, is fullest past its
+        // middle, and has come back down by its end. Fullest, its level
+        // is the note's own; its peaks stand a little higher only
+        // because it is brighter there.
+        assert!(grown[1] < 0.75 * flat[1], "{grown:?} against {flat:?}");
+        let fullest = (0..10)
+            .max_by(|a, b| grown[*a].total_cmp(&grown[*b]))
+            .unwrap();
+        assert!((5..=7).contains(&fullest), "{grown:?}");
+        assert!(
+            grown[fullest] <= 1.1 * flat[fullest],
+            "{grown:?} against {flat:?}"
+        );
+        assert!(grown[9] < 0.8 * grown[fullest], "{grown:?}");
+        // A short note takes next to none of it.
+        let short = tenths(level, 0.25);
+        let short_swelled = tenths(swelled, 0.25);
+        assert!(
+            short_swelled[5] > 0.9 * short[5],
+            "{short_swelled:?} against {short:?}"
+        );
+        // The waver: with a delay of two seconds it is half in after one,
+        // and the rate is the patch's.
+        let late = Patch {
+            vibrato: 0.01,
+            vibrato_delay: 2.0,
+            vibrato_rate: 4.0,
+            ..level
+        };
+        let mut synth = Mono::new(late, rate);
+        synth.play(69, 0.6, 4.0, 0.0, false);
+        for _ in 0..48_000 {
+            synth.tick(1.0);
+        }
+        // Four turns in a second: back where it started.
+        assert!(synth.waver < 0.01 || synth.waver > 0.99, "{}", synth.waver);
+        assert_eq!(synth.age, 48_000);
+    }
+
+    #[test]
+    fn a_note_slid_into_does_not_strike_its_filter_open_again() {
+        let rate = 48_000.0;
+        // How open the filter is just after a second note arrives, half a
+        // second into the first.
+        let open_after = |patch: Patch, slide: bool| {
+            let mut synth = Mono::new(patch, rate);
+            synth.play(69, 0.6, 2.0, 0.0, false);
+            for _ in 0..24_000 {
+                synth.tick(1.0);
+            }
+            let before = synth.open;
+            synth.play(81, 0.6, 2.0, 0.0, slide);
+            for _ in 0..48 {
+                synth.tick(1.0);
+            }
+            (before, synth.open)
+        };
+        let lead = Sounds::default().lead;
+        // By then the filter is well on its way to closing on the first
+        // note.
+        let (before, struck) = open_after(lead, false);
+        assert!(before < 0.6, "{before}");
+        // A note of its own strikes it open again.
+        assert!(struck > 0.9, "{struck}");
+        // A note slid into carries on from where the filter was: within a
+        // millisecond it has barely moved. This is what keeps a slide
+        // from sounding like a quack.
+        let (before, carried) = open_after(lead, true);
+        assert!((carried - before).abs() < 0.02, "{carried} after {before}");
+        // But it is not left to close: after a long note the filter has
+        // all but shut, and a note slid into from there is brought back
+        // up, slowly, to stand with the others.
+        let slid_from_a_long_note = |slide: bool, milliseconds: usize| {
+            let mut synth = Mono::new(lead, rate);
+            synth.play(69, 0.6, 4.0, 0.0, false);
+            for _ in 0..96_000 {
+                synth.tick(1.0);
+            }
+            let before = synth.open;
+            synth.play(81, 0.6, 4.0, 0.0, slide);
+            let mut steepest = 0.0f32;
+            for _ in 0..milliseconds * 48 {
+                let was = synth.open;
+                synth.tick(1.0);
+                steepest = steepest.max(synth.open - was);
+            }
+            (before, synth.open, steepest)
+        };
+        let (before, after, steepest) = slid_from_a_long_note(true, 400);
+        assert!(before < 0.1, "{before}");
+        assert!(after > 0.25 && after < SLID_OPEN, "{after}");
+        // It never jumps: a struck note opens its filter in one frame,
+        // this one by a ten-thousandth of the way at a time.
+        assert!(steepest < 0.001, "{steepest}");
+        assert!(slid_from_a_long_note(false, 1).2 > 0.9);
+        // With nothing sounding, a slide is a note like any other.
+        let mut alone = Mono::new(lead, rate);
+        alone.play(81, 0.6, 1.0, 0.0, true);
+        alone.tick(1.0);
+        assert!(alone.open > 0.9);
+        // A synthesiser set not to glide strikes every note: the sequence
+        // keeps its pluck even on a note marked as slid.
+        let sequence = Sounds::default().sequence;
+        assert_eq!(sequence.glide, 0.0);
+        assert!(open_after(sequence, true).1 > 0.9);
+    }
+
+    #[test]
+    fn a_level_of_zero_silences_its_machine_and_a_change_glides() {
+        let note = Event::Note {
+            layer: Layer::Lead,
+            note: 74,
+            velocity: 0.6,
+            seconds: 4.0,
+            late: 0.0,
+            slide: false,
+        };
+        let mut muted = Sounds::default();
+        muted.lead.level = 0.0;
+        let mut machines = Machines::new(Rng::new(1), RATE, &muted);
+        machines.play(&note);
+        assert!(loudest(&mut machines, 1.0) < 1e-6);
+
+        // Turned up while the note is held, it comes in without a jump:
+        // no frame differs from the one before by more than a soft note
+        // moves in one frame.
+        machines.set_sounds(&Sounds::default());
+        let (mut before, mut jump, mut peak) = (0.0f32, 0.0f32, 0.0f32);
+        for frame in 0..(1.0 * RATE) as usize {
+            if frame % 32 == 0 {
+                machines.control(32.0 / RATE, 0.5);
+            }
+            let out = machines.tick().direct.0;
+            jump = jump.max((out - before).abs());
+            peak = peak.max(out.abs());
+            before = out;
+        }
+        assert!(peak > 0.05, "the lead never came in: {peak}");
+        // The left side has nearly twice the lead it had when the lead
+        // leaned right, and moves that much more from frame to frame.
+        assert!(jump < 0.1, "the lead jumped in by {jump}");
+    }
+}
