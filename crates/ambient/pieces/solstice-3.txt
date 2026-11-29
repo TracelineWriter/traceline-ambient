@@ -59,6 +59,10 @@ key a phrygian
 # Soft recorded instruments leave the top of the sound empty: the bed of
 # air would be heard alone there, as hiss.
 air 0.1
+# The wind is neither sister's. It is the engine's first one, which is
+# what a piece has without this line, and it sweeps: from 160 Hz, where
+# the widow's gusts are, up to 1.7 kHz, where the lion's breeze begins.
+wind-profile classic
 play gathering meeting answer close alone
 
 # The widow, as the first part has it.

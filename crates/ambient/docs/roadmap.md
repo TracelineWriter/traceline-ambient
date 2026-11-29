@@ -22,6 +22,10 @@ Last gone through on 2026-11-28, against the commits of that day.
   Three matched sketches propose the new colours. Tide uses `gusts`
   and Attic uses `whistle`, with their notes and wind levels unchanged.
   Measurements and compatibility checks are not an ear's approval.
+  Solstice gives a colour to each of its parts: `gusts` under the widow,
+  `breeze` over the lion with its wind at four tenths, `classic` in the
+  finale. The author kept that on 2026-11-29, from excerpts rendered in
+  each colour.
 - **About two hundred tests**, run by hand: see the last entry.
 
 What a day of listening settled, and should not be undone without an ear:
@@ -415,9 +419,12 @@ and a finale where the two meet (`solstice-3.txt`). Chosen by ear, one
 thing at a time and among sketches: the widow's theme, its rhythm and
 the way it leads back in; the two voices; the prayer in the middle of
 the first part; her drone; the choirs of the finale and its ending on
-the one note the themes share. Its levels are set by measure. The second
-part and the finale were written whole: whether the three hold together
-as an album is for an ear to say.
+the one note the themes share. Its levels are set by measure, and so is
+the wind of each part: low and in surges under the widow, bright and
+steady over the lion, and in the finale the sweeping one, which goes from
+where the one sits to where the other does. The second part and the
+finale were written whole: whether the three hold together as an album
+is for an ear to say.
 
 What is left:
 
@@ -528,7 +535,16 @@ What is left:
 - **The wind does not mean the same level everywhere.** In Mirage a wind
   of 0.5 measured about -43 dB alone, all but silent, where Nebula's
   windy opening is the loudest part of the piece. Not looked into: it may
-  be how the level is curved, or a defect.
+  be how the level is curved, or a defect. Nor do the four colours mean
+  the same level. Alone at a `wind` of 0.5, `breeze` measured 2 dB over
+  `classic` and `gusts` 1 dB under; and what counts is where each sits.
+  Recorded instruments leave the top of the sound empty: in Solstice
+  `breeze` stood about 10 dB further above the music there than `classic`
+  at the same level, and the lion's wind was set to four tenths for it.
+  In the widow's storm, where the music is all under 250 Hz, `classic`
+  stood 13 to 15 dB over it from 1 kHz up and `gusts` 6 to 8 dB less.
+  Under a theme, the wind of that album is 20 to 35 dB under the music
+  whatever its colour. Measured, not heard.
 - The `level` of a piece is set by hand from a measure. The album's eight
   were; a piece added to a playlist is not, until someone does it.
 - The loudest sections of the album sit within half a decibel of one

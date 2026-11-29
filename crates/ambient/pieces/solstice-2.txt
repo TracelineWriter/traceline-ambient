@@ -49,6 +49,13 @@ key c mixolydian
 # Soft recorded instruments leave the top of the sound empty: the bed of
 # air would be heard alone there, as hiss.
 air 0.1
+# The wind is the bright, steady one: the open air of a camp in the sun,
+# where the widow has the low wind that comes in surges. At the levels the
+# sweeping wind had here, it measured about 10 dB further above the music
+# in the top of the sound, where nothing else plays. So every level of
+# wind in this file is four tenths of what it was. Chosen on 2026-11-29,
+# from the dawn rendered both ways.
+wind-profile breeze
 play dawn banners rite|camp noon camp|rite herald sister parade battle eclipse dusk
 loop banners
 
@@ -196,7 +203,7 @@ level 0.5
 # The wind falls, and the cellos and the bells are found under it.
 [dawn]
 bars 8
-wind: 0.4 > 0.15
+wind: 0.16 > 0.06
 parts cellos:0.6 bells:0.7
 
 # The banners: the horns call over the chord of the key and the one a
@@ -205,7 +212,7 @@ parts cellos:0.6 bells:0.7
 [banners]
 bars 16
 echo 6
-wind 0.2
+wind 0.08
 parts cellos:0.8 body horns bells:0.8
 chords: [c3 g3 c4 e4]:128 [f2 c3 f3 a3]:128
 lead.reverb: 2 > 2
@@ -218,7 +225,7 @@ or: -:16
 [rite]
 bars 16
 echo 6
-wind 0.15
+wind 0.06
 parts cellos:0.6 body choir bells harp
 drone 1
 chords: [f2 c3 f3 a3]:64 [c3 g3 c4 e4]:64 [bb2 f3 bb3 d4]:64 [c3 g3 c4 e4]:64
@@ -231,7 +238,7 @@ or: -:16
 # stroke and a soft one every two bars.
 [camp]
 bars 16
-wind: 0.2 > 0.35 > 0.2
+wind: 0.08 > 0.14 > 0.08
 parts cellos:0.8 body:0.8 horns:1.2
 drone 1.2
 chords: [c3 g3 c4 e4]:64 [bb2 f3 bb3 d4]:64 [c3 g3 c4 e4]:128
@@ -242,7 +249,7 @@ kick:  x............... ........o.......
 # of the first part.
 [noon]
 bars 16
-wind 0.12
+wind 0.05
 parts cellos:0.6 body harp choir:0.8 bells:0.6
 drone 1
 chords: [c3 g3 c4 e4]:64 [a2 e3 a3 c4]:64 [f2 c3 f3 a3]:64 [c3 g3 c4 e4]:64
@@ -255,7 +262,7 @@ chords: [c3 g3 c4 e4]:64 [a2 e3 a3 c4]:64 [f2 c3 f3 a3]:64 [c3 g3 c4 e4]:64
 [backing sun]
 bars 8
 echo 6
-wind 0.05
+wind 0.02
 strings: [c3 g3 c4 e4]:32 [f2 c3 f3 a3]:16 [d3 a3 d4 f4]:16 [c3 g3 c4 e4]:16 [f2 c3 f3 a3]:16 [bb2 f3 bb3 d4]:16 [c3 g3 c4 e4]:16
 bass: c2:14? -:2 | c2:14? -:2 | f1:14? -:2 | d2:14? -:2 | c2:14? -:2 | f1:14? -:2 | bb1:14? -:2 | c2:14? -:2 |
 kick:  X...x...x...x...
@@ -293,7 +300,7 @@ lead2: lion mirror
 [battle]
 bars 8
 echo 6
-wind 0.05
+wind 0.02
 parts cellos:0.6
 drone 0.4
 strings: [f2 c3 f3 a3]:32 [bb2 f3 bb3 d4]:32 [d3 a3 d4 f4]:16 [bb2 f3 bb3 d4]:48
@@ -316,7 +323,7 @@ lead2: f4:8 d4:20 -:4
 [eclipse]
 bars 8
 echo 6
-wind 0.1
+wind 0.04
 parts cellos:0.6
 drone 0
 strings.tone: 2400 > 1700
@@ -335,7 +342,7 @@ lead2: lion mirror
 [dusk]
 bars 8
 echo 6
-wind: 0.1 > 0.35
+wind: 0.04 > 0.14
 parts cellos:0.6 bells:0.6
 drone 0
 strings.tone: 1700 > 1700

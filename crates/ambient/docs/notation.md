@@ -1924,6 +1924,10 @@ are not forgotten and so that a writer does not look for what is not there.
   steps.
 - A slide has one length for the whole piece: one note cannot slide more
   slowly than another.
+- The wind has one colour for the whole piece: a section cannot take
+  another, so a whistle cannot be kept for one passage. And the four are
+  not as loud as one another at the same `wind`: a colour changed wants
+  its levels set again.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend

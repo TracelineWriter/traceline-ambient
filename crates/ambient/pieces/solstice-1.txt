@@ -49,6 +49,13 @@ key a phrygian
 # Soft recorded instruments leave the top of the sound empty: the bed of
 # air would be heard alone there, as hiss.
 air 0.1
+# The wind is the low one, which comes in surges. In the storm the music
+# is all under 250 Hz, and the sweeping wind stood alone above it: it
+# measured 13 to 15 dB over the music from 1 kHz up. This one measures 6
+# to 8 dB less between 1 and 4 kHz, and is level with the cellos under
+# that. Chosen on 2026-11-29, from the storm rendered in each of the four
+# colours. The lion has the bright wind, and the finale the sweeping one.
+wind-profile gusts
 play dawn vigil storm|dusk embers|vigil dusk|storm embers voice sister procession exchange prayer solstice ashes
 loop vigil
 

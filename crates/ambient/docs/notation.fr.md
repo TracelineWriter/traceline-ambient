@@ -2032,6 +2032,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   sur les pas égaux du clavier.
 - Un glissé a une seule durée pour tout le morceau : une note ne peut pas
   glisser plus lentement qu'une autre.
+- Le vent a une seule couleur pour tout le morceau : une section ne peut
+  pas en prendre une autre, et un sifflement ne peut donc pas être gardé
+  pour un seul passage. Et les quatre n'ont pas le même niveau pour un
+  même `wind` : une couleur changée demande de régler à nouveau ses
+  niveaux.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un
