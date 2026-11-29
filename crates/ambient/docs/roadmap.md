@@ -748,11 +748,11 @@ What is left, by what each would open:
   had over their body; measured, it rings thirteen times above the note
   at the strike and is gone a second and a half on. The sketch
   `fm-keys-tine` is the keys with it, at 0.4 on the chords and 0.5 on
-  the line. For an ear to say: whether the bells and the pluck are
-  worth having beside the struck instruments. Left: the tine's ratio and its dying are the engine's;
-  no tone bends itself; the level of a held note falls only if its
-  filter closes onto it; the band of a groove still plays the
-  recording.
+  the line. The bells and the pluck were heard after, and found good:
+  all four sketches are kept, and no shipped piece has the wave yet. Left: the
+  tine's ratio and its dying are the engine's; no tone bends itself; the level
+  of a held note falls only if its filter closes onto it; the band of a groove
+  still plays the recording.
 
 In this order: granular last, the largest piece of work.
 
