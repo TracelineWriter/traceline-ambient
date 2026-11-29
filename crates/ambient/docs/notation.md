@@ -105,6 +105,7 @@ A piece is read line by line. Each line is one of:
 | `shimmer 0.5` | How much of the reverberation's tail climbs an octave and goes round again, from 0 to 1; 0, the default, is none. A tail then brightens as it dies instead of darkening: the glow over a slow chord. What is under 250 Hz does not climb. It is for the whole piece, and best under few, slow notes: over a busy passage it is a haze |
 | `key a minor` | The key, for a piece with generated parts or a band: see [Generated pieces](#generated-pieces) |
 | `album file.txt` | The file this piece shares its motifs and its sounds with, beside it: see [An album](#an-album) |
+| `tuning just d` | Where the twelve notes sit, and the note that is built on. Without it, the keyboard's equal steps: see [Tuning](#tuning) |
 | `swing 0.2` | How late every second sixteenth falls, as a share of a step: see [A groove](#a-groove-the-lofi-style) |
 | `play a b*2 c|d` | The order the sections are played in. Without it, each is played once, as written |
 | `loop name` | The section to return to after the last one. Without it, the piece returns to its first section |
@@ -119,7 +120,8 @@ A piece is read line by line. Each line is one of:
 | `machine.setting: a > b` | A curve: a setting that moves during the section just started |
 
 Blank lines are ignored. Keywords and track names are lower case. `format`,
-`title`, `tempo`, `swing`, `key`, `play` and `loop` must come before the first section.
+`title`, `tempo`, `swing`, `key`, `tuning`, `play` and `loop` must come
+before the first section.
 A piece needs at least one section, or one part, or a groove.
 
 A file without a `format` line is read as format 1. A file that names
@@ -180,6 +182,46 @@ A slide takes `glide` seconds, a setting of the sound (see
 first note of a line, `~` has no effect. Use it sparingly, as a player would:
 on a leap, or into the note a phrase comes to rest on. `~` may not stand
 before a rest or a chord.
+
+### Tuning
+
+A keyboard cuts the octave into twelve equal steps. No interval in it but
+the octave is a simple ratio, so every chord beats a little: its major
+third is fourteen cents wider than the 5 to 4 that two voices settle on by
+ear. A `tuning` line puts the twelve notes on ratios instead. The chords
+near the note the tuning is built on then stand still, and those further
+away pay for it: a fifth there may be narrow enough to be sour. It is
+heard most in slow, held music under a still sound, and least under a wide
+`detune`, which hides it.
+
+```piece
+format 1
+tempo 60
+tuning just d
+
+[only]
+bars 4
+pad: [d3 a3 d4 f#4]:64
+```
+
+| Written | The twelve notes | It gives |
+| --- | --- | --- |
+| `equal` | the keyboard's equal steps: the default | every chord the same, in any key |
+| `just` | thirds of 5 to 4 and fifths of 3 to 2 | chords at rest on the first, fourth and fifth degrees, in major and in minor; the fifths above the second degree and the minor seventh are a fifth of a semitone narrow |
+| `pythagorean` | fifths of 3 to 2 and nothing else | open fifths and fourths at rest everywhere but one; thirds wider and harder than the keyboard's |
+| `septimal` | `just`, with a minor third of 7 to 6 and a minor seventh of 7 to 4 | a minor seventh chord that is one harmonic series: both notes a third of a semitone low, strange and still |
+
+The note after the name is the one the tuning is built on, without an
+octave. It may be left out in a piece that has a `key`, whose tonic it then
+is. That note stays where the keyboard has it, so a piece is at the same
+pitch with a tuning as without: only the notes around it move.
+
+The synthesisers, the strings, the pad, the struck instruments, the
+generated parts and the drone, and the band's piano and bass all follow
+it. A sampled instrument does not: a bank plays its notes where it
+recorded them. A tuning saved into a file that is playing is taken up by
+the next note of the machines and the band; loops keep the one they were
+cast in until the piece is started again.
 
 ## Sections
 
@@ -1714,8 +1756,12 @@ are not forgotten and so that a writer does not look for what is not there.
 - The three drums share one level, and one kit: a piece cannot take its
   kick from the box and its hat from the recorded kit.
 - Only three strengths of a note.
-- Every note is one of the twelve of the keyboard, tuned from an A of
-  440 Hz: no other tuning, and no note between two.
+- Every note is one of the twelve of the keyboard: a `tuning` moves the
+  twelve, but there is no note between two, and no tuning of one's own
+  written as ratios. A tuning is for the whole piece and is built on one
+  note: it does not follow the chords, as a choir's does, and a section
+  cannot change it. Sampled instruments stay on the keyboard's equal
+  steps.
 - A slide has one length for the whole piece: one note cannot slide more
   slowly than another.
 - A synthesiser has one shape for both its oscillators and one filter,

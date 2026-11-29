@@ -24,6 +24,7 @@ use crate::modal::HandDrum;
 use crate::piece::{DrumKit, Event, Layer, Lfo, Pass, Patch, Sounds, Vowel, Wave};
 use crate::rng::Rng;
 use crate::spatial::{Orbit, Pair};
+use crate::tuning::Tuning;
 use std::f32::consts::{PI, TAU};
 
 // Levels, set by measurement rather than by ear.
@@ -559,6 +560,8 @@ impl Mouth {
 
 struct Mono {
     patch: Patch,
+    /// Where the piece puts each of the twelve notes.
+    tuning: Tuning,
     sample_rate: f32,
     saw: Saw,
     /// The second oscillator, and how far either side of the note the two
@@ -662,6 +665,7 @@ impl Mono {
             hiss: 0x2545_F491,
             next: None,
             patch,
+            tuning: Tuning::EQUAL,
         }
     }
 
@@ -702,7 +706,13 @@ impl Mono {
     /// pitch travels to the new note instead of jumping to it.
     fn play(&mut self, note: i32, velocity: f32, seconds: f64, late: f64, slide: bool) {
         let frames = |seconds: f64| (seconds.max(0.0) * f64::from(self.sample_rate)) as u32;
-        self.next = Some((frames(late), hertz(note), velocity, frames(seconds), slide));
+        self.next = Some((
+            frames(late),
+            hertz(note) * self.tuning.bend(note),
+            velocity,
+            frames(seconds),
+            slide,
+        ));
     }
 
     fn tick(&mut self, brightness: f32) -> f32 {
@@ -1261,6 +1271,7 @@ const STRING_MACHINE_LEVEL: f32 = 3.0;
 /// The string machine on its own, for generated parts: the ensemble of a
 /// written piece's `strings`, given single notes that come and go.
 pub(crate) struct StringMachine {
+    tuning: Tuning,
     notes: [StringNote; PAD_VOICES],
     tone: Filter,
     mouth: Mouth,
@@ -1274,12 +1285,18 @@ impl StringMachine {
     pub(crate) fn new(sample_rate: f64, vowel: Vowel) -> Self {
         let rate = sample_rate as f32;
         Self {
+            tuning: Tuning::EQUAL,
             notes: [StringNote::default(); PAD_VOICES],
             mouth: Mouth::new(vowel, rate),
             tone: Filter::new(Sounds::default().strings_tone, 0.7, rate),
             ensemble: Ensemble::new(rate),
             sample_rate: rate,
         }
+    }
+
+    /// Puts the machine in the piece's tuning.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
     }
 
     /// Starts a note: it rises over `attack` seconds, is held for `hold`,
@@ -1296,7 +1313,7 @@ impl StringMachine {
                     .then(self.notes[*a].level.total_cmp(&self.notes[*b].level))
             })
             .unwrap_or(0);
-        let step = hertz(note) / self.sample_rate;
+        let step = hertz(note) * self.tuning.bend(note) / self.sample_rate;
         let voice = &mut self.notes[quietest];
         voice.steps = [step * 0.996, step * 1.004, step * 2.002];
         voice.target = 1.0;
@@ -1360,12 +1377,14 @@ const POLY_SPREAD: f32 = 0.5;
 /// The pad: a synthesiser that plays several notes at once. Each note is
 /// a whole synthesiser, set as the piece sets the pad.
 struct Poly {
+    tuning: Tuning,
     notes: [Mono; POLY_NOTES],
 }
 
 impl Poly {
     fn new(patch: Patch, sample_rate: f32) -> Self {
         Self {
+            tuning: Tuning::EQUAL,
             notes: std::array::from_fn(|index| {
                 let mut note = Mono::new(patch, sample_rate);
                 // No two start at the same place in their cycle: the same
@@ -1383,13 +1402,20 @@ impl Poly {
         }
     }
 
+    fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
+        for note in &mut self.notes {
+            note.tuning = tuning;
+        }
+    }
+
     /// Plays `notes` together. A note already sounding is struck again
     /// where it is; the others take what is free, or failing that what
     /// has died away the most.
     fn play(&mut self, notes: &[i32], velocity: f32, seconds: f64, late: f64) {
         let mut taken = [false; POLY_NOTES];
         for &note in notes {
-            let hz = hertz(note);
+            let hz = hertz(note) * self.tuning.bend(note);
             let same = (0..POLY_NOTES).find(|&index| {
                 !taken[index] && self.notes[index].level > 0.0 && self.notes[index].goal == hz
             });
@@ -1496,6 +1522,13 @@ impl PartSynth {
             let mut patch = note.patch;
             patch.vibrato = depth;
             note.set_patch(patch);
+        }
+    }
+
+    /// Puts the synthesiser in the piece's tuning.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        for note in &mut self.notes {
+            note.tuning = tuning;
         }
     }
 
@@ -1672,6 +1705,8 @@ pub(crate) struct MachinesFrame {
 }
 
 pub(crate) struct Machines {
+    /// Where the piece puts each of the twelve notes.
+    tuning: Tuning,
     sample_rate: f32,
     brightness: f32,
     pad: [PadVoice; PAD_VOICES],
@@ -1738,6 +1773,7 @@ impl Machines {
     pub(crate) fn new(mut rng: Rng, sample_rate: f64, sounds: &Sounds) -> Self {
         let rate = sample_rate as f32;
         Self {
+            tuning: Tuning::EQUAL,
             sample_rate: rate,
             brightness: 0.5,
             pad: [PadVoice::default(); PAD_VOICES],
@@ -1826,6 +1862,22 @@ impl Machines {
         self.time_own_echoes();
     }
 
+    /// Puts every machine in the piece's tuning. A note already sounding
+    /// stays where it is: the next one is played in the new tuning.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
+        for mono in [
+            &mut self.sequence,
+            &mut self.bass,
+            &mut self.lead,
+            &mut self.sequence2,
+            &mut self.lead2,
+        ] {
+            mono.tuning = tuning;
+        }
+        self.poly.set_tuning(tuning);
+    }
+
     /// Gives each echo a machine has to itself the time its sound asks.
     fn time_own_echoes(&mut self) {
         for (echo, delay) in self.own.iter_mut().zip(self.delays) {
@@ -1872,7 +1924,7 @@ impl Machines {
                                 .then(self.pad[*a].level.total_cmp(&self.pad[*b].level))
                         })
                         .unwrap_or(0);
-                    let step = hertz(note) / self.sample_rate;
+                    let step = hertz(note) * self.tuning.bend(note) / self.sample_rate;
                     let voice = &mut self.pad[quietest];
                     // Seven cents either side, and an octave above.
                     voice.steps = [step * 0.996, step * 1.004, step * 2.002];
@@ -2349,7 +2401,10 @@ mod tests {
         assert!(after > 0.9 * before, "{before} {after}");
         // Half as much asked, about half as far down.
         let (before, under, _) = levels(0.5);
-        assert!(under > 0.45 * before && under < 0.8 * before, "{before} {under}");
+        assert!(
+            under > 0.45 * before && under < 0.8 * before,
+            "{before} {under}"
+        );
     }
 
     #[test]
@@ -3190,6 +3245,39 @@ mod tests {
         };
         let ratio = loud(Layer::Lead2) / loud(Layer::Lead);
         assert!((0.8..1.25).contains(&ratio), "{ratio}");
+    }
+
+    #[test]
+    fn a_tuning_moves_the_notes_of_the_machines_and_the_equal_one_none() {
+        let stack = Event::Stack {
+            notes: [57, 61, 64, 69, 0, 0],
+            count: 4,
+            velocity: 0.6,
+            seconds: 2.0,
+            late: 0.0,
+        };
+        let goals = |tuning: Tuning| -> Vec<f32> {
+            let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+            machines.set_tuning(tuning);
+            machines.play(&stack);
+            for _ in 0..4_800 {
+                machines.tick();
+            }
+            let mut goals: Vec<f32> = machines.poly.notes.iter().map(|note| note.goal).collect();
+            goals.retain(|goal| *goal > 200.0);
+            goals.sort_by(f32::total_cmp);
+            goals
+        };
+        // A major on the keyboard: its third is 1.26 above the A.
+        let equal = goals(Tuning::EQUAL);
+        assert_eq!(equal[0], 220.0);
+        assert!((equal[1] / equal[0] - 1.2599).abs() < 1e-4);
+        // In a just tuning on A the chord is 4 to 5 to 6 to 8.
+        let just = goals(Tuning::named("just", 9).unwrap());
+        assert_eq!(just[0], 220.0);
+        for (goal, ratio) in just.iter().zip([1.0, 1.25, 1.5, 2.0]) {
+            assert!((goal / 220.0 - ratio).abs() < 1e-5, "{goal} for {ratio}");
+        }
     }
 
     #[test]

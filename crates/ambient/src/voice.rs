@@ -20,6 +20,7 @@ use crate::instrument::{Instrument, Outboard, Voicing};
 use crate::rng::Rng;
 use crate::score::LoopVoiceSpec;
 use crate::spatial::Orbit;
+use crate::tuning::Tuning;
 use std::f32::consts::TAU;
 
 pub(crate) const PARTIALS: usize = 6;
@@ -263,6 +264,8 @@ impl Sustained {
 }
 
 pub(crate) struct LoopVoice {
+    /// Where the piece puts each of the twelve notes.
+    pub(crate) tuning: Tuning,
     tone: Tone,
     timbre: Timbre,
     breath: Noise,
@@ -329,6 +332,7 @@ impl LoopVoice {
         let period = ((spec.period_seconds * sample_rate) as u64).max(1);
         let angle = (spec.pan + 1.0) * std::f64::consts::FRAC_PI_4;
         Self {
+            tuning: Tuning::EQUAL,
             tone: Tone::new(spec.detune_cents),
             timbre,
             breath: Noise::new(rng),
@@ -402,7 +406,7 @@ impl LoopVoice {
     /// Starts the loop's note. `gain` is what the section makes of the
     /// part's level, `1` leaving it as it is.
     pub(crate) fn start(&mut self, note: i32, sample_rate: f64, gain: f32) {
-        let hz = midi_to_hz(note);
+        let hz = midi_to_hz(note) * f64::from(self.tuning.bend(note));
         self.tone.set_frequency(hz, sample_rate);
         self.timbre.tune(hz, sample_rate);
         // The breath sits above the note, like air across a pipe.

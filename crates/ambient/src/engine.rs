@@ -22,6 +22,7 @@ use crate::rng::Rng;
 use crate::score::{self, Score};
 use crate::soundfont::{self, SoundBank};
 use crate::spatial::Pair;
+use crate::tuning::Tuning;
 use crate::voice::{midi_to_hz, LoopVoice, Sustained};
 
 /// Frames between two updates of the slow state. Counted from the first
@@ -399,6 +400,7 @@ impl AmbientEngine {
         let key = piece.as_ref().and_then(|piece| piece.key);
         let level = piece.as_ref().map_or(1.0, |piece| piece.level);
         let shimmer = piece.as_ref().map_or(0.0, |piece| piece.shimmer);
+        let tuning = piece.as_ref().map_or(Tuning::EQUAL, |piece| piece.tuning);
         let air_asked = piece.as_ref().map_or(1.0, |piece| piece.air);
         // The patches a part's synthesiser takes, if a part plays one.
         let sounds = piece.as_ref().map(|piece| piece.sounds).unwrap_or_default();
@@ -477,6 +479,10 @@ impl AmbientEngine {
                 .collect(),
             _ => Vec::new(),
         };
+        let mut voices = voices;
+        for voice in &mut voices {
+            voice.tuning = tuning;
+        }
         // The player of each part that hands its notes to one. They are
         // made from the first loop of the part, which carries its settings.
         let mut players: Vec<Option<PartPlayer>> = Vec::new();
@@ -489,7 +495,10 @@ impl AmbientEngine {
                     .map(|(outboard, spec)| {
                         // One piano's recordings serve them all.
                         let keys = players.iter().flatten().find_map(PartPlayer::keys);
-                        PartPlayer::new(outboard, spec, &sounds, keys, bank, sample_rate)
+                        let mut player =
+                            PartPlayer::new(outboard, spec, &sounds, keys, bank, sample_rate);
+                        player.set_tuning(tuning);
+                        player
                     });
                 players.push(player);
             }
@@ -502,6 +511,7 @@ impl AmbientEngine {
                     .as_ref()
                     .map_or_else(|| Rules::lofi().tape, |rules| rules.tape);
                 let mut band = Band::new(Rng::new(band_seed), sample_rate, tape);
+                band.set_tuning(tuning);
                 if binaural {
                     band.for_headphones();
                 }
@@ -518,6 +528,7 @@ impl AmbientEngine {
                 machines: {
                     let mut machines =
                         Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds);
+                    machines.set_tuning(tuning);
                     if binaural {
                         machines.for_headphones();
                     }
@@ -541,7 +552,8 @@ impl AmbientEngine {
             .drone
             .iter()
             .map(|layer| {
-                let hz = midi_to_hz(root + layer.interval);
+                let note = root + layer.interval;
+                let hz = midi_to_hz(note) * f64::from(tuning.bend(note));
                 Sustained::new(
                     &mut rng,
                     hz,
@@ -648,6 +660,13 @@ impl AmbientEngine {
         self.air_asked = written.piece.air;
         written.playhead.rebase(&written.piece);
         written.machines.set_sounds(&written.piece.sounds);
+        // A tuning saved into the file is heard from the next note on,
+        // on the machines and the band; the loops keep the one they
+        // were cast in.
+        written.machines.set_tuning(written.piece.tuning);
+        if let Some(lofi) = &mut self.lofi {
+            lofi.band.set_tuning(written.piece.tuning);
+        }
         // The new piece's curves, or their absence, take over at once.
         written.curved = true;
         true
@@ -909,7 +928,8 @@ impl AmbientEngine {
         }
         // The air breathes with the drone's highest layer, and takes the
         // atmosphere's brightness.
-        self.air_gain = AIR_LEVEL * self.air_asked * shade * (0.6 + 0.8 * self.conductor.drone_level(3));
+        self.air_gain =
+            AIR_LEVEL * self.air_asked * shade * (0.6 + 0.8 * self.conductor.drone_level(3));
         if self.has_band() {
             // A band brings its own grain; the air only fills in behind it.
             self.air_gain *= BAND_AIR;
@@ -2011,7 +2031,10 @@ mod tests {
         let quarter = heard(&format!("air 0.25\n{LOW}"));
         let none = heard(&format!("air 0\n{LOW}"));
         let (all, some) = (usual.1 - none.1, quarter.1 - none.1);
-        println!("usual {:.6}, a quarter {:.6}, none {:.6}", usual.1, quarter.1, none.1);
+        println!(
+            "usual {:.6}, a quarter {:.6}, none {:.6}",
+            usual.1, quarter.1, none.1
+        );
         assert!(none.1 < usual.1, "{} {}", none.1, usual.1);
         assert!(some > all / 24.0 && some < all / 10.0, "{some} {all}");
         // And it is a setting of the piece, said where its level is.

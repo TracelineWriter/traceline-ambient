@@ -72,6 +72,7 @@ use crate::piece::{
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
+use crate::tuning::Tuning;
 use crate::variation::{self, Ground, Tone, TAKES};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -930,6 +931,48 @@ fn key_of(value: &str) -> Read<(i32, Scale)> {
     let root = note(&format!("{root}4")).map_err(|_| wrong())?;
     let scale = Scale::named(scale.trim()).ok_or_else(wrong)?;
     Ok((root.rem_euclid(12), scale))
+}
+
+/// A tuning: its name, and the note it is built on unless the piece has
+/// a key to take it from.
+fn tuning_of(value: &str, key: Option<(i32, Scale)>) -> Read<Tuning> {
+    let names = || Tuning::names().collect::<Vec<_>>().join(", ");
+    let mut words = value.split_whitespace();
+    let name = words.next().unwrap_or_default();
+    let tonic = match (words.next(), words.next()) {
+        (Some(written), None) => Some(
+            note(&format!("{written}4"))
+                .map_err(|_| {
+                    format!(
+                        "« {written} » is not a note to build a tuning on: write one without its octave, as in « tuning {name} d »"
+                    )
+                })?
+                .rem_euclid(12),
+        ),
+        (None, _) => key.map(|(root, _)| root),
+        _ => {
+            return Err(format!(
+                "« {value} » is too much for a tuning: write its name and the note it is built on, as in « tuning just d »"
+            ))
+        }
+    };
+    if Tuning::named(name, 0).is_none() {
+        return Err(format!(
+            "« {name} » is not a tuning: the tunings are {}",
+            names()
+        ));
+    }
+    // The equal tuning is the same on every note.
+    let tonic = match tonic {
+        Some(tonic) => tonic,
+        None if name == "equal" => 0,
+        None => {
+            return Err(format!(
+                "« tuning {name} » does not say which note it is built on: write it, as in « tuning {name} d », or give the piece a key"
+            ))
+        }
+    };
+    Ok(Tuning::named(name, tonic).expect("the name was found above"))
 }
 
 /// How a piece finds the text of the album it names.
@@ -2102,6 +2145,7 @@ impl Piece {
         let mut swing: Option<f64> = None;
         let mut level = 1.0f32;
         let mut shimmer = 0.0f32;
+        let mut tuning: Option<(usize, String)> = None;
         let mut air = 1.0f32;
         let mut block = Block::Top;
 
@@ -2423,9 +2467,13 @@ impl Piece {
                                 "« {name}: as {from} » takes the {name} track of « {from} », and no section or backing of that name is written above this line"
                             ))
                         })?;
-                        let track = source.tracks.iter().find(|track| track.name == name).ok_or_else(|| {
-                            fail(format!("« {from} » has no {name} track to take"))
-                        })?;
+                        let track = source
+                            .tracks
+                            .iter()
+                            .find(|track| track.name == name)
+                            .ok_or_else(|| {
+                                fail(format!("« {from} » has no {name} track to take"))
+                            })?;
                         Some(Draft {
                             taken: false,
                             ..track.clone()
@@ -2534,6 +2582,7 @@ impl Piece {
                 (Block::Top, "shimmer") => {
                     shimmer = range(value, "a shimmer", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
+                (Block::Top, "tuning") => tuning = Some((line, value.to_string())),
                 (Block::Top, "air") => {
                     air = range(value, "an air", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
@@ -2653,7 +2702,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, swing, key, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, swing, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -2928,6 +2977,12 @@ impl Piece {
                 message,
             })?;
         }
+        let tuning = match tuning {
+            Some((line, value)) => {
+                tuning_of(&value, piece_key).map_err(|message| PieceError { line, message })?
+            }
+            None => Tuning::EQUAL,
+        };
         Ok(Self {
             title,
             sections,
@@ -2938,6 +2993,7 @@ impl Piece {
             rules,
             swing,
             key: piece_key,
+            tuning,
             level,
             shimmer,
             air,
@@ -2969,7 +3025,9 @@ lead.cutoff: 200 > 800
 
     #[test]
     fn a_section_is_like_another_but_for_what_it_writes() {
-        let text = format!("{TAKING}[day]\nlike dawn\nbass: e1:32\nlead: a4:32\nlead.cutoff: 500 > 1000\n");
+        let text = format!(
+            "{TAKING}[day]\nlike dawn\nbass: e1:32\nlead: a4:32\nlead.cutoff: 500 > 1000\n"
+        );
         let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
         let (dawn, day) = (section(&piece, "dawn"), section(&piece, "day"));
         assert_eq!(day.steps, dawn.steps);
@@ -3035,11 +3093,17 @@ kick: as floor
         };
         // Only from what is written above: a section cannot take from
         // itself, nor two from each other.
-        refused("[day]\nlike dusk\n[dusk]\nbars 2\nlead: a4:32\n", "written above");
+        refused(
+            "[day]\nlike dusk\n[dusk]\nbars 2\nlead: a4:32\n",
+            "written above",
+        );
         refused("[day]\nlike day\n", "written above");
         refused("[day]\nbars 2\nlike dawn\n", "comes first");
         refused("[day]\nbars 2\nlead: as dawn\n", "no lead track");
-        refused("[day]\nbars 2\nbass: e1:16\nbass: as dawn\n", "already written");
+        refused(
+            "[day]\nbars 2\nbass: e1:16\nbass: as dawn\n",
+            "already written",
+        );
         refused("[day]\nbars 1\nbass: as dawn\n", "32 steps long");
         refused("[backing dawn]\nbars 2\n", "both a section and a backing");
     }
@@ -3300,7 +3364,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 11);
+        assert_eq!(english.len(), 12);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -3633,6 +3697,47 @@ kick: as floor
         // A written piece may swing without a band.
         let swung = Piece::parse("swing 0.25\n[a]\nbars 1\nhat: x.x.").unwrap();
         assert_eq!(swung.swing, Some(0.25));
+    }
+
+    #[test]
+    fn a_piece_names_its_tuning_and_is_on_the_keyboard_without_one() {
+        let with = |top: &str| Piece::parse(&format!("{top}\n[a]\nbars 1\nlead: d4:16"));
+        // Without the line, and with « equal », nothing is moved.
+        assert_eq!(with("tempo 90").unwrap().tuning, Tuning::EQUAL);
+        assert_eq!(with("tuning equal").unwrap().tuning, Tuning::EQUAL);
+        // The note it is built on is written, or is the tonic of the key,
+        // wherever the key line stands.
+        let on_d = Tuning::named("just", 2);
+        assert_eq!(with("tuning just d").ok().map(|piece| piece.tuning), on_d);
+        assert_eq!(
+            with("tuning just\nkey d minor")
+                .ok()
+                .map(|piece| piece.tuning),
+            on_d
+        );
+        assert_eq!(
+            with("key a minor\ntuning just d")
+                .ok()
+                .map(|piece| piece.tuning),
+            on_d
+        );
+        assert_ne!(on_d, Tuning::named("just", 9));
+        for (wrong, said) in [
+            (
+                "tuning just",
+                "as in « tuning just d », or give the piece a key",
+            ),
+            (
+                "tuning meantone d",
+                "the tunings are equal, just, pythagorean, septimal",
+            ),
+            ("tuning just h", "is not a note to build a tuning on"),
+            ("tuning just d minor", "is too much for a tuning"),
+        ] {
+            let error = with(wrong).unwrap_err();
+            assert_eq!(error.line, 1, "{wrong}");
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
     }
 
     /// A piece in D minor with one lead line, and what the line plays:

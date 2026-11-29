@@ -108,6 +108,7 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `shimmer 0.5` | La part de la queue de la réverbération qui monte d'une octave et repasse par elle, de 0 à 1 ; 0, la valeur par défaut, n'en met pas. La queue s'éclaircit alors en mourant au lieu de s'assombrir : le halo au-dessus d'un accord lent. Ce qui est sous 250 Hz ne monte pas. Le réglage vaut pour tout le morceau, et sert mieux des notes rares et lentes : sur un passage chargé, c'est une brume |
 | `key a minor` | La tonalité, pour un morceau qui a des parties générées ou un groupe : voir [Les morceaux générés](#les-morceaux-générés) |
 | `album fichier.txt` | Le fichier avec lequel ce morceau partage ses motifs et ses sons, à côté de lui : voir [Un album](#un-album) |
+| `tuning just d` | La place des douze notes, et la note sur laquelle l'accord est bâti. Sans cette ligne, les pas égaux du clavier : voir [L'accord](#laccord) |
 | `swing 0.2` | Le retard de chaque seconde double croche, en part de pas : voir [Un groove](#un-groove--le-style-lofi) |
 | `play a b*2 c|d` | L'ordre dans lequel les sections sont jouées. Sans cette ligne, chacune est jouée une fois, dans l'ordre d'écriture |
 | `loop nom` | La section où revenir après la dernière. Sans cette ligne, le morceau revient à sa première section |
@@ -122,8 +123,9 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `machine.réglage: a > b` | Une courbe : un réglage qui bouge pendant la section qui vient d'être ouverte |
 
 Les lignes vides sont ignorées. Les mots-clés et les noms de pistes sont en
-minuscules. `format`, `title`, `tempo`, `swing`, `key`, `play` et `loop` se placent
-avant la première section. Un morceau a au moins une section, ou une partie, ou un groove.
+minuscules. `format`, `title`, `tempo`, `swing`, `key`, `tuning`, `play` et
+`loop` se placent avant la première section. Un morceau a au moins une
+section, ou une partie, ou un groove.
 
 Un fichier sans ligne `format` est lu comme du format 1. Un fichier qui nomme
 un autre format est refusé : écrivez donc toujours cette ligne, c'est elle
@@ -190,6 +192,49 @@ sur la première note d'une ligne, `~` reste sans effet. Utilisez-le avec
 parcimonie, comme le ferait un instrumentiste : sur un saut, ou vers la note
 où une phrase se pose. `~` ne se place ni devant un silence ni devant un
 accord.
+
+### L'accord
+
+Un clavier découpe l'octave en douze pas égaux. Aucun de ses intervalles,
+sauf l'octave, n'est un rapport simple, si bien que tout accord bat un
+peu : sa tierce majeure est plus large de quatorze cents que le 5 pour 4
+sur lequel deux voix se posent d'oreille. Une ligne `tuning` place les
+douze notes sur des rapports. Les accords proches de la note sur laquelle
+l'accord est bâti se tiennent alors immobiles, et ceux qui en sont loin le
+paient : une quinte peut y être assez étroite pour sonner aigre. Cela
+s'entend surtout dans une musique lente et tenue, sous un son immobile, et
+très peu sous un `detune` large, qui le cache.
+
+```piece
+format 1
+tempo 60
+tuning just d
+
+[only]
+bars 4
+pad: [d3 a3 d4 f#4]:64
+```
+
+| Écrit | Les douze notes | Ce que cela donne |
+| --- | --- | --- |
+| `equal` | les pas égaux du clavier : le défaut | tous les accords pareils, dans toutes les tonalités |
+| `just` | des tierces de 5 pour 4 et des quintes de 3 pour 2 | des accords au repos sur les premier, quatrième et cinquième degrés, en majeur comme en mineur ; les quintes au-dessus du deuxième degré et de la septième mineure sont étroites d'un cinquième de demi-ton |
+| `pythagorean` | des quintes de 3 pour 2 et rien d'autre | des quintes et des quartes à vide au repos partout sauf une ; des tierces plus larges et plus dures que celles du clavier |
+| `septimal` | `just`, avec une tierce mineure de 7 pour 6 et une septième mineure de 7 pour 4 | un accord mineur septième qui est une seule série harmonique : les deux notes un tiers de demi-ton plus bas, étranges et immobiles |
+
+La note qui suit le nom est celle sur laquelle l'accord est bâti, sans
+octave. On peut l'omettre dans un morceau qui a une ligne `key` : c'est
+alors sa tonique. Cette note reste où le clavier la met, si bien qu'un
+morceau est à la même hauteur avec un accord que sans : seules les notes
+autour d'elle bougent.
+
+Les synthétiseurs, les cordes, la nappe, les instruments frappés, les
+parties générées et le bourdon, le piano et la basse du groupe le suivent
+tous. Un instrument échantillonné, non : une banque joue ses notes là où
+elle les a enregistrées. Un accord enregistré dans un fichier qui joue est
+pris par la note suivante des machines et du groupe ; les boucles gardent
+celui dans lequel elles ont été tirées jusqu'à ce que le morceau soit
+relancé.
 
 ## Les sections
 
@@ -1807,8 +1852,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   batterie : un morceau ne peut pas prendre sa grosse caisse à la boîte et
   son charleston à la batterie enregistrée.
 - Trois forces de note seulement.
-- Toute note est l'une des douze du clavier, accordée sur un la à 440 Hz :
-  pas d'autre accord, et aucune note entre deux.
+- Toute note est l'une des douze du clavier : un `tuning` déplace les
+  douze, mais il n'y a aucune note entre deux, ni d'accord à soi écrit en
+  rapports. Un accord vaut pour tout le morceau et est bâti sur une seule
+  note : il ne suit pas les accords joués, comme le fait un chœur, et une
+  section ne peut pas en changer. Les instruments échantillonnés restent
+  sur les pas égaux du clavier.
 - Un glissé a une seule durée pour tout le morceau : une note ne peut pas
   glisser plus lentement qu'une autre.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul

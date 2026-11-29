@@ -633,6 +633,22 @@ What is left, by what each would open:
   to no note. Not measured (2026-11-29): to be looked for on a high lead
   driven hard, at 48 kHz against 96, before anything is built for it.
 
+- **A tuning.** Built, and heard once on its sketches (2026-11-29),
+  where `pythagorean` was found very good; the two others were not
+  judged, and no shipped piece has been heard in one. `tuning`, a line
+  of the piece, puts the twelve notes on ratios built on one note:
+  `just`, `pythagorean`, `septimal`. Whatever makes its own sound
+  follows it; a
+  piece without the line renders as it did, to the bit, checked on
+  eleven renders. Four sketches, `pieces/sketches/tuning-*.txt`, play
+  one slow piece in each, with two chords far from the tonic so that the
+  price is heard with the gain. For an ear to say: which of them, if
+  any, a piece wants, and whether the narrow fifths far from the tonic
+  are sour or only dark. Left: sampled instruments stay on the
+  keyboard's steps; the tuning does not follow the chords, as a choir's
+  does; no tuning written as ratios in the piece, which the gamelan
+  below would want.
+
 In this order: FM, and granular last, the largest piece of work.
 
 ## Marking a moment while listening, to say what is wrong with it

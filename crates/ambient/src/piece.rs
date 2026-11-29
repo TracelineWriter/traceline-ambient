@@ -22,6 +22,7 @@ use crate::groove::{Rules, PLAYERS};
 use crate::rng::Rng;
 use crate::score::Score;
 use crate::soundfont::SoundBank;
+use crate::tuning::Tuning;
 
 /// Steps in a bar.
 pub(crate) const BAR: usize = 16;
@@ -1064,6 +1065,9 @@ pub struct Piece {
     /// The key the piece is in, if it says: the root's pitch class and the
     /// conductor's mode. The harmony then stays there.
     pub(crate) key: Option<(i32, Scale)>,
+    /// Where each of the twelve notes sits: the keyboard's equal steps
+    /// unless the piece names a tuning.
+    pub(crate) tuning: Tuning,
     /// How loud the piece is as a whole, beside others: `1` as it is.
     pub(crate) level: f32,
     /// How much of the reverberation's tail climbs an octave and goes

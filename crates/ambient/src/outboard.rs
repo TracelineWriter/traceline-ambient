@@ -19,6 +19,7 @@ use crate::piece::{Sounds, Vowel};
 use crate::score::LoopVoiceSpec;
 use crate::soundfont::SoundBank;
 use crate::spatial::Orbit;
+use crate::tuning::Tuning;
 use std::f32::consts::TAU;
 
 /// Where the brightness of a part pivots: what lies above this frequency
@@ -153,6 +154,19 @@ impl PartPlayer {
         match &self.sound {
             Sound::Keys(keys) => Some(keys),
             _ => None,
+        }
+    }
+
+    /// Puts the player in the piece's tuning. A sampled instrument stays
+    /// on the keyboard's: the bank plays its notes where it recorded them.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        match &mut self.sound {
+            Sound::Keys(keys) => keys.set_tuning(tuning),
+            Sound::Strings(strings) => strings.set_tuning(tuning),
+            Sound::Struck(modal) => modal.set_tuning(tuning),
+            Sound::Synth(synth) => synth.set_tuning(tuning),
+            #[cfg(feature = "soundfont")]
+            Sound::Sampled(..) => {}
         }
     }
 

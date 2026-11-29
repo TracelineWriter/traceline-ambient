@@ -15,6 +15,7 @@ use crate::groove::{Drum, Event, Tape};
 use crate::rng::Rng;
 use crate::sample::{Hit, Sample, Sampler};
 use crate::spatial::Pair;
+use crate::tuning::Tuning;
 use std::f32::consts::TAU;
 
 /// The Rhodes notes that were recorded, by MIDI note, each played softly
@@ -265,6 +266,7 @@ const WOW: [(f32, f64); 2] = [(0.4, 0.0006), (0.09, 0.0008)];
 /// A plain synthesised bass: a sine with a little of its octave, a quick
 /// rise and a slow fall.
 struct Bass {
+    tuning: Tuning,
     sample_rate: f64,
     phase: f64,
     step: f64,
@@ -283,6 +285,7 @@ struct Bass {
 impl Bass {
     fn new(sample_rate: f64) -> Self {
         Self {
+            tuning: Tuning::EQUAL,
             sample_rate,
             phase: 0.0,
             step: 0.0,
@@ -298,7 +301,7 @@ impl Bass {
     }
 
     fn play(&mut self, note: i32, velocity: f32, seconds: f64, late: f64) {
-        let hz = 440.0 * 2f64.powf(f64::from(note - 69) / 12.0);
+        let hz = 440.0 * 2f64.powf(f64::from(note - 69) / 12.0) * f64::from(self.tuning.bend(note));
         self.next = Some(((late * self.sample_rate) as u32, hz, velocity, seconds));
     }
 
@@ -411,6 +414,7 @@ impl Kit {
 /// the lofi band, and a generated part that asks for it.
 pub(crate) struct Keys {
     keys: Sampler,
+    tuning: Tuning,
 }
 
 impl Keys {
@@ -420,13 +424,21 @@ impl Keys {
                 decode(RHODES.into_iter().flat_map(|(_, soft, firm)| [soft, firm])),
                 sample_rate,
             ),
+            tuning: Tuning::EQUAL,
         }
+    }
+
+    /// Puts the piano in the piece's tuning: a recording is played a
+    /// little faster or slower than its note on the keyboard asks.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
     }
 
     /// Another piano of the same recordings, with notes of its own.
     pub(crate) fn another(&self) -> Self {
         Self {
             keys: self.keys.another(),
+            tuning: self.tuning,
         }
     }
 
@@ -450,7 +462,7 @@ impl Keys {
             .expect("the Rhodes has recorded notes");
         self.keys.play(&Hit {
             sample: 2 * index + usize::from(velocity >= FIRM_KEY),
-            speed: 2f64.powf(f64::from(note - recorded) / 12.0),
+            speed: 2f64.powf(f64::from(note - recorded) / 12.0) * f64::from(self.tuning.bend(note)),
             gain: level * velocity,
             // Low notes to the left, high to the right, as from
             // the player's seat.
@@ -499,6 +511,12 @@ fn decode(files: impl IntoIterator<Item = &'static [u8]>) -> Vec<Sample> {
 }
 
 impl Band {
+    /// Puts the piano and the bass in the piece's tuning.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        self.keys.set_tuning(tuning);
+        self.bass.tuning = tuning;
+    }
+
     pub(crate) fn new(mut rng: Rng, sample_rate: f64, tape: Tape) -> Self {
         let rate = sample_rate as f32;
         // The hiss has a stream of chance of its own, so that a tape made
