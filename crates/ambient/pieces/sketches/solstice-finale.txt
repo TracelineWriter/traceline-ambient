@@ -62,8 +62,8 @@ play gathering meeting answer close alone
 
 # The widow, as the first part has it.
 [motif widow]
-5:8 6:2 5:6 | 4:4 3:12 | 5:8 6:2 7:6 | 6:4 5:4 4:8 |
-5:8 6:2 5:3 -:1 5:2 | 7:8 6:6 5:2 | 4:12 6:4 | 5:8 -:4 3:2 4:2 |
+5:7 -:1 6:2 5:5 -:1 | 4:3 -:1 3:11 -:1 | 5:7 -:1 6:2 7:5 -:1 | 6:3 -:1 5:3 -:1 4:7 -:1 |
+5:7 -:1 6:2 5:3 -:1 5:2 | 7:7 -:1 6:5 -:1 5:2 | 4:11 -:1 6:4 | 5:8 -:4 3:2 4:2 |
 
 # The lion, as the second part has it, written here in the degrees of
 # this key and an octave above where his horn plays it: each line that
@@ -225,7 +225,7 @@ lead.reverb: 2 > 2
 lead.level: 0.44 > 0.44
 lead2.reverb: 2 > 2
 lead2.level: 0.51 > 0.51
-lead: -:32 widow first 3 -:208
+lead: -:32 widow first 3 -:209
 lead2: -:96 lion first 4 down 7 -:144
 
 # The meeting, over the choir alone. Two bars of the widow, over A; two of
@@ -242,9 +242,9 @@ wind 0.1
 parts cellos:0.5 bell:0.5 men:0.7
 drone 0.7
 strings: [a2 e3 a3 c4]:32 [c3 g3 c4 e4]:32 [f2 c3 f3 a3]:16 [d3 a3 d4 f4]:16 [bb2 f3 bb3 d4]:16 [f2 c3 e3 a3]:16
-lead: widow first 5 -:32
-lead: e5:8 f5:2 g5:6 f5:4 e5:4 d5:8
-lead: d5:12 f5:4 e5:8 -:4 c5:2 d5:2
+lead: widow first 5 -:33
+lead: e5:7 -:1 f5:2 g5:5 -:1 f5:3 -:1 e5:3 -:1 d5:7 -:1
+lead: d5:11 -:1 f5:4 e5:8 -:4 c5:2 d5:2
 lead2: -:32 lion first 5 down 7 -:4
 lead2: e4:6 c4:4 g4:6 f4:4 e4:4 d4:8
 lead2: f4:12 d4:4 e4:12 -:4
@@ -268,9 +268,9 @@ snare: ....o.......o.o. ....o.......o.o. ..o...o...o.o.o. ................
 lead2: lion first 5 down 7 -:4 -:32
 lead2: e4:6 c4:4 g4:6 f4:8 d4:8
 lead2: f4:12 d4:4 e4:12 -:4
-lead: -:32 widow first 5
-lead: e5:8 f5:2 g5:6 f5:8 d5:8
-lead: d5:12 f5:4 e5:12 -:4
+lead: -:32 widow first 5 -:1
+lead: e5:7 -:1 f5:2 g5:5 -:1 f5:8 d5:8
+lead: d5:11 -:1 f5:4 e5:12 -:4
 
 # The close once more, twice as slowly, the widow on F and the lion on D
 # over B flat. No loop begins here: whatever sings is what was already

@@ -37,14 +37,19 @@ play alone braid sun
 # Then again, from the top, and a close that goes round the E before it
 # lands: D, F, E.
 #
-# Three things in it were settled by ear on 2026-11-29. Its last E is
+# Four things in it were settled by ear on 2026-11-29. Its last E is
 # struck: slid into, it made the F before it sound odd. In the second
 # half the E before the G is said twice, the second time as a short
 # upbeat to that G, where a note was felt missing; a short rest parts the
 # note from itself. And its last bar leads back in: the E for two beats,
 # a rest, then C and D on the fourth beat. Said twice running, the theme
 # lost its listener between its end and its beginning; this was chosen
-# over a bar of silence and over a change of chord.
+# over a bar of silence and over a change of chord. Last, its long notes
+# are parted: heard in the whole album the rhythm drifted, the line being
+# tied from end to end with nothing to mark where a note began, and a
+# short rest before each long note was chosen over moving the rhythm onto
+# the beat and over playing the first note of each bar harder. A fragment
+# the beat and over playing the first note of each bar harder.
 #
 # Its rhythm, chosen by ear on 2026-11-29: long, short, long, the rhythm
 # of mi fa mi, comes back every two bars, on the first, the third and
@@ -55,8 +60,8 @@ play alone braid sun
 # the E only passes, half a beat, on the way down to that D: a beat
 # each, the two sounded too regular.
 [motif theme]
-5:8 6:2 5:6 | 4:4 3:12 | 5:8 6:2 7:6 | 6:4 5:4 4:8 |
-5:8 6:2 5:3 -:1 5:2 | 7:8 6:6 5:2 | 4:12 6:4 | 5:8 -:4 3:2 4:2 |
+5:7 -:1 6:2 5:5 -:1 | 4:3 -:1 3:11 -:1 | 5:7 -:1 6:2 7:5 -:1 | 6:3 -:1 5:3 -:1 4:7 -:1 |
+5:7 -:1 6:2 5:3 -:1 5:2 | 7:7 -:1 6:5 -:1 5:2 | 4:11 -:1 6:4 | 5:8 -:4 3:2 4:2 |
 
 # The floor of the piece, so that a theme is judged over what it will be
 # heard over: cellos, low and long, and the drone. The cellos follow the

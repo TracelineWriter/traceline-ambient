@@ -57,14 +57,20 @@ loop vigil
 # the key and keeps to the five notes from C to G, which is what lets it
 # be turned over and sung against itself, over A and over C.
 #
-# Three things in it were settled by ear on 2026-11-29. Its last E is
+# Four things in it were settled by ear on 2026-11-29. Its last E is
 # struck: slid into, it made the F before it sound odd. In the second
 # half the E before the G is said twice, the second time as a short
 # upbeat to that G, where a note was felt missing; a short rest parts the
 # note from itself. And its last bar leads back in: the E for two beats,
 # a rest, then C and D on the fourth beat. Said twice running, the theme
 # lost its listener between its end and its beginning; this was chosen
-# over a bar of silence and over a change of chord.
+# over a bar of silence and over a change of chord. Last, its long notes
+# are parted: heard in the whole album the rhythm drifted, the line being
+# tied from end to end with nothing to mark where a note began, and a
+# short rest before each long note was chosen over moving the rhythm onto
+# the beat and over playing the first note of each bar harder. A fragment
+# taken from the theme stops on a note, a step short of the bar: the
+# lines that take one count that step in the rest that follows.
 #
 # Where a statement is the last before a stop, its section writes the
 # plain close in place of that bar: « theme first 20 », which is the theme
@@ -79,8 +85,8 @@ loop vigil
 # the E only passes, half a beat, on the way down to that D: a beat
 # each, the two sounded too regular.
 [motif theme]
-5:8 6:2 5:6 | 4:4 3:12 | 5:8 6:2 7:6 | 6:4 5:4 4:8 |
-5:8 6:2 5:3 -:1 5:2 | 7:8 6:6 5:2 | 4:12 6:4 | 5:8 -:4 3:2 4:2 |
+5:7 -:1 6:2 5:5 -:1 | 4:3 -:1 3:11 -:1 | 5:7 -:1 6:2 7:5 -:1 | 6:3 -:1 5:3 -:1 4:7 -:1 |
+5:7 -:1 6:2 5:3 -:1 5:2 | 7:7 -:1 6:5 -:1 5:2 | 4:11 -:1 6:4 | 5:8 -:4 3:2 4:2 |
 
 # The floor: cellos, low and long. The sections hold them back: when
 # chance has the three of them sound together, low, they are the loudest
@@ -229,7 +235,7 @@ parts cellos:0.8 body reed bell:0.8 flame:0.6
 chords: [a2 e3 a3 c4]:128 [f2 c3 f3 a3]:128
 lead.reverb: 2 > 2
 lead.level: 0.44 > 0.44
-lead: -:96 theme first 3 -:144
+lead: -:96 theme first 3 -:145
 or: -:16
 
 # The storm: the wind rises over the chord a semitone above the tonic, and
@@ -253,7 +259,7 @@ drone 0.8
 chords: [f2 c3 f3 a3]:64 [c3 g3 c4 e4]:64 [d3 a3 d4 f4]:64 [a2 e3 a3 c4]:64
 lead2.reverb: 2 > 2
 lead2.level: 0.44 > 0.44
-lead2: -:200 theme mirror first 3 -:40
+lead2: -:200 theme mirror first 3 -:41
 or: -:16
 
 # Dusk: the low strings and the horn, over the fourth and the chord above
@@ -267,7 +273,7 @@ drone 1.2
 chords: [d2 a2 d3 f3]:128 [bb2 f3 bb3 d4]:64 [a2 e3 a3]:64
 lead.reverb: 2 > 2
 lead.level: 0.44 > 0.44
-lead: -:208 theme first 3 -:32
+lead: -:208 theme first 3 -:33
 or: -:16
 
 # ---------------------------------------------------------------- the theme
@@ -343,7 +349,7 @@ drone 0.8
 chords: [a2 e3 a3]:128
 lead.reverb: 1.8 > 1.8
 lead.level: 0.44 > 0.44
-lead: theme first 11 slower down 7
+lead: theme first 11 slower down 7 -:2
 
 # The solstice. The two voices sing what they sang in the procession, note
 # for note; the bass and the choir are on C where they were on A, and the
