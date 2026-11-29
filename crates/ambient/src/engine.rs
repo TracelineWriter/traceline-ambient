@@ -612,6 +612,7 @@ impl AmbientEngine {
                 machines: {
                     let mut machines =
                         Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds);
+                    machines.start_wind_profile(piece.wind_profile);
                     machines.set_tuning(tuning, &piece.sounds);
                     if binaural {
                         machines.for_headphones();
@@ -744,6 +745,9 @@ impl AmbientEngine {
         self.air_asked = written.piece.air;
         written.playhead.rebase(&written.piece);
         written.machines.set_sounds(&written.piece.sounds);
+        written
+            .machines
+            .set_wind_profile(written.piece.wind_profile);
         for (line, layer) in written.lines.iter_mut().zip(Layer::ALL) {
             if let Some(line) = line {
                 line.set(written.piece.sounds.patch(layer));
@@ -1435,6 +1439,104 @@ mod tests {
             engine.render(block);
         }
         out
+    }
+
+    #[test]
+    fn wind_profiles_keep_classic_blocks_mute_and_reload_contracts() {
+        // The accepted wind plan requires classic compatibility and the same
+        // routing and reload contract for each new colour, in both placements.
+        let sketch = include_str!("../pieces/sketches/wind-breeze.txt");
+        let omitted = sketch.replace("wind-profile breeze\n", "");
+        for spatial in [Spatial::Stereo, Spatial::Binaural] {
+            let play = |text: &str, block: usize, heard: Heard, reload: bool| {
+                let config = AmbientConfig {
+                    seed: 7,
+                    sample_rate: RATE,
+                    spatial,
+                    ..AmbientConfig::default()
+                };
+                let mut engine = AmbientEngine::with_piece(config, Piece::parse(text).unwrap());
+                engine.set_heard(heard);
+                let mut out = vec![0.0; 12 * RATE as usize * 2];
+                let (first, last) = out.split_at_mut(6 * RATE as usize * 2);
+                for chunk in first.chunks_mut(block * 2) {
+                    engine.render(chunk);
+                }
+                if reload {
+                    let position = engine.written.as_ref().unwrap().playhead.sounding();
+                    let mut changed =
+                        Piece::parse(&text.replace("wind-profile breeze", "wind-profile whistle"))
+                            .unwrap();
+                    assert!(engine.replace_piece(&mut changed));
+                    assert_eq!(
+                        engine.written.as_ref().unwrap().playhead.sounding(),
+                        position
+                    );
+                }
+                for chunk in last.chunks_mut(block * 2) {
+                    engine.render(chunk);
+                }
+                out
+            };
+            let classic = play(&omitted, 4096, Heard::ALL, false);
+            assert_eq!(
+                classic,
+                play(&sketch.replace("breeze", "classic"), 97, Heard::ALL, false)
+            );
+            let no_wind = Heard::ALL.without(Heard::only(None, &["wind"]).unwrap());
+            let silent = play(
+                &omitted
+                    .replace("wind: 0.6 > 0.6", "wind 0")
+                    .replace("wind: 0.6 > 0.3", "wind 0"),
+                4096,
+                Heard::only(None, &["wind"]).unwrap(),
+                false,
+            );
+            for name in ["breeze", "gusts", "whistle"] {
+                let zero = sketch
+                    .replace("breeze", name)
+                    .replace("wind: 0.6 > 0.6", "wind 0")
+                    .replace("wind: 0.6 > 0.3", "wind 0");
+                assert_eq!(
+                    silent,
+                    play(&zero, 97, Heard::only(None, &["wind"]).unwrap(), false)
+                );
+            }
+            let muted_classic = play(&omitted, 4096, no_wind, false);
+            let mut solos = Vec::new();
+            for name in ["breeze", "gusts", "whistle"] {
+                let text = sketch.replace("breeze", name);
+                let mix = play(&text, 4096, Heard::ALL, false);
+                assert_eq!(mix, play(&text, 97, Heard::ALL, false));
+                assert_ne!(mix, classic);
+                let solo = play(&text, 4096, Heard::only(None, &["wind"]).unwrap(), false);
+                assert_eq!(
+                    solo,
+                    play(&text, 97, Heard::only(None, &["wind"]).unwrap(), false)
+                );
+                assert!(solo.iter().any(|s| s.abs() > 0.001));
+                assert!(mix.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+                let muted = play(&text, 4096, no_wind, false);
+                // Mute glides in from ALL at startup, leaving a short room tail.
+                assert!(muted[6 * RATE as usize * 2..]
+                    .iter()
+                    .zip(&muted_classic[6 * RATE as usize * 2..])
+                    .all(|(a, b)| (a - b).abs() < 0.00001));
+                assert!(muted.iter().any(|s| s.abs() > 0.001));
+                solos.push(solo);
+            }
+            assert!(solos[0] != solos[1] && solos[0] != solos[2] && solos[1] != solos[2]);
+            let changed = play(sketch, 4096, Heard::ALL, true);
+            assert_eq!(changed, play(sketch, 97, Heard::ALL, true));
+            let unchanged = play(sketch, 4096, Heard::ALL, false);
+            let cut = 6 * RATE as usize * 2;
+            assert_eq!(changed[..cut], unchanged[..cut]);
+            assert_ne!(changed[cut..], unchanged[cut..]);
+            assert!(changed[cut..cut + 2]
+                .iter()
+                .zip(&unchanged[cut..cut + 2])
+                .all(|(a, b)| (a - b).abs() < 0.001));
+        }
     }
 
     #[test]

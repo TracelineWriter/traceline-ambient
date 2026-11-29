@@ -21,7 +21,9 @@ use crate::dsp::{Filter, Noise, Widen};
 use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
-use crate::piece::{DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Vowel, Wave};
+use crate::piece::{
+    DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Vowel, Wave, WindProfile,
+};
 use crate::rng::Rng;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
@@ -1878,6 +1880,10 @@ pub(crate) struct Machines {
     wind: [Noise; 2],
     wind_band: [Filter; 2],
     wind_turn: [f32; 2],
+    wind_colours: [[Filter; 2]; 3],
+    wind_profile: WindProfile,
+    wind_weights: [f32; 4],
+    wind_gust: f32,
     wind_level: f32,
     wind_goal: f32,
     wind_gain: f32,
@@ -1936,6 +1942,10 @@ impl Machines {
             wind: [Noise::new(&mut rng), Noise::new(&mut rng)],
             wind_band: [0, 1].map(|_| Filter::new(600.0, 3.0, rate)),
             wind_turn: [rng.unit() as f32, rng.unit() as f32],
+            wind_colours: std::array::from_fn(|_| std::array::from_fn(|_| Filter::default())),
+            wind_profile: WindProfile::Classic,
+            wind_weights: [1.0, 0.0, 0.0, 0.0],
+            wind_gust: 1.0,
             wind_level: 0.0,
             wind_goal: 0.0,
             wind_gain: 0.0,
@@ -1947,6 +1957,15 @@ impl Machines {
             heard: Heard::ALL,
             wind_heard: 1.0,
         }
+    }
+
+    pub(crate) fn start_wind_profile(&mut self, profile: WindProfile) {
+        self.wind_profile = profile;
+        self.wind_weights = std::array::from_fn(|i| f32::from(i == profile as usize));
+    }
+
+    pub(crate) fn set_wind_profile(&mut self, profile: WindProfile) {
+        self.wind_profile = profile;
     }
 
     /// Chooses which machines are heard; see [`Heard`]. The others play
@@ -2155,6 +2174,19 @@ impl Machines {
             let hz = 520.0 * 2f32.powf(1.7 * (self.wind_turn[side] * TAU).sin());
             band.set(hz, 3.0, self.sample_rate);
         }
+        for side in 0..2 {
+            let drift = (self.wind_turn[side] * TAU).sin();
+            self.wind_colours[0][side].set(1800.0 + 250.0 * drift, 0.7, self.sample_rate);
+            self.wind_colours[1][side].set(240.0 + 80.0 * drift, 1.1, self.sample_rate);
+            self.wind_colours[2][side].set(
+                1100.0 * 2f32.powf(0.45 * drift),
+                12.0,
+                self.sample_rate,
+            );
+        }
+        let surge =
+            0.5 + 0.25 * (TAU * self.wind_turn[0]).sin() + 0.25 * (TAU * self.wind_turn[1]).sin();
+        self.wind_gust = 0.6 + 1.1 * surge * surge;
         let wind_heard = if self.heard.has(heard::WIND) {
             1.0
         } else {
@@ -2360,10 +2392,34 @@ impl Machines {
             (ECHO_LEVEL * echo.0, ECHO_LEVEL * echo.1)
         };
 
+        // A bounded per-frame crossfade can be redirected during another reload.
+        // Curve control never restarts it, and no filter is rebuilt on the audio thread.
+        for (i, weight) in self.wind_weights.iter_mut().enumerate() {
+            let goal = f32::from(i == self.wind_profile as usize);
+            *weight += (goal - *weight).clamp(
+                -1.0 / (0.25 * self.sample_rate),
+                1.0 / (0.25 * self.sample_rate),
+            );
+        }
         let mut wind = [0.0f32; 2];
         if self.wind_gain > 1e-5 {
             for (side, sample) in wind.iter_mut().enumerate() {
-                *sample = self.wind_gain * self.wind_band[side].tick(self.wind[side].white()).band;
+                let noise = self.wind[side].white();
+                let classic = self.wind_band[side].tick(noise).band;
+                let breeze = 1.7 * self.wind_colours[0][side].tick(noise).band;
+                let gusts = 2.8 * self.wind_gust * self.wind_colours[1][side].tick(noise).band;
+                let whistle = 0.46 * self.wind_colours[2][side].tick(noise).band;
+                let colour = if self.wind_weights[0] == 1.0 {
+                    // Keep the original multiplication path bit-identical.
+                    classic
+                } else {
+                    [classic, breeze, gusts, whistle]
+                        .iter()
+                        .zip(self.wind_weights)
+                        .map(|(sample, weight)| sample * weight)
+                        .sum()
+                };
+                *sample = self.wind_gain * colour;
             }
         }
 
