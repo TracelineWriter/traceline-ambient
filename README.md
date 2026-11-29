@@ -123,6 +123,10 @@ the engine accepts. Playlists are in
 The shipped pieces are in `crates/ambient/pieces/`, and sketches kept for
 trying one thing at a time in `crates/ambient/pieces/sketches/`.
 
+Where the settings come from, the ideas of electronic music the engine
+rests on and what of each is built, is in
+[`theory.md`](crates/ambient/docs/theory.md).
+
 ## Sampled instruments
 
 With the `soundfont` feature a part can be played on a recorded instrument,
