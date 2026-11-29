@@ -21,7 +21,7 @@ use crate::dsp::{Filter, Noise, Widen};
 use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
-use crate::piece::{DrumKit, Event, Layer, Lfo, Pass, Patch, Sounds, Vowel, Wave};
+use crate::piece::{DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Vowel, Wave};
 use crate::rng::Rng;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
@@ -1988,17 +1988,23 @@ impl Machines {
     }
 
     /// Puts every machine in the piece's tuning. A note already sounding
-    /// stays where it is: the next one is played in the new tuning.
-    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+    /// stays where it is: the next one is played in the new tuning. A
+    /// line that asks the bank for its instrument keeps to the keyboard's
+    /// equal steps on its synthesiser too, which is what plays it when
+    /// there is no bank: see [`Played::tuning`].
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning, sounds: &Sounds) {
         self.tuning = tuning;
-        for mono in [
+        for (mono, layer) in [
             &mut self.sequence,
             &mut self.bass,
             &mut self.lead,
             &mut self.sequence2,
             &mut self.lead2,
-        ] {
-            mono.tuning = tuning;
+        ]
+        .into_iter()
+        .zip(Layer::ALL)
+        {
+            mono.tuning = Played::tuning(sounds.patch(layer).played, tuning);
         }
         self.poly.set_tuning(tuning);
     }
@@ -3486,7 +3492,7 @@ mod tests {
         };
         let goals = |tuning: Tuning| -> Vec<f32> {
             let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
-            machines.set_tuning(tuning);
+            machines.set_tuning(tuning, &Sounds::default());
             machines.play(&stack);
             for _ in 0..4_800 {
                 machines.tick();

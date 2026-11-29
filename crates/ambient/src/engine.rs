@@ -16,7 +16,7 @@ use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
 use crate::machines::Machines;
 use crate::outboard::PartPlayer;
-use crate::piece::{Aim, Event, Layer, Patch, Piece, Playhead};
+use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead};
 use crate::place::PlaceSound;
 use crate::reverb::{Reverb, Shimmer};
 use crate::rng::Rng;
@@ -606,23 +606,13 @@ impl AmbientEngine {
                         heard: 1.0,
                     };
                     line.set(patch);
-                    // As for a part: an instrument asked of the bank is
-                    // on the keyboard's equal steps, and so is what
-                    // stands in for it; the engine's own follow the
-                    // piece's tuning.
-                    let asked = patch.played.map(|played| played.instrument);
-                    line.player
-                        .set_tuning(if matches!(asked, Some(Instrument::Sampled(_))) {
-                            Tuning::EQUAL
-                        } else {
-                            tuning
-                        });
+                    line.player.set_tuning(Played::tuning(patch.played, tuning));
                     Some(line)
                 }),
                 machines: {
                     let mut machines =
                         Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds);
-                    machines.set_tuning(tuning);
+                    machines.set_tuning(tuning, &piece.sounds);
                     if binaural {
                         machines.for_headphones();
                     }
@@ -762,7 +752,16 @@ impl AmbientEngine {
         // A tuning saved into the file is heard from the next note on,
         // on the machines and the band; the loops keep the one they
         // were cast in.
-        written.machines.set_tuning(written.piece.tuning);
+        written
+            .machines
+            .set_tuning(written.piece.tuning, &written.piece.sounds);
+        for (line, layer) in written.lines.iter_mut().zip(Layer::ALL) {
+            if let Some(line) = line {
+                let played = written.piece.sounds.patch(layer).played;
+                line.player
+                    .set_tuning(Played::tuning(played, written.piece.tuning));
+            }
+        }
         if let Some(lofi) = &mut self.lofi {
             lofi.band.set_tuning(written.piece.tuning);
         }
@@ -2822,5 +2821,39 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn a_line_that_asks_the_bank_is_on_the_keyboard_whatever_plays_it() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A piece of one line, in a tuning or on the keyboard's equal
+        // steps: its notes, C and E among them, are not where a just
+        // tuning on A puts them.
+        let lead = |blocks: &str, tuning: &str| {
+            let text = format!(
+                "format 1\ntempo 120\nkey a minor\ntuning {tuning}\n{blocks}\n\
+                 [a]\nbars 2\nlead: a4:4 c5:4 e5:8 | d5:3 c5:5 a4:8 |"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{blocks}: {error}"));
+            seconds_of(AmbientEngine::with_piece(config, piece), 8)
+        };
+        // Its own synthesiser follows the piece, and so does one of the
+        // engine's instruments.
+        assert_ne!(lead("", "just"), lead("", "equal"));
+        const VIBES: &str = "[sound lead]\ninstrument vibes";
+        assert_ne!(lead(VIBES, "just"), lead(VIBES, "equal"));
+        // Asked of the bank, the line is where the bank would put it:
+        // on its synthesiser, with no bank, as on what stands in for it.
+        const CELLO: &str = "[sound lead]\ninstrument sampled cello";
+        assert_eq!(lead(CELLO, "just"), lead(CELLO, "equal"));
+        const STOOD: &str = "[sound lead]\ninstrument sampled cello or vibes";
+        assert_eq!(lead(STOOD, "just"), lead(STOOD, "equal"));
+        // And that synthesiser is the one the piece sets, on the
+        // keyboard: the line as it is with no instrument and no tuning.
+        assert_eq!(lead(CELLO, "just"), lead("", "equal"));
     }
 }

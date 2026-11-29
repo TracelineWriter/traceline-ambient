@@ -1117,6 +1117,13 @@ What the block says still counts, as far as an instrument can take it:
 - `attack` and `release` are the times a note of the `ensemble` takes to
   rise and to die away. A recorded note has its own.
 
+In a piece that names a [tuning](#tuning), a line that asks the bank for
+its instrument stays on the keyboard's equal steps, as the bank is,
+whatever plays it in the end: the instrument, the one named after `or`, or
+the line's synthesiser. A piece is not in one tuning where there is a bank
+and in another where there is none. A line given one of the engine's own
+instruments follows the piece's tuning.
+
 The rest belongs to the synthesiser and does nothing to an instrument: the
 filter, the wave, the vowel, the slow oscillator, drive and chorus. The
 tape echo is the machines': a line on an instrument is not in it. A slide,

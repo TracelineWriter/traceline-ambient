@@ -395,6 +395,24 @@ pub(crate) struct Played {
     pub stand_in: Option<Instrument>,
 }
 
+impl Played {
+    /// The tuning a line is in, given the piece's. A line that asks the
+    /// bank for its instrument is on the keyboard's equal steps, as the
+    /// bank is, whatever plays it in the end: the instrument, the one
+    /// that stands in for it, or the line's own synthesiser. A piece is
+    /// not in one tuning where there is a bank and in another where
+    /// there is none. One of the engine's own follows the piece.
+    pub(crate) fn tuning(line: Option<Self>, piece: Tuning) -> Tuning {
+        match line {
+            Some(Self {
+                instrument: Instrument::Sampled(_),
+                ..
+            }) => Tuning::EQUAL,
+            _ => piece,
+        }
+    }
+}
+
 impl Layer {
     /// The five lines, in the order of their place in a list of them.
     pub(crate) const ALL: [Self; 5] = [

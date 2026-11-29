@@ -1181,6 +1181,13 @@ prendre :
 - `attack` et `release` sont les temps que met une note de l'`ensemble` à
   monter et à s'éteindre. Une note enregistrée a les siens.
 
+Dans un morceau qui nomme un accordage (`tuning`), une ligne qui demande son
+instrument à la banque reste sur les pas égaux du clavier, comme la banque,
+quoi qui la joue à la fin : l'instrument, celui nommé après `or`, ou le
+synthétiseur de la ligne. Un morceau n'est pas dans un accordage là où il y
+a une banque et dans un autre là où il n'y en a pas. Une ligne à qui l'on
+donne l'un des instruments du moteur suit l'accordage du morceau.
+
 Le reste appartient au synthétiseur et ne fait rien à un instrument : le
 filtre, l'onde, la voyelle, l'oscillateur lent, la saturation et le chorus.
 L'écho à bande est celui des machines : une ligne sur un instrument n'y est
