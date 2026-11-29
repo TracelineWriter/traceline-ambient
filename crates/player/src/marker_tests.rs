@@ -55,7 +55,6 @@ fn capture(score: &Score) -> Marker {
 
 #[test]
 fn capture_keeps_the_unrounded_piece_clock_and_reproduction_context() {
-    // Approved listening-marker plan: markers own precise piece time and settings, not displayed whole seconds.
     let score = score("nebula-7.txt");
     let marker = capture(&score);
     assert_eq!(marker.frames, 12345);
@@ -73,7 +72,6 @@ fn capture_keeps_the_unrounded_piece_clock_and_reproduction_context() {
 
 #[test]
 fn saved_notes_are_separate_and_write_failure_keeps_the_comment_for_retry() {
-    // Approved listening-marker plan: local notes survive reopening; failed writes retain comments without editing scores.
     let scratch = Scratch::new();
     let store = Store::at(scratch.0.join("data"));
     let nebula = score("nebula-7.txt");
@@ -85,9 +83,14 @@ fn saved_notes_are_separate_and_write_failure_keeps_the_comment_for_retry() {
     ledger.markers.push(marker);
     store.save(&nebula.path, &mut ledger);
     assert!(ledger.error.is_none());
+    assert!(!ledger.retryable());
     assert_eq!(
-        store.load(&nebula.path).markers[0].note,
-        "m — même passage, écouter l’attaque"
+        store
+            .load(&nebula.path)
+            .markers
+            .first()
+            .map(|marker| marker.note.clone()),
+        Some("m — même passage, écouter l’attaque".into())
     );
     assert!(store.load(&chapel.path).markers.is_empty());
     assert_eq!(fs::read(&nebula.path).unwrap(), original);
@@ -104,18 +107,24 @@ fn saved_notes_are_separate_and_write_failure_keeps_the_comment_for_retry() {
             .starts_with("Notes not saved:")
     );
     assert_eq!(ledger.markers[0].note, "m: keep this unsaved note");
+    assert!(ledger.retryable());
+    assert!(ledger.warning(&nebula.path).unwrap().retryable);
     fs::remove_file(&blocked).unwrap();
     failing.save(&nebula.path, &mut ledger);
     assert!(ledger.error.is_none());
+    assert!(!ledger.retryable());
     assert_eq!(
-        failing.load(&nebula.path).markers[0].note,
-        "m: keep this unsaved note"
+        failing
+            .load(&nebula.path)
+            .markers
+            .first()
+            .map(|marker| marker.note.clone()),
+        Some("m: keep this unsaved note".into())
     );
 }
 
 #[test]
 fn album_changes_warn_without_rewriting_old_positions_and_copy_retains_context() {
-    // Approved listening-marker plan: album revisions remain distinguishable; Copy retains context and a playable excerpt command.
     let scratch = Scratch::new();
     let original = score("nebula-7.txt");
     for source in traceline_ambient::Piece::sources(&original.path) {
@@ -132,7 +141,7 @@ fn album_changes_warn_without_rewriting_old_positions_and_copy_retains_context()
     let album = scratch.0.join("nebula-album.txt");
     let mut text = fs::read_to_string(&album).unwrap();
     text.push_str("\n# Revision for the annotation identity check.\n");
-    fs::write(album, text).unwrap();
+    fs::write(&album, text).unwrap();
     let after = Score::read(&path).unwrap();
     let restored = store.load(&path);
     assert_ne!(restored.markers[0].identity, after.identity);
@@ -143,11 +152,30 @@ fn album_changes_warn_without_rewriting_old_positions_and_copy_retains_context()
     assert!(copied.contains("--from 0.000000000 --minutes 0.25"));
     assert!(copied.contains(&marker.identity.engine));
     assert!(copied.contains(&marker.identity.sources.join(",")));
+    #[cfg(unix)]
+    {
+        let directory = scratch.0.join("linked");
+        fs::create_dir(&directory).unwrap();
+        let linked_path = directory.join("nebula-7.txt");
+        std::os::unix::fs::symlink(&original.path, &linked_path).unwrap();
+        fs::copy(&album, directory.join("nebula-album.txt")).unwrap();
+        let linked = Score::read(&linked_path).unwrap();
+        assert_eq!(linked.path, linked_path);
+        assert_eq!(linked.identity, after.identity);
+        let mut target_notes = store.load(&original.path);
+        target_notes.markers.push(capture(&original));
+        store.save(&original.path, &mut target_notes);
+        assert!(store.load(&linked.path).markers.is_empty());
+        assert!(
+            capture(&linked)
+                .copied(&linked.path)
+                .contains(linked_path.to_str().unwrap())
+        );
+    }
 }
 
 #[test]
 fn an_unreadable_notes_file_is_not_overwritten_by_a_new_marker() {
-    // Approved note conservation: a damaged local file must not be silently replaced.
     let scratch = Scratch::new();
     let root = scratch.0.join("notes");
     let store = Store::at(root.clone());
@@ -179,12 +207,13 @@ fn an_unreadable_notes_file_is_not_overwritten_by_a_new_marker() {
     store.save(&score.path, &mut damaged);
     assert_eq!(damaged.markers[0].note, "keep this new comment in memory");
     assert!(damaged.error.is_some());
+    assert!(!damaged.retryable());
+    assert!(!damaged.warning(&score.path).unwrap().retryable);
     assert_eq!(fs::read(file).unwrap(), truncated);
 }
 
 #[test]
 fn another_player_cannot_silently_overwrite_a_saved_comment() {
-    // Approved note conservation: competing saves must retain both the on-disk and unsaved comments.
     let scratch = Scratch::new();
     let root = scratch.0.join("notes");
     let first = Store::at(root.clone());
@@ -206,6 +235,7 @@ fn another_player_cannot_silently_overwrite_a_saved_comment() {
             .contains("changed outside this player")
     );
     assert_eq!(concurrent.markers[0].note, "second player comment");
+    assert!(!concurrent.retryable());
     assert_eq!(
         first.load(&score.path).markers[0].note,
         "first player comment"

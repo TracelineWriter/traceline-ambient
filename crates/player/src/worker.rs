@@ -2,7 +2,8 @@ use crate::markers::{Ledger, Marker, Store};
 use crate::session::{Display, Score, Session, State};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 use traceline_ambient::{AmbientConfig, AmbientEngine, PlaybackError, Player};
@@ -22,6 +23,7 @@ pub enum Command {
         text: String,
     },
     RetrySave,
+    Flush,
     Replay {
         path: PathBuf,
         id: u64,
@@ -30,14 +32,18 @@ pub enum Command {
     Quit,
 }
 
-fn start_at(score: &Score, volume: u8, seconds: f64, seed: u64) -> Result<Player, PlaybackError> {
+fn start_at(
+    score: &Score,
+    volume: &AtomicU8,
+    seconds: f64,
+    seed: u64,
+) -> Result<Player, PlaybackError> {
     let piece = score.piece.clone();
-    Player::start_engine_with_volume(
+    Player::start_engine_with_latest_volume(
         AmbientConfig {
             seed,
             ..AmbientConfig::default()
         },
-        f32::from(volume) / 100.0,
         move |config| {
             let mut engine = AmbientEngine::with_piece(config, piece);
             if seconds > 0.0 {
@@ -48,6 +54,7 @@ fn start_at(score: &Score, volume: u8, seconds: f64, seed: u64) -> Result<Player
             }
             engine
         },
+        || f32::from(volume.load(Ordering::Acquire)) / 100.0,
     )
 }
 
@@ -59,6 +66,7 @@ struct Request {
 pub struct Worker {
     commands: Sender<Request>,
     next_revision: AtomicU64,
+    volume: Arc<AtomicU8>,
     pub updates: Receiver<Display>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -69,6 +77,8 @@ impl Worker {
     }
 
     fn start_with_store(store: Store) -> std::io::Result<Self> {
+        let volume = Arc::new(AtomicU8::new(50));
+        let requested_volume = volume.clone();
         let (commands, receive) = mpsc::channel();
         let (updates, snapshots) = mpsc::sync_channel(1);
         let thread = std::thread::Builder::new().name("ambient-player".into()).spawn(move || {
@@ -105,7 +115,7 @@ impl Worker {
                         if player.is_none() && let Some(score) = &session.score {
                                 session.display.state = State::Starting;
                                 let _ = updates.try_send(session.display.clone());
-                                match start_at(score, session.display.volume, 0.0, AmbientConfig::default().seed) {
+                                match start_at(score, &requested_volume, 0.0, AmbientConfig::default().seed) {
                                     Ok(started) => {
                                         session.display.position = Some(started.position_reader());
                                         player = Some(started);
@@ -156,7 +166,7 @@ impl Worker {
                             session.display.state = State::Preparing;
                             let _ = updates.try_send(session.display.clone());
                             if let Some(old) = player.take() { old.stop(); }
-                            match start_at(score, session.display.volume, marker.replay_seconds(), marker.seed) {
+                            match start_at(score, &requested_volume, marker.replay_seconds(), marker.seed) {
                                 Ok(started) => {
                                     session.display.position = Some(started.position_reader());
                                     session.observe(&started);
@@ -172,16 +182,22 @@ impl Worker {
                         }
                     }
                     Ok(Command::RetrySave) => {
-                        for (path, ledger) in &mut ledgers { store.save(path, ledger); }
+                        for (path, ledger) in &mut ledgers {
+                            if ledger.retryable() { store.save(path, ledger); }
+                        }
                     }
-                    Ok(Command::Volume(volume)) => {
-                        session.display.volume = volume.min(100);
+                    Ok(Command::Flush) => {}
+                    Ok(Command::Volume(_)) => {
+                        session.display.volume = requested_volume.load(Ordering::Acquire);
                         if let Some(player) = &player {
                             player.set_volume(f32::from(session.display.volume) / 100.0);
                         }
                     }
                     Ok(Command::Quit) | Err(RecvTimeoutError::Disconnected) => {
                         if let Some(old) = player.take() { old.stop(); }
+                        for (path, ledger) in &ledgers {
+                            if let Some(error) = &ledger.error { eprintln!("Unsaved notes for {}: {error}", path.display()); }
+                        }
                         break;
                     }
                     Err(RecvTimeoutError::Timeout) => {}
@@ -197,6 +213,8 @@ impl Worker {
                 if let Some(path) = &session.display.path && let Some(ledger) = ledgers.get(path) {
                     session.display.ledger = ledger.clone();
                 }
+                session.display.save_warnings = ledgers.iter().filter_map(|(path, ledger)| ledger.warning(path)).collect();
+                session.display.save_warnings.sort_by(|a, b| a.title.cmp(&b.title));
                 let reading = (session.display.state, session.display.seconds, session.display.volume);
                 if diagnostics && last_reading != Some(reading) {
                     let display = &session.display;
@@ -210,6 +228,7 @@ impl Worker {
         Ok(Self {
             commands,
             next_revision: AtomicU64::new(1),
+            volume,
             updates: snapshots,
             thread: Some(thread),
         })
@@ -218,22 +237,24 @@ impl Worker {
     pub fn finish_on_quit(&mut self, cx: &mut gpui::App) {
         let commands = self.commands.clone();
         let mut thread = self.thread.take();
-        cx.on_app_quit(move |cx| {
+        cx.on_app_quit(move |_| {
             let _ = commands.send(Request {
                 revision: 0,
                 command: Command::Quit,
             });
-            let thread = thread.take();
-            cx.background_executor().spawn(async move {
-                if let Some(thread) = thread {
-                    let _ = thread.join();
-                }
-            })
+            // GPUI times out asynchronous quit futures after 200 ms; drain accepted work before returning one.
+            if let Some(thread) = thread.take() {
+                let _ = thread.join();
+            }
+            async {}
         })
         .detach();
     }
 
     pub fn send(&self, command: Command) -> Result<u64, String> {
+        if let Command::Volume(volume) = &command {
+            self.volume.store((*volume).min(100), Ordering::Release);
+        }
         let revision = self.next_revision.fetch_add(1, Ordering::Relaxed);
         self.commands
             .send(Request { revision, command })
@@ -272,7 +293,6 @@ mod tests {
     #[test]
     #[ignore = "needs a real default output, or an isolated clocked null sink"]
     fn real_output_replay_uses_piece_time_and_clamps_at_the_start() {
-        // Approved in-player replay: explicitly play five seconds before each marker, never before the start.
         let scratch = crate::marker_tests::Scratch::new();
         let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -285,23 +305,35 @@ mod tests {
         worker.send(Command::Play).unwrap();
         let mut targets = Vec::new();
         let mut window = None;
-        for (id, second) in [(1, 1), (2, 6)] {
-            let playing = until(&worker, |display| {
-                display.state == State::Playing && display.seconds >= second
-            });
-            let reader = playing.position.as_ref().unwrap();
-            let position = reader.read();
+        let playing = until(&worker, |display| display.state == State::Playing);
+        let rate = playing.position.as_ref().unwrap().sample_rate;
+        let score = crate::session::Score::read(&path).unwrap();
+        for (id, frame_count) in [
+            (1, u64::from(rate) * 2 + 12345),
+            (2, u64::from(rate) * 6 + 12345),
+        ] {
+            // A non-whole-second render exposes truncation that whole-second device buffers can hide.
+            let mut engine = AmbientEngine::with_piece(
+                AmbientConfig {
+                    sample_rate: rate,
+                    ..AmbientConfig::default()
+                },
+                score.piece.clone(),
+            );
+            engine.render(&mut vec![0.0; frame_count as usize * 2]);
+            let position = traceline_ambient::PlaybackPosition {
+                frames: engine.frames_rendered(),
+                place: engine.place(),
+            };
             targets.push((
                 id,
-                position
-                    .frames
-                    .saturating_sub(u64::from(reader.sample_rate) * 5),
-                reader.sample_rate,
+                position.frames.saturating_sub(u64::from(rate) * 5),
+                rate,
             ));
             let marker = Marker::capture(
                 id,
                 position,
-                reader.sample_rate,
+                rate,
                 playing.volume,
                 playing.context.as_ref().unwrap(),
             );
@@ -336,11 +368,8 @@ mod tests {
                         display.seconds >= expected / u64::from(rate)
                     }
             });
-            let actual = played.position.as_ref().unwrap().read().frames;
-            assert!(
-                (expected..expected + u64::from(rate)).contains(&actual),
-                "replay {id}: expected near {expected}, got {actual}"
-            );
+            let actual = played.position.as_ref().unwrap().prepared.frames;
+            assert_eq!(actual, expected, "replay {id}: prepared start frame");
             assert!(window.refresh_if_current(played.clone(), revision));
             assert_eq!(window.state, State::Playing);
             assert_eq!(played.volume, 0);
@@ -359,7 +388,6 @@ mod tests {
     #[test]
     #[ignore = "needs a real default output, or an isolated clocked null sink"]
     fn real_output_marker_capture_pause_and_notes() {
-        // Approved marker keys: capture the keypress clock, keep ordinary playback, pause for a comment.
         let scratch = crate::marker_tests::Scratch::new();
         let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -426,7 +454,15 @@ mod tests {
         assert_eq!(noted.state, State::Paused);
         assert_eq!(noted.ledger.markers.len(), 2);
         assert!(noted.ledger.error.is_none());
-        let paused_frames = paused.position.as_ref().unwrap().read().frames;
+        let settled = until(&worker, |display| display.callbacks >= paused.callbacks + 2);
+        let paused_frames = settled.position.as_ref().unwrap().read().frames;
+        let still_paused = until(&worker, |display| {
+            display.callbacks >= settled.callbacks + 3
+        });
+        assert_eq!(
+            still_paused.position.as_ref().unwrap().read().frames,
+            paused_frames
+        );
         worker.send(Command::Play).unwrap();
         let resumed = until(&worker, |display| {
             display.state == State::Playing

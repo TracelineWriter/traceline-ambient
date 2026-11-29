@@ -1,4 +1,4 @@
-use crate::markers::{CaptureContext, Identity, Ledger};
+use crate::markers::{CaptureContext, Identity, Ledger, SaveWarning};
 use std::path::{Path, PathBuf};
 use traceline_ambient::{Piece, Player, PositionReader};
 
@@ -44,6 +44,7 @@ pub struct Display {
     pub late: u64,
     pub path: Option<PathBuf>,
     pub ledger: Ledger,
+    pub save_warnings: Vec<SaveWarning>,
     pub position: Option<PositionReader>,
     pub context: Option<CaptureContext>,
 }
@@ -64,6 +65,7 @@ impl Default for Display {
             late: 0,
             path: None,
             ledger: Ledger::default(),
+            save_warnings: Vec::new(),
             position: None,
             context: None,
         }
@@ -106,9 +108,22 @@ impl Score {
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
-        let path = path
+        let absolute = if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .map_err(|error| error.to_string())?
+                .join(path)
+        };
+        // Resolve the directory, not the score link: its adjacent album belongs to the opened filename.
+        let parent = absolute
+            .parent()
+            .ok_or("The score needs a containing folder.")?
             .canonicalize()
-            .map_err(|error| format!("Could not read score: {error}. Choose a readable score."))?;
+            .map_err(|error| {
+                format!("Could not read score folder: {error}. Choose a readable score.")
+            })?;
+        let path = parent.join(absolute.file_name().ok_or("Choose a score file.")?);
         // Keep the parser's line-numbered error ahead of a fingerprint failure.
         let identity = Identity::read(&path);
         let piece = Piece::open(&path).map_err(|error| {

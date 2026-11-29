@@ -106,6 +106,7 @@ impl From<cpal::Error> for PlaybackError {
 }
 
 struct Shared {
+    paused: AtomicBool,
     /// The wanted volume, as the bits of an `f32`.
     volume: AtomicU32,
     /// The wanted intensity, as the bits of an `f32`.
@@ -193,6 +194,7 @@ impl Shared {
         // What the engine was built to do is what the player wants of it
         // until it is told otherwise.
         Self {
+            paused: AtomicBool::new(false),
             heard: AtomicU64::new(engine.heard().bits()),
             stays: AtomicBool::new(engine.stays()),
             go_to: AtomicU32::new(NOWHERE),
@@ -290,6 +292,7 @@ pub struct Player {
     stream: cpal::Stream,
     shared: Arc<Shared>,
     sample_rate: u32,
+    start_position: PlaybackPosition,
 }
 
 /// One completed audio buffer's position in the piece, not device time.
@@ -305,6 +308,8 @@ pub struct PlaybackPosition {
 pub struct PositionReader {
     shared: Arc<Shared>,
     pub sample_rate: u32,
+    /// Immutable position before any output callback, independent of a later reader snapshot.
+    pub prepared: PlaybackPosition,
 }
 
 impl fmt::Debug for PositionReader {
@@ -338,16 +343,19 @@ impl Player {
         PositionReader {
             shared: self.shared.clone(),
             sample_rate: self.sample_rate,
+            prepared: self.start_position,
         }
     }
 
-    /// Pauses the device stream without discarding the engine or its position.
+    /// Software pause keeps working when the output cannot pause its hardware.
     pub fn pause(&self) -> Result<(), PlaybackError> {
-        self.stream.pause().map_err(Into::into)
+        self.shared.paused.store(true, Ordering::Release);
+        Ok(())
     }
 
     pub fn resume(&self) -> Result<(), PlaybackError> {
-        self.stream.play().map_err(Into::into)
+        self.shared.paused.store(false, Ordering::Release);
+        Ok(())
     }
 
     /// Casts the piece and starts playing it at full volume. The piece is
@@ -416,6 +424,16 @@ impl Player {
         volume: f32,
         build: impl FnOnce(AmbientConfig) -> AmbientEngine,
     ) -> Result<Self, PlaybackError> {
+        Self::start_engine_with_latest_volume(config, build, || volume)
+    }
+
+    /// Reads initial gain after preparation and device construction, immediately
+    /// before starting the stream, so a newer mute request is not queued behind a seek.
+    pub fn start_engine_with_latest_volume(
+        config: AmbientConfig,
+        build: impl FnOnce(AmbientConfig) -> AmbientEngine,
+        volume: impl FnOnce() -> f32,
+    ) -> Result<Self, PlaybackError> {
         let piece = config;
         let device = cpal::default_host()
             .default_output_device()
@@ -436,7 +454,11 @@ impl Player {
         };
         let engine = build(cast);
         let sample_rate = engine.sample_rate();
-        let shared = Arc::new(Shared::new(piece, &engine, volume));
+        let start_position = PlaybackPosition {
+            frames: engine.frames_rendered(),
+            place: engine.place(),
+        };
+        let shared = Arc::new(Shared::new(piece, &engine, 0.0));
 
         let build = Build {
             device: &device,
@@ -455,12 +477,14 @@ impl Player {
             SampleFormat::U8 => build.stream::<u8>(),
             other => return Err(PlaybackError::UnsupportedFormat(other.to_string())),
         }?;
+        shared.set_volume(volume());
         stream.play()?;
 
         Ok(Self {
             stream,
             shared,
             sample_rate,
+            start_position,
         })
     }
 
@@ -791,7 +815,7 @@ impl Build<'_> {
         let mut stereo = vec![0.0f32; PASS_FRAMES * 2];
         // The first buffer starts at the requested gain without a glide
         // from full volume, even if the device calls back immediately.
-        let mut volume = f32::from_bits(in_callback.volume.load(Ordering::Relaxed));
+        let mut volume = None;
         let mut finisher: Option<Finisher> = None;
         let mut intensity_bits = in_callback.intensity.load(Ordering::Relaxed);
         let mut density_bits = in_callback.density.load(Ordering::Relaxed);
@@ -802,6 +826,16 @@ impl Build<'_> {
         move |data| {
             let began = std::time::Instant::now();
             let asked = data.len() / channels;
+            if in_callback.paused.load(Ordering::Acquire) {
+                data.fill(T::from_sample(0.0));
+                in_callback
+                    .frames
+                    .fetch_add(asked as u64, Ordering::Relaxed);
+                in_callback.loads[0].fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+            let volume = volume
+                .get_or_insert_with(|| f32::from_bits(in_callback.volume.load(Ordering::Relaxed)));
             if in_callback.piece_waiting.load(Ordering::Acquire) {
                 // Never wait for the lock: if the other thread holds
                 // it, the piece is taken at the next callback.
@@ -912,8 +946,8 @@ impl Build<'_> {
                     }
                 }
                 for (out, pair) in pass.chunks_mut(channels).zip(rendered.chunks_exact(2)) {
-                    volume += (wanted - volume) * glide;
-                    write_frame(out, pair[0] * volume, pair[1] * volume);
+                    *volume += (wanted - *volume) * glide;
+                    write_frame(out, pair[0] * *volume, pair[1] * *volume);
                 }
                 in_callback
                     .frames
@@ -992,6 +1026,46 @@ mod tests {
         let mut output = [f32::NAN; SAMPLES];
         render(&mut output);
         output
+    }
+
+    #[test]
+    fn fresh_score_callback_obeys_latest_mute_and_software_pause() {
+        let piece =
+            Piece::open(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("pieces/chapel.txt"))
+                .unwrap();
+        let config = AmbientConfig::default();
+        let mut reference = AmbientEngine::with_piece(config, piece.clone());
+        let mut positive = [0.0; 4096];
+        reference.render(&mut positive);
+        assert!(positive.iter().any(|sample| sample.abs() > 1e-10));
+        let engine = AmbientEngine::with_piece(config, piece);
+        let shared = Arc::new(Shared::new(config, &engine, 1.0));
+        let mut render = Build::callback::<f32>(
+            cpal::StreamConfig {
+                sample_rate: config.sample_rate,
+                channels: 2,
+                buffer_size: cpal::BufferSize::Default,
+            },
+            engine,
+            shared.clone(),
+        );
+        shared.set_volume(0.0);
+        let mut output = [f32::NAN; 4096];
+        render(&mut output);
+        assert_eq!(output, [0.0; 4096]);
+        let position = shared.piece_frames.load(Ordering::SeqCst);
+        shared.paused.store(true, Ordering::Release);
+        for _ in 0..3 {
+            output.fill(f32::NAN);
+            render(&mut output);
+            assert_eq!(output, [0.0; 4096]);
+            assert_eq!(shared.piece_frames.load(Ordering::SeqCst), position);
+        }
+        shared.paused.store(false, Ordering::Release);
+        shared.set_volume(1.0);
+        render(&mut output);
+        assert!(shared.piece_frames.load(Ordering::SeqCst) > position);
+        assert!(output.iter().any(|sample| sample.abs() > 1e-10));
     }
 
     #[test]

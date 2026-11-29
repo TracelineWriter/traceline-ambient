@@ -96,14 +96,15 @@ cargo run -p traceline-player
    stays text there. Enter, Tab or Escape finishes editing; comments save
    as you type. **Play** resumes a paused stream without restarting it.
 6. Choose **Copy** to copy the marker, comment, context and a command for
-   a 15-second excerpt. **Replay** explicitly starts five seconds before
+   a 15-second excerpt in a fresh folder under `target/ambient`. The command
+   uses a POSIX shell. **Replay** explicitly starts five seconds before
    that marker, bounded by the beginning. It uses the current Volume.
 7. Choose **Stop** to fade out. **Play** then starts from the beginning.
 
 The window sets Volume before the first sample, for both Play and Replay.
-At 0% playback starts silent. Later volume changes still glide. Replay
-prepares the engine on the playback worker, not in the window or audio
-callback; the display says **Preparing replay…** until it is ready.
+At 0% playback starts silent, including a mute requested during startup.
+Later volume changes still glide. Replay prepares the engine on the
+playback worker, not in the window or audio callback; the display says **Preparing replay…** until it is ready.
 
 Opening a valid replacement fades out the old score and leaves the new
 one ready. A cancelled picker, unreadable file or parser error leaves the
@@ -130,13 +131,18 @@ selecting a comment starts playback.
 Notes stay local, separate from score files, in the application's data
 folder (`~/Library/Application Support/Traceline Ambient` on macOS,
 `$XDG_DATA_HOME/traceline-ambient` or `~/.local/share/traceline-ambient` on
-Linux, `%LOCALAPPDATA%/Traceline Ambient` on Windows). A score's canonical
-path separates its notes from other scores. A write error leaves the
-comment visible in memory, with **Retry save** beside the warning. Retry
-before closing: memory alone cannot preserve an unsaved comment across
-quitting. An unreadable existing notes file is never overwritten. The
-`TRACELINE_PLAYER_DATA` environment variable selects an isolated data
-folder for checks or recovery. Nothing is uploaded automatically.
+Linux, `%LOCALAPPDATA%/Traceline Ambient` on Windows). The opened score
+filename and its containing folder separate notes, including links with
+different companion albums. A write error leaves the comment in memory.
+Warnings remain visible even after opening another score. **Retry save**
+retries only unsaved notes whose files can safely be replaced. Otherwise,
+**Copy unsaved** preserves the comments and context for recovery; restore
+or merge the protected notes file before reopening. Closing the window
+waits for accepted saves. If any fail, retry or copy the unsaved notes
+before closing again. Memory alone cannot preserve an unsaved comment
+after quitting. Unreadable or externally changed files are never
+silently overwritten. The `TRACELINE_PLAYER_DATA` environment variable
+selects an isolated data folder for checks or recovery. Nothing is uploaded automatically.
 
 This prototype does not edit scores, reload on save, play playlists,
 show a timeline or export audio automatically. The macOS install command
@@ -198,12 +204,19 @@ then resume explicitly. Edit, copy, close and reopen; check that comments
 survive and that Chapel has separate notes. Change a copy of the companion
 album and reopen it: old times stay put with a version warning. In an
 isolated data folder, deny writes and verify that the comment stays
-visible with Retry save. Restore writes and retry before quitting.
+visible with Retry save, including after opening another score. Restore
+writes and retry before quitting. Immediately Copy and reopen Note after
+editing: both must use the latest text. Close with work still queued and
+check the reopened notes. With a damaged or externally changed notes file,
+check Copy unsaved and the recovery warning instead of a dead retry.
 
 Replay one marker before five seconds and one after: check the clamped
 start and the piece-relative clock after replay. At 0%, check both the
-ordinary start and replay for silence from the first sample. With Volume
-low, listen for interruptions while marking, typing, copying and resizing.
+ordinary start and replay for silence from the first sample, recording
+output from the first callback rather than only checking displayed Volume.
+Request mute during preparation too. Check the prepared replay frame
+exactly, and verify that paused position stays fixed over several buffers.
+With Volume low, listen for interruptions while marking, typing, copying and resizing.
 A null-output probe exercises production controls but is not listening
 proof. The current marker change still awaits its reviewed final native
 journey and listening check.

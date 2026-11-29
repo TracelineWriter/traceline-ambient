@@ -108,7 +108,7 @@ impl Marker {
         let start = self.replay_seconds();
         let quoted = format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
         format!(
-            "{}\n{}\n{}\nframes={} rate={} seed={} placement={} volume={}%\nengine={}\nsources={}\n\ncargo run -p traceline-ambient --release --example render -- --piece {} --seed {} --rate {} --from {:.9} --minutes 0.25 --out excerpt.wav\n",
+            "{}\n{}\n{}\nframes={} rate={} seed={} placement={} volume={}%\nengine={}\nsources={}\n\nmkdir -p target/ambient && excerpt=$(mktemp -d target/ambient/marker-XXXXXX) && cargo run -p traceline-ambient --release --example render -- --piece {} --seed {} --rate {} --from {:.9} --minutes 0.25 --out \"$excerpt/excerpt.wav\"\n",
             self.title,
             self.label(),
             self.note,
@@ -135,6 +135,44 @@ pub struct Ledger {
     pub error: Option<String>,
     #[serde(skip)]
     unreadable: bool,
+    #[serde(skip)]
+    protected: bool,
+    #[serde(skip)]
+    pub dirty: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct SaveWarning {
+    pub title: String,
+    pub message: String,
+    pub retryable: bool,
+    pub path: PathBuf,
+    pub markers: Vec<Marker>,
+}
+
+impl Ledger {
+    pub fn retryable(&self) -> bool {
+        self.dirty && !self.unreadable && !self.protected
+    }
+
+    pub fn warning(&self, path: &Path) -> Option<SaveWarning> {
+        Some(SaveWarning {
+            title: self
+                .markers
+                .first()
+                .map(|marker| marker.title.clone())
+                .unwrap_or_else(|| {
+                    path.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned()
+                }),
+            message: self.error.clone()?,
+            retryable: self.retryable(),
+            path: path.to_path_buf(),
+            markers: self.markers.clone(),
+        })
+    }
 }
 
 pub struct Store {
@@ -224,7 +262,8 @@ impl Store {
     }
 
     pub fn save(&self, score: &Path, ledger: &mut Ledger) {
-        if ledger.unreadable {
+        ledger.dirty = true;
+        if ledger.unreadable || ledger.protected {
             return;
         }
         let result = (|| -> Result<(), String> {
@@ -260,6 +299,7 @@ impl Store {
             };
             let expected = self.versions.borrow().get(score).cloned().flatten();
             if current != expected {
+                ledger.protected = true;
                 return Err("The notes file changed outside this player; existing notes were left untouched. Copy your unsaved comments before reopening".into());
             }
             let bytes = serde_json::to_vec_pretty(ledger).map_err(|error| error.to_string())?;
@@ -278,10 +318,13 @@ impl Store {
                 .insert(score.to_path_buf(), Some(Sha256::digest(&bytes).to_vec()));
             Ok(())
         })();
+        ledger.dirty = result.is_err();
         ledger.error = result.err().map(|error| {
-            format!(
-                "Notes not saved: {error}. Notes remain here; choose Retry save before closing."
-            )
+            if ledger.protected {
+                format!("Notes not saved: {error}. Copy unsaved notes, restore or merge the notes file, then reopen the player.")
+            } else {
+                format!("Notes not saved: {error}. Notes remain here; choose Retry save before closing.")
+            }
         });
     }
 }

@@ -25,7 +25,34 @@ fn main() {
     for source in ["src", "assets", "styles", "Cargo.toml"] {
         hash_tree(&Path::new("../ambient").join(source), &mut hash);
     }
-    hash_tree(Path::new("../../Cargo.toml"), &mut hash);
-    hash_tree(Path::new("../../Cargo.lock"), &mut hash);
+    println!("cargo:rerun-if-changed=../../Cargo.toml");
+    let workspace = fs::read_to_string("../../Cargo.toml").expect("read engine version inputs");
+    let engine =
+        fs::read_to_string("../ambient/Cargo.toml").expect("read engine dependency inputs");
+    let dependencies: Vec<_> = engine
+        .split_once("[dependencies]")
+        .expect("engine dependencies section")
+        .1
+        .lines()
+        .take_while(|line| !line.starts_with('['))
+        .filter_map(|line| line.split_once('=').map(|(key, _)| key.trim()))
+        .collect();
+    for section in ["workspace.package", "workspace.dependencies"] {
+        let mut selected = false;
+        for line in workspace.lines() {
+            if line.starts_with('[') {
+                selected = line == format!("[{section}]");
+            }
+            let key = line.split('=').next().unwrap_or("").trim();
+            if selected
+                && match section {
+                    "workspace.package" => matches!(key, "version" | "edition" | "rust-version"),
+                    _ => dependencies.contains(&key),
+                }
+            {
+                hash.update(line.as_bytes());
+            }
+        }
+    }
     println!("cargo:rustc-env=TRACELINE_ENGINE_ID={:x}", hash.finalize());
 }

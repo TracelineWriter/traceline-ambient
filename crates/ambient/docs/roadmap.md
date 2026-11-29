@@ -969,9 +969,12 @@ section and bar where available, seed, sample rate, placement, volume and
 engine, score and album fingerprints. Copy includes the comment, context
 and an excerpt command; Replay explicitly starts five seconds earlier,
 bounded by the beginning. Notes stay separate from scores; failed writes
-retain comments in memory with an error and Retry save. Changed versions
-warn without moving old markers. Focused unit and null-output development
-checks exercised capture, notes and replay; the committed change still
+retain comments in memory with independent warnings across scores. Retry
+save handles recoverable writes; Copy unsaved preserves comments when a
+protected file needs recovery. Normal window close awaits accepted saves.
+Changed versions warn without moving old markers. Focused unit and
+null-output development checks exercised capture, notes and replay; the
+committed change still
 needs its independent review and final native and listening proof. No
 listening verdict is claimed here.
 
