@@ -153,12 +153,18 @@ What is left:
   block of a line of single notes names an instrument, sampled, struck,
   the recorded piano or a string machine, and the line's notes go to it;
   without a bank the line falls back on its own synthesiser, to the bit.
-  Measured, not heard: no piece uses it yet, and the level a line is
-  played at was set so that a cello stands where the lead stood. Left:
-  such a line has no tape echo, no slide and no place of its own for
-  headphones; the pad and the strings cannot be given an instrument; and
-  the six instruments a loop makes for itself cannot play a line. More
-  than five lines, each with its instrument, is the entry on the desk.
+  The level a line is played at was set by measure, so that a cello
+  stands where the lead stood. Used since in Solstice, where the widow's
+  theme is a viola and the lion's a horn, each chosen by ear among three
+  recorded instruments. Left: such a line has no tape echo, no slide and
+  no place of its own for headphones. Measured in Solstice: two voices on
+  one horn stand at the same spot, where of the two synthesisers the
+  second stood 5 dB to the left. And a level moves a recorded line twice
+  as far as it moves a synthesiser: set 4 dB lower an oboe fell by 8, and
+  a choir set 4 dB higher rose by 8. The pad and the strings cannot be
+  given an instrument; and the six instruments a loop makes for itself
+  cannot play a line. More than five lines, each with its instrument, is
+  the entry on the desk.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there.
@@ -353,6 +359,17 @@ What is left:
   a second place for each, or a copy be kept somewhere of our own.
 - How the bank reaches a listener: shipped with the application, or
   fetched once on first use.
+- **A recorded instrument and its stand-in share one level**, and they
+  are not as loud as one another. In the finale of Solstice the recorded
+  choir, at the level the other parts have, measured 13 dB under the
+  hollow reed that stands in for it, and could not be heard. Set to be
+  heard, it leaves its stand-in too loud. With the bank, the loudest five
+  seconds of the finale stand 4.4 to 5.1 dB above what it usually is,
+  over five seeds; without it `check` marks the piece, at 8.9 dB. A piece
+  still plays without a bank, as it must, but this one is not balanced
+  without it. Wanted: that a stand-in can be given a level of its own, or
+  that the engine's instruments be set once to the loudness of the
+  recorded ones they stand for. Measured, not heard.
 - Open questions: which instruments are worth their weight, measured
   against our own synthesis (the struck ones hold up; the bowed and blown
   ones do not); whether the SF3 format, compressed, is worth reading; and
