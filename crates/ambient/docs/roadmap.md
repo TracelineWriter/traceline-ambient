@@ -101,9 +101,11 @@ on macOS with a runtime-shader debug build driven by events posted inside
 the app. The Mac check opened a score, played, stopped, changed volume,
 kept playing after an invalid file, and closed cleanly. Callback readings
 were measured, not heard. Physical listening and Windows remain
-unchecked. The existing player starts its stream at full gain before the
-window can apply its volume; keep the system output low at startup.
-See its README for the checks and listening journey. On macOS,
+unchecked. Library callers can set the gain for the first sample with
+`Player::start_engine_with_volume`. The desktop player does not use it
+yet: it still starts at full gain before applying the window's volume.
+Keep the system output low at startup. See the player README for the
+checks and listening journey. On macOS,
 `crates/player/install-macos.sh` now builds a release app in the user's
 Applications folder, with runtime shaders and embedded sounds. Its
 installed window was checked outside the source folder, without playing

@@ -166,7 +166,10 @@ engine.render(&mut buffer);
 
 `Piece::open` reads a piece file and `AmbientEngine::with_piece` plays it.
 The `playback` feature adds `Player`, which sends a piece to the default
-sound output.
+sound output. `Player::start_engine_with_volume` sets the gain before the
+first audio sample, including `0.0` for silence. The other ways to start
+playback still start at full gain. Later changes with `Player::set_volume`
+still glide.
 
 | Feature | Adds | Depends on |
 | --- | --- | --- |
