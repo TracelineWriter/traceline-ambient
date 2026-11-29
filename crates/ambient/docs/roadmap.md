@@ -102,10 +102,11 @@ the app. The Mac check opened a score, played, stopped, changed volume,
 kept playing after an invalid file, and closed cleanly. Callback readings
 were measured, not heard. Physical listening and Windows remain
 unchecked. Library callers can set the gain for the first sample with
-`Player::start_engine_with_volume`. The desktop player does not use it
-yet: it still starts at full gain before applying the window's volume.
-Keep the system output low at startup. See the player README for the
-checks and listening journey. On macOS,
+`Player::start_engine_with_volume`. The desktop player now uses it for
+ordinary playback and marker replay, with the window's chosen volume.
+The marker change's final reviewed native journey and listening check
+remain to be run. See the player README for the checks and listening
+journey. On macOS,
 `crates/player/install-macos.sh` now builds a release app in the user's
 Applications folder, with runtime shaders and embedded sounds. Its
 installed window was checked outside the source folder, without playing
@@ -958,11 +959,25 @@ has to guess where. The player should let the listener mark the moment
 and say what is wrong there, and hand back something that can be pasted
 as it is.
 
-Built: `m` puts a marker without stopping the music, with a note or one
-added after it, and each is written to a file of notes with the time, the
-section and the bar. The rest of this list is not: the key for « good
-here », what is sounding, the output and the commit, the excerpt and the
-clipboard.
+Built in the command-line player: `m` puts a marker without stopping the
+music, with a note or one added after it, and each is written to a file of
+notes with the time, the section and the bar.
+
+The desktop player now has Mark and m without a pause, and Shift+M to
+mark, pause and focus a comment. Local notes retain precise piece frames,
+section and bar where available, seed, sample rate, placement, volume and
+engine, score and album fingerprints. Copy includes the comment, context
+and an excerpt command; Replay explicitly starts five seconds earlier,
+bounded by the beginning. Notes stay separate from scores; failed writes
+retain comments in memory with an error and Retry save. Changed versions
+warn without moving old markers. Focused unit and null-output development
+checks exercised capture, notes and replay; the committed change still
+needs its independent review and final native and listening proof. No
+listening verdict is claimed here.
+
+The rest of this list remains exploratory: the key for « good here »,
+what is sounding, output hardware identity, automatic excerpts and grouped
+clipboard copies.
 
 - **A key marks the moment** without stopping the music, and opens a line
   to type the comment on. A second key marks « good here », so that what
@@ -996,8 +1011,8 @@ in its own order now ends with the `--from` that plays the passage
 again, from five seconds before it; one made after a move to a section,
 or while staying in one, has no time that would find it again.
 
-The command line is enough to begin with; the editor would read the same
-marks later.
+The desktop player keeps its own local notes and offers the same excerpt
+workflow. It does not edit scores or automatically export audio.
 
 ## A tool that is installed, and a crate that can leave
 

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
-use traceline_ambient::{AmbientConfig, Player};
+use traceline_ambient::{AmbientConfig, AmbientEngine, PlaybackError, Player};
 
 pub enum Command {
     Open(PathBuf),
@@ -21,8 +21,33 @@ pub enum Command {
         text: String,
     },
     RetrySave,
+    Replay {
+        path: PathBuf,
+        id: u64,
+    },
     Volume(u8),
     Quit,
+}
+
+fn start_at(score: &Score, volume: u8, seconds: f64, seed: u64) -> Result<Player, PlaybackError> {
+    let piece = score.piece.clone();
+    Player::start_engine_with_volume(
+        AmbientConfig {
+            seed,
+            ..AmbientConfig::default()
+        },
+        f32::from(volume) / 100.0,
+        move |config| {
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            if seconds > 0.0 {
+                // start_from truncates to frames; a half-frame keeps a rational marker time from rounding one sample early.
+                let rate = f64::from(config.sample_rate);
+                let frame = (seconds * rate).round();
+                engine.start_from((frame + 0.5) / rate);
+            }
+            engine
+        },
+    )
 }
 
 pub struct Worker {
@@ -69,9 +94,8 @@ impl Worker {
                         if player.is_none() && let Some(score) = &session.score {
                                 session.display.state = State::Starting;
                                 let _ = updates.try_send(session.display.clone());
-                                match Player::start_piece(AmbientConfig::default(), score.piece.clone()) {
+                                match start_at(score, session.display.volume, 0.0, AmbientConfig::default().seed) {
                                     Ok(started) => {
-                                        started.set_volume(f32::from(session.display.volume) / 100.0);
                                         session.display.position = Some(started.position_reader());
                                         player = Some(started);
                                         session.display.error = None;
@@ -112,6 +136,28 @@ impl Worker {
                             && let Some(marker) = ledger.markers.iter_mut().find(|marker| marker.id == id) {
                             marker.note = text;
                             store.save(&path, ledger);
+                        }
+                    }
+                    Ok(Command::Replay { path, id }) => {
+                        if session.display.path.as_ref() == Some(&path)
+                            && let Some(marker) = ledgers.get(&path).and_then(|ledger| ledger.markers.iter().find(|marker| marker.id == id))
+                            && let Some(score) = &session.score {
+                            session.display.state = State::Preparing;
+                            let _ = updates.try_send(session.display.clone());
+                            if let Some(old) = player.take() { old.stop(); }
+                            match start_at(score, session.display.volume, marker.replay_seconds(), marker.seed) {
+                                Ok(started) => {
+                                    session.display.position = Some(started.position_reader());
+                                    session.observe(&started);
+                                    player = Some(started);
+                                    session.display.state = State::Playing;
+                                    session.display.error = None;
+                                }
+                                Err(error) => {
+                                    session.display.state = State::Stopped;
+                                    session.display.error = Some(format!("Could not replay: {error}. Check the default sound output, then try Replay again."));
+                                }
+                            }
                         }
                     }
                     Ok(Command::RetrySave) => {
@@ -201,6 +247,85 @@ mod tests {
                 return display;
             }
         }
+    }
+
+    #[test]
+    #[ignore = "needs a real default output, or an isolated clocked null sink"]
+    fn real_output_replay_uses_piece_time_and_clamps_at_the_start() {
+        // Approved in-player replay: explicitly play five seconds before each marker, never before the start.
+        let scratch = crate::marker_tests::Scratch::new();
+        let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        until(&worker, |display| display.state == State::Ready);
+        worker.send(Command::Volume(0)).unwrap();
+        worker.send(Command::Play).unwrap();
+        let mut targets = Vec::new();
+        for (id, second) in [(1, 1), (2, 6)] {
+            let playing = until(&worker, |display| {
+                display.state == State::Playing && display.seconds >= second
+            });
+            let reader = playing.position.as_ref().unwrap();
+            let position = reader.read();
+            targets.push((
+                id,
+                position
+                    .frames
+                    .saturating_sub(u64::from(reader.sample_rate) * 5),
+                reader.sample_rate,
+            ));
+            let marker = Marker::capture(
+                id,
+                position,
+                reader.sample_rate,
+                playing.volume,
+                playing.context.as_ref().unwrap(),
+            );
+            worker
+                .send(Command::Mark {
+                    path: path.clone(),
+                    marker,
+                    pause: false,
+                })
+                .unwrap();
+            until(&worker, |display| {
+                display.ledger.markers.len() == id as usize
+            });
+        }
+        for (id, expected, rate) in targets {
+            worker
+                .send(Command::Replay {
+                    path: path.clone(),
+                    id,
+                })
+                .unwrap();
+            let played = until(&worker, |display| {
+                display.state == State::Playing
+                    && if id == 1 {
+                        display.seconds == 0
+                    } else {
+                        display.seconds >= expected / u64::from(rate)
+                    }
+            });
+            let actual = played.position.as_ref().unwrap().read().frames;
+            assert!(
+                (expected..expected + u64::from(rate)).contains(&actual),
+                "replay {id}: expected near {expected}, got {actual}"
+            );
+            assert_eq!(played.volume, 0);
+            assert!(played.error.is_none());
+            println!(
+                "Replay marker {id}: expected piece frame {expected}; observed {actual} at {rate} Hz, volume {}%",
+                played.volume
+            );
+        }
+        worker.send(Command::Stop).unwrap();
+        until(&worker, |display| display.state == State::Stopped);
+        worker.send(Command::Quit).unwrap();
+        worker.thread.take().unwrap().join().unwrap();
     }
 
     #[test]

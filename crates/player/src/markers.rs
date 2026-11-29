@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::{cell::RefCell, collections::HashMap};
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -7,6 +8,7 @@ use std::{
 use traceline_ambient::{Piece, PlaybackPosition};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct Identity {
     pub engine: String,
     pub sources: Vec<String>,
@@ -39,6 +41,7 @@ pub struct CaptureContext {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Marker {
     pub id: u64,
     pub frames: u64,
@@ -82,6 +85,10 @@ impl Marker {
         self.frames as f64 / f64::from(self.rate)
     }
 
+    pub fn replay_seconds(&self) -> f64 {
+        (self.seconds() - 5.0).max(0.0)
+    }
+
     pub fn label(&self) -> String {
         let mut label = format!(
             "{}.{:03}",
@@ -98,7 +105,7 @@ impl Marker {
     }
 
     pub fn copied(&self, path: &Path) -> String {
-        let start = (self.seconds() - 5.0).max(0.0);
+        let start = self.replay_seconds();
         let quoted = format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
         format!(
             "{}\n{}\n{}\nframes={} rate={} seed={} placement={} volume={}%\nengine={}\nsources={}\n\ncargo run -p traceline-ambient --release --example render -- --piece {} --seed {} --rate {} --from {:.9} --minutes 0.25 --out excerpt.wav\n",
@@ -121,6 +128,7 @@ impl Marker {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Ledger {
     pub markers: Vec<Marker>,
     #[serde(skip)]
@@ -131,12 +139,16 @@ pub struct Ledger {
 
 pub struct Store {
     root: Result<PathBuf, String>,
+    versions: RefCell<HashMap<PathBuf, Option<Vec<u8>>>>,
 }
 
 impl Store {
     #[cfg(test)]
     pub(crate) fn at(path: PathBuf) -> Self {
-        Self { root: Ok(path) }
+        Self {
+            root: Ok(path),
+            versions: RefCell::new(HashMap::new()),
+        }
     }
 
     pub fn local() -> Self {
@@ -158,6 +170,7 @@ impl Store {
                 .map(|root| root.join("traceline-ambient"))
         };
         Self {
+            versions: RefCell::new(HashMap::new()),
             root: root.ok_or_else(|| {
                 "No local data directory. Set TRACELINE_PLAYER_DATA to a writable folder.".into()
             }),
@@ -174,9 +187,20 @@ impl Store {
     pub fn load(&self, score: &Path) -> Ledger {
         let result = self.file(score).and_then(|path| match fs::read(path) {
             Ok(bytes) => {
+                self.versions
+                    .borrow_mut()
+                    .insert(score.to_path_buf(), Some(Sha256::digest(&bytes).to_vec()));
                 serde_json::from_slice::<Ledger>(&bytes).map_err(|error| error.to_string())
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Ledger::default()),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
+                self.versions.borrow_mut().insert(score.to_path_buf(), None);
+                Ok(Ledger::default())
+            }
             Err(error) => Err(error.to_string()),
         });
         match result {
@@ -206,15 +230,53 @@ impl Store {
         let result = (|| -> Result<(), String> {
             let path = self.file(score)?;
             let parent = path.parent().ok_or("No marker directory")?;
-            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            let mut directory = fs::DirBuilder::new();
+            directory.recursive(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                directory.mode(0o700);
+            }
+            directory
+                .create(parent)
+                .map_err(|error| error.to_string())?;
+            let mut options = fs::OpenOptions::new();
+            options.read(true).write(true).create(true).truncate(false);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            let lock = options
+                .open(path.with_extension("json.lock"))
+                .map_err(|error| error.to_string())?;
+            lock.try_lock()
+                .map_err(|error| format!("Another player is saving these notes: {error}"))?;
+            // Compare under a cross-process file lock so another window cannot silently lose a comment.
+            let current = match fs::read(&path) {
+                Ok(bytes) => Some(Sha256::digest(bytes).to_vec()),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                Err(error) => return Err(error.to_string()),
+            };
+            let expected = self.versions.borrow().get(score).cloned().flatten();
+            if current != expected {
+                return Err("The notes file changed outside this player; existing notes were left untouched. Copy your unsaved comments before reopening".into());
+            }
             let bytes = serde_json::to_vec_pretty(ledger).map_err(|error| error.to_string())?;
             let temporary = path.with_extension("json.tmp");
-            let mut file = fs::File::create(&temporary).map_err(|error| error.to_string())?;
+            let mut file = options
+                .truncate(true)
+                .open(&temporary)
+                .map_err(|error| error.to_string())?;
             use std::io::Write;
             file.write_all(&bytes)
                 .and_then(|_| file.sync_all())
                 .map_err(|error| error.to_string())?;
-            fs::rename(&temporary, path).map_err(|error| error.to_string())
+            fs::rename(&temporary, path).map_err(|error| error.to_string())?;
+            self.versions
+                .borrow_mut()
+                .insert(score.to_path_buf(), Some(Sha256::digest(&bytes).to_vec()));
+            Ok(())
         })();
         ledger.error = result.err().map(|error| {
             format!(

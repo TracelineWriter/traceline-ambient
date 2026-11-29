@@ -7,6 +7,7 @@ pub enum State {
     Empty,
     Ready,
     Starting,
+    Preparing,
     Playing,
     Paused,
     Stopping,
@@ -19,6 +20,7 @@ impl State {
             Self::Empty => "No score loaded",
             Self::Ready => "Ready",
             Self::Starting => "Starting…",
+            Self::Preparing => "Preparing replay…",
             Self::Playing => "Playing",
             Self::Paused => "Paused",
             Self::Stopping => "Stopping…",
@@ -93,19 +95,24 @@ impl Score {
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
-        let piece = Piece::open(path).map_err(|error| {
+        let path = path
+            .canonicalize()
+            .map_err(|error| format!("Could not read score: {error}. Choose a readable score."))?;
+        let identity = Identity::read(&path)?;
+        let piece = Piece::open(&path).map_err(|error| {
             format!("{error}. Choose a readable score and keep its album file beside it.")
         })?;
+        if identity != Identity::read(&path)? {
+            return Err("The score or album changed while loading. Open it again to capture its current version.".into());
+        }
         let mut score = Self::from_piece(
             piece,
             path.file_stem()
                 .and_then(|name| name.to_str())
                 .unwrap_or("Untitled"),
         );
-        score.path = path.canonicalize().map_err(|error| {
-            format!("Could not identify score path: {error}. Reopen the score.")
-        })?;
-        score.identity = Identity::read(&score.path)?;
+        score.path = path;
+        score.identity = identity;
         Ok(score)
     }
 

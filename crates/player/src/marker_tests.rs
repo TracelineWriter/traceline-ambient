@@ -155,7 +155,14 @@ fn an_unreadable_notes_file_is_not_overwritten_by_a_new_marker() {
     let mut ledger = store.load(&score.path);
     ledger.markers.push(capture(&score));
     store.save(&score.path, &mut ledger);
-    let file = fs::read_dir(root).unwrap().next().unwrap().unwrap().path();
+    let file = fs::read_dir(root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .unwrap();
     let mut truncated = fs::read(&file).unwrap();
     truncated.truncate(truncated.len() / 2);
     fs::write(&file, &truncated).unwrap();
@@ -173,4 +180,34 @@ fn an_unreadable_notes_file_is_not_overwritten_by_a_new_marker() {
     assert_eq!(damaged.markers[0].note, "keep this new comment in memory");
     assert!(damaged.error.is_some());
     assert_eq!(fs::read(file).unwrap(), truncated);
+}
+
+#[test]
+fn another_player_cannot_silently_overwrite_a_saved_comment() {
+    // Approved note conservation: competing saves must retain both the on-disk and unsaved comments.
+    let scratch = Scratch::new();
+    let root = scratch.0.join("notes");
+    let first = Store::at(root.clone());
+    let second = Store::at(root);
+    let score = score("nebula-7.txt");
+    let mut original = first.load(&score.path);
+    original.markers.push(capture(&score));
+    first.save(&score.path, &mut original);
+    let mut concurrent = second.load(&score.path);
+    original.markers[0].note = "first player comment".into();
+    first.save(&score.path, &mut original);
+    concurrent.markers[0].note = "second player comment".into();
+    second.save(&score.path, &mut concurrent);
+    assert!(
+        concurrent
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("changed outside this player")
+    );
+    assert_eq!(concurrent.markers[0].note, "second player comment");
+    assert_eq!(
+        first.load(&score.path).markers[0].note,
+        "first player comment"
+    );
 }

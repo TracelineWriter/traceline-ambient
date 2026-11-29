@@ -164,18 +164,40 @@ impl PlayerWindow {
                 self.display.state = State::Stopping;
                 self.send(Command::Stop, cx);
             }
-            4 => self.mark(false, window, cx),
+            3 => self.mark(false, window, cx),
             index if index >= 5 => {
-                let row = (index - 5) / 2;
-                if index == 5 + self.display.ledger.markers.len() * 2
+                let row = (index - 5) / 3;
+                if index == 5 + self.display.ledger.markers.len() * 3
                     && self.display.ledger.error.is_some()
                 {
                     self.send(Command::RetrySave, cx);
                 } else if let Some(marker) = self.display.ledger.markers.get(row).cloned() {
-                    if (index - 5) % 2 == 0 {
-                        self.edit(marker.id, marker.note, window, cx);
-                    } else if let Some(path) = &self.display.path {
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(marker.copied(path)));
+                    match (index - 5) % 3 {
+                        0 => self.edit(marker.id, marker.note, window, cx),
+                        1 => {
+                            if let Some(path) = &self.display.path {
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                    marker.copied(path),
+                                ));
+                            }
+                        }
+                        _ if !matches!(
+                            self.display.state,
+                            State::Starting | State::Preparing | State::Stopping
+                        ) =>
+                        {
+                            if let Some(path) = self.display.path.clone() {
+                                self.display.state = State::Preparing;
+                                self.send(
+                                    Command::Replay {
+                                        path,
+                                        id: marker.id,
+                                    },
+                                    cx,
+                                );
+                            }
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -238,7 +260,7 @@ impl PlayerWindow {
     }
 
     fn volume(&mut self, volume: u8, cx: &mut Context<Self>) {
-        self.control = 3;
+        self.control = 4;
         self.display.volume = volume.min(100);
         self.send(Command::Volume(self.display.volume), cx);
     }
@@ -257,7 +279,7 @@ impl PlayerWindow {
             return;
         }
         let controls = 5
-            + self.display.ledger.markers.len() * 2
+            + self.display.ledger.markers.len() * 3
             + usize::from(self.display.ledger.error.is_some());
         match event.keystroke.key.as_str() {
             "m" | "M"
@@ -280,19 +302,19 @@ impl PlayerWindow {
                 self.open(cx)
             }
             "enter" | "space" => self.activate(self.control, window, cx),
-            "left" | "down" if self.control == 3 => {
+            "left" | "down" if self.control == 4 => {
                 self.volume(self.display.volume.saturating_sub(5), cx)
             }
-            "right" | "up" if self.control == 3 => {
+            "right" | "up" if self.control == 4 => {
                 self.volume(self.display.volume.saturating_add(5).min(100), cx)
             }
-            "home" if self.control == 3 => self.volume(0, cx),
-            "end" if self.control == 3 => self.volume(100, cx),
+            "home" if self.control == 4 => self.volume(0, cx),
+            "end" if self.control == 4 => self.volume(100, cx),
             _ => return,
         }
         if self.control >= 5 {
             self.marker_scroll
-                .scroll_to_item(1 + (self.control - 5) / 2);
+                .scroll_to_item(1 + (self.control - 5) / 3);
         }
         cx.stop_propagation();
         cx.notify();
@@ -325,7 +347,7 @@ impl PlayerWindow {
                     .hover(|style| style.bg(rgb(0x4b574d)))
             })
             .on_click(cx.listener(move |view, _, window, cx| {
-                if index == 4 {
+                if index == 3 {
                     view.mark(false, window, cx);
                 } else {
                     window.focus(&view.focus, cx);
@@ -428,7 +450,7 @@ impl Render for PlayerWindow {
                     .gap_3()
                     .child(self.button("Play", 1, self.can_play(), cx))
                     .child(self.button("Stop", 2, self.can_stop(), cx))
-                    .child(self.button("Mark · M", 4, self.display.state == State::Playing, cx))
+                    .child(self.button("Mark · M", 3, self.display.state == State::Playing, cx))
                     .child(div().flex_1())
                     .child(div().child("Volume"))
                     .child(
@@ -438,7 +460,7 @@ impl Render for PlayerWindow {
                             .h(px(30.))
                             .items_center()
                             .border_1()
-                            .border_color(rgb(if self.control == 3 {
+                            .border_color(rgb(if self.control == 4 {
                                 0xb7efbf
                             } else {
                                 0x626d63
@@ -486,26 +508,27 @@ impl Render for PlayerWindow {
                         div().id(("marker", marker.id)).flex().flex_col().gap_1().p_2().bg(rgb(0x101813))
                             .child(div().flex().items_center().gap_2()
                                 .child(div().flex_1().min_w_0().text_ellipsis().child(marker.label()))
-                                .child(self.button("Note", 5 + row * 2, true, cx))
-                                .child(self.button("Copy", 6 + row * 2, true, cx)))
+                                .child(self.button("Note", 5 + row * 3, true, cx))
+                                .child(self.button("Copy", 6 + row * 3, true, cx))
+                                .child(self.button("Replay", 7 + row * 3, !matches!(self.display.state, State::Starting | State::Preparing | State::Stopping), cx)))
                             .when(!marker.note.is_empty(), |row| row.child(div().text_size(px(13.)).child(marker.note.clone())))
                             .when(changed, |row| row.child(div().text_size(px(12.)).text_color(rgb(0xf0d0ac)).child("Different engine, score or album version; the original time is unchanged.")))
                     }))
 
             )
-            .when(self.display.ledger.error.is_some(), |panel| panel.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 2, true, cx)))
             .when_some(self.editing.as_ref().map(|(_, _, editor)| editor.clone()), |panel, editor| panel.child(
                 div().flex().flex_col().gap_1().child("Comment · Enter, Tab or Escape: finish (saved as you type)").child(editor)
             ))
             .child(
                 div()
                     .id("message")
+                    .flex().gap_2().items_start()
                     .h(px(56.))
                     .flex_shrink_0()
                     .overflow_y_scroll()
                     .text_size(px(12.))
                     .text_color(rgb(0xf0d0ac))
-                    .child(
+                    .child(div().flex_1().min_w_0().child(
                         self.picker_error
                             .clone()
                             .or_else(|| self.display.ledger.error.clone())
@@ -514,7 +537,8 @@ impl Render for PlayerWindow {
                                 "Tab: focus · Enter: activate · Volume: ← → · Ctrl/Cmd+O: open"
                                     .into()
                             }),
-                    ),
+                    ))
+                    .when(self.display.ledger.error.is_some(), |panel| panel.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 3, true, cx))),
             )
     }
 }

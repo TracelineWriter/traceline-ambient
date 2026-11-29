@@ -2,7 +2,7 @@
 
 An old-school desktop window for playing local Traceline Ambient scores.
 The charcoal panel, green display and square controls have no animation or
-flicker. This is a player, not an editor.
+flicker. This is a player, not a score editor.
 
 ## Install on macOS
 
@@ -89,13 +89,21 @@ cargo run -p traceline-player
    The engine's built-in sounds need no SoundFont bank.
 3. Click or drag the segmented **Volume** control. It starts at 50% and
    changes in 5% steps; the engine smooths changes.
-4. Choose **Stop** to fade out. **Play** then starts from the beginning.
+4. Choose **Mark** or press **m** while playing to capture the current
+   moment without pausing or moving focus. Press **Shift+M** to mark,
+   pause and type a comment immediately.
+5. Choose **Note** beside a marker to edit its comment. The letter **m**
+   stays text there. Enter, Tab or Escape finishes editing; comments save
+   as you type. **Play** resumes a paused stream without restarting it.
+6. Choose **Copy** to copy the marker, comment, context and a command for
+   a 15-second excerpt. **Replay** explicitly starts five seconds before
+   that marker, bounded by the beginning. It uses the current Volume.
+7. Choose **Stop** to fade out. **Play** then starts from the beginning.
 
-Keep the system output low before pressing Play. The existing audio
-player starts its stream at full gain, then applies the window's volume
-with a short glide. A score with an immediate attack can therefore begin
-above the displayed volume, even at 0%. The window's Volume control is
-not a startup mute.
+The window sets Volume before the first sample, for both Play and Replay.
+At 0% playback starts silent. Later volume changes still glide. Replay
+prepares the engine on the playback worker, not in the window or audio
+callback; the display says **Preparing replay…** until it is ready.
 
 Opening a valid replacement fades out the old score and leaves the new
 one ready. A cancelled picker, unreadable file or parser error leaves the
@@ -106,12 +114,33 @@ not the window thread or the audio callback. The display follows audio
 frames, not a window timer. A generated score has no section to show.
 
 Use **Tab** or **Shift+Tab** to move the outlined focus between Open,
-Play, Stop and Volume; **Enter** or **Space** activates the focused button.
+Play, Stop, Mark, Volume and each marker's Note, Copy and Replay buttons;
+**Enter** or **Space** activates the focused button.
 At Volume, **Left/Down** and **Right/Up** adjust it; **Home/End** choose 0%
 and 100%. **Ctrl+O** (or **Cmd+O**) opens a score.
 
-This prototype does not edit, reload on save, play playlists, seek,
-or export. The macOS install command above packages the player separately.
+Markers appear chronologically under the controls. They retain the piece's
+unrounded audio-frame position, section and bar where available, seed,
+sample rate, stereo placement, Volume and fingerprints of the engine,
+score and companion album. Changing a source version shows a warning
+without moving old markers. Replay uses the loaded score, so a changed
+version does not promise the old sound. Neither opening a score nor
+selecting a comment starts playback.
+
+Notes stay local, separate from score files, in the application's data
+folder (`~/Library/Application Support/Traceline Ambient` on macOS,
+`$XDG_DATA_HOME/traceline-ambient` or `~/.local/share/traceline-ambient` on
+Linux, `%LOCALAPPDATA%/Traceline Ambient` on Windows). A score's canonical
+path separates its notes from other scores. A write error leaves the
+comment visible in memory, with **Retry save** beside the warning. Retry
+before closing: memory alone cannot preserve an unsaved comment across
+quitting. An unreadable existing notes file is never overwritten. The
+`TRACELINE_PLAYER_DATA` environment variable selects an isolated data
+folder for checks or recovery. Nothing is uploaded automatically.
+
+This prototype does not edit scores, reload on save, play playlists,
+show a timeline or export audio automatically. The macOS install command
+above packages the player separately.
 Running the unbundled app on macOS can leave
 `traceline-player.plist` in `~/Library/Preferences`; the app does not save
 scores there. The system title bar follows the Mac's appearance, so it
@@ -132,12 +161,15 @@ cargo test -p traceline-player
 cargo clippy -p traceline-player --all-targets --no-deps -- -D warnings
 ```
 
-The unit tests use shipped scores. They pin failed-open preservation,
-successful replacement without autoplay, and elapsed-time formatting.
+The unit tests use shipped scores. They check failed-open preservation,
+replacement without autoplay, elapsed-time formatting, precise marker
+context, local note retention, score separation, album changes, copied
+context and recovery after write failure. They also preserve an unreadable
+notes file rather than silently replacing it.
 The ignored playback probe requires a usable default output:
 
 ```sh
-cargo test -p traceline-player real_output_controls -- --ignored --nocapture
+cargo test -p traceline-player real_output_ -- --ignored --nocapture
 ```
 
 For a native window check, open Nebula VII, play, cancel the picker, open
@@ -158,3 +190,20 @@ device glitch count and worst callback load. Compare an idle window with
 resizing and volume changes. These readings do not establish that the
 sound is right: listen for interruptions too. An isolated null output can
 check timing and controls but proves nothing about physical speakers.
+
+For the marker journey, play Nebula VII and press m without interrupting
+playback. Press Shift+M and type a comment containing m, including an
+accented character or pasted text. Check that no extra marker appears,
+then resume explicitly. Edit, copy, close and reopen; check that comments
+survive and that Chapel has separate notes. Change a copy of the companion
+album and reopen it: old times stay put with a version warning. In an
+isolated data folder, deny writes and verify that the comment stays
+visible with Retry save. Restore writes and retry before quitting.
+
+Replay one marker before five seconds and one after: check the clamped
+start and the piece-relative clock after replay. At 0%, check both the
+ordinary start and replay for silence from the first sample. With Volume
+low, listen for interruptions while marking, typing, copying and resizing.
+A null-output probe exercises production controls but is not listening
+proof. The current marker change still awaits its reviewed final native
+journey and listening check.
