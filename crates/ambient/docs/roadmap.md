@@ -87,10 +87,14 @@ GPUI directly. It opens local scores with a native file picker and shows
 the title, state, elapsed time and section, with Play, Stop and Volume.
 The charcoal-and-green window uses the existing player and built-in
 sounds; it neither edits nor reloads scores. The native window and
-controls were checked on Linux with X11 and a clocked null output; the
-callback readings were measured, not heard. Physical output, macOS and
-Windows are not checked. See its README for the checks and listening
-journey.
+controls were checked on Linux with X11 and a clocked null output, and
+on macOS with a runtime-shader debug build driven by events posted inside
+the app. The Mac check opened a score, played, stopped, changed volume,
+kept playing after an invalid file, and closed cleanly. Callback readings
+were measured, not heard. Physical listening and Windows remain
+unchecked. The existing player starts its stream at full gain before the
+window can apply its volume; keep the system output low at startup.
+See its README for the checks and listening journey.
 
 A piece is still written in a text editor; a graphical score editor is
 left for later.

@@ -11,6 +11,24 @@ its default dependencies have not changed. GPUI and its platform crates
 come from one pinned upstream revision in `Cargo.toml`. They are a large
 first build. The workspace's default member remains the engine.
 
+The workspace selects the installed `stable` toolchain. If that is older
+than Rust 1.100, install a current toolchain or select an already installed
+one explicitly, for example `cargo +1.100.0 run -p traceline-player`.
+
+On macOS, install Xcode and its Metal Toolchain component for the default
+build. If shader compilation reports that the component is missing, it
+can be installed with `xcodebuild -downloadComponent MetalToolchain`.
+Alternatively, compile the shaders at launch without that component:
+
+```sh
+cargo +1.100.0 run -p traceline-player --locked \
+  --features gpui_platform/runtime_shaders
+```
+
+Use an installed Rust 1.100 or later in place of `+1.100.0`. The native
+Mac check used this runtime-shader debug build; the default precompiled
+shader build and a release build have not been checked there.
+
 On Debian or Ubuntu, install the native build dependencies first:
 
 ```sh
@@ -37,6 +55,12 @@ cargo run -p traceline-player
    changes in 5% steps; the engine smooths changes.
 4. Choose **Stop** to fade out. **Play** then starts from the beginning.
 
+Keep the system output low before pressing Play. The existing audio
+player starts its stream at full gain, then applies the window's volume
+with a short glide. A score with an immediate attack can therefore begin
+above the displayed volume, even at 0%. The window's Volume control is
+not a startup mute.
+
 Opening a valid replacement fades out the old score and leaves the new
 one ready. A cancelled picker, unreadable file or parser error leaves the
 old score and any playback intact. Parser errors retain their line
@@ -51,8 +75,18 @@ At Volume, **Left/Down** and **Right/Up** adjust it; **Home/End** choose 0%
 and 100%. **Ctrl+O** (or **Cmd+O**) opens a score.
 
 This prototype does not edit, reload on save, play playlists, seek,
-export or install itself. macOS, Windows and Linux need separate native
-checks before claiming support. A source backend is not a tested port.
+export or install itself. Running the unbundled app on macOS can leave
+`traceline-player.plist` in `~/Library/Preferences`; the app does not save
+scores there. The system title bar follows the Mac's appearance, so it
+can stay light above the charcoal panel.
+
+Native Linux and macOS prototype journeys have been checked. The Mac
+check opened Nebula VII without autoplay, played, stopped, restarted,
+changed volume by click, key and drag, kept playing after an invalid
+file, and closed cleanly. Events were posted inside the app; selecting a
+file by hand in the system dialog and its appearance were not checked.
+Mac resizing, output-error recovery and physical listening remain
+unchecked. Windows is unverified. A source backend is not a tested port.
 
 ## Check
 
