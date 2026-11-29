@@ -11,6 +11,7 @@ use traceline_ambient::{AmbientConfig, AmbientEngine, PlaybackError, Player, Vol
 pub enum Command {
     Open(PathBuf),
     Play,
+    Resume,
     Stop,
     Mark {
         path: PathBuf,
@@ -116,12 +117,6 @@ impl Worker {
                         }
                     }
                     Ok(Command::Play) => {
-                        if session.display.state == State::Paused && let Some(playing) = &player {
-                            match playing.resume() {
-                                Ok(()) => session.display.state = State::Playing,
-                                Err(error) => session.display.error = Some(format!("Could not resume: {error}. Try Stop, then Play.")),
-                            }
-                        }
                         if player.is_none() && let Some(score) = &session.score {
                                 session.display.state = State::Starting;
                                 let _ = updates.try_send(session.display.clone());
@@ -137,6 +132,13 @@ impl Worker {
                                         session.display.state = State::Stopped;
                                     }
                                 }
+                        }
+                    }
+                    Ok(Command::Resume) => {
+                        // A queued acknowledgement must not overwrite a newer pause
+                        // on the captured stream.
+                        if let Some(playing) = &player {
+                            session.display.state = if playing.position_reader().is_paused() { State::Paused } else { State::Playing };
                         }
                     }
                     Ok(Command::Stop) => {
@@ -279,6 +281,10 @@ mod tests {
     // Each journey borrows the same default output; overlap is not a player workflow.
     static OUTPUT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+    fn replay_ready(display: &Display, revision: u64) -> bool {
+        display.revision >= revision && display.state == State::Playing
+    }
+
     #[track_caller]
     fn until(worker: &Worker, matches: impl Fn(&Display) -> bool) -> Display {
         let mut last = None;
@@ -290,6 +296,59 @@ mod tests {
             }
             last = Some(display);
         }
+    }
+
+    #[test]
+    fn accepted_flush_finishes_on_drained_disconnect_and_keeps_recovery_guarded() {
+        let scratch = crate::marker_tests::Scratch::new();
+        let blocked = scratch.0.join("blocked");
+        std::fs::write(&blocked, b"not a directory").unwrap();
+        let mut worker = Worker::start_with_store(Store::at(blocked)).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        let clean = until(&worker, |display| display.state == State::Ready);
+        let score = Score::read(&path).unwrap();
+        let mut marker = crate::marker_tests::capture(&score);
+        marker.note = "keep the note after an accepted close request".into();
+        worker
+            .send(Command::Mark {
+                path,
+                marker,
+                pause: false,
+            })
+            .unwrap();
+        let cached = until(&worker, |display| !display.save_warnings.is_empty());
+        let revision = worker.send(Command::Flush).unwrap();
+        drain_before_exit(&worker.commands, worker.thread.take());
+        // A full update channel can retain an earlier reading when the worker
+        // exits without publishing the close acknowledgement.
+        let (publish, readings) = mpsc::sync_channel(1);
+        publish.send(cached.clone()).unwrap();
+        drop(publish);
+        let mut window = cached;
+        assert!(!crate::close_ready(revision, &window, false));
+        assert!(!window.refresh_if_current(readings.try_recv().unwrap(), revision));
+        let disconnected = matches!(readings.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+        assert!(disconnected);
+        assert!(crate::close_ready(revision, &window, disconnected));
+        let drafts = crate::Drafts::new();
+        let mut recovered = crate::markers::Notes::new();
+        assert!(!crate::notes_are_safe(&window, &drafts, &recovered, false));
+        let notes = crate::pending_notes(&window, &drafts);
+        let recovery = scratch.0.join("accepted-close-recovery.txt");
+        Store::recover(&recovery, &notes).unwrap();
+        recovered.extend(notes);
+        assert!(crate::notes_are_safe(&window, &drafts, &recovered, false));
+        assert!(
+            std::fs::read_to_string(&recovery)
+                .unwrap()
+                .contains("keep the note after an accepted close request")
+        );
+        assert!(crate::close_ready(revision, &clean, disconnected));
+        assert!(crate::notes_are_safe(&clean, &drafts, &recovered, false));
     }
 
     #[test]
@@ -564,10 +623,11 @@ mod tests {
                 })
                 .unwrap();
             window.state = State::Preparing;
+            assert!(!replay_ready(&delayed, revision));
             assert!(!window.refresh_if_current(delayed, revision));
             assert_eq!(window.state, State::Preparing);
             let played = until(&worker, |display| {
-                display.state == State::Playing
+                replay_ready(display, revision)
                     && if id == 1 {
                         display.seconds == 0
                     } else {
@@ -672,7 +732,23 @@ mod tests {
             still_paused.position.as_ref().unwrap().read().frames,
             paused_frames
         );
-        worker.send(Command::Play).unwrap();
+        reader.resume();
+        let delayed_resume = Command::Resume;
+        reader.pause();
+        let revision = worker.send(delayed_resume).unwrap();
+        let latest_pause = until(&worker, |display| display.revision >= revision);
+        assert_eq!(latest_pause.state, State::Paused);
+        assert!(reader.is_paused());
+        let settled = until(&worker, |display| {
+            display.callbacks >= latest_pause.callbacks + 3
+        });
+        let held = reader.read().frames;
+        until(&worker, |display| {
+            display.callbacks >= settled.callbacks + 3
+        });
+        assert_eq!(reader.read().frames, held);
+        reader.resume();
+        worker.send(Command::Resume).unwrap();
         let resumed = until(&worker, |display| {
             display.state == State::Playing
                 && display.position.as_ref().unwrap().read().frames > paused_frames

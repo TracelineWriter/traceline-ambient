@@ -47,6 +47,10 @@ fn notes_are_safe(
             .all(|(key, marker)| recovered.get(key) == Some(marker))
 }
 
+fn close_ready(revision: u64, display: &Display, disconnected: bool) -> bool {
+    disconnected || display.revision >= revision
+}
+
 struct PlayerWindow {
     worker: Option<Worker>,
     display: Display,
@@ -107,8 +111,14 @@ impl PlayerWindow {
                     .timer(Duration::from_millis(100))
                     .await;
                 let close = this.update(cx, |view, cx| {
+                        let mut disconnected = false;
                         if let Some(worker) = &view.worker {
-                            while let Ok(display) = worker.updates.try_recv() {
+                            loop {
+                                let display = match worker.updates.try_recv() {
+                                    Ok(display) => display,
+                                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                                    Err(std::sync::mpsc::TryRecvError::Disconnected) => { disconnected = true; break; }
+                                };
                                 let previous_path = view.display.path.clone();
                                 let focused_marker =
                                     view.control.checked_sub(5).and_then(|index| {
@@ -153,10 +163,14 @@ impl PlayerWindow {
                                 cx.notify();
                             }
                         }
-                        if let Some(revision) = view.closing_revision && view.display.revision >= revision {
+                        if let Some(revision) = view.closing_revision && close_ready(revision, &view.display, disconnected) {
                             if notes_are_safe(&view.display, &view.drafts, &view.recovered, view.saving_recovery) { return true; }
                             view.closing_revision = None;
-                            view.close_error = Some("Could not close with unsaved notes. Retry saving, or save a recovery file before closing again.".into());
+                            view.close_error = Some(if disconnected {
+                                "Playback worker stopped before closing. Save a recovery file before closing again."
+                            } else {
+                                "Could not close with unsaved notes. Retry saving, or save a recovery file before closing again."
+                            }.into());
                             cx.notify();
                         }
                         false
@@ -351,10 +365,11 @@ impl PlayerWindow {
                 {
                     reader.resume();
                     self.display.state = State::Playing;
+                    self.send(Command::Resume, cx);
                 } else {
                     self.display.state = State::Starting;
+                    self.send(Command::Play, cx);
                 }
-                self.send(Command::Play, cx);
             }
             2 if self.can_stop() => {
                 self.display.state = State::Stopping;

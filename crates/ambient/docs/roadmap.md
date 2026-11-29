@@ -102,8 +102,10 @@ the app. The Mac check opened a score, played, stopped, changed volume,
 kept playing after an invalid file, and closed cleanly. Callback readings
 were measured, not heard. Physical listening and Windows remain
 unchecked. Library callers can set the gain for the first sample with
-`Player::start_engine_with_volume`. The desktop player now uses it for
-ordinary playback and marker replay, with the window's chosen volume.
+`Player::start_engine_with_volume`. For ordinary Play and marker Replay,
+the desktop player shares the window's current gain through
+`Player::start_engine_with_shared_volume`, so a mute after preparation
+still reaches the first callback.
 The marker change's final reviewed native journey and listening check
 remain to be run. See the player README for the checks and listening
 journey. On macOS,
