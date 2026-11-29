@@ -861,11 +861,25 @@ What is left, by what each would open:
   them again in either case. What ends it everywhere is in the sound:
   no detune on a line that is dark or pure, which then does not move at
   all, and a room kept low under it. Veranda's line was corrected so,
-  and heard; Solstice is as it was. Open: the same for the lines of
-  Solstice, as sketches beside the piece; a tool that says which lines
-  of a piece beat, since the engine cannot prevent it, `check` being
-  where it would go; and whether the room should move less under a
-  tone that dies in it.
+  and heard; Solstice is as it was.
+
+  Built since, since the engine cannot prevent it: `check` finds it.
+  For each line of a piece that holds a note of two seconds or more, it
+  plays the longest alone with the piece's sounds, for loudspeakers and
+  for headphones, and says by how many decibels the note falls and
+  rises again. A note that dies or swells measures nothing; Veranda's
+  line measures 0.3 dB. Run on the shipped pieces (2026-11-29), it
+  marks eighteen lines in fifteen of them, above 2 dB: the six of
+  Solstice, at 6 to 7; and lines of Nebula, III, V, VI, VII, VIII and
+  the run, of Halo, Mirage, Swell, Distance and Shapes, up to 14 dB on
+  the square of Nebula VI and the triangle of Nebula VII, the waves
+  nearest a pure tone. No bass is marked. These pieces were approved by
+  ear with that beating in them, and a measure does not undo it: a mark
+  is something to listen for, and fails the command only when asked.
+  For an ear to say, piece by piece, where it is the body of the line
+  and where it is a note played twice. Open: the lines of Solstice, as
+  sketches beside the piece; and whether the room should move less
+  under a tone that dies in it.
 
 In this order: granular last, the largest piece of work.
 

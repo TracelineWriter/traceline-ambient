@@ -1249,6 +1249,20 @@ pub(crate) enum WindProfile {
     Whistle,
 }
 
+/// A note a line of a piece holds, set alone to be measured; see
+/// [`Piece::held`].
+#[derive(Debug, Clone)]
+pub struct Held {
+    /// The line that holds it: `lead`, `bass`, `sequence`…
+    pub line: &'static str,
+    /// How long the note sounds, in seconds.
+    pub seconds: f64,
+    /// When it starts in `piece`, in seconds.
+    pub starts: f64,
+    /// A piece that plays that note and nothing else.
+    pub piece: Piece,
+}
+
 /// A written piece of music. Build one with [`Piece::parse`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Piece {
@@ -1314,6 +1328,89 @@ impl Piece {
     /// The piece's title, empty if it gave none.
     pub fn title(&self) -> &str {
         &self.title
+    }
+
+    /// The longest note each line of the piece holds, for the lines that
+    /// hold one of `least` seconds or more, each set alone in a piece of
+    /// its own: the piece's sounds, its tuning and the echo of the
+    /// section the note is in, and nothing else playing. It is how a tool
+    /// hears what one held note of a line does, which no listening to the
+    /// whole piece can say; see [`crate::levels::comes_back`].
+    pub fn held(&self, least: f64) -> Vec<Held> {
+        const LINES: [(Layer, &str); 5] = [
+            (Layer::Sequence, "sequence"),
+            (Layer::Bass, "bass"),
+            (Layer::Lead, "lead"),
+            (Layer::Sequence2, "sequence2"),
+            (Layer::Lead2, "lead2"),
+        ];
+        let mut found = Vec::new();
+        for (line, name) in LINES {
+            // The longest note of the line, with the section it is in.
+            let longest = self
+                .sections
+                .iter()
+                .flat_map(|section| {
+                    section
+                        .tracks
+                        .iter()
+                        .flat_map(|track| &track.versions)
+                        .flat_map(|version| &version.marks)
+                        .filter_map(move |mark| match mark.what {
+                            What::Note { layer, note, .. } if layer == line => {
+                                let seconds = mark.steps as f64 * 15.0 / section.tempo;
+                                Some((seconds, section, *mark, note))
+                            }
+                            _ => None,
+                        })
+                })
+                .max_by(|a, b| a.0.total_cmp(&b.0));
+            let Some((seconds, section, mark, _)) = longest else {
+                continue;
+            };
+            if seconds < least {
+                continue;
+            }
+            // Time for the engine to come in before the note, and for the
+            // note to die after it.
+            let step = 15.0 / section.tempo;
+            let (before, after) = ((6.0 / step).ceil() as usize, (3.0 / step).ceil() as usize);
+            let steps = before + mark.steps + after;
+            let mut piece = self.clone();
+            piece.sections = vec![Section {
+                name: name.to_string(),
+                steps,
+                tempo: section.tempo,
+                wind: 0.0,
+                echo: section.echo,
+                tracks: vec![Line {
+                    versions: vec![Track {
+                        marks: vec![Mark { at: before, ..mark }],
+                        length: steps,
+                    }],
+                }],
+                curves: Vec::new(),
+                arp: None,
+                harmony: None,
+                parts: Vec::new(),
+                drone: 0.0,
+                band: [0.0; PLAYERS],
+            }];
+            piece.order = vec![Slot { choices: vec![0] }];
+            piece.loop_from = 0;
+            piece.score = None;
+            piece.rules = None;
+            piece.swing = None;
+            piece.sits = [Sits::default(); Sits::TRACKS];
+            piece.air = 0.0;
+            found.push(Held {
+                line: name,
+                seconds: seconds * held(line),
+                starts: before as f64 * step,
+                piece,
+            });
+        }
+        found
     }
 
     /// Whether the piece is generated: made of parts whose loops are cast
@@ -1832,6 +1929,48 @@ mod tests {
         // the swing's share of it, and all of them by the delay.
         assert_eq!(lates(0.2, 0.0), vec![0.0, 0.025, 0.0, 0.025]);
         assert_eq!(lates(0.2, 0.015), vec![0.015, 0.04, 0.015, 0.04]);
+    }
+
+    #[test]
+    fn the_longest_note_of_each_line_is_set_alone_to_be_measured() {
+        let piece = Piece::parse(
+            "tempo 60\nswing 0.2\nloose 0.1\n[sound lead]\ndetune 5\n[a]\nbars 2\necho 5\n\
+             strings: [a2 e3 a3]:32\nlead: a4:4 c5:12 e5:8 -:8\nbass: a1:4 -:28\nkick: x...",
+        )
+        .unwrap();
+        // At 60 a step is a quarter of a second: the lead holds three
+        // seconds at the most, the bass one, which is not held at all.
+        let held = piece.held(2.0);
+        assert_eq!(held.len(), 1);
+        let lead = &held[0];
+        assert_eq!(lead.line, "lead");
+        assert!((lead.seconds - 3.0 * 1.02).abs() < 1e-9);
+        assert!(piece.held(4.0).is_empty());
+        assert_eq!(piece.held(0.5).len(), 2);
+        // The piece it is set in plays that note and nothing else, after
+        // time enough for the engine to come in, with the sounds and the
+        // echo it had, and on the grid.
+        let alone = &lead.piece;
+        assert_eq!(alone.sounds, piece.sounds);
+        assert_eq!((alone.swing, alone.sits[2].loose), (None, 0.0));
+        assert_eq!(alone.sections.len(), 1);
+        assert_eq!(alone.sections[0].echo, 5.0);
+        let mut playhead = Playhead::new();
+        let mut events = Events::new();
+        let mut notes = Vec::new();
+        for step in 0..alone.sections[0].steps {
+            playhead.advance(alone, &mut events);
+            for event in events.iter() {
+                match event {
+                    Event::Note { note, .. } => notes.push((step, *note)),
+                    Event::Wind { .. } | Event::Echo { .. } | Event::Step { .. } => {}
+                    other => panic!("{other:?} in a piece of one note"),
+                }
+            }
+        }
+        // C above middle C, six seconds in.
+        assert_eq!(notes, [(24, 72)]);
+        assert!((lead.starts - 6.0).abs() < 1e-9);
     }
 
     #[test]
