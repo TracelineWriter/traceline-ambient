@@ -11,6 +11,7 @@
 format 1
 title Attic
 tempo 74
+wind-profile whistle
 swing 0.2
 key d dorian
 play alone join full full|air join
