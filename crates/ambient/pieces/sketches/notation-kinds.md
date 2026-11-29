@@ -12,6 +12,11 @@ enough to say what each line holds. The script is a check and is not kept.
 Nothing here was heard, and nothing needed to be: no rule changes what a
 piece plays.
 
+The pieces and the reader are those of commit `b0e91b6`. The main branch
+has since gained Solstice, in three pieces, and lets a machine name the
+`instrument` that plays its line, which bears on what each instrument
+takes, below. Neither is counted here.
+
 ## Format 1 has kinds already
 
 `notation.rs` gives each track a `Kind`, by its name: notes, chords, a

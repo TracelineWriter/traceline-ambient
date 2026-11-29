@@ -12,6 +12,11 @@ What is counted was counted on 2026-11-29 in the 22 pieces of `pieces/`
 and their album, by a script that is a check and is not kept. Nothing was
 heard, and nothing needed to be: no rule here changes what a piece plays.
 
+The reader and the pieces are those of commit `b0e91b6`. The main branch
+has since gained Solstice, in three pieces, and three settings:
+`wind-profile` and `uneven` for the piece, `instrument` for a machine. With
+them the 113 below are 116, and none of the three is in the tables.
+
 ## Where a setting is decided today
 
 Format 1 reads 113 settings, counting a word once for each place it is

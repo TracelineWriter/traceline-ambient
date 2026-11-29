@@ -23,6 +23,12 @@ has its settings: what each is, where it may be written and whether it may
 move. Both were passed over the 22 shipped pieces, to see what their rules
 would refuse.
 
+All of it describes format 1 and the pieces as they stood at commit
+`b0e91b6`. The main branch has since gained Solstice, in three pieces, and
+three words: `wind-profile`, `uneven`, and an `instrument` for a machine.
+Tide now has a `wind-profile gusts` line and Mirage a `tuning just` line
+that the sketches do not have. None of this is counted or measured here.
+
 They answer the roadmap's entry « How a piece is played has no way of its
 own to be said », and two kinds of gap among those `notation.md` lists
 under *What the format cannot do yet*: a progression or a way of playing
