@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/ambient"]
+members = ["crates/ambient", "crates/player"]
+default-members = ["crates/ambient"]
 
 [workspace.package]
 version = "0.1.0"
