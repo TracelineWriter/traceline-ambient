@@ -799,27 +799,35 @@ What is left, by what each would open:
   does; no tuning written as ratios in the piece, which the gamelan
   below would want.
 
-- **FM.** Built, and its keys heard once (2026-11-29): `wave fm`, a
-  pure tone bent by another, with its `ratio`, its `index` and its
-  `bark`; any
-  synthesiser of a piece may be one, the pad for chords. A note struck
-  harder is brighter, and the brightness falls as the filter closes. A
-  piece without it renders as it did, to the bit, checked on fourteen
-  renders. Measured: nothing folds back, a high note being bent less,
-  down to a pure tone; in the sketch of the keys a chord loses five
-  decibels and two fifths of its brightness in a second. Three sketches,
-  `pieces/sketches/fm-*.txt`: keys, bells, and a pluck with a bass. The
-  keys were found good by ear, and a tine asked for them. Built since,
-  and found good by ear too: `tine`, a second tone struck with the note
-  and bent fourteen times faster, as the electric pianos of the time
-  had over their body; measured, it rings thirteen times above the note
-  at the strike and is gone a second and a half on. The sketch
-  `fm-keys-tine` is the keys with it, at 0.4 on the chords and 0.5 on
-  the line. The bells and the pluck were heard after, and found good:
-  all four sketches are kept, and no shipped piece has the wave yet. Left: the
-  tine's ratio and its dying are the engine's; no tone bends itself; the level
-  of a held note falls only if its filter closes onto it; the band of a groove
-  still plays the recording.
+- **FM.** Built, and its keys heard once (2026-11-29): `wave fm`, a pure tone
+  bent by another, with its `ratio`, its `index` and its `bark`; any
+  synthesiser of a piece may be one, the pad for chords. A note struck harder
+  is brighter, and the brightness falls as the filter closes. A piece without
+  it renders as it did, to the bit, checked on fourteen renders. Measured:
+  nothing folds back, a high note being bent less, down to a pure tone; in the
+  sketch of the keys a chord loses five decibels and two fifths of its
+  brightness in a second. Three sketches, `pieces/sketches/fm-*.txt`: keys,
+  bells, and a pluck with a bass. The keys were found good by ear, and a tine
+  asked for them. Built since, and found good by ear too: `tine`, a second
+  tone struck with the note and bent fourteen times faster, as the electric
+  pianos of the time had over their body; measured, it rings thirteen times
+  above the note at the strike and is gone a second and a half on. The sketch
+  `fm-keys-tine` is the keys with it, at 0.4 on the chords and 0.5 on the
+  line. The bells and the pluck were heard after, and found good: all four
+  sketches are kept, and no shipped piece has the wave yet. A piece is being
+  written for it, under a working title (2026-11-29):
+  `pieces/sketches/veranda.txt`, with what it is made of in
+  `veranda-album.txt`. Its ground, keys, bass and a recorded kit, sat and
+  struck as `feel-loose` and `touch-hand` are, was found good by ear. Of four
+  melodies proposed over it, the sparest, « the sigh », was preferred; of
+  three for its bridge, « the echo », the song said twice as fast, after « the
+  answer » had first been taken. The others are gone. The piece as a whole was
+  then heard and found good, with the order of its sections and the one where
+  the round is all but taken away under the song at half its pace. It is still
+  a sketch: it has a working title, and is not among the shipped pieces. Left:
+  the tine's ratio and its dying are the engine's; no tone bends itself; the
+  level of a held note falls only if its filter closes onto it; the band of a
+  groove still plays the recording.
 
 In this order: granular last, the largest piece of work.
 
