@@ -5,17 +5,20 @@
 //! played back by the sampler; the bass is synthesised, which a low, round
 //! note allows. On top sits what gives the style its name: everything
 //! passes through a worn tape — the pitch wobbles a little, the top end is
-//! rolled off — and a record crackles underneath.
+//! rolled off — and a record crackles underneath. That wear is made by
+//! the `wear` module; the band says what goes on the tape and where the
+//! record is heard from.
 //!
 //! The recordings are listed, with their licences, in
 //! `assets/lofi/README.md`.
 
-use crate::dsp::{Filter, Noise, Pink, Widen};
+use crate::dsp::Widen;
 use crate::groove::{Drum, Event, Tape};
 use crate::rng::Rng;
 use crate::sample::{Hit, Sample, Sampler};
 use crate::spatial::Pair;
 use crate::tuning::Tuning;
+use crate::wear::Wear;
 use std::f32::consts::TAU;
 
 /// The Rhodes notes that were recorded, by MIDI note, each played softly
@@ -181,31 +184,10 @@ fn kit() -> Vec<&'static [u8]> {
 const KEYS_LEVEL: f32 = 0.85;
 pub(crate) const DRUMS_LEVEL: f32 = 0.8;
 const BASS_LEVEL: f32 = 0.6;
-const CRACKLE_LEVEL: f32 = 0.16;
 
 /// How much of the keys and of the drums reaches the reverberation.
 const KEYS_SEND: f32 = 0.35;
 pub(crate) const DRUMS_SEND: f32 = 0.08;
-
-/// How loud the hiss of a tape at its worst is: some fifty decibels under
-/// the band, heard in the silences and not over the music.
-const HISS_LEVEL: f32 = 0.006;
-
-/// How much harder than clean a tape at its worst is driven.
-const DRIVE: f32 = 5.0;
-
-/// What a driven tape does to the sound: loud passages are squeezed, which
-/// thickens them, and not quite evenly either side of silence, which is
-/// the warmth of it. A quiet sound comes through as it went in.
-fn saturated(input: f32, saturation: f32) -> f32 {
-    let drive = 1.0 + DRIVE * saturation;
-    let lean = 0.15 * saturation;
-    let rest = lean.tanh();
-    // What is squeezed is given back in level, as the engineer would
-    // turn the tape's output up: a driven tape is thicker, not quieter.
-    let makeup = 1.0 + 0.3 * saturation;
-    makeup * ((drive * input + lean).tanh() - rest) / (drive * (1.0 - rest * rest))
-}
 
 /// The chorus an electric piano is played through: each side is joined by
 /// a copy of itself on a delay that drifts, the two sides a quarter turn
@@ -257,11 +239,6 @@ impl Chorus {
         (out[0], out[1])
     }
 }
-
-/// The two wobbles of a tape, slow and slower: rate in hertz, and depth
-/// as a ratio of pitch (about one cent each). More than that and a held
-/// note is heard to waver, which is unsettling rather than warm.
-const WOW: [(f32, f64); 2] = [(0.4, 0.0006), (0.09, 0.0008)];
 
 /// A plain synthesised bass: a sine with a little of its octave, a quick
 /// rise and a slow fall.
@@ -479,22 +456,16 @@ impl Keys {
 }
 
 pub(crate) struct Band {
-    rng: Rng,
     sample_rate: f32,
     keys: Keys,
     kit: Kit,
     bass: Bass,
-    tone: [Filter; 2],
-    wow: [f32; 2],
-    drift: f64,
-    crackle: Noise,
-    crackle_band: [Filter; 2],
-    crackle_level: [f32; 2],
-    crackle_fade: f32,
-    /// How worn the tape and the record are, as the groove says.
-    tape: Tape,
-    hiss: [Pink; 2],
+    /// The tape the band is recorded on and the record it is pressed on,
+    /// as worn as the groove says.
+    wear: Wear,
+    /// The piano's chorus, and how much of it the groove asks for.
     chorus: Chorus,
+    keys_chorus: f32,
     /// Where the band is heard from, when the piece is for headphones.
     stage: Option<Stage>,
     /// What makes its stereo mix wider, when it is for loudspeakers.
@@ -517,29 +488,18 @@ impl Band {
         self.bass.tuning = tuning;
     }
 
-    pub(crate) fn new(mut rng: Rng, sample_rate: f64, tape: Tape) -> Self {
+    pub(crate) fn new(rng: Rng, sample_rate: f64, tape: Tape) -> Self {
         let rate = sample_rate as f32;
-        // The hiss has a stream of chance of its own, so that a tape made
-        // to hiss does not change what the band plays.
-        let mut grain = Rng::new(0x7A9E_0F15);
         Self {
-            tape,
-            hiss: [Pink::new(&mut grain), Pink::new(&mut grain)],
+            wear: Wear::new(rng, rate, tape),
             chorus: Chorus::new(rate),
+            keys_chorus: tape.chorus,
             sample_rate: rate,
             keys: Keys::new(sample_rate),
             kit: Kit::new(sample_rate),
             bass: Bass::new(sample_rate),
-            tone: [0, 1].map(|_| Filter::new(tape.tone, 0.6, rate)),
-            wow: [rng.unit() as f32, rng.unit() as f32],
-            drift: 1.0,
-            crackle: Noise::new(&mut rng),
-            crackle_band: [0, 1].map(|_| Filter::new(3_200.0, 0.9, rate)),
-            crackle_level: [0.0; 2],
-            crackle_fade: 0.9,
             stage: None,
             widen: Widen::new(STEREO_BREADTH.0, STEREO_BREADTH.1, rate),
-            rng,
         }
     }
 
@@ -580,58 +540,31 @@ impl Band {
 
     /// Moves the tape and the record forward by `dt` seconds.
     pub(crate) fn control(&mut self, dt: f64) {
-        let dt = dt as f32;
-        let mut drift = 1.0;
-        for (phase, (hertz, depth)) in self.wow.iter_mut().zip(WOW) {
-            *phase = (*phase + hertz * dt).fract();
-            drift += f64::from(self.tape.wow) * depth * f64::from((*phase * TAU).sin());
-        }
-        self.drift = drift;
-        // A few crackles a second, most of them faint.
-        if self.rng.unit() < f64::from(7.0 * dt) {
-            let strength = self.rng.unit().powi(3) as f32;
-            let side = self.rng.below(2);
-            self.crackle_level[side] += strength;
-            let milliseconds = self.rng.range(0.6, 2.5) as f32;
-            self.crackle_fade = (-1.0 / (milliseconds * 0.001 * self.sample_rate)).exp();
-        }
+        self.wear.control(dt);
     }
 
     /// One frame of the band.
     pub(crate) fn tick(&mut self) -> BandFrame {
-        let mut keys = self.keys.tick(self.drift);
-        if self.tape.chorus > 0.0 {
-            keys = self.chorus.tick(keys, self.tape.chorus);
+        // The recordings are read at the tape's speed, which wobbles.
+        let drift = self.wear.drift();
+        let mut keys = self.keys.tick(drift);
+        if self.keys_chorus > 0.0 {
+            keys = self.chorus.tick(keys, self.keys_chorus);
         }
-        let drums = self.kit.tick(self.drift);
+        let drums = self.kit.tick(drift);
         let bass = BASS_LEVEL * self.bass.tick();
-        let spark = self.crackle.white();
 
-        let played = [keys.0 + drums.0, keys.1 + drums.1];
+        // The piano and the drums go on the tape. The bass stays off it:
+        // a deep note is the loudest thing in the band, and squeezed with
+        // the rest it is what gives way first: it was heard to break up.
+        let worn = self.wear.tick([keys.0 + drums.0, keys.1 + drums.1]);
+        let surface = worn.surface;
         let mut direct = [0.0f32; 2];
         let mut players = [0.0f32; 2];
-        let mut surface = [0.0f32; 2];
         for side in 0..2 {
-            let taped = self.tone[side].tick(played[side]).low;
-            let crackle = self.crackle_band[side]
-                .tick(spark * self.crackle_level[side])
-                .band;
-            self.crackle_level[side] *= self.crackle_fade;
-            // The bass stays off the driven tape. A deep note is the
-            // loudest thing in the band, and squeezed with the rest it
-            // is what gives way first: it was heard to break up.
-            let mut music = taped;
-            if self.tape.saturation > 0.0 {
-                music = saturated(music, self.tape.saturation);
-            }
-            music += bass;
-            let mut wear = self.tape.crackle * CRACKLE_LEVEL * crackle;
-            if self.tape.hiss > 0.0 {
-                wear += self.tape.hiss * HISS_LEVEL * self.hiss[side].tick();
-            }
-            direct[side] = music + wear;
+            let music = worn.music[side] + bass;
+            direct[side] = music + surface[side];
             players[side] = music;
-            surface[side] = wear;
         }
         match &mut self.stage {
             Some(stage) => {
@@ -673,22 +606,8 @@ mod tests {
     };
 
     #[test]
-    fn a_driven_tape_squeezes_what_is_loud_and_leaves_silence_alone() {
-        assert_eq!(saturated(0.0, 0.8), 0.0);
-        // A loud sound is held back against a quiet one, more so on a
-        // tape driven harder, and never beyond the tape's own ceiling.
-        let squeeze = |saturation: f32| saturated(0.6, saturation) / saturated(0.06, saturation);
-        assert!(
-            squeeze(0.3) < 9.0 && squeeze(0.8) < squeeze(0.3),
-            "{}",
-            squeeze(0.3)
-        );
-        for input in [-2.0, -0.5, 0.5, 2.0] {
-            assert!(saturated(input, 1.0).abs() < 0.4, "{input}");
-        }
-        // Not quite the same either side of silence: that is its warmth.
-        assert!(saturated(0.5, 0.8) != -saturated(-0.5, 0.8));
-        // And a tape that is not driven is not in the way at all.
+    fn a_worn_tape_hisses_before_a_note_is_played_and_a_clean_one_does_not() {
+        // A tape that is not driven is not in the way at all.
         let mut clean = Band::new(Rng::new(3), RATE, AS_BEFORE);
         let mut worn = Band::new(
             Rng::new(3),
@@ -794,9 +713,15 @@ mod tests {
             },
         ];
         for event in events {
-            let mut band = Band::new(Rng::new(1), RATE, AS_BEFORE);
-            // Mute the record so that only the instrument is heard.
-            band.crackle_level = [0.0; 2];
+            // A clean pressing, so that only the instrument is heard.
+            let mut band = Band::new(
+                Rng::new(1),
+                RATE,
+                Tape {
+                    crackle: 0.0,
+                    ..AS_BEFORE
+                },
+            );
             let quiet = {
                 let mut silent = Band::new(Rng::new(1), RATE, AS_BEFORE);
                 loudest(&mut silent, 1.0)

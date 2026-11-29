@@ -43,7 +43,8 @@
 //! | Module | Is |
 //! | --- | --- |
 //! | `voice` | the ambient instrument: harmonics that move, a breath, a floating pitch |
-//! | `band`, `sample` | the lofi instruments: recorded electric piano and drums, a bass, tape and crackle |
+//! | `band`, `sample` | the lofi instruments: recorded electric piano and drums, a bass |
+//! | `wear` | what a recording is heard through: a tape's wobble, dulled top, squeeze and hiss, a record's crackle |
 //! | `machines` | a written piece's instruments: string ensemble and phaser, synthesisers, rhythm box, wind, tape echo |
 //! | `place` | rain, air, fire, drips and birdsong, from noise |
 //! | `reverb` | the space |
@@ -113,6 +114,7 @@ mod spatial;
 mod tuning;
 mod variation;
 mod voice;
+mod wear;
 
 pub use atmosphere::{Atmosphere, Place};
 pub use engine::{AmbientConfig, AmbientEngine, Spatial, Style};
