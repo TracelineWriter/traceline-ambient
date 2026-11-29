@@ -632,7 +632,6 @@ What is left, by what each would open:
 
 | Source | What it gives | What it opens |
 | --- | --- | --- |
-| FM, one oscillator bending another | bells, electric pianos, metallic basses, glass | lofi keys without a recording, bells richer than two sines |
 | Granular, a sound cut into grains played back as a cloud | frozen pads, textures that glitter | the most current ambient; it can take our own renders or the bank as its matter |
 | Wavetable, a shape that changes in time | pads that move without a filter | held sounds less still, the weakness that was measured |
 
@@ -710,7 +709,29 @@ What is left, by what each would open:
   does; no tuning written as ratios in the piece, which the gamelan
   below would want.
 
-In this order: FM, and granular last, the largest piece of work.
+- **FM.** Built, and its keys heard once (2026-11-29): `wave fm`, a
+  pure tone bent by another, with its `ratio`, its `index` and its
+  `bark`; any
+  synthesiser of a piece may be one, the pad for chords. A note struck
+  harder is brighter, and the brightness falls as the filter closes. A
+  piece without it renders as it did, to the bit, checked on fourteen
+  renders. Measured: nothing folds back, a high note being bent less,
+  down to a pure tone; in the sketch of the keys a chord loses five
+  decibels and two fifths of its brightness in a second. Three sketches,
+  `pieces/sketches/fm-*.txt`: keys, bells, and a pluck with a bass. The
+  keys were found good by ear, and a tine asked for them. Built since,
+  and found good by ear too: `tine`, a second tone struck with the note
+  and bent fourteen times faster, as the electric pianos of the time
+  had over their body; measured, it rings thirteen times above the note
+  at the strike and is gone a second and a half on. The sketch
+  `fm-keys-tine` is the keys with it, at 0.4 on the chords and 0.5 on
+  the line. For an ear to say: whether the bells and the pluck are
+  worth having beside the struck instruments. Left: the tine's ratio and its dying are the engine's;
+  no tone bends itself; the level of a held note falls only if its
+  filter closes onto it; the band of a groove still plays the
+  recording.
+
+In this order: granular last, the largest piece of work.
 
 ## Marking a moment while listening, to say what is wrong with it
 

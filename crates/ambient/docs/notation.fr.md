@@ -863,6 +863,10 @@ qu'elle s'éteint.
 | `voices` | Le nombre d'oscillateurs répartis sur le `detune`, un nombre entier. Deux battent ; sept ne battent plus, ils scintillent : un mur d'oscillateurs, pour une nappe ample ou un soliste qui remplit la pièce. Demande un `detune`, et ne sert pas avec un `interval` | 1 à 7 | 2 | 2 | 2 |
 | `width` | Pour une onde carrée, la part de chaque cycle passée en haut. 0.5 est le carré creux ; vers l'un ou l'autre bout il s'amincit et devient nasal | 0.05 à 0.95 | 0.5 | 0.5 | 0.5 |
 | `pwm` | L'ampleur du balancement lent de cette largeur autour de son réglage : un carré qui bouge | 0 à 0.45 | 0 | 0 | 0 |
+| `ratio` | Pour l'onde `fm`, combien de fois plus vite que la note tourne le son qui la tord. 1 donne tous les harmoniques, 2 les impairs, un nombre entre deux entiers une cloche | 0.25 à 16 | 1 | 1 | 1 |
+| `index` | Pour l'onde `fm`, de combien la note est tordue, donc sa brillance. 0 est un son pur, 1 une touche douce, au-delà de 4 ça claque | 0 à 12 | 2 | 2 | 2 |
+| `bark` | Pour l'onde `fm`, la part de cette brillance qui n'appartient qu'à la frappe et retombe en `closing` secondes. 0 la tient, comme un orgue ; 1 redescend jusqu'au son pur | 0 à 1 | 0.7 | 0.7 | 0.7 |
+| `tine` | Pour l'onde `fm`, la part de lame frappée avec la note : un tintement très au-dessus d'elle, parti deux fois plus vite que la brillance ne retombe. Avec elle le son est un piano électrique | 0 à 1 | 0 | 0 | 0 |
 | `interval` | Le nombre de demi-tons dont le second oscillateur est accordé au-dessus du premier : 12 une octave, 7 une quinte, -12 une octave en dessous. Toute valeur autre que 0 fait entrer le second | -24 à 24 | 0 | 0 | 0 |
 | `noise` | La part de bruit mélangée avant le filtre : le souffle dans un son | 0 à 1 | 0 | 0 | 0 |
 | `rate` | Le nombre de tours par seconde de l'oscillateur lent, une fois que `lfo` a dit ce qu'il fait bouger. 0.05 fait un tour toutes les vingt secondes ; 5 est un trémolo | 0.005 à 20 | 0.25 | 0.25 | 0.25 |
@@ -930,13 +934,33 @@ qu'il sonne avant tout traitement. `wave` la choisit :
 | `square` | les harmoniques impairs seulement | creux, comme une clarinette ; avec une `width` éloignée de 0.5, mince et nasal |
 | `triangle` | les harmoniques impairs, qui s'effacent vite | doux et rond : une flûte, une basse moelleuse |
 | `sine` | aucun harmonique | un son pur : un sifflement, une sous-basse, une cloche avec un `interval` |
+| `fm` | un son pur dont un autre son pur tord la hauteur, plusieurs fois par cycle | ce qui est frappé : un piano électrique, des cloches, du verre, une basse avec du métal dedans |
 
-C'est un choix et non un nombre : aucune courbe ne le déplace. Les quatre
+C'est un choix et non un nombre : aucune courbe ne le déplace. Les
 réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
 `sequence.width: 0.5 > 0.1` amincit un carré au fil d'une section.
 
 - `width` et `pwm` concernent l'onde carrée. Une largeur qui se balance est
   le son d'un carré qu'on balaie, qui bouge même sur une note tenue.
+- `ratio`, `index`, `bark` et `tine` concernent l'onde `fm`. Les autres ondes sont
+  pleines, et un filtre leur retire des harmoniques ; celle-ci part pure,
+  et la tordre fait apparaître des harmoniques. Lesquels, c'est le
+  `ratio` : les nombres entiers donnent des harmoniques de la note, 1
+  tous et 2 les impairs ; un nombre entre deux, 3.5 ou 1.41, donne des
+  partiels qui ne sont d'aucun harmonique, ce qu'a le métal frappé.
+  Combien, c'est l'`index`. Une note frappée plus fort est tordue plus
+  loin : elle est plus brillante, et pas seulement plus forte ; le `bark`
+  dit quelle part de la brillance meurt avec la frappe. Le filtre
+  s'applique toujours : réglé sous la note, avec `track 1` et un
+  `opening` large, il se referme sur la note et l'emmène avec lui, et
+  c'est ainsi qu'une touche frappée s'éteint pendant qu'on la tient. Les
+  notes très aiguës sont tordues moins qu'on ne le demande, jusqu'à pas
+  du tout, pour que rien d'elles ne se replie en sons qui n'appartiennent
+  à aucune note. La `tine`, la lame, est un second son frappé avec la
+  note, tordu par un autre quatorze fois plus rapide : ses partiels,
+  treize et quinze fois la note, sont un tintement et non une hauteur.
+  Elle s'entend après le filtre, plus fort pour une note frappée plus
+  fort, et elle est partie avant que le corps se soit adouci.
 - `interval` accorde le second oscillateur à quelques demi-tons du premier,
   qui reste sur la note. Une octave épaissit un son ; une quinte en fait un
   orgue ; deux sinus à une douzième ou plus sonnent comme du métal. Avec un
@@ -1903,6 +1927,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   sur les pas égaux du clavier.
 - Un glissé a une seule durée pour tout le morceau : une note ne peut pas
   glisser plus lentement qu'une autre.
+- L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
+  celle du moteur : son rapport, de combien elle est tordue et à quelle
+  vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un
+  son ne peut pas se tordre lui-même, et le niveau d'une note ne retombe
+  pas pendant qu'elle est tenue, sauf si son filtre se referme sur elle.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul
   filtre, qui s'ouvre et se referme mais ne peut pas rester ouvert le temps
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.

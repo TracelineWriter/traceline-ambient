@@ -1801,7 +1801,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .map(|(_, wave)| *wave)
             .ok_or_else(|| {
                 format!(
-                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle or sine"
+                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle, sine or fm"
                 )
             })?;
         return Ok(());

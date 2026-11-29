@@ -816,6 +816,10 @@ filter that opens when a note starts and closes as it dies.
 | `voices` | How many oscillators are spread across the `detune`, a whole number. Two beat; seven no longer beat, they shimmer: a wall of them, for a broad pad or a lead that fills the room. Needs a `detune`, and is not used with an `interval` | 1 to 7 | 2 | 2 | 2 |
 | `width` | For a square wave, the share of each cycle spent up. 0.5 is the hollow square; towards either end it thins and turns nasal | 0.05 to 0.95 | 0.5 | 0.5 | 0.5 |
 | `pwm` | How far that width sways either side of where it is set, slowly: a pulse that moves | 0 to 0.45 | 0 | 0 | 0 |
+| `ratio` | For the `fm` wave, how many times faster than the note the tone that bends it turns. 1 gives every harmonic, 2 the odd ones, a number between two whole ones a bell | 0.25 to 16 | 1 | 1 | 1 |
+| `index` | For the `fm` wave, how far the note is bent, which is how bright it is. 0 is a pure tone, 1 a soft key, past 4 it clangs | 0 to 12 | 2 | 2 | 2 |
+| `bark` | For the `fm` wave, how much of that brightness is the strike's alone and falls away over `closing` seconds. 0 holds it, as an organ; 1 rings down to a pure tone | 0 to 1 | 0.7 | 0.7 | 0.7 |
+| `tine` | For the `fm` wave, how much of a tine is struck with the note: a ring high above it, gone twice as fast as the brightness falls. With it the sound is an electric piano | 0 to 1 | 0 | 0 | 0 |
 | `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
 | `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
 | `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
@@ -880,13 +884,31 @@ before anything is done to it. `wave` chooses it:
 | `square` | the odd harmonics only | hollow, like a clarinet; with a `width` away from 0.5, thin and nasal |
 | `triangle` | the odd harmonics, falling away fast | soft and round: a flute, a mellow bass |
 | `sine` | no harmonic at all | a pure tone: a whistle, a sub-bass, a bell with an `interval` |
+| `fm` | a pure tone whose pitch another pure tone bends, many times a cycle | struck things: an electric piano, bells, glass, a bass with metal in it |
 
-It is a choice and not a number, so no curve moves it. The four settings
-that go with it are numbers, and curves do move them: `sequence.width:
+It is a choice and not a number, so no curve moves it. The settings that
+go with it are numbers, and curves do move them: `sequence.width:
 0.5 > 0.1` thins a square over a section.
 
 - `width` and `pwm` are for a square wave. A width that sways is the sound
   of a pulse being swept, moving even on one held note.
+- `ratio`, `index`, `bark` and `tine` are for the `fm` wave. The other waves are
+  full, and a filter takes harmonics away from them; this one starts
+  pure, and bending it calls harmonics up. Which ones is the `ratio`:
+  whole numbers give harmonics of the note, 1 all of them and 2 the odd
+  ones; a number between two, 3.5 or 1.41, gives partials of no
+  harmonic, which is what struck metal has. How many is the `index`. A
+  note struck harder is bent further, so it is brighter and not only
+  louder, and the `bark` says how much of the brightness dies with the
+  strike. The filter still applies: set under the note, with `track 1`
+  and a wide `opening`, it closes onto the note and takes it down with
+  it, which is how a struck key dies away while it is held. Very high
+  notes are bent less than is asked, down to not at all, so that nothing
+  of them folds back into tones that belong to no note. The `tine` is a
+  second tone struck with the note, bent by one fourteen times faster:
+  its partials, thirteen and fifteen times the note, are a ring and not
+  a pitch. It is heard past the filter, harder for a note struck harder,
+  and is gone before the body has mellowed.
 - `interval` tunes the second oscillator a number of semitones away from
   the first, which stays on the note. An octave thickens a sound; a fifth
   makes it an organ; two sines a twelfth or more apart ring like metal.
@@ -1805,6 +1827,11 @@ are not forgotten and so that a writer does not look for what is not there.
   steps.
 - A slide has one length for the whole piece: one note cannot slide more
   slowly than another.
+- The `fm` wave has one tone bending one other, and a tine. The tine is
+  the engine's: its ratio, how far it is bent and how fast it dies
+  cannot be set, only how much of it there is. A tone cannot bend
+  itself, and the level of a note does not fall while it is held unless
+  its filter closes onto it.
 - A synthesiser has one shape for both its oscillators and one filter,
   which opens and closes but cannot be held open for as long as a note
   lasts. The sway of a pulse's width has one pace.

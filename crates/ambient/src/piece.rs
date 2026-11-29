@@ -145,14 +145,21 @@ pub enum Wave {
     Triangle,
     /// No harmonic at all: a pure tone.
     Sine,
+    /// A pure tone whose pitch another pure tone bends, many times a
+    /// cycle: frequency modulation. Its harmonics are not filtered out of
+    /// a full wave but called up by the bending, the more the harder a
+    /// note is struck, and they fall away as it rings: tines, bells,
+    /// glass. See the `ratio`, `index` and `bark` of a patch.
+    Fm,
 }
 
 impl Wave {
-    pub(crate) const NAMED: [(&'static str, Self); 4] = [
+    pub(crate) const NAMED: [(&'static str, Self); 5] = [
         ("saw", Self::Saw),
         ("square", Self::Square),
         ("triangle", Self::Triangle),
         ("sine", Self::Sine),
+        ("fm", Self::Fm),
     ];
 }
 
@@ -307,6 +314,25 @@ pub struct Patch {
     /// `0.05` to `0.95`. A half is the hollow square; towards either end
     /// it thins.
     pub width: f32,
+    /// For the `fm` wave: how many times faster than the note the tone
+    /// that bends it turns. A whole number gives the harmonics of the
+    /// note, `1` all of them and `2` the odd ones; `14` is the tine of an
+    /// electric piano; anything between two whole numbers is a bell.
+    pub ratio: f32,
+    /// For the `fm` wave: how far the note is bent, which is how bright
+    /// it is. `0` is a pure tone; `1` a soft key; past `4` it clangs.
+    pub index: f32,
+    /// For the `fm` wave: how much of that brightness belongs to the
+    /// strike alone, from `0` to `1`. It falls away as the filter closes,
+    /// over `closing` seconds: at `0` the sound is as bright held as
+    /// struck, an organ; at `1` it rings down to a pure tone.
+    pub bark: f32,
+    /// For the `fm` wave: how much of a tine is struck with the note,
+    /// from `0`, none, to `1`. A second pure tone on the note, bent by one
+    /// fourteen times faster: a ring high above the note at the strike,
+    /// gone twice as fast as the brightness falls. The body with it is an
+    /// electric piano; without, nearer an organ.
+    pub tine: f32,
     /// How far that width sways either side of where it is set, slowly:
     /// the moving, chorused sound of a pulse whose width is swept.
     pub pwm: f32,
@@ -462,6 +488,10 @@ pub(crate) enum Setting {
     Detune,
     Voices,
     Width,
+    Ratio,
+    Index,
+    Bark,
+    Tine,
     Pwm,
     Interval,
     Noise,
@@ -482,7 +512,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 33] = [
+    pub(crate) const NAMED: [(&'static str, Self); 37] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -498,6 +528,10 @@ impl Setting {
         ("swell", Self::Swell),
         ("detune", Self::Detune),
         ("voices", Self::Voices),
+        ("ratio", Self::Ratio),
+        ("index", Self::Index),
+        ("bark", Self::Bark),
+        ("tine", Self::Tine),
         ("width", Self::Width),
         ("pwm", Self::Pwm),
         ("interval", Self::Interval),
@@ -544,6 +578,9 @@ impl Setting {
             Self::Detune => (0.0, 50.0),
             Self::Voices => (1.0, 7.0),
             Self::Width => (0.05, 0.95),
+            Self::Ratio => (0.25, 16.0),
+            Self::Index => (0.0, 12.0),
+            Self::Bark | Self::Tine => (0.0, 1.0),
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
@@ -611,6 +648,10 @@ impl Sounds {
             Setting::Detune => &mut patch.detune,
             Setting::Voices => &mut patch.voices,
             Setting::Width => &mut patch.width,
+            Setting::Ratio => &mut patch.ratio,
+            Setting::Index => &mut patch.index,
+            Setting::Bark => &mut patch.bark,
+            Setting::Tine => &mut patch.tine,
             Setting::Pwm => &mut patch.pwm,
             Setting::Interval => &mut patch.interval,
             Setting::Noise => &mut patch.noise,
@@ -683,6 +724,10 @@ impl Default for Sounds {
             vowel: Vowel::Off,
             wave: Wave::Saw,
             width: 0.5,
+            ratio: 1.0,
+            index: 2.0,
+            bark: 0.7,
+            tine: 0.0,
             pwm: 0.0,
             interval: 0.0,
             noise: 0.0,
@@ -721,6 +766,10 @@ impl Default for Sounds {
             vowel: Vowel::Off,
             wave: Wave::Saw,
             width: 0.5,
+            ratio: 1.0,
+            index: 2.0,
+            bark: 0.7,
+            tine: 0.0,
             pwm: 0.0,
             interval: 0.0,
             noise: 0.0,
@@ -763,6 +812,10 @@ impl Default for Sounds {
                 vowel: Vowel::Off,
                 wave: Wave::Saw,
                 width: 0.5,
+                ratio: 1.0,
+                index: 2.0,
+                bark: 0.7,
+                tine: 0.0,
                 pwm: 0.0,
                 interval: 0.0,
                 noise: 0.0,
@@ -802,6 +855,10 @@ impl Default for Sounds {
                 vowel: Vowel::Off,
                 wave: Wave::Saw,
                 width: 0.5,
+                ratio: 1.0,
+                index: 2.0,
+                bark: 0.7,
+                tine: 0.0,
                 pwm: 0.0,
                 interval: 0.0,
                 noise: 0.0,
