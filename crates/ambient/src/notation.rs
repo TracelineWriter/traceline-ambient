@@ -67,8 +67,8 @@ use crate::groove::Drum;
 use crate::groove::{Entrances, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS};
 use crate::instrument::Instrument;
 use crate::piece::{
-    Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Section, Setting, Slot,
-    Sounds, Track, Vowel, Wave, What, BAR, CHORD,
+    Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Section, Setting, Sits,
+    Slot, Sounds, Track, Vowel, Wave, What, BAR, CHORD,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -584,6 +584,55 @@ fn kind(name: &str) -> Option<Kind> {
         "hat" => Kind::Grid(Drum::Hat),
         _ => return None,
     })
+}
+
+/// The most a track may be late, and the most it may be loose, as shares
+/// of a step. With the widest swing they stay short of the next step.
+const MOST_LATE: f64 = 0.4;
+const MOST_LOOSE: f64 = 0.3;
+
+/// The place among the tracks of the one a `late` or `loose` line names.
+fn sits_of(name: &str) -> Read<usize> {
+    match kind(name) {
+        Some(Kind::Notes(layer)) => Ok(Sits::of_layer(layer)),
+        Some(Kind::Stack) => Ok(Sits::PAD),
+        Some(Kind::Grid(drum)) => Ok(Sits::of_drum(drum)),
+        Some(Kind::Chords) => Err(
+            "the strings change chord on the step and cannot be moved from it: the tracks that can are sequence, sequence2, bass, lead, lead2, pad, kick, snare and hat".into(),
+        ),
+        _ => Err(format!(
+            "« {name} » is not a track that can be moved from the grid: write sequence, sequence2, bass, lead, lead2, pad, kick, snare or hat"
+        )),
+    }
+}
+
+/// A `late` line: a track and how late its notes fall.
+fn late_of(value: &str, sits: &mut [Sits; Sits::TRACKS]) -> Read<()> {
+    let Some((name, amount)) = value.split_once(char::is_whitespace) else {
+        return Err(format!(
+            "« late {value} » does not say which track or by how much: write both, as in « late snare 0.12 »"
+        ));
+    };
+    let track = sits_of(name)?;
+    sits[track].late = range(amount.trim(), "how late a track is", 0.0, MOST_LATE)?.0;
+    Ok(())
+}
+
+/// A `loose` line: how loose every track is, or the one it names.
+fn loose_of(value: &str, sits: &mut [Sits; Sits::TRACKS]) -> Read<()> {
+    match value.split_once(char::is_whitespace) {
+        Some((name, amount)) => {
+            let track = sits_of(name)?;
+            sits[track].loose = range(amount.trim(), "how loose a track is", 0.0, MOST_LOOSE)?.0;
+        }
+        None => {
+            let loose = range(value, "how loose the piece is", 0.0, MOST_LOOSE)?.0;
+            for track in sits.iter_mut() {
+                track.loose = loose;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A track being written, possibly over several lines.
@@ -2146,6 +2195,7 @@ impl Piece {
         let mut level = 1.0f32;
         let mut shimmer = 0.0f32;
         let mut tuning: Option<(usize, String)> = None;
+        let mut sits = [Sits::default(); Sits::TRACKS];
         let mut air = 1.0f32;
         let mut block = Block::Top;
 
@@ -2583,6 +2633,8 @@ impl Piece {
                     shimmer = range(value, "a shimmer", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
                 (Block::Top, "tuning") => tuning = Some((line, value.to_string())),
+                (Block::Top, "late") => late_of(value, &mut sits).map_err(fail)?,
+                (Block::Top, "loose") => loose_of(value, &mut sits).map_err(fail)?,
                 (Block::Top, "air") => {
                     air = range(value, "an air", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
@@ -2702,7 +2754,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, swing, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, swing, late, loose, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -2993,6 +3045,7 @@ impl Piece {
             rules,
             swing,
             key: piece_key,
+            sits,
             tuning,
             level,
             shimmer,
@@ -3364,7 +3417,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 12);
+        assert_eq!(english.len(), 13);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -3697,6 +3750,58 @@ kick: as floor
         // A written piece may swing without a band.
         let swung = Piece::parse("swing 0.25\n[a]\nbars 1\nhat: x.x.").unwrap();
         assert_eq!(swung.swing, Some(0.25));
+    }
+
+    #[test]
+    fn a_piece_says_which_tracks_drag_and_which_are_loose() {
+        let with = |top: &str| Piece::parse(&format!("{top}\n[a]\nbars 1\nhat: x.x."));
+        // Without a line, every track is on the grid.
+        let plain = with("tempo 90").unwrap();
+        assert_eq!(plain.sits, [Sits::default(); Sits::TRACKS]);
+        // A track is late by itself; « loose » alone is for all of them,
+        // and a track named after it has its own.
+        let piece = with("late snare 0.12\nlate bass 0.08\nloose 0.05\nloose hat 0.1").unwrap();
+        let sits = |name: &str| piece.sits[sits_of(name).unwrap()];
+        assert_eq!(
+            sits("snare"),
+            Sits {
+                late: 0.12,
+                loose: 0.05
+            }
+        );
+        assert_eq!(
+            sits("bass"),
+            Sits {
+                late: 0.08,
+                loose: 0.05
+            }
+        );
+        assert_eq!(
+            sits("hat"),
+            Sits {
+                late: 0.0,
+                loose: 0.1
+            }
+        );
+        assert_eq!(
+            sits("lead"),
+            Sits {
+                late: 0.0,
+                loose: 0.05
+            }
+        );
+        for (wrong, said) in [
+            ("late 0.1", "as in « late snare 0.12 »"),
+            ("late strings 0.1", "the strings change chord on the step"),
+            ("late cowbell 0.1", "is not a track that can be moved"),
+            ("late snare 0.6", "stays between 0 and 0.4"),
+            ("loose 0.5", "stays between 0 and 0.3"),
+            ("loose arp 0.1", "is not a track that can be moved"),
+        ] {
+            let error = with(wrong).unwrap_err();
+            assert_eq!(error.line, 1, "{wrong}");
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
     }
 
     #[test]

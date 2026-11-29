@@ -110,6 +110,8 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `album fichier.txt` | Le fichier avec lequel ce morceau partage ses motifs et ses sons, à côté de lui : voir [Un album](#un-album) |
 | `tuning just d` | La place des douze notes, et la note sur laquelle l'accord est bâti. Sans cette ligne, les pas égaux du clavier : voir [L'accord](#laccord) |
 | `swing 0.2` | Le retard de chaque seconde double croche, en part de pas : voir [Un groove](#un-groove--le-style-lofi) |
+| `late snare 0.12` | Le retard de toutes les notes d'une piste, en part de pas : un musicien qui traîne. Une ligne par piste : voir [Un groove](#un-groove--le-style-lofi) |
+| `loose 0.05` | De combien une note peut tomber plus tard encore, au hasard, en part de pas : des mains, pas une machine. Pour toutes les pistes, ou pour celle qu'on nomme, comme dans `loose hat 0.1` |
 | `play a b*2 c|d` | L'ordre dans lequel les sections sont jouées. Sans cette ligne, chacune est jouée une fois, dans l'ordre d'écriture |
 | `loop nom` | La section où revenir après la dernière. Sans cette ligne, le morceau revient à sa première section |
 | `[nom]` | Ouvre une section |
@@ -123,9 +125,9 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `machine.réglage: a > b` | Une courbe : un réglage qui bouge pendant la section qui vient d'être ouverte |
 
 Les lignes vides sont ignorées. Les mots-clés et les noms de pistes sont en
-minuscules. `format`, `title`, `tempo`, `swing`, `key`, `tuning`, `play` et
-`loop` se placent avant la première section. Un morceau a au moins une
-section, ou une partie, ou un groove.
+minuscules. `format`, `title`, `tempo`, `swing`, `late`, `loose`, `key`,
+`tuning`, `play` et `loop` se placent avant la première section. Un morceau
+a au moins une section, ou une partie, ou un groove.
 
 Un fichier sans ligne `format` est lu comme du format 1. Un fichier qui nomme
 un autre format est refusé : écrivez donc toujours cette ligne, c'est elle
@@ -1701,6 +1703,42 @@ double croche tombe alors en retard de cette part de pas, sur les pistes
 groupe, et un morceau sans groupe ne swingue pas. Tout morceau écrit peut
 swinguer, avec ou sans groupe.
 
+**En retard et lâche.** Le swing déplace toutes les pistes de la même
+façon. Ce qui fait qu'un groove sonne joué, c'est que ses pistes ne se
+posent pas pareil : le charleston tient le temps, la caisse claire se
+penche en arrière, la basse répond à la grosse caisse au lieu de frapper
+avec elle. `late snare 0.12` fait tomber chaque note de la caisse claire
+cette part de pas après sa place, de 0 à 0,4 ; écrivez une ligne par piste
+qui traîne. `loose 0.05` laisse chaque note du morceau tomber un peu plus
+tard encore, au hasard, d'au plus cette part de pas, de 0 à 0,3 ;
+`loose hat 0.1` le règle pour une seule piste. Un pas étant une double
+croche, 0,1 à 90 battements par minute fait dix-sept millisecondes : un
+dixième se sent, un quart s'entend.
+
+```piece
+format 1
+tempo 86
+swing 0.12
+late snare 0.16
+late bass 0.1
+loose hat 0.08
+
+[groove]
+bars 1
+bass:  d2:6 d2:2 -:4 a1:4
+kick:  x... ..x. x... ....
+snare: .... x... .... x...
+hat:   x.x. x.x. x.x. x.xo
+```
+
+Les pistes qu'on peut déplacer sont `sequence`, `sequence2`, `bass`,
+`lead`, `lead2`, `pad`, `kick`, `snare` et `hat` ; l'arpégiateur va avec
+la `sequence`. Une note n'est jamais que plus tard, jamais en avance : pour
+qu'une piste soit devant, mettez les autres en retard. Quoi qu'on demande,
+une note reste en deçà du pas suivant. Ce qui est lâche est tiré de la
+graine : un rendu est deux fois le même, et rendre une piste lâche ne
+change rien aux autres.
+
 ## Comment c'est joué
 
 Quelques choix du moteur, utiles à connaître quand on écrit :
@@ -1794,9 +1832,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Pas de triolets, et rien de plus court qu'une double croche : les durées
   sont des pas entiers.
 - Quatre temps seulement : aucune autre mesure.
-- Le swing est le même pour tout le morceau, et ce qui est écrit n'a pas
-  d'irrégularité humaine : chaque note écrite tombe exactement où le swing
-  la place.
+- Le swing est le même pour tout le morceau, et `late` et `loose` aussi :
+  une section ne peut pas se poser autrement qu'une autre, et aucune
+  courbe ne les déplace. Une note est déplacée plus tard, jamais plus
+  tôt, et sa force reste celle qui est écrite : rien ne rend une piste
+  lâche inégale en force comme elle l'est en temps. Les cordes ne peuvent
+  pas être déplacées, ni le groupe d'un groove, dont le retard est celui
+  du moteur.
 - Pas de changement progressif de tempo, ni de changement de tempo à
   l'intérieur d'une section.
 

@@ -42,6 +42,59 @@ pub(crate) enum Layer {
     Lead2,
 }
 
+/// How a track sits against the grid, in shares of a step: how late each
+/// of its notes falls, as a player who drags does, and how much later
+/// still a note may fall, by chance, as a hand that is not a machine's.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Sits {
+    pub(crate) late: f64,
+    pub(crate) loose: f64,
+}
+
+impl Sits {
+    /// How many tracks sit on their own: the five lines, the pad and the
+    /// three drums. The strings change chord on the step, always.
+    pub(crate) const TRACKS: usize = 9;
+
+    /// The place of a line of notes among the tracks.
+    pub(crate) fn of_layer(layer: Layer) -> usize {
+        layer as usize
+    }
+
+    /// The place of the pad.
+    pub(crate) const PAD: usize = 5;
+
+    /// The place of a drum. The hat closed with the foot is the hat.
+    pub(crate) fn of_drum(drum: Drum) -> usize {
+        match drum {
+            Drum::Kick => 6,
+            Drum::Snare => 7,
+            Drum::Hat | Drum::HatPedal => 8,
+        }
+    }
+
+    /// The furthest a note is ever moved from its step, swing and all,
+    /// as a share of the step: short of the next one, where a machine
+    /// that plays one note at a time would lose the note still waiting.
+    const REACH: f64 = 0.9;
+
+    /// When a note of this track falls: `late` seconds after its step by
+    /// the swing and the band, and later by what the track asks. A track
+    /// that asks nothing draws nothing from `chance`, and its notes are
+    /// where they were.
+    fn place(self, late: f64, step: f64, chance: &mut Rng) -> f64 {
+        if self == Self::default() {
+            return late;
+        }
+        let loose = if self.loose > 0.0 {
+            self.loose * chance.unit()
+        } else {
+            0.0
+        };
+        (late + (self.late + loose) * step).min(Self::REACH * step)
+    }
+}
+
 /// Something for the machines to do.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Event {
@@ -1065,6 +1118,8 @@ pub struct Piece {
     /// The key the piece is in, if it says: the root's pitch class and the
     /// conductor's mode. The harmony then stays there.
     pub(crate) key: Option<(i32, Scale)>,
+    /// How each track sits against the grid; see [`Sits`].
+    pub(crate) sits: [Sits; Sits::TRACKS],
     /// Where each of the twelve notes sits: the keyboard's equal steps
     /// unless the piece names a tuning.
     pub(crate) tuning: Tuning,
@@ -1195,6 +1250,9 @@ pub(crate) struct Playhead {
     /// falls, as a share of a step, and how many seconds every note is
     /// held back so that it lands with a band that plays behind the beat.
     feel: (f64, f64),
+    /// The chance in where a loose track's notes fall: a stream of its
+    /// own, so that a track made loose changes nothing else of the piece.
+    loose: Rng,
     /// Whether the section being played is played again when it ends,
     /// rather than left for the next: what a listener asks for to work on
     /// one section.
@@ -1235,6 +1293,7 @@ impl Playhead {
             announce: true,
             rng: Rng::new(seed),
             feel: (0.0, 0.0),
+            loose: Rng::new(seed ^ 0x100_5E0F_7EE1),
             stays: false,
             arrived: false,
         }
@@ -1409,7 +1468,11 @@ impl Playhead {
                         note,
                         velocity: mark.velocity,
                         seconds: written * held(layer),
-                        late,
+                        late: piece.sits[Sits::of_layer(layer)].place(
+                            late,
+                            length,
+                            &mut self.loose,
+                        ),
                         slide,
                     },
                     What::Chord { notes, count } => Event::Chord { notes, count },
@@ -1420,12 +1483,12 @@ impl Playhead {
                         count,
                         velocity: mark.velocity,
                         seconds: written,
-                        late,
+                        late: piece.sits[Sits::PAD].place(late, length, &mut self.loose),
                     },
                     What::Drum { drum } => Event::Drum {
                         drum,
                         velocity: mark.velocity,
-                        late,
+                        late: piece.sits[Sits::of_drum(drum)].place(late, length, &mut self.loose),
                     },
                     // A rank only means something to an arpeggiator.
                     What::Rank { .. } => continue,
@@ -1486,7 +1549,11 @@ impl Playhead {
                         note,
                         velocity: mark.velocity,
                         seconds: mark.steps as f64 * length * held(Layer::Sequence),
-                        late,
+                        late: piece.sits[Sits::of_layer(Layer::Sequence)].place(
+                            late,
+                            length,
+                            &mut self.loose,
+                        ),
                         slide,
                     });
                 }
@@ -1584,6 +1651,49 @@ mod tests {
         // the swing's share of it, and all of them by the delay.
         assert_eq!(lates(0.2, 0.0), vec![0.0, 0.025, 0.0, 0.025]);
         assert_eq!(lates(0.2, 0.015), vec![0.015, 0.04, 0.015, 0.04]);
+    }
+
+    #[test]
+    fn a_track_that_drags_is_late_and_a_loose_one_is_never_early_nor_past_its_step() {
+        let lates = |top: &str, drum: Drum| -> Vec<f64> {
+            let text = format!("tempo 120\n{top}\n[a]\nbars 1\nhat: xxxx\nsnare: xxxx");
+            let piece = Piece::parse(&text).unwrap();
+            let mut playhead = Playhead::new();
+            playhead.set_feel(piece.swing.unwrap_or(0.0), 0.0);
+            let mut events = Events::new();
+            let mut lates = Vec::new();
+            for _ in 0..64 {
+                playhead.advance(&piece, &mut events);
+                lates.extend(events.iter().filter_map(|event| match event {
+                    Event::Drum {
+                        drum: hit, late, ..
+                    } if *hit == drum => Some(*late),
+                    _ => None,
+                }));
+            }
+            lates
+        };
+        // A step is an eighth of a second. The snare drags by a tenth of
+        // it; the hat, which asks nothing, stays on the grid.
+        assert!(lates("late snare 0.1", Drum::Snare)
+            .iter()
+            .all(|late| *late == 0.0125));
+        assert!(lates("late snare 0.1", Drum::Hat)
+            .iter()
+            .all(|late| *late == 0.0));
+        // A loose track falls on its step or after it, by no more than it
+        // says, and not twice at the same place.
+        let loose = lates("loose hat 0.2", Drum::Hat);
+        assert!(loose.iter().all(|late| (0.0..=0.025).contains(late)));
+        assert!(loose.iter().any(|late| *late > 0.015) && loose.iter().any(|late| *late < 0.01));
+        // Making the hat loose moves nothing of the snare.
+        assert!(lates("loose hat 0.2", Drum::Snare)
+            .iter()
+            .all(|late| *late == 0.0));
+        // With the widest swing, lateness and looseness, a note is still
+        // short of the next step.
+        let most = lates("swing 0.5\nlate hat 0.4\nloose hat 0.3", Drum::Hat);
+        assert!(most.iter().all(|late| *late <= 0.9 * 0.125));
     }
 
     #[test]

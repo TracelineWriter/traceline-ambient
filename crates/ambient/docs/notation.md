@@ -107,6 +107,8 @@ A piece is read line by line. Each line is one of:
 | `album file.txt` | The file this piece shares its motifs and its sounds with, beside it: see [An album](#an-album) |
 | `tuning just d` | Where the twelve notes sit, and the note that is built on. Without it, the keyboard's equal steps: see [Tuning](#tuning) |
 | `swing 0.2` | How late every second sixteenth falls, as a share of a step: see [A groove](#a-groove-the-lofi-style) |
+| `late snare 0.12` | How late every note of one track falls, as a share of a step: a player who drags. One line a track: see [A groove](#a-groove-the-lofi-style) |
+| `loose 0.05` | How much later still a note may fall, by chance, as a share of a step: hands, not a machine. For every track, or for the one named, as in `loose hat 0.1` |
 | `play a b*2 c|d` | The order the sections are played in. Without it, each is played once, as written |
 | `loop name` | The section to return to after the last one. Without it, the piece returns to its first section |
 | `[name]` | Starts a section |
@@ -120,8 +122,8 @@ A piece is read line by line. Each line is one of:
 | `machine.setting: a > b` | A curve: a setting that moves during the section just started |
 
 Blank lines are ignored. Keywords and track names are lower case. `format`,
-`title`, `tempo`, `swing`, `key`, `tuning`, `play` and `loop` must come
-before the first section.
+`title`, `tempo`, `swing`, `late`, `loose`, `key`, `tuning`, `play` and
+`loop` must come before the first section.
 A piece needs at least one section, or one part, or a groove.
 
 A file without a `format` line is read as format 1. A file that names
@@ -1618,6 +1620,40 @@ alike. From 0, straight, to 0.5; lofi sits between 0.12 and 0.26. Without
 the line, a piece with a band swings as its band does, and a piece without
 one does not swing. Any written piece may swing, band or not.
 
+**Late and loose.** The swing moves every track alike. What makes a
+groove sound played is that its tracks do not sit alike: the hat keeps
+time, the snare leans back, the bass answers the kick rather than
+striking with it. `late snare 0.12` makes every note of the snare fall
+that share of a step after its place, from 0 to 0.4; write one line for
+each track that drags. `loose 0.05` lets every note of the piece fall a
+little later still, by chance, by up to that share of a step, from 0 to
+0.3; `loose hat 0.1` sets it for one track. A step being a sixteenth
+note, 0.1 at 90 beats a minute is seventeen milliseconds: a tenth is
+felt, a quarter is heard.
+
+```piece
+format 1
+tempo 86
+swing 0.12
+late snare 0.16
+late bass 0.1
+loose hat 0.08
+
+[groove]
+bars 1
+bass:  d2:6 d2:2 -:4 a1:4
+kick:  x... ..x. x... ....
+snare: .... x... .... x...
+hat:   x.x. x.x. x.x. x.xo
+```
+
+The tracks that can be moved are `sequence`, `sequence2`, `bass`, `lead`,
+`lead2`, `pad`, `kick`, `snare` and `hat`; the arpeggiator goes with the
+`sequence`. A note is only ever later, never early: to have one track
+ahead, make the others late. Whatever is asked, a note stays short of the
+next step. What is loose is drawn from the seed, so a render is the same
+twice, and a track made loose changes nothing of the others.
+
 ## How it is played
 
 A few things the engine does with what is written, worth knowing when
@@ -1707,8 +1743,12 @@ are not forgotten and so that a writer does not look for what is not there.
 - No triplets, and nothing shorter than a sixteenth note: durations are
   whole steps.
 - Four-four only: no other time signature.
-- The swing is one for the whole piece, and what is written has no human
-  irregularity: every written note falls exactly where the swing puts it.
+- The swing is one for the whole piece, and so are `late` and `loose`: a
+  section cannot sit differently from another, and no curve moves them.
+  A note is moved later, never earlier, and its strength is as written:
+  nothing makes a loose track uneven in loudness as well as in time. The
+  strings cannot be moved, and neither can the band of a groove, whose
+  own lateness is the engine's.
 - No gradual change of tempo, and no change of tempo inside a section.
 
 **Movement over time**

@@ -619,6 +619,18 @@ What is left, by what each would open:
   piece, no curve moves it and no machine has its own share of it; the
   octave is made of grains of 85 ms, whose flutter may be heard on a
   pure held note.
+- **Where a track sits.** Built, and heard once on its sketches
+  (2026-11-29): `late`, a line for each track that drags, and `loose`,
+  by which a note falls later still by chance, both in shares of a
+  step. A piece without them renders as it did, to the bit, checked on
+  twelve renders. Four sketches, `pieces/sketches/feel-*.txt`, sit one
+  groove four ways. The loosest, `feel-loose`, was found very good:
+  snare and bass late, every track a little loose and the hat the most.
+  The others were not judged, and no shipped piece sits this way yet.
+  Left: a note is never moved
+  early; a loose track is not uneven in strength as well; a section
+  cannot sit differently from another; the band of a groove keeps the
+  engine's own lateness.
 - **Pumping.** Built and found right by ear (2026-11-29): `pump` in `[sound drums]` brings the
   bass, the strings and the pad down under each kick, by up to 14 dB,
   and back in a sixth of a second. Left: the time it takes to come back
