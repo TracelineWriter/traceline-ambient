@@ -3,6 +3,10 @@
 A tool for making ambient and lofi music in plain text, as a Rust library
 and a few command-line tools.
 
+**[Listen to it](https://tracelinewriter.github.io/traceline-ambient-music/)**:
+an album and seven pieces rendered by the engine, played in the browser,
+each beside the text it is written in.
+
 A piece is a text file. It can be written note by note and played on
 modelled synthesisers, generated as loops that never line up twice, or
 played by a lofi band with a tempo, and one piece can mix the three. The
@@ -76,6 +80,12 @@ cargo run -p traceline-ambient --release --example render -- --piece crates/ambi
 
 Each tool says what else it takes at the top of its source, under
 `crates/ambient/examples/`.
+
+To hear the shipped pieces without building anything, the
+[music page](https://tracelinewriter.github.io/traceline-ambient-music/)
+plays them, and
+[traceline-ambient-music](https://github.com/TracelineWriter/traceline-ambient-music)
+has the files, in FLAC, with how each was rendered.
 
 ## Writing a piece
 
