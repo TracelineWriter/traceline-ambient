@@ -59,9 +59,17 @@ sounds. It does not edit scores or play playlists.
 cargo run -p traceline-player
 ```
 
-The app needs Rust 1.100 or later and native desktop dependencies; see its
-README for setup and validation limits. Building the engine alone does not
-build the window or add its dependencies.
+On macOS, build and install an app that opens without the source folder:
+
+```bash
+crates/player/install-macos.sh
+```
+
+It installs only in `~/Applications`, using Rust 1.100.0 and Xcode, without
+requiring the optional Metal Toolchain component. The app needs Rust
+1.100 or later and native desktop dependencies to build; see its
+README for setup, uninstall instructions and validation limits. Building
+the engine alone does not build the window or add its dependencies.
 
 ## Listening
 

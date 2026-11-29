@@ -94,7 +94,11 @@ kept playing after an invalid file, and closed cleanly. Callback readings
 were measured, not heard. Physical listening and Windows remain
 unchecked. The existing player starts its stream at full gain before the
 window can apply its volume; keep the system output low at startup.
-See its README for the checks and listening journey.
+See its README for the checks and listening journey. On macOS,
+`crates/player/install-macos.sh` now builds a release app in the user's
+Applications folder, with runtime shaders and embedded sounds. Its
+installed window was checked outside the source folder, without playing
+audio; that launch is not a listening check.
 
 A piece is still written in a text editor; a graphical score editor is
 left for later.
@@ -763,10 +767,12 @@ marks later.
 Found on 2026-11-29, by reading the crate against what a tool for making
 records is asked for.
 
-The player, the renderer and the three tools beside them are examples of
-the crate: each is run through `cargo`, from a checkout, by someone who
-builds Rust. The crate itself lives on a branch of its own, more than a
-hundred commits from the main one and never merged into it, so nothing
+The command-line player, the renderer and the three tools beside them
+are examples of the crate: each is run through `cargo`, from a checkout,
+by someone who builds Rust. The separate desktop player now has a macOS
+source-build installer; it is not a prebuilt distribution of these tools.
+The crate itself lives on a branch of its own, more than a hundred commits
+from the main one and never merged into it, so nothing
 of it is in a release. And it carries the licence of the workspace it
 grew in.
 
