@@ -970,8 +970,11 @@ engine, score and album fingerprints. Copy includes the comment, context
 and an excerpt command; Replay explicitly starts five seconds earlier,
 bounded by the beginning. Notes stay separate from scores; failed writes
 retain comments in memory with independent warnings across scores. Retry
-save handles recoverable writes; Copy unsaved preserves comments when a
-protected file needs recovery. Normal window close awaits accepted saves.
+save handles recoverable writes; Save recovery writes only unsaved changes
+to a separate file when protected notes need recovery. Clipboard copying
+alone never authorizes closing. Normal window close awaits accepted saves;
+read warnings without edits do not block it. Native application Quit still
+needs its separate protection against failed writes.
 Changed versions warn without moving old markers. Focused unit and
 null-output development checks exercised capture, notes and replay; the
 committed change still

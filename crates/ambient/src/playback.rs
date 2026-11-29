@@ -105,10 +105,28 @@ impl From<cpal::Error> for PlaybackError {
     }
 }
 
+/// Shared gain stays writable during preparation and the handoff to the first callback.
+#[derive(Clone)]
+pub struct VolumeControl(Arc<AtomicU32>);
+
+impl VolumeControl {
+    pub fn new(volume: f32) -> Self {
+        Self(Arc::new(AtomicU32::new(volume_bits(volume))))
+    }
+    pub fn set(&self, volume: f32) {
+        self.0.store(volume_bits(volume), Ordering::Release);
+    }
+    pub fn get(&self) -> f32 {
+        f32::from_bits(self.0.load(Ordering::Acquire))
+    }
+}
+
 struct Shared {
     paused: AtomicBool,
+    resume_epoch: AtomicU64,
+    stopping: AtomicBool,
     /// The wanted volume, as the bits of an `f32`.
-    volume: AtomicU32,
+    volume: Arc<AtomicU32>,
     /// The wanted intensity, as the bits of an `f32`.
     intensity: AtomicU32,
     /// The wanted density, as the bits of an `f32`.
@@ -191,17 +209,27 @@ fn volume_bits(volume: f32) -> u32 {
 
 impl Shared {
     fn new(piece: AmbientConfig, engine: &AmbientEngine, volume: f32) -> Self {
+        Self::with_volume_control(piece, engine, VolumeControl::new(volume))
+    }
+
+    fn with_volume_control(
+        piece: AmbientConfig,
+        engine: &AmbientEngine,
+        volume: VolumeControl,
+    ) -> Self {
         // What the engine was built to do is what the player wants of it
         // until it is told otherwise.
         Self {
             paused: AtomicBool::new(false),
+            resume_epoch: AtomicU64::new(0),
+            stopping: AtomicBool::new(false),
             heard: AtomicU64::new(engine.heard().bits()),
             stays: AtomicBool::new(engine.stays()),
             go_to: AtomicU32::new(NOWHERE),
             place: AtomicU64::new(packed(engine.place())),
             piece_frames: AtomicU64::new(engine.frames_rendered()),
             position_version: AtomicU64::new(0),
-            volume: AtomicU32::new(volume_bits(volume)),
+            volume: volume.0,
             intensity: AtomicU32::new(piece.intensity.to_bits()),
             density: AtomicU32::new(piece.density.to_bits()),
             atmosphere: piece
@@ -321,6 +349,21 @@ impl fmt::Debug for PositionReader {
 }
 
 impl PositionReader {
+    pub fn pause(&self) {
+        self.shared.paused.store(true, Ordering::Release);
+    }
+
+    pub fn resume(&self) {
+        if self.shared.paused.load(Ordering::Acquire) {
+            self.shared.resume_epoch.fetch_add(1, Ordering::Release);
+            self.shared.paused.store(false, Ordering::Release);
+        }
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.shared.paused.load(Ordering::Acquire)
+    }
+
     pub fn read(&self) -> PlaybackPosition {
         loop {
             let before = self.shared.position_version.load(Ordering::SeqCst);
@@ -349,12 +392,12 @@ impl Player {
 
     /// Software pause keeps working when the output cannot pause its hardware.
     pub fn pause(&self) -> Result<(), PlaybackError> {
-        self.shared.paused.store(true, Ordering::Release);
+        self.position_reader().pause();
         Ok(())
     }
 
     pub fn resume(&self) -> Result<(), PlaybackError> {
-        self.shared.paused.store(false, Ordering::Release);
+        self.position_reader().resume();
         Ok(())
     }
 
@@ -434,6 +477,25 @@ impl Player {
         build: impl FnOnce(AmbientConfig) -> AmbientEngine,
         volume: impl FnOnce() -> f32,
     ) -> Result<Self, PlaybackError> {
+        Self::open_engine(config, build, None, volume)
+    }
+
+    /// The callback reads the same gain cell as the controls, including requests
+    /// arriving after device startup but before its first buffer.
+    pub fn start_engine_with_shared_volume(
+        config: AmbientConfig,
+        volume: VolumeControl,
+        build: impl FnOnce(AmbientConfig) -> AmbientEngine,
+    ) -> Result<Self, PlaybackError> {
+        Self::open_engine(config, build, Some(volume), || 0.0)
+    }
+
+    fn open_engine(
+        config: AmbientConfig,
+        build: impl FnOnce(AmbientConfig) -> AmbientEngine,
+        volume_control: Option<VolumeControl>,
+        volume: impl FnOnce() -> f32,
+    ) -> Result<Self, PlaybackError> {
         let piece = config;
         let device = cpal::default_host()
             .default_output_device()
@@ -458,7 +520,11 @@ impl Player {
             frames: engine.frames_rendered(),
             place: engine.place(),
         };
-        let shared = Arc::new(Shared::new(piece, &engine, 0.0));
+        let shared_gain = volume_control.is_some();
+        let shared = Arc::new(match volume_control {
+            Some(control) => Shared::with_volume_control(piece, &engine, control),
+            None => Shared::new(piece, &engine, 0.0),
+        });
 
         let build = Build {
             device: &device,
@@ -477,7 +543,9 @@ impl Player {
             SampleFormat::U8 => build.stream::<u8>(),
             other => return Err(PlaybackError::UnsupportedFormat(other.to_string())),
         }?;
-        shared.set_volume(volume());
+        if !shared_gain {
+            shared.set_volume(volume());
+        }
         stream.play()?;
 
         Ok(Self {
@@ -771,7 +839,8 @@ impl Player {
 
     /// Fades out, then stops. Blocks for a sixth of a second.
     pub fn stop(self) {
-        self.set_volume(0.0);
+        // Fading this stream must not mute the shared target of its replacement.
+        self.shared.stopping.store(true, Ordering::Release);
         std::thread::sleep(Duration::from_millis(160));
         drop(self.stream);
     }
@@ -816,6 +885,7 @@ impl Build<'_> {
         // The first buffer starts at the requested gain without a glide
         // from full volume, even if the device calls back immediately.
         let mut volume = None;
+        let mut resume_epoch = 0;
         let mut finisher: Option<Finisher> = None;
         let mut intensity_bits = in_callback.intensity.load(Ordering::Relaxed);
         let mut density_bits = in_callback.density.load(Ordering::Relaxed);
@@ -834,8 +904,13 @@ impl Build<'_> {
                 in_callback.loads[0].fetch_add(1, Ordering::Relaxed);
                 return;
             }
+            let epoch = in_callback.resume_epoch.load(Ordering::Acquire);
+            if epoch != resume_epoch {
+                volume = Some(0.0);
+                resume_epoch = epoch;
+            }
             let volume = volume
-                .get_or_insert_with(|| f32::from_bits(in_callback.volume.load(Ordering::Relaxed)));
+                .get_or_insert_with(|| f32::from_bits(in_callback.volume.load(Ordering::Acquire)));
             if in_callback.piece_waiting.load(Ordering::Acquire) {
                 // Never wait for the lock: if the other thread holds
                 // it, the piece is taken at the next callback.
@@ -901,7 +976,11 @@ impl Build<'_> {
                         .store(false, Ordering::Release);
                 }
             }
-            let wanted = f32::from_bits(in_callback.volume.load(Ordering::Relaxed));
+            let wanted = if in_callback.stopping.load(Ordering::Acquire) {
+                0.0
+            } else {
+                f32::from_bits(in_callback.volume.load(Ordering::Acquire))
+            };
             let bits = in_callback.intensity.load(Ordering::Relaxed);
             if bits != intensity_bits {
                 intensity_bits = bits;
@@ -1039,7 +1118,16 @@ mod tests {
         reference.render(&mut positive);
         assert!(positive.iter().any(|sample| sample.abs() > 1e-10));
         let engine = AmbientEngine::with_piece(config, piece);
-        let shared = Arc::new(Shared::new(config, &engine, 1.0));
+        let gain = VolumeControl::new(1.0);
+        let shared = Arc::new(Shared::with_volume_control(config, &engine, gain.clone()));
+        let reader = PositionReader {
+            shared: shared.clone(),
+            sample_rate: config.sample_rate,
+            prepared: PlaybackPosition {
+                frames: engine.frames_rendered(),
+                place: engine.place(),
+            },
+        };
         let mut render = Build::callback::<f32>(
             cpal::StreamConfig {
                 sample_rate: config.sample_rate,
@@ -1049,23 +1137,34 @@ mod tests {
             engine,
             shared.clone(),
         );
-        shared.set_volume(0.0);
+        gain.set(0.0);
         let mut output = [f32::NAN; 4096];
         render(&mut output);
         assert_eq!(output, [0.0; 4096]);
         let position = shared.piece_frames.load(Ordering::SeqCst);
-        shared.paused.store(true, Ordering::Release);
+        reader.pause();
         for _ in 0..3 {
             output.fill(f32::NAN);
             render(&mut output);
             assert_eq!(output, [0.0; 4096]);
             assert_eq!(shared.piece_frames.load(Ordering::SeqCst), position);
         }
-        shared.paused.store(false, Ordering::Release);
+        reader.resume();
         shared.set_volume(1.0);
         render(&mut output);
         assert!(shared.piece_frames.load(Ordering::SeqCst) > position);
         assert!(output.iter().any(|sample| sample.abs() > 1e-10));
+        reader.pause();
+        let paused = shared.piece_frames.load(Ordering::SeqCst);
+        gain.set(0.0);
+        reader.resume();
+        render(&mut output);
+        assert_eq!(output, [0.0; 4096]);
+        assert!(shared.piece_frames.load(Ordering::SeqCst) > paused);
+        gain.set(0.5);
+        shared.stopping.store(true, Ordering::Release);
+        render(&mut output);
+        assert_eq!(gain.get(), 0.5);
     }
 
     #[test]

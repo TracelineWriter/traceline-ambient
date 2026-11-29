@@ -26,10 +26,11 @@ struct PlayerWindow {
     next_marker: u64,
     pending_revision: u64,
     marker_scroll: gpui::ScrollHandle,
-    drafts: std::collections::HashMap<(std::path::PathBuf, u64), String>,
+    drafts: std::collections::HashMap<(std::path::PathBuf, u64), (u64, String)>,
     closing_revision: Option<u64>,
     close_error: Option<String>,
-    recovery_copied: bool,
+    saving_recovery: bool,
+    copy_revision: Option<u64>,
 }
 
 impl PlayerWindow {
@@ -80,14 +81,14 @@ impl PlayerWindow {
                                             .get(index / 3)
                                             .map(|marker| (marker.id, index % 3))
                                     });
-                                let previous_recovery = view.recovery_text();
                                 if !view
                                     .display
                                     .refresh_if_current(display, view.pending_revision)
                                 {
                                     continue;
                                 }
-                                if previous_recovery != view.recovery_text() { view.recovery_copied = false; }
+                                // FIFO revisions acknowledge edits even after switching to another score.
+                                view.drafts.retain(|_, (revision, _)| *revision > view.display.revision);
                                 if previous_path != view.display.path {
                                     view.editing = None;
                                     view.edit_subscription = None;
@@ -115,10 +116,20 @@ impl PlayerWindow {
                                 cx.notify();
                             }
                         }
+                        if let Some(revision) = view.copy_revision && view.display.revision >= revision {
+                            if view.has_unsaved() {
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(view.recovery_text()));
+                                view.close_error = Some("Unsaved changes copied. The clipboard is not a saved backup; save a recovery file before closing.".into());
+                            } else {
+                                view.close_error = Some("No unsaved changes remain; the clipboard is unchanged.".into());
+                            }
+                            view.copy_revision = None;
+                            cx.notify();
+                        }
                         if let Some(revision) = view.closing_revision && view.display.revision >= revision {
-                            if view.display.save_warnings.is_empty() || view.recovery_copied { return true; }
+                            if !view.display.save_warnings.iter().any(|warning| warning.blocks_close) { return true; }
                             view.closing_revision = None;
-                            view.close_error = Some("Could not close with unsaved notes. Retry saving, or Copy unsaved notes before closing again.".into());
+                            view.close_error = Some("Could not close with unsaved notes. Retry saving, or save a recovery file before closing again.".into());
                             cx.notify();
                         }
                         false
@@ -156,7 +167,8 @@ impl PlayerWindow {
             drafts: std::collections::HashMap::new(),
             closing_revision: None,
             close_error: None,
-            recovery_copied: false,
+            saving_recovery: false,
+            copy_revision: None,
         }
     }
 
@@ -167,17 +179,64 @@ impl PlayerWindow {
             .any(|warning| warning.retryable)
     }
 
+    fn has_unsaved(&self) -> bool {
+        self.display
+            .save_warnings
+            .iter()
+            .any(|warning| !warning.markers.is_empty())
+    }
+
+    fn save_recovery(&mut self, cx: &mut Context<Self>) {
+        if self.saving_recovery {
+            return;
+        }
+        self.saving_recovery = true;
+        let directory = self
+            .display
+            .path
+            .as_deref()
+            .and_then(|path| path.parent())
+            .unwrap_or(std::path::Path::new("."));
+        let choice = cx.prompt_for_new_path(directory, Some("listening-notes-recovery.txt"));
+        cx.spawn(async move |this, cx| {
+            let result = choice.await;
+            let _ = this.update(cx, |view, cx| {
+                view.saving_recovery = false;
+                match result {
+                    Ok(Ok(Some(path))) => {
+                        view.close_error = None;
+                        view.send(Command::Recover(path), cx);
+                    }
+                    Ok(Ok(None)) => {}
+                    _ => {
+                        view.close_error = Some(
+                            "Could not choose a recovery file. Try another writable folder.".into(),
+                        )
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn local_note<'a>(
+        &'a self,
+        path: Option<&std::path::Path>,
+        marker: &'a markers::Marker,
+    ) -> &'a str {
+        path.and_then(|path| self.drafts.get(&(path.to_path_buf(), marker.id)))
+            .map(|(_, note)| note.as_str())
+            .unwrap_or(&marker.note)
+    }
+
     fn local_marker(
         &self,
         path: Option<&std::path::Path>,
         marker: &markers::Marker,
     ) -> markers::Marker {
         let mut marker = marker.clone();
-        if let Some(path) = path
-            && let Some(note) = self.drafts.get(&(path.to_path_buf(), marker.id))
-        {
-            marker.note = note.clone();
-        }
+        marker.note = self.local_note(path, &marker).to_owned();
         marker
     }
 
@@ -251,7 +310,14 @@ impl PlayerWindow {
         match index {
             0 => self.open(cx),
             1 if self.can_play() => {
-                self.display.state = State::Starting;
+                if self.display.state == State::Paused
+                    && let Some(reader) = &self.display.position
+                {
+                    reader.resume();
+                    self.display.state = State::Playing;
+                } else {
+                    self.display.state = State::Starting;
+                }
                 self.send(Command::Play, cx);
             }
             2 if self.can_stop() => {
@@ -265,12 +331,12 @@ impl PlayerWindow {
                 if index == footer && self.can_retry() {
                     self.close_error = None;
                     self.send(Command::RetrySave, cx);
-                } else if index == footer + usize::from(self.can_retry())
-                    && !self.display.save_warnings.is_empty()
+                } else if index == footer + usize::from(self.can_retry()) && self.has_unsaved() {
+                    self.send(Command::Flush, cx);
+                    self.copy_revision = Some(self.pending_revision);
+                } else if index == footer + usize::from(self.can_retry()) + 1 && self.has_unsaved()
                 {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(self.recovery_text()));
-                    self.recovery_copied = true;
-                    self.close_error = Some("Unsaved notes copied. Restore or merge the original notes file before reopening; you can now close.".into());
+                    self.save_recovery(cx);
                 } else if let Some(marker) = self.display.ledger.markers.get(row) {
                     let marker = self.local_marker(self.display.path.as_deref(), marker);
                     match (index - 5) % 3 {
@@ -316,10 +382,8 @@ impl PlayerWindow {
         self.edit_subscription = Some(cx.subscribe(
             &editor,
             move |view, _, change: &comment::Changed, cx| {
-                view.recovery_copied = false;
                 view.close_error = None;
-                view.drafts
-                    .insert((save_path.clone(), id), change.0.clone());
+                let previous = view.pending_revision;
                 view.send(
                     Command::Note {
                         path: save_path.clone(),
@@ -328,6 +392,13 @@ impl PlayerWindow {
                     },
                     cx,
                 );
+                let revision = if view.pending_revision > previous {
+                    view.pending_revision
+                } else {
+                    u64::MAX
+                };
+                view.drafts
+                    .insert((save_path.clone(), id), (revision, change.0.clone()));
             },
         ));
         let focus = editor.read(cx).focus.clone();
@@ -343,8 +414,10 @@ impl PlayerWindow {
         let (Some(reader), Some(path)) = (&self.display.position, &self.display.path) else {
             return;
         };
-        self.recovery_copied = false;
         self.close_error = None;
+        if pause {
+            reader.pause();
+        }
         let position = reader.read();
         let Some(context) = &self.display.context else {
             return;
@@ -362,6 +435,7 @@ impl PlayerWindow {
             cx,
         );
         if pause {
+            self.display.state = State::Paused;
             self.edit(id, String::new(), window, cx);
         }
     }
@@ -388,7 +462,7 @@ impl PlayerWindow {
         let controls = 5
             + self.display.ledger.markers.len() * 3
             + usize::from(self.can_retry())
-            + usize::from(!self.display.save_warnings.is_empty());
+            + usize::from(self.has_unsaved()) * 2;
         match event.keystroke.key.as_str() {
             "m" | "M"
                 if !event.keystroke.modifiers.control
@@ -477,6 +551,7 @@ impl Render for PlayerWindow {
             .iter()
             .map(|warning| format!("{}: {}", warning.title, warning.message))
             .collect();
+        messages.extend(self.display.recovery_notice.clone());
         messages.extend(self.close_error.clone());
         messages.extend(self.picker_error.clone());
         messages.extend(self.display.error.clone());
@@ -628,7 +703,7 @@ impl Render for PlayerWindow {
                 div().id("markers").track_scroll(&self.marker_scroll).flex().flex_col().gap_2().h(px(136.)).flex_shrink_0().overflow_y_scroll()
                     .child(format!("Markers ({}) · Shift-M: mark, pause and comment", self.display.ledger.markers.len()))
                     .children(self.display.ledger.markers.iter().enumerate().map(|(row, marker)| {
-                        let marker = self.local_marker(self.display.path.as_deref(), marker);
+                        let note = self.local_note(self.display.path.as_deref(), marker);
                         let changed = self.display.context.as_ref().map(|context| &context.identity) != Some(&marker.identity);
                         div().id(("marker", marker.id)).flex().flex_col().gap_1().p_2().bg(rgb(0x101813))
                             .child(div().flex().items_center().gap_2()
@@ -636,7 +711,7 @@ impl Render for PlayerWindow {
                                 .child(self.button("Note", 5 + row * 3, true, window, cx))
                                 .child(self.button("Copy", 6 + row * 3, true, window, cx))
                                 .child(self.button("Replay", 7 + row * 3, !matches!(self.display.state, State::Starting | State::Preparing | State::Stopping), window, cx)))
-                            .when(!marker.note.is_empty(), |row| row.child(div().text_size(px(13.)).child(marker.note.clone())))
+                            .when(!note.is_empty(), |row| row.child(div().text_size(px(13.)).child(note.to_owned())))
                             .when(changed, |row| row.child(div().text_size(px(12.)).text_color(rgb(0xf0d0ac)).child("Different engine, score or album version; the original time is unchanged.")))
                     }))
 
@@ -655,7 +730,9 @@ impl Render for PlayerWindow {
                     .child(div().id("errors").flex_1().min_w_0().h_full().overflow_y_scroll().flex().flex_col().gap_1().children(messages.into_iter().map(|message| div().child(message))))
                     .child(div().flex().flex_col().gap_1()
                         .when(self.can_retry(), |panel| panel.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 3, true, window, cx)))
-                        .when(!self.display.save_warnings.is_empty(), |panel| panel.child(self.button("Copy unsaved", 5 + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), true, window, cx)))),
+                        .when(self.has_unsaved(), |panel| panel.child(div().flex().gap_1()
+                            .child(self.button("Copy unsaved", 5 + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), true, window, cx))
+                            .child(self.button("Save recovery…", 6 + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), !self.saving_recovery, window, cx))))),
             )
     }
 }

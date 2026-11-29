@@ -40,7 +40,7 @@ pub struct CaptureContext {
     pub identity: Identity,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Marker {
     pub id: u64,
@@ -139,6 +139,10 @@ pub struct Ledger {
     protected: bool,
     #[serde(skip)]
     pub dirty: bool,
+    #[serde(skip)]
+    saved: HashMap<u64, Marker>,
+    #[serde(skip)]
+    pub recovered: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -148,9 +152,29 @@ pub struct SaveWarning {
     pub retryable: bool,
     pub path: PathBuf,
     pub markers: Vec<Marker>,
+    pub blocks_close: bool,
 }
 
 impl Ledger {
+    pub fn unsaved(&self) -> Vec<Marker> {
+        self.markers
+            .iter()
+            .filter(|marker| self.saved.get(&marker.id) != Some(*marker))
+            .cloned()
+            .collect()
+    }
+
+    fn acknowledge(&mut self) {
+        self.saved = self
+            .markers
+            .iter()
+            .cloned()
+            .map(|marker| (marker.id, marker))
+            .collect();
+        self.dirty = false;
+        self.recovered = false;
+    }
+
     pub fn retryable(&self) -> bool {
         self.dirty && !self.unreadable && !self.protected
     }
@@ -170,7 +194,8 @@ impl Ledger {
             message: self.error.clone()?,
             retryable: self.retryable(),
             path: path.to_path_buf(),
-            markers: self.markers.clone(),
+            markers: self.unsaved(),
+            blocks_close: self.dirty && !self.recovered,
         })
     }
 }
@@ -243,6 +268,7 @@ impl Store {
         });
         match result {
             Ok(mut ledger) => {
+                ledger.acknowledge();
                 if ledger.markers.iter().any(|marker| marker.rate == 0) {
                     return Ledger { error: Some("Could not read markers: invalid sample rate. Existing file left untouched.".into()), unreadable: true, ..Ledger::default() };
                 }
@@ -261,8 +287,59 @@ impl Store {
         }
     }
 
+    pub fn recover(path: &Path, ledgers: &mut HashMap<PathBuf, Ledger>) -> Result<(), String> {
+        let text = ledgers
+            .iter()
+            .flat_map(|(score, ledger)| {
+                ledger
+                    .unsaved()
+                    .into_iter()
+                    .map(|marker| marker.copied(score))
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        if text.is_empty() {
+            return Err("No unsaved notes need recovery.".into());
+        }
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options
+            .open(path)
+            .map_err(|error| format!("Choose a new writable recovery file: {error}"))?;
+        use std::io::Write;
+        if let Err(error) = file
+            .write_all(text.as_bytes())
+            .and_then(|_| file.sync_all())
+        {
+            drop(file);
+            let _ = fs::remove_file(path);
+            return Err(format!(
+                "Recovery not saved: {error}. Choose another writable folder."
+            ));
+        }
+        for ledger in ledgers.values_mut() {
+            if ledger.dirty {
+                ledger.recovered = true;
+            }
+        }
+        Ok(())
+    }
+
     pub fn save(&self, score: &Path, ledger: &mut Ledger) {
-        ledger.dirty = true;
+        let unsaved = ledger.unsaved();
+        ledger.dirty = !unsaved.is_empty();
+        ledger.recovered = false;
+        if !ledger.dirty {
+            if !ledger.unreadable && !ledger.protected {
+                ledger.error = None;
+            }
+            return;
+        }
         if ledger.unreadable || ledger.protected {
             return;
         }
@@ -318,6 +395,9 @@ impl Store {
                 .insert(score.to_path_buf(), Some(Sha256::digest(&bytes).to_vec()));
             Ok(())
         })();
+        if result.is_ok() {
+            ledger.acknowledge();
+        }
         ledger.dirty = result.is_err();
         ledger.error = result.err().map(|error| {
             if ledger.protected {

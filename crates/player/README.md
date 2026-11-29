@@ -101,10 +101,12 @@ cargo run -p traceline-player
    that marker, bounded by the beginning. It uses the current Volume.
 7. Choose **Stop** to fade out. **Play** then starts from the beginning.
 
-The window sets Volume before the first sample, for both Play and Replay.
-At 0% playback starts silent, including a mute requested during startup.
-Later volume changes still glide. Replay prepares the engine on the
-playback worker, not in the window or audio callback; the display says **Preparing replay…** until it is ready.
+The window sets Volume before the first sample, for both Play and Replay. At 0%
+playback starts silent, including a mute requested between device startup and
+its first callback. Paused playback resumes from silence toward the current
+Volume, without moving the piece position. Later volume changes still glide.
+Replay prepares the engine on the playback worker, not in the window or audio
+callback; the display says **Preparing replay…** until it is ready.
 
 Opening a valid replacement fades out the old score and leaves the new
 one ready. A cancelled picker, unreadable file or parser error leaves the
@@ -128,21 +130,25 @@ without moving old markers. Replay uses the loaded score, so a changed
 version does not promise the old sound. Neither opening a score nor
 selecting a comment starts playback.
 
-Notes stay local, separate from score files, in the application's data
-folder (`~/Library/Application Support/Traceline Ambient` on macOS,
+Notes stay local, separate from score files, in the application's data folder
+(`~/Library/Application Support/Traceline Ambient` on macOS,
 `$XDG_DATA_HOME/traceline-ambient` or `~/.local/share/traceline-ambient` on
-Linux, `%LOCALAPPDATA%/Traceline Ambient` on Windows). The opened score
-filename and its containing folder separate notes, including links with
-different companion albums. A write error leaves the comment in memory.
-Warnings remain visible even after opening another score. **Retry save**
-retries only unsaved notes whose files can safely be replaced. Otherwise,
-**Copy unsaved** preserves the comments and context for recovery; restore
-or merge the protected notes file before reopening. Closing the window
-waits for accepted saves. If any fail, retry or copy the unsaved notes
-before closing again. Memory alone cannot preserve an unsaved comment
-after quitting. Unreadable or externally changed files are never
-silently overwritten. The `TRACELINE_PLAYER_DATA` environment variable
-selects an isolated data folder for checks or recovery. Nothing is uploaded automatically.
+Linux, `%LOCALAPPDATA%/Traceline Ambient` on Windows). The opened score filename
+and its containing folder separate notes, including links with different
+companion albums. A write error leaves the comment in memory. Warnings remain
+visible even after opening another score. **Retry save** retries only unsaved
+notes whose files can safely be replaced. Otherwise, **Copy unsaved** copies
+only changed notes, but the clipboard is not a saved backup. **Save recovery…**
+writes those changes and their context to a new file you choose, without
+replacing an existing file. Restore or merge the protected notes file before
+reopening. Closing the window waits for accepted saves. If any fail, retry or
+save a recovery file before closing again. Read warnings alone do not block
+close or offer an empty copy. The macOS application Quit route still needs its
+separate protection; writing synchronously cannot guarantee recovery when the
+write fails. Memory alone cannot preserve an unsaved comment after quitting.
+Unreadable or externally changed files are never silently overwritten. The
+`TRACELINE_PLAYER_DATA` environment variable selects an isolated data folder for
+checks or recovery. Nothing is uploaded automatically.
 
 This prototype does not edit scores, reload on save, play playlists,
 show a timeline or export audio automatically. The macOS install command
@@ -208,15 +214,19 @@ visible with Retry save, including after opening another score. Restore
 writes and retry before quitting. Immediately Copy and reopen Note after
 editing: both must use the latest text. Close with work still queued and
 check the reopened notes. With a damaged or externally changed notes file,
-check Copy unsaved and the recovery warning instead of a dead retry.
+check changed notes in Copy unsaved and save a recovery file instead of a
+dead retry. Replace the clipboard, close, and verify that the recovery file
+still exists. Opening damaged notes without editing must not block close.
+Exercise window close and native application Quit separately.
 
-Replay one marker before five seconds and one after: check the clamped
-start and the piece-relative clock after replay. At 0%, check both the
-ordinary start and replay for silence from the first sample, recording
-output from the first callback rather than only checking displayed Volume.
-Request mute during preparation too. Check the prepared replay frame
-exactly, and verify that paused position stays fixed over several buffers.
-With Volume low, listen for interruptions while marking, typing, copying and resizing.
-A null-output probe exercises production controls but is not listening
-proof. The current marker change still awaits its reviewed final native
-journey and listening check.
+Replay one marker before five seconds and one after: check the clamped start and
+the piece-relative clock after replay. At 0%, check both the ordinary start and
+replay for silence from the first sample, recording output from the first
+callback rather than only checking displayed Volume. Request mute during
+preparation and between the gain handoff and first callback too. Pause at a
+positive Volume, choose 0%, and verify that resuming emits no old-gain tail.
+Check the prepared replay frame exactly, and verify that paused position stays
+fixed over several buffers. With Volume low, listen for interruptions while
+marking, typing, copying and resizing. A null-output probe exercises production
+controls but is not listening proof. The current marker change still awaits its
+reviewed final native journey and listening check.

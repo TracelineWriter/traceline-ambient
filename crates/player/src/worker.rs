@@ -3,10 +3,10 @@ use crate::session::{Display, Score, Session, State};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
-use traceline_ambient::{AmbientConfig, AmbientEngine, PlaybackError, Player};
+use traceline_ambient::{AmbientConfig, AmbientEngine, PlaybackError, Player, VolumeControl};
 
 pub enum Command {
     Open(PathBuf),
@@ -23,6 +23,7 @@ pub enum Command {
         text: String,
     },
     RetrySave,
+    Recover(PathBuf),
     Flush,
     Replay {
         path: PathBuf,
@@ -34,16 +35,17 @@ pub enum Command {
 
 fn start_at(
     score: &Score,
-    volume: &AtomicU8,
+    volume: &VolumeControl,
     seconds: f64,
     seed: u64,
 ) -> Result<Player, PlaybackError> {
     let piece = score.piece.clone();
-    Player::start_engine_with_latest_volume(
+    Player::start_engine_with_shared_volume(
         AmbientConfig {
             seed,
             ..AmbientConfig::default()
         },
+        volume.clone(),
         move |config| {
             let mut engine = AmbientEngine::with_piece(config, piece);
             if seconds > 0.0 {
@@ -54,7 +56,6 @@ fn start_at(
             }
             engine
         },
-        || f32::from(volume.load(Ordering::Acquire)) / 100.0,
     )
 }
 
@@ -66,9 +67,19 @@ struct Request {
 pub struct Worker {
     commands: Sender<Request>,
     next_revision: AtomicU64,
-    volume: Arc<AtomicU8>,
+    volume: VolumeControl,
     pub updates: Receiver<Display>,
     thread: Option<std::thread::JoinHandle<()>>,
+}
+
+fn drain_before_exit(commands: &Sender<Request>, thread: Option<std::thread::JoinHandle<()>>) {
+    let _ = commands.send(Request {
+        revision: 0,
+        command: Command::Quit,
+    });
+    if let Some(thread) = thread {
+        let _ = thread.join();
+    }
 }
 
 impl Worker {
@@ -77,7 +88,7 @@ impl Worker {
     }
 
     fn start_with_store(store: Store) -> std::io::Result<Self> {
-        let volume = Arc::new(AtomicU8::new(50));
+        let volume = VolumeControl::new(0.5);
         let requested_volume = volume.clone();
         let (commands, receive) = mpsc::channel();
         let (updates, snapshots) = mpsc::sync_channel(1);
@@ -92,6 +103,8 @@ impl Worker {
                     session.display.revision = request.revision;
                     request.command
                 });
+                let notes_changed = matches!(&command, Ok(Command::Open(_) | Command::Mark { .. } | Command::Note { .. } | Command::RetrySave | Command::Recover(_)));
+                if notes_changed && !matches!(&command, Ok(Command::Recover(_))) { session.display.recovery_notice = None; }
                 match command {
                     Ok(Command::Open(path)) => {
                         let result = Score::read(&path);
@@ -101,8 +114,7 @@ impl Worker {
                             if let Some(old) = player.take() { old.stop(); }
                         }
                         if session.accept(result) && let Some(path) = &session.display.path {
-                            let ledger = ledgers.entry(path.clone()).or_insert_with(|| store.load(path));
-                            session.display.ledger = ledger.clone();
+                            ledgers.entry(path.clone()).or_insert_with(|| store.load(path));
                         }
                     }
                     Ok(Command::Play) => {
@@ -144,11 +156,8 @@ impl Worker {
                         ledger.markers.push(marker);
                         ledger.markers.sort_by(|a, b| a.seconds().total_cmp(&b.seconds()).then(a.id.cmp(&b.id)));
                         if pause && session.display.path.as_ref() == Some(&path)
-                            && session.display.state == State::Playing && let Some(playing) = &player {
-                            match playing.pause() {
-                                Ok(()) => session.display.state = State::Paused,
-                                Err(error) => session.display.error = Some(format!("Marker added, but could not pause: {error}. Use Stop before commenting.")),
-                            }
+                            && session.display.state == State::Playing && player.as_ref().is_some_and(|playing| playing.position_reader().is_paused()) {
+                            session.display.state = State::Paused;
                         }
                         store.save(&path, ledger);
                     }
@@ -186,12 +195,15 @@ impl Worker {
                             if ledger.retryable() { store.save(path, ledger); }
                         }
                     }
+                    Ok(Command::Recover(path)) => {
+                        session.display.recovery_notice = Some(match Store::recover(&path, &mut ledgers) {
+                            Ok(()) => format!("Recovery saved to {}. Original notes files are unchanged; you can now close.", path.display()),
+                            Err(error) => error,
+                        });
+                    }
                     Ok(Command::Flush) => {}
                     Ok(Command::Volume(_)) => {
-                        session.display.volume = requested_volume.load(Ordering::Acquire);
-                        if let Some(player) = &player {
-                            player.set_volume(f32::from(session.display.volume) / 100.0);
-                        }
+                        session.display.volume = (requested_volume.get() * 100.0).round() as u8;
                     }
                     Ok(Command::Quit) | Err(RecvTimeoutError::Disconnected) => {
                         if let Some(old) = player.take() { old.stop(); }
@@ -210,11 +222,12 @@ impl Worker {
                         if let Some(old) = player.take() { old.stop(); }
                     }
                 }
-                if let Some(path) = &session.display.path && let Some(ledger) = ledgers.get(path) {
-                    session.display.ledger = ledger.clone();
+                if notes_changed {
+                    if let Some(path) = &session.display.path && let Some(ledger) = ledgers.get(path) { session.display.ledger = Arc::new(ledger.clone()); }
+                    let mut warnings: Vec<_> = ledgers.iter().filter_map(|(path, ledger)| ledger.warning(path)).collect();
+                    warnings.sort_by(|a, b| a.title.cmp(&b.title));
+                    session.display.save_warnings = Arc::new(warnings);
                 }
-                session.display.save_warnings = ledgers.iter().filter_map(|(path, ledger)| ledger.warning(path)).collect();
-                session.display.save_warnings.sort_by(|a, b| a.title.cmp(&b.title));
                 let reading = (session.display.state, session.display.seconds, session.display.volume);
                 if diagnostics && last_reading != Some(reading) {
                     let display = &session.display;
@@ -238,14 +251,8 @@ impl Worker {
         let commands = self.commands.clone();
         let mut thread = self.thread.take();
         cx.on_app_quit(move |_| {
-            let _ = commands.send(Request {
-                revision: 0,
-                command: Command::Quit,
-            });
-            // GPUI times out asynchronous quit futures after 200 ms; drain accepted work before returning one.
-            if let Some(thread) = thread.take() {
-                let _ = thread.join();
-            }
+            // The observer cannot cancel termination; wait here rather than in GPUI's timed quit future.
+            drain_before_exit(&commands, thread.take());
             async {}
         })
         .detach();
@@ -253,7 +260,7 @@ impl Worker {
 
     pub fn send(&self, command: Command) -> Result<u64, String> {
         if let Command::Volume(volume) = &command {
-            self.volume.store((*volume).min(100), Ordering::Release);
+            self.volume.set(f32::from((*volume).min(100)) / 100.0);
         }
         let revision = self.next_revision.fetch_add(1, Ordering::Relaxed);
         self.commands
@@ -287,6 +294,95 @@ mod tests {
             if matches(&display) {
                 return display;
             }
+        }
+    }
+
+    #[test]
+    fn periodic_refresh_reuses_note_snapshots_until_notes_change() {
+        let scratch = crate::marker_tests::Scratch::new();
+        let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        let first = until(&worker, |display| display.state == State::Ready);
+        let refresh = until(&worker, |display| display.state == State::Ready);
+        assert!(Arc::ptr_eq(&first.ledger, &refresh.ledger));
+        assert!(Arc::ptr_eq(&first.save_warnings, &refresh.save_warnings));
+        let score = Score::read(&path).unwrap();
+        worker
+            .send(Command::Mark {
+                path,
+                marker: crate::marker_tests::capture(&score),
+                pause: false,
+            })
+            .unwrap();
+        let changed = until(&worker, |display| display.ledger.markers.len() == 1);
+        assert!(!Arc::ptr_eq(&first.ledger, &changed.ledger));
+        let refresh = until(&worker, |display| display.ledger.markers.len() == 1);
+        assert!(Arc::ptr_eq(&changed.ledger, &refresh.ledger));
+        assert!(Arc::ptr_eq(&changed.save_warnings, &refresh.save_warnings));
+        drain_before_exit(&worker.commands, worker.thread.take());
+    }
+
+    #[test]
+    fn synchronous_quit_drains_notes_but_cannot_overcome_failed_storage() {
+        let scratch = crate::marker_tests::Scratch::new();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        let score = Score::read(&path).unwrap();
+        for case in ["writable", "blocked", "conflicting"] {
+            let root = scratch.0.join(case);
+            if case == "blocked" {
+                std::fs::write(&root, b"not a directory").unwrap();
+            }
+            if case == "conflicting" {
+                let store = Store::at(root.clone());
+                let mut ledger = store.load(&path);
+                ledger.markers.push(crate::marker_tests::capture(&score));
+                store.save(&path, &mut ledger);
+            }
+            let mut worker = Worker::start_with_store(Store::at(root.clone())).unwrap();
+            worker.send(Command::Open(path.clone())).unwrap();
+            until(&worker, |display| display.state == State::Ready);
+            if case == "conflicting" {
+                let store = Store::at(root.clone());
+                let mut ledger = store.load(&path);
+                ledger.markers[0].note = "saved by another window".into();
+                store.save(&path, &mut ledger);
+            } else {
+                worker
+                    .send(Command::Mark {
+                        path: path.clone(),
+                        marker: crate::marker_tests::capture(&score),
+                        pause: false,
+                    })
+                    .unwrap();
+            }
+            worker
+                .send(Command::Note {
+                    path: path.clone(),
+                    id: 1,
+                    text: "queued before native Quit".into(),
+                })
+                .unwrap();
+            drain_before_exit(&worker.commands, worker.thread.take());
+            let restored = Store::at(root).load(&path);
+            println!(
+                "Synchronous quit {case}: persisted note = {:?}",
+                restored.markers.first().map(|marker| marker.note.as_str())
+            );
+            assert_eq!(
+                restored.markers.first().map(|marker| marker.note.as_str()),
+                match case {
+                    "blocked" => None,
+                    "conflicting" => Some("saved by another window"),
+                    _ => Some("queued before native Quit"),
+                }
+            );
         }
     }
 
@@ -420,7 +516,9 @@ mod tests {
         assert_eq!(marked.state, State::Playing);
         assert_eq!(marked.ledger.markers[0].frames, captured.frames);
         assert!(marked.ledger.error.is_none());
+        reader.pause();
         let position = reader.read();
+        assert!(reader.is_paused());
         let marker = Marker::capture(
             2,
             position,
@@ -478,8 +576,8 @@ mod tests {
     #[test]
     #[ignore = "needs a real default output, or an isolated clocked null sink"]
     fn real_output_controls() {
-        // Approved player checks: controls use the existing Player, and file errors keep it playing.
-        let worker = Worker::start().unwrap();
+        let scratch = crate::marker_tests::Scratch::new();
+        let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
         let pieces = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces");
         worker
             .send(Command::Open(pieces.join("nebula-7.txt")))
@@ -510,6 +608,7 @@ mod tests {
         worker.send(Command::Stop).unwrap();
         let stopped = until(&worker, |display| display.state == State::Stopped);
         assert!(stopped.seconds >= playing.seconds);
+        assert_eq!(worker.volume.get(), 0.35);
         worker.send(Command::Play).unwrap();
         let restarted = until(&worker, |display| display.state == State::Playing);
         assert_eq!(restarted.seconds, 0);
@@ -526,5 +625,6 @@ mod tests {
             "Real Player: {} callbacks, {} late, {} glitches, worst {:.3}; volume, bad-file preservation, stop, restart and replacement passed",
             stopped.callbacks, stopped.late, stopped.glitches, stopped.worst_load
         );
+        drain_before_exit(&worker.commands, worker.thread.take());
     }
 }
