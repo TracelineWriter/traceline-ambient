@@ -1,0 +1,377 @@
+# Solstice — a sketch of a whole piece, to be judged by ear. It is written
+# for the world of Benjamin Lupu's novel « Le Solstice des ombres » as its
+# publisher tells it: a land on the edge of a war of religion, two sisters
+# at the head of the two sides, a god of the sun and a thin one, and a
+# young monk who is a spark in a storm.
+#
+# It has two parts.
+#
+# The first is a place and has no melody: a monastery in bad weather.
+# Cellos, a body of strings, an english horn, a horn far off, a bell and a
+# glint of glass are loops of unequal lengths, which never fall together
+# twice, and four sections change who is heard, the chord under them and
+# the wind. The order of those sections is drawn each time round. Now and
+# then, far away, a voice tries the first three notes of the theme.
+#
+# The second is the theme. One sister sings it over a choir; the other
+# answers with the same line turned upside down; a slow drum comes in and
+# they sing at once, then change lines. Then everything stops, and one
+# voice says half of the theme alone, low and slow: a prayer. At the
+# solstice nothing in the two voices changes from the procession: the
+# bass leaves A for C, and the same notes are in the sun. Then the light
+# goes down by step, C, B flat, A, and the place is there again.
+#
+# The theme is one of three candidates, the widow. Each has a file of its
+# own beside this one, « solstice-theme-widow.txt », « -lion » and
+# « -flame », which also say what the three share. To try another here,
+# replace the block « [motif theme] » by its notes: the three keep to the
+# same bars, so the chords stay. The far voice takes the first three notes
+# of the theme, which is the whole opening of the widow and of the lion;
+# for the flame, write « first 6 » in those three lines.
+#
+# It wants a SoundFont, as « chapel.txt » does, and plays without one:
+# each sampled instrument then falls back on one of the engine's own.
+#
+# Play it:
+#   cargo run -p traceline-ambient --release --features playback,soundfont \
+#       --example play -- --piece crates/ambient/pieces/sketches/solstice.txt \
+#       --soundfont target/ambient/traceline-ambient.sf2
+#
+# Add « --from voice » to start at the theme. The place lasts five
+# sections of a minute; to have more or less of it, add or remove one in
+# the line « play ».
+
+format 1
+title Solstice
+tempo 60
+key a phrygian
+# Soft recorded instruments leave the top of the sound empty: the bed of
+# air would be heard alone there, as hiss.
+air 0.1
+play dawn vigil storm|dusk embers|vigil dusk|storm embers voice sister procession exchange prayer solstice ashes
+loop vigil
+
+# The widow: E F E, « mi fa mi », and a fall to C; the same opening upwards
+# to G, and down to D. Then again, from the top, and a close that goes
+# round the E before it lands: D, F, E. It begins and ends on the fifth of
+# the key and keeps to the five notes from C to G, which is what lets it
+# be turned over and sung against itself, over A and over C.
+#
+# Three things in it were settled by ear on 2026-11-29. Its last E is
+# struck: slid into, it made the F before it sound odd. In the second
+# half the E before the G is said twice, the second time as a short
+# upbeat to that G, where a note was felt missing; a short rest parts the
+# note from itself. And its last bar leads back in: the E for two beats,
+# a rest, then C and D on the fourth beat. Said twice running, the theme
+# lost its listener between its end and its beginning; this was chosen
+# over a bar of silence and over a change of chord.
+#
+# Where a statement is the last before a stop, its section writes the
+# plain close in place of that bar: « theme first 20 », which is the theme
+# up to its last note but one, then E for three beats.
+#
+# Its rhythm, chosen by ear on 2026-11-29: long, short, long, the rhythm
+# of mi fa mi, comes back every two bars, on the first, the third and
+# the fifth, with a slow answer between; a version with that rhythm in
+# every bar put the weight of the second on its D. And the close is
+# uneven, a D of three beats and an F of one: three notes of two beats
+# each before the end sounded odd. In the sixth bar the F is held and
+# the E only passes, half a beat, on the way down to that D: a beat
+# each, the two sounded too regular.
+[motif theme]
+5:8 6:2 5:6 | 4:4 3:12 | 5:8 6:2 7:6 | 6:4 5:4 4:8 |
+5:8 6:2 5:3 -:1 5:2 | 7:8 6:6 5:2 | 4:12 6:4 | 5:8 -:4 3:2 4:2 |
+
+# The floor: cellos, low and long. The sections hold them back: when
+# chance has the three of them sound together, low, they are the loudest
+# thing in the piece, louder than the procession.
+[part cellos]
+instrument sampled cello
+loops 3
+register c2 c4
+level 0.1
+loop 26 43
+hold 4 8
+release 1.6 2.6
+
+# The body: a string section in the middle of the keyboard.
+[part body]
+instrument sampled string-section or ensemble
+loops 3
+register g3 g5
+level 0.11
+shyness 0.15
+loop 24 41
+hold 3 7
+release 1.6 2.6
+
+# The monk: an english horn that says two to four notes and stops.
+[part reed]
+instrument sampled english-horn or reed
+loops 2
+figure phrase 2 4
+contour wander
+spacing 1.6 3
+register a3 c5
+level 0.1
+shyness 0.3
+loop 37 53
+hold 1.4 2.8
+release 0.8 1.4
+
+# The war, beyond the walls: a horn on the notes that bring tension, which
+# in this key are those of the chord a semitone above the tonic.
+[part horn]
+instrument sampled horn or reed
+notes colour
+loops 2
+register a2 e4
+level 0.09
+shyness 0.45
+brightness 0.7
+loop 43 67
+hold 3 5.5
+release 1.2 2
+
+# The bell of the house, rarely.
+[part bell]
+instrument sampled tubular-bells or bowl
+loops 2
+register a3 a4
+level 0.11
+shyness 0.2
+loop 37 59
+hold 6 9
+release 1 2
+
+# The thin flame: two or three notes of struck glass, high up.
+[part flame]
+instrument glass
+brightness 0.7
+loops 3
+figure phrase 2 3
+contour wander
+spacing 0.9 1.8
+register e5 e7
+level 0.09
+shyness 0.25
+loop 21 34
+hold 1.2 2.4
+release 1 1.6
+
+# A bowed drone: the tonic in three octaves, and the fifth under it.
+[drone]
+instrument strings
+layer -12 2 0.07
+layer 0 3 0.08
+layer -24 1 0.06
+layer -5 3 0.05
+
+# One voice for both sisters: bowed rather than blown, leaning into its
+# long notes. The second lead has no block of its own, and so is the
+# first again, on the other side.
+[sound lead]
+cutoff 1500
+opening 0.8
+rising 0.08
+closing 0.9
+attack 0.06
+release 0.45
+vibrato 0.007
+vibrato_delay 0.9
+swell 0.5
+detune 7
+echo 0.5
+reverb 1.3
+level 0.66
+
+# The strings are a choir, humming. They are kept for the second part:
+# no voice is heard in the first but the far one.
+[sound strings]
+tone 1700
+vowel o
+level 1.1
+
+# The bass holds one soft note to the bar. Written at full strength it
+# stood 8 dB above each voice: a note held three seconds, with its
+# octave below.
+[sound bass]
+wave triangle
+cutoff 320
+sub 0.45
+level 0.45
+
+# A drum in a nave: low, slow, and not dry.
+[sound drums]
+kit deep
+reverb 0.5
+level 0.55
+
+# ---------------------------------------------------------------- the place
+
+# The wind falls, and the cellos and the bell are found under it.
+[dawn]
+bars 8
+wind: 0.7 > 0.35
+parts cellos:0.6 bell:0.7
+
+# The house at rest. Far off, half of the times, a voice tries the first
+# notes of the theme.
+[vigil]
+bars 16
+echo 6
+wind 0.25
+parts cellos:0.8 body reed bell:0.8 flame:0.6
+chords: [a2 e3 a3 c4]:128 [f2 c3 f3 a3]:128
+lead.reverb: 2 > 2
+lead.level: 0.4 > 0.4
+lead: -:96 theme first 3 -:144
+or: -:16
+
+# The storm: the wind rises over the chord a semitone above the tonic, and
+# the horn is heard. The flame stays. It is the wind and the drone that
+# swell here, not the cellos.
+[storm]
+bars 16
+wind: 0.35 > 0.85 > 0.35
+parts cellos:0.9 horn flame:0.8
+drone 1.3
+chords: [bb2 d3 f3 bb3]:128 [a2 e3 a3]:128
+
+# The embers: no wind, the brighter chords of the key, and the other
+# sister's three notes, far off on the other side.
+[embers]
+bars 16
+echo 6
+wind 0.15
+parts cellos:0.6 body reed flame bell:0.8
+drone 0.8
+chords: [f2 c3 f3 a3]:64 [c3 g3 c4 e4]:64 [d3 a3 d4 f4]:64 [a2 e3 a3 c4]:64
+lead2.reverb: 2 > 2
+lead2.level: 0.4 > 0.4
+lead2: -:200 theme mirror first 3 -:40
+or: -:16
+
+# Dusk: the low strings and the horn, over the fourth and the chord above
+# the tonic.
+[dusk]
+bars 16
+echo 6
+wind: 0.3 > 0.45 > 0.3
+parts cellos:0.8 body:0.5 horn:1.2
+drone 1.2
+chords: [d2 a2 d3 f3]:128 [bb2 f3 bb3 d4]:64 [a2 e3 a3]:64
+lead.reverb: 2 > 2
+lead.level: 0.4 > 0.4
+lead: -:208 theme first 3 -:32
+or: -:16
+
+# ---------------------------------------------------------------- the theme
+
+# The shadow: A minor, the chord a semitone above it, and a last chord
+# with no third in it. The bass walks under the choir, a note to the bar,
+# and the drum is a procession's: the first beat and the third, and a
+# soft stroke that leads back in.
+[backing march]
+bars 8
+echo 6
+wind 0.1
+strings: [a2 e3 a3 c4]:32 [f2 c3 f3 a3]:16 [d3 a3 d4 f4]:16 [a2 e3 a3 c4]:16 [f2 c3 f3 a3]:16 [bb2 f3 bb3 d4]:16 [a2 e3 a3 e4]:16
+bass: a1:14? -:2 | a1:14? -:2 | f1:14? -:2 | d2:14? -:2 | a1:14? -:2 | f1:14? -:2 | bb1:14? -:2 | a1:14? -:2 |
+kick:  X.......x....... X.......x...x...
+snare: ............o... ............o.o.
+
+# One sister, alone over the choir.
+[voice]
+like march without bass kick snare
+parts cellos:0.5 bell:0.5
+drone 0.7
+lead: theme
+
+# The other answers from the other side: the same line turned over around
+# its first note. Where the first fell a semitone back to E, she rises a
+# tone to it.
+[sister]
+like march without bass kick snare
+parts cellos:0.5 flame:0.5
+drone 0.7
+lead2: theme mirror
+
+# The drum and the bass, and the two at once. They begin on one note and
+# end on it, and between the two they are a third or a fifth apart.
+[procession]
+like march
+parts cellos:0.6 flame:0.4
+drone 0.4
+lead: theme
+lead2: theme mirror
+
+# Each takes the other's line. Nothing leads on from here: the prayer is
+# next, and the two end on their E.
+[exchange]
+like march
+parts cellos:0.6 flame:0.4
+drone 0.4
+kick:  X.......x...x...
+snare: ....o.......o.o.
+lead: theme mirror first 20 e5:12 -:4
+lead2: theme first 20 e5:12 -:4
+
+# The prayer. Everything stops: the drum, the bass, the choir and one of
+# the two voices leave, and the other sings the first half of the theme
+# alone, an octave lower and twice as slowly, over the drone, the bell and
+# the wind: the monk, in the nave, while the war waits. It ends hanging on
+# D, a fourth above the drone. Chosen by ear on 2026-11-29, over a middle
+# where the voices quarrel and one where they sing a step lower: those
+# two are kept beside this file, as « solstice-middle-quarrel.txt » and
+# « solstice-middle-nadir.txt ».
+#
+# The voice is further off than it was, and held down: an octave lower
+# the same voice is louder, and at its own level this passage measured as
+# loud as the procession. The chord written here is played by nothing: it
+# keeps the bell and the cellos on A and E.
+[prayer]
+bars 8
+echo 6
+wind: 0.1 > 0.25 > 0.1
+parts bell cellos:0.4
+drone 0.8
+chords: [a2 e3 a3]:128
+lead.reverb: 1.8 > 1.8
+lead.level: 0.45 > 0.45
+lead: theme first 11 slower down 7
+
+# The solstice. The two voices sing what they sang in the procession, note
+# for note; the bass and the choir are on C where they were on A, and the
+# last E is the third of a major chord, and is held: the ashes are next.
+# The drone holds A: it steps out, or this would be A minor still.
+[solstice]
+bars 8
+echo 6
+wind 0.05
+parts cellos:0.6 body:0.7 flame:1.2
+drone 0
+strings.tone: 1700 > 2600
+strings: [c3 g3 c4 e4]:32 [f2 c3 f3 a3]:16 [d3 a3 d4 f4]:16 [c3 g3 c4 e4]:16 [f2 c3 f3 a3]:16 [bb2 f3 bb3 d4]:16 [c3 g3 c4 e4]:16
+bass: c2:14? -:2 | c2:14? -:2 | f1:14? -:2 | d2:14? -:2 | c2:14? -:2 | f1:14? -:2 | bb1:14? -:2 | c2:14? -:2 |
+kick:  X.......x...x...
+snare: ....o.......o.o.
+lead: theme first 20 e5:12 -:4
+lead2: theme mirror first 20 e5:12 -:4
+
+# Ashes: the bass goes down by step from that C, through B flat, to A, and
+# the two voices say the close once more, twice as slowly: F and D, then
+# the E they share. One last stroke of the drum; the choir fades and the
+# wind comes back. This is the section the piece is left on.
+[ashes]
+bars 8
+echo 6
+wind: 0.1 > 0.35
+parts cellos:0.6 bell:0.8
+strings.tone: 2600 > 1700
+strings.level: 1.1 > 0.5
+strings: [bb2 f3 bb3 d4]:32 [a2 e3 a3 e4]:96
+bass: bb1:30? -:2 a1:60? -:36
+kick:  X............... ................ ................ ................ ................ ................ ................ ................
+lead: -:8 f5:24 e5:32 -:64
+lead2: -:8 d5:24 e5:32 -:64
