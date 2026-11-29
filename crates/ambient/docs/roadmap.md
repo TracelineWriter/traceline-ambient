@@ -635,8 +635,9 @@ What is left, by what each would open:
 
 - **A tuning.** Built, and heard once on its sketches (2026-11-29),
   where `pythagorean` was found very good; the two others were not
-  judged, and no shipped piece has been heard in one. `tuning`, a line
-  of the piece, puts the twelve notes on ratios built on one note:
+  judged. Cloister was put in it the same day, and is kept as it was in
+  `pieces/sketches/cloister-equal.txt`, to be heard beside. `tuning`, a
+  line of the piece, puts the twelve notes on ratios built on one note:
   `just`, `pythagorean`, `septimal`. Whatever makes its own sound
   follows it; a
   piece without the line renders as it did, to the bit, checked on

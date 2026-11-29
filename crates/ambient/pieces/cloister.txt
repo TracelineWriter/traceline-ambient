@@ -10,6 +10,9 @@
 format 1
 title Cloister
 key e dorian
+# Fifths and fourths at rest under the bowed notes: the one wide fifth of
+# this tuning falls between two notes the mode does not have.
+tuning pythagorean
 
 # The body: long bowed notes in the middle of the keyboard.
 [part strings]
