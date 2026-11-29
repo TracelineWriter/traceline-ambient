@@ -165,13 +165,15 @@ loop 21 34
 hold 1.2 2.4
 release 1 1.6
 
-# A bowed drone: the tonic in three octaves, and the fifth under it.
+# A bowed drone: the tonic in three octaves, and nothing else. It had the
+# fifth under it at first, an E as loud as its A, a semitone under every F
+# the viola sings and under every chord of F. Heard as strange against
+# the melody on 2026-11-29, and taken out.
 [drone]
 instrument strings
 layer -12 2 0.07
 layer 0 3 0.08
 layer -24 1 0.06
-layer -5 3 0.05
 
 # One voice for both sisters: a viola of the bank, chosen by ear on
 # 2026-11-29 over a cello and an english horn. The second lead has no
@@ -291,11 +293,13 @@ bass: a1:14? -:2 | a1:14? -:2 | f1:14? -:2 | d2:14? -:2 | a1:14? -:2 | f1:14? -:
 kick:  X.......x....... X.......x...x...
 snare: ............o... ............o.o.
 
-# One sister, alone over the choir.
+# One sister, alone over the choir. The drone is held under her, here and
+# in the next section: at 0.7 it measured as loud as the viola, and is
+# now 3 dB under it. Chosen by ear on 2026-11-29.
 [voice]
 like march without bass kick snare
 parts cellos:0.5 bell:0.5
-drone 0.7
+drone 0.45
 lead: theme
 
 # The other answers from the other side: the same line turned over around
@@ -304,7 +308,7 @@ lead: theme
 [sister]
 like march without bass kick snare
 parts cellos:0.5 flame:0.5
-drone 0.7
+drone 0.45
 lead2: theme mirror
 
 # The drum and the bass, and the two at once. They begin on one note and
