@@ -54,6 +54,14 @@ impl PlayerWindow {
                         if let Some(worker) = &view.worker {
                             while let Ok(display) = worker.updates.try_recv() {
                                 let previous_path = view.display.path.clone();
+                                let focused_marker =
+                                    view.control.checked_sub(5).and_then(|index| {
+                                        view.display
+                                            .ledger
+                                            .markers
+                                            .get(index / 3)
+                                            .map(|marker| (marker.id, index % 3))
+                                    });
                                 if !view
                                     .display
                                     .refresh_if_current(display, view.pending_revision)
@@ -63,6 +71,16 @@ impl PlayerWindow {
                                 if previous_path != view.display.path {
                                     view.editing = None;
                                     view.edit_subscription = None;
+                                    view.control = view.control.min(4);
+                                } else if let Some((id, action)) = focused_marker
+                                    && let Some(row) = view
+                                        .display
+                                        .ledger
+                                        .markers
+                                        .iter()
+                                        .position(|marker| marker.id == id)
+                                {
+                                    view.control = 5 + row * 3 + action;
                                 }
                                 view.next_marker = view.next_marker.max(
                                     view.display
@@ -415,7 +433,7 @@ impl Render for PlayerWindow {
                     .gap_4()
                     .p_4()
                     .flex_1()
-                    .min_h(px(132.))
+                    .min_h(px(152.))
                     .bg(rgb(0x101813))
                     .border_1()
                     .border_color(rgb(0x535f54))
@@ -514,7 +532,7 @@ impl Render for PlayerWindow {
                     ),
             )
             .child(
-                div().id("markers").track_scroll(&self.marker_scroll).flex().flex_col().gap_2().h(px(180.)).flex_shrink_0().overflow_y_scroll()
+                div().id("markers").track_scroll(&self.marker_scroll).flex().flex_col().gap_2().h(px(160.)).flex_shrink_0().overflow_y_scroll()
                     .child(format!("Markers ({}) · Shift-M: mark, pause and comment", self.display.ledger.markers.len()))
                     .children(self.display.ledger.markers.iter().enumerate().map(|(row, marker)| {
                         let changed = self.display.context.as_ref().map(|context| &context.identity) != Some(&marker.identity);
