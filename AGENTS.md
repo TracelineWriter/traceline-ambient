@@ -9,8 +9,9 @@ is a pointer: see *Where to look next*.
 
 ## What this is
 
-A generative music engine in Rust: ambient and lofi, composed from a seed
-or played from pieces written in a plain-text notation. One crate,
+A tool for making ambient and lofi music in plain text, in Rust: pieces
+written note by note, generated as loops, or played by a lofi band, and
+music the engine composes by itself from a seed. One crate,
 `crates/ambient` (`traceline-ambient`), with its tools as examples. The top
 of `crates/ambient/src/lib.rs` is the map of the modules and says which one
 to edit for what; read it before looking for where something is decided.

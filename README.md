@@ -1,13 +1,20 @@
 # Traceline Ambient
 
-Endless generative ambient and lofi music, as a Rust library and a few
-command-line tools.
+A tool for making ambient and lofi music in plain text, as a Rust library
+and a few command-line tools.
 
-The method is the tape-loop one of Brian Eno's *Music for Airports*: a
-handful of voices, each repeating a note and a silence on a loop of its own
-length. The lengths share no common measure, so the whole does not come
-round again within a listening lifetime. The engine composes such music by
-itself from a seed, and also plays pieces written in a plain-text notation.
+A piece is a text file. It can be written note by note and played on
+modelled synthesisers, generated as loops that never line up twice, or
+played by a lofi band with a tempo, and one piece can mix the three. The
+engine plays it as you edit it, places it for headphones or loudspeakers,
+strings pieces into playlists, and renders an album ready to publish. With
+no piece at all it composes by itself from a seed.
+
+It began as an endless ambient generator in the manner of Brian Eno's
+[*Music for Airports*](https://reverbmachine.com/blog/deconstructing-brian-eno-music-for-airports/):
+a handful of voices, each on a loop of its own length, the lengths sharing
+no common measure, so that the whole does not come round again within a
+listening lifetime. That method is still how a generated piece works.
 
 It was written for [Traceline](https://github.com/TracelineWriter), a
 writing environment, to give an author music to write to, and stands on its

@@ -1,7 +1,16 @@
-//! Endless generative ambient music.
+//! Ambient and lofi music made from plain text.
 //!
-//! The method is the tape-loop one of Brian Eno's *Music for Airports*: a
-//! handful of voices, each repeating one note and a silence on a loop of
+//! A piece is a text file. It can be written note by note and played on
+//! modelled synthesisers, generated as loops that never line up twice, or
+//! played by a lofi band with a tempo, and one piece can mix the three.
+//! The engine plays it, places it for headphones or loudspeakers, strings
+//! pieces into playlists, and with no piece at all composes by itself
+//! from a seed.
+//!
+//! It began as an endless ambient generator, and that method is still how
+//! a generated piece works. It is the tape-loop one of Brian Eno's
+//! [*Music for Airports*](https://reverbmachine.com/blog/deconstructing-brian-eno-music-for-airports/):
+//! a handful of voices, each repeating one note and a silence on a loop of
 //! its own length. The lengths share no common measure, so the combined
 //! pattern does not come round again within a listening lifetime.
 //!
