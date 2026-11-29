@@ -3679,7 +3679,7 @@ kick: as floor
         ));
         // Nebula is written with its motifs, and its second part with
         // nothing else.
-        let nebula = shipped_piece(include_str!("../pieces/nebula.txt")).expect("Nebula");
+        let nebula = shipped_piece(include_str!("../pieces/nebula-1.txt")).expect("Nebula");
         assert_eq!(nebula.sections().len(), 5);
     }
 
@@ -4679,7 +4679,7 @@ kick: as floor
         // From a file, the album is looked for beside the piece.
         let nebula = Piece::open(concat!(env!("CARGO_MANIFEST_DIR"), "/pieces/nebula-2.txt"));
         assert_eq!(nebula.expect("Nebula II").title(), "Nebula II");
-        let files = Piece::sources(concat!(env!("CARGO_MANIFEST_DIR"), "/pieces/nebula.txt"));
+        let files = Piece::sources(concat!(env!("CARGO_MANIFEST_DIR"), "/pieces/nebula-1.txt"));
         assert_eq!(files.len(), 2);
         assert!(files[1].ends_with("pieces/nebula-album.txt"), "{files:?}");
     }
@@ -4926,7 +4926,7 @@ kick: as floor
     #[test]
     fn every_shipped_piece_is_accepted_and_names_its_format() {
         let shipped = [
-            ("Nebula", 5, include_str!("../pieces/nebula.txt")),
+            ("Nebula", 5, include_str!("../pieces/nebula-1.txt")),
             ("Lantern", 3, include_str!("../pieces/lantern.txt")),
             ("Tide", 3, include_str!("../pieces/tide.txt")),
             ("Shore", 4, include_str!("../pieces/shore.txt")),

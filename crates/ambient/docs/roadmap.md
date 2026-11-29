@@ -318,7 +318,7 @@ stereo and placed for headphones.
 
 | Part | File | What it is |
 | --- | --- | --- |
-| I | `nebula.txt` | the first theme |
+| I | `nebula-1.txt` | the first theme |
 | II | `nebula-2.txt` | the answer: a question, a second theme that sinks, a line that climbs; the first theme is not in it |
 | III | `nebula-3.txt` | the clearing: no drum, loops, the first theme in the relative major |
 | IV | `nebula-4.txt` | the dance, in threes against four, and a solo |
@@ -667,7 +667,7 @@ clipboard.
   Sounding: lead (slide to a5), sequence, strings, bass
   Output: headphones, binaural
   Comment: the note the slide arrives on is held back
-  Replay: play --piece pieces/nebula.txt --seed 1 --from 1:35
+  Replay: play --piece pieces/nebula-1.txt --seed 1 --from 1:35
   ```
 
 It asks two things of the engine. To say at any moment what is sounding:

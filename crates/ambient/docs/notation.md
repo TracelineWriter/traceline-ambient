@@ -34,7 +34,7 @@ Version française : [`notation.fr.md`](notation.fr.md).
 ## Playing a piece
 
 ```bash
-cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula.txt
+cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula-1.txt
 ```
 
 The player reads the file again every time it is saved, without a break in
@@ -734,7 +734,7 @@ album, and an album names none.
 A motif of the album is in no key: each piece plays it in its own. The
 same theme, moved up a third in a piece in the relative major, is its major
 version; `pieces/nebula-3.txt` does exactly that with the theme of
-`pieces/nebula.txt`, both reading `pieces/nebula-album.txt`.
+`pieces/nebula-1.txt`, both reading `pieces/nebula-album.txt`.
 
 An error in the album is reported at the piece's `album` line, with the
 line of the album it is on. The player watches the album as well as the

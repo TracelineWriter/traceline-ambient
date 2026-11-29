@@ -40,7 +40,7 @@ piece ../pieces/chapel.txt
 
 # Something is wrong: the same slow music, darker and fuller.
 [danger]
-piece ../pieces/nebula.txt
+piece ../pieces/nebula-1.txt
 atmosphere thriller
 intensity 0.9
 fade 12
