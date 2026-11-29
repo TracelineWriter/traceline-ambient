@@ -113,6 +113,7 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `swing 0.2` | Le retard de chaque seconde double croche, en part de pas : voir [Un groove](#un-groove--le-style-lofi) |
 | `late snare 0.12` | Le retard de toutes les notes d'une piste, en part de pas : un musicien qui traîne. Une ligne par piste : voir [Un groove](#un-groove--le-style-lofi) |
 | `loose 0.05` | De combien une note peut tomber plus tard encore, au hasard, en part de pas : des mains, pas une machine. Pour toutes les pistes, ou pour celle qu'on nomme, comme dans `loose hat 0.1` |
+| `uneven 0.15` | De quelle part de sa force écrite une note peut être frappée plus fort ou plus doucement, au hasard : une main, qui ne frappe jamais deux fois pareil. Pour toutes les pistes, ou pour celle qu'on nomme, comme dans `uneven hat 0.3` |
 | `play a b*2 c|d` | L'ordre dans lequel les sections sont jouées. Sans cette ligne, chacune est jouée une fois, dans l'ordre d'écriture |
 | `loop nom` | La section où revenir après la dernière. Sans cette ligne, le morceau revient à sa première section |
 | `[nom]` | Ouvre une section |
@@ -126,9 +127,9 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `machine.réglage: a > b` | Une courbe : un réglage qui bouge pendant la section qui vient d'être ouverte |
 
 Les lignes vides sont ignorées. Les mots-clés et les noms de pistes sont en
-minuscules. `format`, `title`, `tempo`, `swing`, `late`, `loose`, `key`,
-`tuning`, `play` et `loop` se placent avant la première section. Un morceau
-a au moins une section, ou une partie, ou un groove.
+minuscules. `format`, `title`, `tempo`, `swing`, `late`, `loose`, `uneven`,
+`key`, `tuning`, `play` et `loop` se placent avant la première section. Un
+morceau a au moins une section, ou une partie, ou un groove.
 
 Un fichier sans ligne `format` est lu comme du format 1. Un fichier qui nomme
 un autre format est refusé : écrivez donc toujours cette ligne, c'est elle
@@ -1867,6 +1868,19 @@ une note reste en deçà du pas suivant. Ce qui est lâche est tiré de la
 graine : un rendu est deux fois le même, et rendre une piste lâche ne
 change rien aux autres.
 
+**Inégal.** `loose` est une main dans le temps ; `uneven` est la même main
+dans la force. `uneven 0.15` laisse chaque note du morceau être frappée
+jusqu'à cette part plus fort ou plus doucement qu'elle n'est écrite, au
+hasard, de 0 à 0,5 ; `uneven hat 0.3` le règle pour une seule piste. Les
+trois forces auxquelles une note s'écrit restent ce qu'elles sont, et
+chacune est appuyée un peu plus ou un peu moins à chaque fois. Sur un son
+qui change selon la force de la frappe, l'onde `fm` avant tout, cela
+s'entend comme une couleur autant que comme un volume : un accord joué
+quatre fois, ce sont quatre accords. Un dixième se sent ; au-delà d'un
+tiers, des notes douces commencent à manquer. C'est tiré de la graine à
+part de ce qui est lâche : une piste rendue inégale tombe où elle
+tombait.
+
 ## Comment c'est joué
 
 Quelques choix du moteur, utiles à connaître quand on écrit :
@@ -1960,13 +1974,14 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Pas de triolets, et rien de plus court qu'une double croche : les durées
   sont des pas entiers.
 - Quatre temps seulement : aucune autre mesure.
-- Le swing est le même pour tout le morceau, et `late` et `loose` aussi :
-  une section ne peut pas se poser autrement qu'une autre, et aucune
-  courbe ne les déplace. Une note est déplacée plus tard, jamais plus
-  tôt, et sa force reste celle qui est écrite : rien ne rend une piste
-  lâche inégale en force comme elle l'est en temps. Les cordes ne peuvent
-  pas être déplacées, ni le groupe d'un groove, dont le retard est celui
-  du moteur.
+- Le swing est le même pour tout le morceau, et `late`, `loose` et
+  `uneven` aussi : une section ne peut pas se poser autrement qu'une
+  autre, et aucune courbe ne les déplace. Une note est déplacée plus
+  tard, jamais plus tôt. Ce qui est inégal l'est sans préférence : rien
+  n'appuie le premier temps d'une mesure plus que les autres, comme le
+  fait un musicien. Les cordes ne peuvent être ni déplacées ni rendues
+  inégales, ni le groupe d'un groove, dont le retard est celui du
+  moteur.
 - Pas de changement progressif de tempo, ni de changement de tempo à
   l'intérieur d'une section.
 

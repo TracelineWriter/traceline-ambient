@@ -206,9 +206,9 @@ What is left:
     sounds are through an album: a block such as `[feel lazy]`, then
     `feel lazy` in a piece or a section. The word is then a musician's,
     played behind the beat, and not the engine's, 0.14 of a step.
-  - **Strength that is uneven as time is.** What `loose` does to when a
-    note falls, done to how hard it is struck; it belongs in a named
-    way of playing.
+  - **Strength that is uneven as time is.** Built since as a line of
+    its own, `uneven`: see *Where a track sits*. It belongs with `late`
+    and `loose` in a named way of playing.
 
   Not wanted: marks of this kind note by note, such as one note a
   little late. A line of notes says what is played and stays readable
@@ -734,10 +734,19 @@ What is left, by what each would open:
   The others were not judged. Heard then on two shipped pieces against
   themselves, and kept in both: Shore's small rhythm sits as that
   sketch does, and the hand drum of Mirage is loose, no track late.
-  Left: a note is never moved
-  early; a loose track is not uneven in strength as well; a section
-  cannot sit differently from another; the band of a groove keeps the
-  engine's own lateness.
+  Built since, and heard once on its sketches: `uneven`, by which a note is
+  struck harder or softer than it is written, by chance, by up to a share of
+  its strength; drawn apart from what is loose, so that a track made uneven
+  falls where it fell, and a piece without it renders as it did, to the bit,
+  checked on eighteen renders. Three sketches, `pieces/sketches/touch-*.txt`,
+  on the keys of `fm-keys-tine`, where a harder strike is a brighter one:
+  light, a hand, and too much on purpose. The middle one, `touch-hand`, was
+  found good: a fifth for every track, a third for the hat and a tenth for the
+  kick. The two others were not judged, and no shipped piece is uneven yet.
+  Left: a note is never moved early; what is uneven leans on no beat more than
+  another, as a player does on the first of a bar; a section cannot sit
+  differently from another; the band of a groove keeps the engine's own
+  lateness.
 - **Pumping.** Built and found right by ear (2026-11-29): `pump` in `[sound drums]` brings the
   bass, the strings and the pad down under each kick, by up to 14 dB,
   and back in a sixth of a second. Left: the time it takes to come back

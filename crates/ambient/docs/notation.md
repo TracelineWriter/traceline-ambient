@@ -110,6 +110,7 @@ A piece is read line by line. Each line is one of:
 | `swing 0.2` | How late every second sixteenth falls, as a share of a step: see [A groove](#a-groove-the-lofi-style) |
 | `late snare 0.12` | How late every note of one track falls, as a share of a step: a player who drags. One line a track: see [A groove](#a-groove-the-lofi-style) |
 | `loose 0.05` | How much later still a note may fall, by chance, as a share of a step: hands, not a machine. For every track, or for the one named, as in `loose hat 0.1` |
+| `uneven 0.15` | By what share of its written strength a note may be struck harder or softer, by chance: a hand, which never strikes twice alike. For every track, or for the one named, as in `uneven hat 0.3` |
 | `play a b*2 c|d` | The order the sections are played in. Without it, each is played once, as written |
 | `loop name` | The section to return to after the last one. Without it, the piece returns to its first section |
 | `[name]` | Starts a section |
@@ -123,8 +124,8 @@ A piece is read line by line. Each line is one of:
 | `machine.setting: a > b` | A curve: a setting that moves during the section just started |
 
 Blank lines are ignored. Keywords and track names are lower case. `format`,
-`title`, `tempo`, `swing`, `late`, `loose`, `key`, `tuning`, `play` and
-`loop` must come before the first section.
+`title`, `tempo`, `swing`, `late`, `loose`, `uneven`, `key`, `tuning`,
+`play` and `loop` must come before the first section.
 A piece needs at least one section, or one part, or a groove.
 
 A file without a `format` line is read as format 1. A file that names
@@ -1772,6 +1773,17 @@ ahead, make the others late. Whatever is asked, a note stays short of the
 next step. What is loose is drawn from the seed, so a render is the same
 twice, and a track made loose changes nothing of the others.
 
+**Uneven.** `loose` is a hand in time; `uneven` is the same hand in
+strength. `uneven 0.15` lets every note of the piece be struck up to that
+share harder or softer than it is written, by chance, from 0 to 0.5;
+`uneven hat 0.3` sets it for one track. The three strengths a note is
+written at stay what they are, and each is leant on a little more or a
+little less every time. On a sound that changes with how hard it is
+struck, the `fm` wave above all, it is heard as colour as much as
+loudness: a chord played four times is four chords. A tenth is felt;
+past a third, soft notes begin to go missing. It is drawn from the seed
+apart from what is loose, so a track made uneven falls where it fell.
+
 ## How it is played
 
 A few things the engine does with what is written, worth knowing when
@@ -1861,12 +1873,13 @@ are not forgotten and so that a writer does not look for what is not there.
 - No triplets, and nothing shorter than a sixteenth note: durations are
   whole steps.
 - Four-four only: no other time signature.
-- The swing is one for the whole piece, and so are `late` and `loose`: a
-  section cannot sit differently from another, and no curve moves them.
-  A note is moved later, never earlier, and its strength is as written:
-  nothing makes a loose track uneven in loudness as well as in time. The
-  strings cannot be moved, and neither can the band of a groove, whose
-  own lateness is the engine's.
+- The swing is one for the whole piece, and so are `late`, `loose` and
+  `uneven`: a section cannot sit differently from another, and no curve
+  moves them. A note is moved later, never earlier. What is uneven is
+  even-handed: nothing leans on the first beat of a bar more than on the
+  others, as a player does. The strings cannot be moved or made uneven,
+  and neither can the band of a groove, whose own lateness is the
+  engine's.
 - No gradual change of tempo, and no change of tempo inside a section.
 
 **Movement over time**

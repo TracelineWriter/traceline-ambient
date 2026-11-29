@@ -46,10 +46,13 @@ pub(crate) enum Layer {
 /// How a track sits against the grid, in shares of a step: how late each
 /// of its notes falls, as a player who drags does, and how much later
 /// still a note may fall, by chance, as a hand that is not a machine's.
+/// And how uneven that hand is: by what share of its written strength a
+/// note may be struck harder or softer, by chance too.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Sits {
     pub(crate) late: f64,
     pub(crate) loose: f64,
+    pub(crate) uneven: f64,
 }
 
 impl Sits {
@@ -84,7 +87,7 @@ impl Sits {
     /// that asks nothing draws nothing from `chance`, and its notes are
     /// where they were.
     fn place(self, late: f64, step: f64, chance: &mut Rng) -> f64 {
-        if self == Self::default() {
+        if self.late == 0.0 && self.loose == 0.0 {
             return late;
         }
         let loose = if self.loose > 0.0 {
@@ -93,6 +96,22 @@ impl Sits {
             0.0
         };
         (late + (self.late + loose) * step).min(Self::REACH * step)
+    }
+
+    /// The softest a note is ever struck, however uneven the hand: it is
+    /// still a note.
+    const SOFTEST: f32 = 0.08;
+
+    /// How hard a note of this track is struck: as it is written, and
+    /// harder or softer by up to the share the track asks, by chance. A
+    /// track that asks nothing draws nothing from `chance`, and its
+    /// notes are as strong as they were.
+    fn strike(self, velocity: f32, chance: &mut Rng) -> f32 {
+        if self.uneven == 0.0 {
+            return velocity;
+        }
+        let lean = self.uneven * (2.0 * chance.unit() - 1.0);
+        (velocity * (1.0 + lean as f32)).clamp(Self::SOFTEST, 1.0)
     }
 }
 
@@ -1408,6 +1427,9 @@ pub(crate) struct Playhead {
     /// The chance in where a loose track's notes fall: a stream of its
     /// own, so that a track made loose changes nothing else of the piece.
     loose: Rng,
+    /// The chance in how hard an uneven track's notes are struck: its
+    /// own stream again, so that an uneven track falls where it fell.
+    touch: Rng,
     /// Whether the section being played is played again when it ends,
     /// rather than left for the next: what a listener asks for to work on
     /// one section.
@@ -1449,6 +1471,7 @@ impl Playhead {
             rng: Rng::new(seed),
             feel: (0.0, 0.0),
             loose: Rng::new(seed ^ 0x100_5E0F_7EE1),
+            touch: Rng::new(seed ^ 0x7_0C8E_D0FF),
             stays: false,
             arrived: false,
         }
@@ -1621,7 +1644,8 @@ impl Playhead {
                     What::Note { layer, note, slide } => Event::Note {
                         layer,
                         note,
-                        velocity: mark.velocity,
+                        velocity: piece.sits[Sits::of_layer(layer)]
+                            .strike(mark.velocity, &mut self.touch),
                         seconds: written * held(layer),
                         late: piece.sits[Sits::of_layer(layer)].place(
                             late,
@@ -1636,13 +1660,14 @@ impl Playhead {
                     What::Stack { notes, count } => Event::Stack {
                         notes,
                         count,
-                        velocity: mark.velocity,
+                        velocity: piece.sits[Sits::PAD].strike(mark.velocity, &mut self.touch),
                         seconds: written,
                         late: piece.sits[Sits::PAD].place(late, length, &mut self.loose),
                     },
                     What::Drum { drum } => Event::Drum {
                         drum,
-                        velocity: mark.velocity,
+                        velocity: piece.sits[Sits::of_drum(drum)]
+                            .strike(mark.velocity, &mut self.touch),
                         late: piece.sits[Sits::of_drum(drum)].place(late, length, &mut self.loose),
                     },
                     // A rank only means something to an arpeggiator.
@@ -1702,7 +1727,8 @@ impl Playhead {
                     out.push(Event::Note {
                         layer: Layer::Sequence,
                         note,
-                        velocity: mark.velocity,
+                        velocity: piece.sits[Sits::of_layer(Layer::Sequence)]
+                            .strike(mark.velocity, &mut self.touch),
                         seconds: mark.steps as f64 * length * held(Layer::Sequence),
                         late: piece.sits[Sits::of_layer(Layer::Sequence)].place(
                             late,
@@ -1806,6 +1832,57 @@ mod tests {
         // the swing's share of it, and all of them by the delay.
         assert_eq!(lates(0.2, 0.0), vec![0.0, 0.025, 0.0, 0.025]);
         assert_eq!(lates(0.2, 0.015), vec![0.015, 0.04, 0.015, 0.04]);
+    }
+
+    #[test]
+    fn an_uneven_track_is_struck_harder_and_softer_and_falls_where_it_fell() {
+        let hits = |top: &str, drum: Drum| -> Vec<(f32, f64)> {
+            let text = format!("tempo 120\n{top}\n[a]\nbars 1\nhat: xxxx\nsnare: oooo");
+            let piece = Piece::parse(&text).unwrap();
+            let mut playhead = Playhead::new();
+            let mut events = Events::new();
+            let mut hits = Vec::new();
+            for _ in 0..64 {
+                playhead.advance(&piece, &mut events);
+                hits.extend(events.iter().filter_map(|event| match event {
+                    Event::Drum {
+                        drum: hit,
+                        velocity,
+                        late,
+                    } if *hit == drum => Some((*velocity, *late)),
+                    _ => None,
+                }));
+            }
+            hits
+        };
+        // Written at one strength, the hat is struck at many: within a
+        // quarter either side of it, above and below, and still on time.
+        let plain = hits("tempo 120", Drum::Hat)[0].0;
+        let uneven = hits("uneven hat 0.25", Drum::Hat);
+        assert!(uneven
+            .iter()
+            .all(
+                |(velocity, late)| (0.75 * plain..=1.25 * plain).contains(velocity) && *late == 0.0
+            ));
+        assert!(uneven.iter().any(|(velocity, _)| *velocity > 1.1 * plain));
+        assert!(uneven.iter().any(|(velocity, _)| *velocity < 0.9 * plain));
+        // The snare, which asks nothing, is as it was.
+        assert_eq!(
+            hits("uneven hat 0.25", Drum::Snare),
+            hits("tempo 120", Drum::Snare)
+        );
+        // A loose track made uneven as well falls where it fell loose.
+        let lates = |hits: Vec<(f32, f64)>| -> Vec<f64> { hits.iter().map(|hit| hit.1).collect() };
+        assert_eq!(
+            lates(hits("loose hat 0.2\nuneven hat 0.25", Drum::Hat)),
+            lates(hits("loose hat 0.2", Drum::Hat))
+        );
+        // However uneven, a soft note is still a note and none is past
+        // the hardest a note may be.
+        let most = hits("uneven 0.5", Drum::Snare);
+        assert!(most
+            .iter()
+            .all(|(velocity, _)| (0.08..=1.0).contains(velocity)));
     }
 
     #[test]

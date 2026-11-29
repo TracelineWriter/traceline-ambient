@@ -592,6 +592,11 @@ fn kind(name: &str) -> Option<Kind> {
 const MOST_LATE: f64 = 0.4;
 const MOST_LOOSE: f64 = 0.3;
 
+/// The most a track may be uneven: the share of its written strength a
+/// note may gain or lose. At a half, a soft note may all but vanish and
+/// a plain one reach an accent.
+const MOST_UNEVEN: f64 = 0.5;
+
 /// The place among the tracks of the one a `late` or `loose` line names.
 fn sits_of(name: &str) -> Read<usize> {
     match kind(name) {
@@ -599,10 +604,10 @@ fn sits_of(name: &str) -> Read<usize> {
         Some(Kind::Stack) => Ok(Sits::PAD),
         Some(Kind::Grid(drum)) => Ok(Sits::of_drum(drum)),
         Some(Kind::Chords) => Err(
-            "the strings change chord on the step and cannot be moved from it: the tracks that can are sequence, sequence2, bass, lead, lead2, pad, kick, snare and hat".into(),
+            "the strings change chord on the step, at one strength: they cannot be late, loose or uneven. The tracks that can are sequence, sequence2, bass, lead, lead2, pad, kick, snare and hat".into(),
         ),
         _ => Err(format!(
-            "« {name} » is not a track that can be moved from the grid: write sequence, sequence2, bass, lead, lead2, pad, kick, snare or hat"
+            "« {name} » is not a track that can be late, loose or uneven: write sequence, sequence2, bass, lead, lead2, pad, kick, snare or hat"
         )),
     }
 }
@@ -630,6 +635,24 @@ fn loose_of(value: &str, sits: &mut [Sits; Sits::TRACKS]) -> Read<()> {
             let loose = range(value, "how loose the piece is", 0.0, MOST_LOOSE)?.0;
             for track in sits.iter_mut() {
                 track.loose = loose;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// An `uneven` line: how uneven every track is in strength, or the one
+/// it names.
+fn uneven_of(value: &str, sits: &mut [Sits; Sits::TRACKS]) -> Read<()> {
+    match value.split_once(char::is_whitespace) {
+        Some((name, amount)) => {
+            let track = sits_of(name)?;
+            sits[track].uneven = range(amount.trim(), "how uneven a track is", 0.0, MOST_UNEVEN)?.0;
+        }
+        None => {
+            let uneven = range(value, "how uneven the piece is", 0.0, MOST_UNEVEN)?.0;
+            for track in sits.iter_mut() {
+                track.uneven = uneven;
             }
         }
     }
@@ -2718,6 +2741,7 @@ impl Piece {
                 (Block::Top, "tuning") => tuning = Some((line, value.to_string())),
                 (Block::Top, "late") => late_of(value, &mut sits).map_err(fail)?,
                 (Block::Top, "loose") => loose_of(value, &mut sits).map_err(fail)?,
+                (Block::Top, "uneven") => uneven_of(value, &mut sits).map_err(fail)?,
                 (Block::Top, "air") => {
                     air = range(value, "an air", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
@@ -2837,7 +2861,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, wind-profile, swing, late, loose, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -3903,37 +3927,54 @@ kick: as floor
             sits("snare"),
             Sits {
                 late: 0.12,
-                loose: 0.05
+                loose: 0.05,
+                uneven: 0.0,
             }
         );
         assert_eq!(
             sits("bass"),
             Sits {
                 late: 0.08,
-                loose: 0.05
+                loose: 0.05,
+                uneven: 0.0,
             }
         );
         assert_eq!(
             sits("hat"),
             Sits {
                 late: 0.0,
-                loose: 0.1
+                loose: 0.1,
+                uneven: 0.0,
             }
         );
         assert_eq!(
             sits("lead"),
             Sits {
                 late: 0.0,
-                loose: 0.05
+                loose: 0.05,
+                uneven: 0.0,
             }
         );
+        // Strength is uneven for every track or for one, as time is loose.
+        let piece = with("uneven 0.1\nuneven hat 0.3").unwrap();
+        let sits = |name: &str| piece.sits[sits_of(name).unwrap()];
+        assert_eq!((sits("hat").uneven, sits("pad").uneven), (0.3, 0.1));
+        assert_eq!((sits("hat").late, sits("hat").loose), (0.0, 0.0));
         for (wrong, said) in [
             ("late 0.1", "as in « late snare 0.12 »"),
             ("late strings 0.1", "the strings change chord on the step"),
-            ("late cowbell 0.1", "is not a track that can be moved"),
+            ("uneven strings 0.1", "they cannot be late, loose or uneven"),
+            ("uneven 0.7", "stays between 0 and 0.5"),
+            (
+                "late cowbell 0.1",
+                "is not a track that can be late, loose or uneven",
+            ),
             ("late snare 0.6", "stays between 0 and 0.4"),
             ("loose 0.5", "stays between 0 and 0.3"),
-            ("loose arp 0.1", "is not a track that can be moved"),
+            (
+                "loose arp 0.1",
+                "is not a track that can be late, loose or uneven",
+            ),
         ] {
             let error = with(wrong).unwrap_err();
             assert_eq!(error.line, 1, "{wrong}");
