@@ -132,12 +132,16 @@ What is left:
 - **What is chosen rather than measured is set once for the piece**: the
   kit, a wave, a vowel. A section cannot change kit, and a voice cannot
   go from one vowel to another.
-- **A written line is played by a synthesiser.** It cannot be given to
-  the kalimba or the vibraphone: the tune of a music box has to be left
-  to the engine. Nor to an instrument of the bank, which plays generated
-  parts only: in the Solstice sketch the place is recorded cellos, an
-  english horn and a bell, and the theme sung over them is two leads,
-  where a voice or a viol was wanted.
+- **A written line on an instrument.** Built on 2026-11-29: the sound
+  block of a line of single notes names an instrument, sampled, struck,
+  the recorded piano or a string machine, and the line's notes go to it;
+  without a bank the line falls back on its own synthesiser, to the bit.
+  Measured, not heard: no piece uses it yet, and the level a line is
+  played at was set so that a cello stands where the lead stood. Left:
+  such a line has no tape echo, no slide and no place of its own for
+  headphones; the pad and the strings cannot be given an instrument; and
+  the six instruments a loop makes for itself cannot play a line. More
+  than five lines, each with its instrument, is the entry on the desk.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there.

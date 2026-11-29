@@ -29,7 +29,7 @@
 //! | who plays, in which register, for how long | `score`, `styles/ambient.txt` | a generated piece's parts and drone; the ambient style is that file |
 //! | chords, drum patterns, melody, tempo | `groove`, `styles/lofi.txt` | how a groove is played; the lofi style's tables are that file |
 //! | what each instrument of a part is made of | `instrument` | the palette, as a table |
-//! | who plays a part that is not played by a voice | `outboard` | the recorded piano, the string machine, a synthesiser |
+//! | who plays a part that is not played by a voice, or a written line given an instrument | `outboard` | the recorded piano, the string machine, a synthesiser, a struck or a sampled instrument |
 //! | sampled instruments, read from a SoundFont | `soundfont` | the bank, the names, and the stand-in for each when there is no bank |
 //! | making a bank of our own from several SoundFonts | `bank`, `bank/recipe.txt` | what is taken from where, and the tool that assembles it |
 //! | pieces that follow one another without a seam | `playlist` | the playlist file, and the fade from one piece to the next |

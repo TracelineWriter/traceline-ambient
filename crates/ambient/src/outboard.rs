@@ -1,4 +1,4 @@
-//! The players a generated part can hand its notes to.
+//! The players a generated part, or a written line, can hand its notes to.
 //!
 //! Most parts are played by loop voices, which make their own sound. A
 //! part may instead name an instrument that already exists elsewhere in
@@ -9,13 +9,17 @@
 //!
 //! Each such part has a player of its own, so that its brightness, its
 //! vibrato and its place around the listener are its own too.
+//!
+//! A written line is played by its synthesiser unless its sound block
+//! names an instrument: it then has a player of this kind too, and the
+//! notes the piece writes for the line go to it.
 
 use crate::band::Keys;
 use crate::dsp::Filter;
 use crate::instrument::Outboard;
 use crate::machines::{PartSynth, StringMachine};
 use crate::modal::Modal;
-use crate::piece::{Sounds, Vowel};
+use crate::piece::{Patch, Sounds, Vowel};
 use crate::score::LoopVoiceSpec;
 use crate::soundfont::SoundBank;
 use crate::spatial::Orbit;
@@ -81,8 +85,58 @@ impl PartPlayer {
         bank: Option<&SoundBank>,
         sample_rate: f64,
     ) -> Self {
+        let orbit = spec
+            .orbit
+            .map(|(turn, speed)| Orbit::new(turn, speed, sample_rate));
+        Self::with(
+            outboard,
+            spec.brightness,
+            spec.vibrato,
+            orbit,
+            sounds,
+            keys,
+            bank,
+            sample_rate,
+        )
+    }
+
+    /// The player of a written line that names an instrument. It is as
+    /// bright as the instrument is, wavers as the line's sound block
+    /// says, and stays where the instrument puts it between the two
+    /// sides.
+    pub(crate) fn line(
+        outboard: Outboard,
+        patch: &Patch,
+        sounds: &Sounds,
+        bank: Option<&SoundBank>,
+        sample_rate: f64,
+    ) -> Self {
+        let vibrato = (patch.vibrato > 0.0).then(|| (patch.vibrato_rate, f64::from(patch.vibrato)));
+        Self::with(
+            outboard,
+            1.0,
+            vibrato,
+            None,
+            sounds,
+            None,
+            bank,
+            sample_rate,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn with(
+        outboard: Outboard,
+        brightness: f32,
+        vibrato: Option<(f32, f64)>,
+        orbit: Option<Orbit>,
+        sounds: &Sounds,
+        keys: Option<&Keys>,
+        bank: Option<&SoundBank>,
+        sample_rate: f64,
+    ) -> Self {
         let sound = match outboard {
-            Outboard::Sampled(program) => Self::sampled(program, spec, bank, sample_rate),
+            Outboard::Sampled(program) => Self::sampled(program, vibrato, bank, sample_rate),
             Outboard::Keys => Sound::Keys(Box::new(match keys {
                 Some(keys) => keys.another(),
                 None => Keys::new(sample_rate),
@@ -94,7 +148,7 @@ impl PartPlayer {
             Outboard::Struck(struck) => Sound::Struck(Box::new(Modal::new(struck, sample_rate))),
             Outboard::Polysynth => {
                 let mut synth = PartSynth::pad(sounds, sample_rate);
-                if let Some((_, depth)) = spec.vibrato {
+                if let Some((_, depth)) = vibrato {
                     synth.set_vibrato(depth as f32);
                 }
                 Sound::Synth(Box::new(synth))
@@ -102,7 +156,7 @@ impl PartPlayer {
             Outboard::Synth(layer) => {
                 let mut synth = PartSynth::new(sounds, layer, sample_rate);
                 // The part's vibrato takes the place of the patch's.
-                if let Some((_, depth)) = spec.vibrato {
+                if let Some((_, depth)) = vibrato {
                     synth.set_vibrato(depth as f32);
                 }
                 Sound::Synth(Box::new(synth))
@@ -111,14 +165,12 @@ impl PartPlayer {
         Self {
             sound,
             tilt: [0, 1].map(|_| Filter::new(TILT_HERTZ, 0.7, sample_rate as f32)),
-            brightness: spec.brightness,
-            vibrato: spec.vibrato,
+            brightness,
+            vibrato,
             phase: 0.0,
             bend: 1.0,
             tone: 1.0,
-            orbit: spec
-                .orbit
-                .map(|(turn, speed)| Orbit::new(turn, speed, sample_rate)),
+            orbit,
         }
     }
 
@@ -128,23 +180,21 @@ impl PartPlayer {
     /// leave the part silent.
     fn sampled(
         program: u8,
-        spec: &LoopVoiceSpec,
+        vibrato: Option<(f32, f64)>,
         bank: Option<&SoundBank>,
         sample_rate: f64,
     ) -> Sound {
         #[cfg(feature = "soundfont")]
         {
             // The part's vibrato, back in cents for the bank's own.
-            let cents = spec
-                .vibrato
-                .map_or(0.0, |(_, depth)| 1200.0 * (1.0 + depth).log2() as f32);
+            let cents = vibrato.map_or(0.0, |(_, depth)| 1200.0 * (1.0 + depth).log2() as f32);
             let sampled = bank
                 .and_then(|bank| crate::soundfont::Sampled::new(bank, program, cents, sample_rate));
             if let Some(sampled) = sampled {
                 return Sound::Sampled(Box::new(sampled), sample_rate);
             }
         }
-        let _ = (program, spec, bank);
+        let _ = (program, vibrato, bank);
         Sound::Strings(Box::new(StringMachine::new(sample_rate, Vowel::Off)))
     }
 

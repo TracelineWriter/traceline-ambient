@@ -15,7 +15,7 @@ use crate::groove::{self, Groove, Rules};
 use crate::heard::{self, Heard};
 use crate::machines::Machines;
 use crate::outboard::PartPlayer;
-use crate::piece::{Aim, Piece, Playhead};
+use crate::piece::{Aim, Event, Layer, Patch, Piece, Playhead};
 use crate::place::PlaceSound;
 use crate::reverb::{Reverb, Shimmer};
 use crate::rng::Rng;
@@ -214,11 +214,61 @@ fn rings_until(voice: &LoopVoice, frame: u64, sample_rate: f64) -> u64 {
     frame + (seconds * sample_rate) as u64
 }
 
+/// How hard an instrument is played for a line's note: the level a part
+/// would have to ask for, for a note of usual strength on a line at its
+/// usual level. Set by measurement, so that a line given an instrument of
+/// the bank keeps about the place its synthesiser had in the mix.
+const LINE_LEVEL: f32 = 0.25;
+
+/// A written line that an instrument plays in place of its synthesiser.
+struct LinePlayer {
+    player: PartPlayer,
+    /// The note waiting for its moment, as a note of a synthesiser does
+    /// when the piece swings: the frames left to wait, the note, its
+    /// strength, and how long it is held, in seconds.
+    next: Option<(u32, i32, f32, f64)>,
+    /// What the line's sound block says of it that an instrument can
+    /// take: its level, its share of the reverberation, and the times a
+    /// note takes to rise and to die away.
+    level: f32,
+    reverb: f32,
+    attack: f64,
+    release: f64,
+    /// Its place among the sounds that can be left out, and how much of
+    /// it is let through as that changes.
+    place: u32,
+    heard: f32,
+}
+
+impl LinePlayer {
+    fn set(&mut self, patch: &Patch) {
+        self.level = patch.level;
+        self.reverb = patch.reverb;
+        self.attack = f64::from(patch.attack);
+        self.release = f64::from(patch.release);
+    }
+}
+
+/// Where a line stands among the sounds that can be left out.
+fn heard_place(layer: Layer) -> u32 {
+    match layer {
+        Layer::Sequence => heard::SEQUENCE,
+        Layer::Bass => heard::BASS,
+        Layer::Lead => heard::LEAD,
+        Layer::Sequence2 => heard::SEQUENCE2,
+        Layer::Lead2 => heard::LEAD2,
+    }
+}
+
 /// A written piece being played, and the machines that play it.
 struct Written {
     piece: Piece,
     playhead: Playhead,
     machines: Machines,
+    /// For each line, in the order of [`Layer::ALL`], the instrument that
+    /// plays it in place of its synthesiser, if the piece names one that
+    /// can be played here.
+    lines: [Option<LinePlayer>; 5],
     events: Events<crate::piece::Event>,
     next_step: f64,
     /// How many frames the step being sounded lasts; `0` before the first.
@@ -515,6 +565,28 @@ impl AmbientEngine {
         let machines_seed = rng.next_u64();
         let written = piece
             .map(|piece| Written {
+                lines: Layer::ALL.map(|layer| {
+                    let patch = piece.sounds.patch(layer);
+                    let instrument = soundfont::line_played_by(patch.played?, bank, sample_rate)?;
+                    let mut line = LinePlayer {
+                        player: PartPlayer::line(
+                            instrument.outboard()?,
+                            patch,
+                            &piece.sounds,
+                            bank,
+                            sample_rate,
+                        ),
+                        next: None,
+                        level: 1.0,
+                        reverb: 1.0,
+                        attack: 0.0,
+                        release: 0.0,
+                        place: heard_place(layer),
+                        heard: 1.0,
+                    };
+                    line.set(patch);
+                    Some(line)
+                }),
                 machines: {
                     let mut machines =
                         Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds);
@@ -648,6 +720,11 @@ impl AmbientEngine {
         self.air_asked = written.piece.air;
         written.playhead.rebase(&written.piece);
         written.machines.set_sounds(&written.piece.sounds);
+        for (line, layer) in written.lines.iter_mut().zip(Layer::ALL) {
+            if let Some(line) = line {
+                line.set(written.piece.sounds.patch(layer));
+            }
+        }
         // The new piece's curves, or their absence, take over at once.
         written.curved = true;
         true
@@ -822,6 +899,15 @@ impl AmbientEngine {
         for (part, now) in self.heard_parts.iter_mut().enumerate() {
             step(now, self.heard.part(part));
         }
+        let heard = self.heard;
+        for line in self
+            .written
+            .iter_mut()
+            .flat_map(|written| &mut written.lines)
+            .flatten()
+        {
+            step(&mut line.heard, heard.has(line.place));
+        }
         self.heard_moving = moving;
     }
 
@@ -878,6 +964,11 @@ impl AmbientEngine {
                     }
                 }
                 written.machines.set_sounds(&sounds);
+                for (line, layer) in written.lines.iter_mut().zip(Layer::ALL) {
+                    if let Some(line) = line {
+                        line.set(sounds.patch(layer));
+                    }
+                }
                 written.curved = !curves.is_empty();
             }
             let brightness = (self.conductor.brightness() * self.shading[0]).min(1.0);
@@ -891,6 +982,14 @@ impl AmbientEngine {
         }
         for player in self.players.iter_mut().flatten() {
             player.control(dt, voice_brightness);
+        }
+        for line in self
+            .written
+            .iter_mut()
+            .flat_map(|written| &mut written.lines)
+            .flatten()
+        {
+            line.player.control(dt, voice_brightness);
         }
         let drone_brightness = ((0.25 + 0.35 * self.brightness) * shade).min(1.0);
         for layer in &mut self.drone {
@@ -1029,6 +1128,23 @@ impl AmbientEngine {
                     .playhead
                     .advance(&written.piece, &mut written.events);
                 for event in written.events.iter() {
+                    // A note of a line that an instrument plays goes to
+                    // it, and its synthesiser is not told.
+                    if let Event::Note {
+                        layer,
+                        note,
+                        velocity,
+                        seconds,
+                        late,
+                        ..
+                    } = *event
+                    {
+                        if let Some(line) = &mut written.lines[layer as usize] {
+                            let wait = (late.max(0.0) * self.sample_rate) as u32;
+                            line.next = Some((wait, note, velocity, seconds));
+                            continue;
+                        }
+                    }
                     written.machines.play(event);
                 }
                 // The loops follow the chord this step is on, and those
@@ -1079,6 +1195,28 @@ impl AmbientEngine {
             let frame = written.machines.tick();
             band = (band.0 + frame.direct.0, band.1 + frame.direct.1);
             band_send = (band_send.0 + frame.send.0, band_send.1 + frame.send.1);
+            for line in written.lines.iter_mut().flatten() {
+                match line.next {
+                    Some((0, note, velocity, seconds)) => {
+                        line.player.play(
+                            note,
+                            LINE_LEVEL * velocity * line.level,
+                            seconds,
+                            line.attack,
+                            line.release,
+                        );
+                        line.next = None;
+                    }
+                    Some((wait, note, velocity, seconds)) => {
+                        line.next = Some((wait - 1, note, velocity, seconds));
+                    }
+                    None => {}
+                }
+                let (l, r) = line.player.tick();
+                let (l, r) = (line.heard * l, line.heard * r);
+                band = (band.0 + l, band.1 + r);
+                band_send = (band_send.0 + line.reverb * l, band_send.1 + line.reverb * r);
+            }
         }
 
         let place = self.place.tick();
@@ -2443,5 +2581,159 @@ mod tests {
         assert!(!generated.go_to(0));
         generated.stay(true);
         assert!(!generated.stays());
+    }
+
+    /// A written piece of three lines, with these sound blocks before it.
+    fn lines(blocks: &str) -> Piece {
+        let text = format!(
+            "format 1\ntempo 120\nswing 0.2\n{blocks}\n[a]\nbars 2\n\
+             strings: [a2 e3 a3]:32\n\
+             lead: a4:4 c5:4 e5:8 | d5:3 c5:5 a4:8 |\n\
+             lead2: e5:8 c5:8 | a4:16 |\n\
+             bass: a1:8 e2:8 | a1:16 |"
+        );
+        Piece::parse(&text).unwrap_or_else(|error| panic!("{blocks}: {error}"))
+    }
+
+    #[test]
+    fn a_line_that_names_an_instrument_is_played_by_it() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let render = |blocks: &str, block_frames: usize| {
+            let mut engine = AmbientEngine::with_piece(config, lines(blocks));
+            let mut out = vec![0.0; 12 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let synthesisers = render("", 512);
+        // A sampled instrument with no bank: the line is its synthesiser
+        // still, sample for sample, and so is a line that takes it back.
+        assert_eq!(
+            render("[sound lead]\ninstrument sampled cello", 512),
+            synthesisers
+        );
+        assert_eq!(
+            render(
+                "[sound lead]\ninstrument sampled cello\n[sound lead2]\ninstrument synthesiser",
+                512
+            ),
+            synthesisers
+        );
+        // One of the engine's own plays it at once, bank or no bank, and
+        // so does the stand-in a sampled instrument names.
+        let vibes = render(
+            "[sound lead]\ninstrument vibes\n[sound lead2]\ninstrument synthesiser",
+            512,
+        );
+        assert_ne!(vibes, synthesisers);
+        assert_eq!(
+            render(
+                "[sound lead]\ninstrument sampled cello or vibes\n[sound lead2]\ninstrument synthesiser",
+                512
+            ),
+            vibes
+        );
+        // Whatever the size of the blocks it is asked for, swing and all.
+        for blocks in [
+            "[sound lead]\ninstrument vibes",
+            "[sound bass]\ninstrument bowl\n[sound lead]\ninstrument keys",
+            "[sound lead]\ninstrument ensemble\n[sound lead2]\ninstrument marimba",
+        ] {
+            let whole = render(blocks, 512);
+            assert_ne!(whole, synthesisers, "{blocks}");
+            assert_eq!(whole, render(blocks, 64), "{blocks}");
+            assert_eq!(whole, render(blocks, 477), "{blocks}");
+            assert!(whole
+                .iter()
+                .all(|sample| sample.is_finite() && sample.abs() <= 1.0));
+        }
+    }
+
+    #[test]
+    fn a_line_on_an_instrument_is_left_out_and_set_like_its_synthesiser() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let loudness = |blocks: &str, heard: Heard| -> f64 {
+            let mut engine = AmbientEngine::with_piece(config, lines(blocks));
+            engine.set_heard(heard);
+            let out = seconds_of(engine, 8);
+            (out.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / out.len() as f64).sqrt()
+        };
+        let piece = lines("");
+        let only = |name: &str| Heard::only(Some(&piece), &[name]).expect("a sound of the piece");
+        // The second lead starts from the first: it is given its own
+        // synthesiser back, and its own level.
+        const VIBES: &str =
+            "[sound lead]\ninstrument vibes\n[sound lead2]\ninstrument synthesiser\nlevel 1";
+        // Alone, it is heard; left out, nothing of it is.
+        let alone = loudness(VIBES, only("lead"));
+        assert!(alone > 1e-3, "{alone}");
+        let without = loudness(VIBES, Heard::ALL.without(only("lead")));
+        let silent = loudness(&format!("{VIBES}\n[sound lead]\nlevel 0"), Heard::ALL);
+        assert!((without - silent).abs() < 1e-4, "{without} {silent}");
+        // Its level is the line's: half the level, half the sound.
+        let halved = loudness(&format!("{VIBES}\n[sound lead]\nlevel 0.5"), only("lead"));
+        assert!(
+            halved < 0.75 * alone && halved > 0.25 * alone,
+            "{halved} {alone}"
+        );
+    }
+
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn with_a_bank_a_line_is_played_from_it_whatever_the_block_size() {
+        let Some(bank) = bank() else {
+            eprintln!("no SoundFont on this machine: nothing checked");
+            return;
+        };
+        const BANK_RATE: u32 = 32_000;
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: BANK_RATE,
+            ..AmbientConfig::default()
+        };
+        let render = |blocks: &str, bank: Option<&SoundBank>, block_frames: usize| {
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(lines(blocks)), bank),
+                None => AmbientEngine::with_piece(config, lines(blocks)),
+            };
+            let mut out = vec![0.0; 8 * BANK_RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        const CELLO: &str = "[sound lead]\ninstrument sampled cello";
+        let synthesisers = render("", Some(&bank), 512);
+        // A bank does not disturb a piece that asks nothing of it.
+        assert_eq!(synthesisers, render("", None, 512));
+        let cello = render(CELLO, Some(&bank), 512);
+        assert_ne!(cello, synthesisers);
+        assert_eq!(cello, render(CELLO, Some(&bank), 64));
+        assert_eq!(cello, render(CELLO, Some(&bank), 477));
+        // And the piece says so.
+        assert_eq!(
+            lines(CELLO).players(Some(&bank), BANK_RATE),
+            [
+                (
+                    "lead",
+                    "sampled cello".to_string(),
+                    "sampled cello".to_string()
+                ),
+                (
+                    "lead2",
+                    "sampled cello".to_string(),
+                    "sampled cello".to_string()
+                ),
+            ]
+        );
     }
 }

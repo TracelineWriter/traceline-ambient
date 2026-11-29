@@ -16,6 +16,7 @@
 //! ones a name.
 
 use crate::instrument::Instrument;
+use crate::piece::Played;
 
 /// The instruments a piece can ask for by name, with their General MIDI
 /// program, counted from 0. Any other program can be asked for by number.
@@ -93,6 +94,28 @@ pub(crate) fn played_by(
         instrument
     } else {
         stand_in.unwrap_or_else(|| fallback(program))
+    }
+}
+
+/// What plays a written line that names an instrument, once it is known
+/// whether there is a bank; `None` is the line's own synthesiser. An
+/// instrument of the engine's plays as asked. A sampled one plays if the
+/// bank has it and can be played here; otherwise the line falls on the
+/// stand-in the piece chose, or on its synthesiser, set as the piece sets
+/// it: a line was written for that machine before it was given another.
+pub(crate) fn line_played_by(
+    played: Played,
+    bank: Option<&SoundBank>,
+    sample_rate: f64,
+) -> Option<Instrument> {
+    let Instrument::Sampled(program) = played.instrument else {
+        return Some(played.instrument);
+    };
+    let playable = bank.is_some_and(|bank| bank.plays_at(sample_rate) && bank.has(program));
+    if playable {
+        Some(played.instrument)
+    } else {
+        played.stand_in
     }
 }
 

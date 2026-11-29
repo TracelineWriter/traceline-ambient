@@ -993,6 +993,70 @@ drums. The wind has its own, the `wind` of each section. A level is a
 multiplier: 0.5 is half as loud, about 6 dB less; 2 is twice as loud, about
 6 dB more. Changed while the piece plays, a level glides to its new value.
 
+### An instrument in place of a synthesiser
+
+A line of single notes, `sequence`, `bass`, `lead`, `sequence2` or `lead2`,
+is played by its synthesiser unless its sound block names an instrument.
+The line is written as before, motifs and all; only what sounds it changes.
+
+```piece
+format 1
+title A cello sings
+tempo 72
+key d minor
+
+[motif theme]
+5:6 1':2 3':4 2':4 | 1':12 -:4 |
+
+[sound lead]
+instrument sampled cello
+level 1.2
+
+[sound sequence]
+instrument kalimba
+
+[only]
+bars 4
+strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32
+lead: theme theme down 2
+sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
+```
+
+| Written | What plays the line |
+| --- | --- |
+| `instrument sampled cello` | a sampled instrument, by its name or its General MIDI number, from the bank given with `--soundfont`: the names are those a part takes, under [Generated pieces](#generated-pieces) |
+| `instrument sampled cello or vibes` | the same, and what plays when there is no bank |
+| `instrument marimba`, `vibes`, `kalimba`, `bowl` | one of the engine's struck instruments |
+| `instrument keys` | the recorded electric piano of the lofi style |
+| `instrument ensemble` | a string machine of the line's own |
+| `instrument synthesiser` | its own synthesiser: for a second lead or sequence, which otherwise takes the instrument of the first |
+
+**A piece still plays without a bank.** A sampled instrument that cannot be
+played, for want of a bank, of that instrument in it, or of the `soundfont`
+feature, gives way to the instrument named after `or`; with none named, the
+line is played by its synthesiser, set as its block sets it. Write the
+block for both: the synthesiser is the piece's own version of the line. The
+`play` example says at the start what plays each such line.
+
+What the block says still counts, as far as an instrument can take it:
+
+- `level` is the line's level, and a curve moves it: `lead.level: 0.6 > 1.2`.
+  A note marked `!` or `?` is played harder or softer, which on a recorded
+  or a struck instrument is brighter or duller and not only louder.
+- `reverb` is its share of the reverberation.
+- `vibrato` and `vibrato_rate` make it waver; on a sampled instrument the
+  vibrato is the bank's own, deeper as the setting grows. The lead has one
+  unless told otherwise: write `vibrato 0` for none.
+- `attack` and `release` are the times a note of the `ensemble` takes to
+  rise and to die away. A recorded note has its own.
+
+The rest belongs to the synthesiser and does nothing to an instrument: the
+filter, the wave, the vowel, the slow oscillator, drive and chorus. The
+tape echo is the machines': a line on an instrument is not in it. A slide,
+`~`, is played as a plain note. And the instrument is chosen for the whole
+piece: saved while the piece plays, a change of instrument is refused, as a
+change to the parts is, and the piece is played again to hear it.
+
 ## Curves
 
 A curve makes a setting move during a section instead of holding still: a
@@ -1725,8 +1789,12 @@ are not forgotten and so that a writer does not look for what is not there.
   lasts. The sway of a pulse's width has one pace.
 - The rhythm box's three drums come in three makes, `box`, `deep` and `dry`,
   and cannot be tuned or changed one by one.
-- The recorded electric piano of the lofi style cannot be used from a piece;
-  only its drum kit can.
+- A line given an instrument keeps to what an instrument can take: it has
+  no tape echo and no slide, it is not placed for headphones as its
+  synthesiser is, and its instrument cannot change from one section to the
+  next. The pad and the strings cannot be given one, nor can a line be
+  given one of the six instruments a loop makes for itself: `pad`,
+  `strings`, `flute`, `reed`, `glass` or `pluck`.
 - For headphones every machine of a written piece has a place of its own
   around the head: the sequence to the left, the lead to the right, their
   echoes far on the other side, the strings wide, the drums as a kit seen

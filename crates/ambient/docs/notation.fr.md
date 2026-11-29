@@ -1047,6 +1047,76 @@ multiplicateur : 0.5 est deux fois moins fort, soit environ 6 dB de moins ; 2
 est deux fois plus fort, soit environ 6 dB de plus. Modifié pendant la
 lecture, un niveau glisse vers sa nouvelle valeur.
 
+### Un instrument à la place du synthétiseur
+
+Une ligne de notes seules, `sequence`, `bass`, `lead`, `sequence2` ou
+`lead2`, est jouée par son synthétiseur, sauf si son bloc de son nomme un
+instrument. La ligne s'écrit comme avant, motifs compris ; seul change ce
+qui la fait sonner.
+
+```piece
+format 1
+title A cello sings
+tempo 72
+key d minor
+
+[motif theme]
+5:6 1':2 3':4 2':4 | 1':12 -:4 |
+
+[sound lead]
+instrument sampled cello
+level 1.2
+
+[sound sequence]
+instrument kalimba
+
+[only]
+bars 4
+strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32
+lead: theme theme down 2
+sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
+```
+
+| Écrit | Ce qui joue la ligne |
+| --- | --- |
+| `instrument sampled cello` | un instrument échantillonné, par son nom ou son numéro General MIDI, pris dans la banque donnée par `--soundfont` : les noms sont ceux que prend une partie, sous [Les morceaux générés](#les-morceaux-générés) |
+| `instrument sampled cello or vibes` | le même, et ce qui joue quand il n'y a pas de banque |
+| `instrument marimba`, `vibes`, `kalimba`, `bowl` | l'un des instruments frappés du moteur |
+| `instrument keys` | le piano électrique enregistré du style lofi |
+| `instrument ensemble` | une machine à cordes propre à la ligne |
+| `instrument synthesiser` | son propre synthétiseur : pour un second soliste ou une seconde séquence, qui sinon prend l'instrument du premier |
+
+**Un morceau se joue quand même sans banque.** Un instrument échantillonné
+qui ne peut pas être joué, faute de banque, de cet instrument dans la
+banque, ou de l'option `soundfont`, cède la place à l'instrument nommé après
+`or` ; sans rien de nommé, la ligne est jouée par son synthétiseur, tel que
+son bloc le règle. Écrivez le bloc pour les deux : le synthétiseur est la
+version de la ligne qui appartient au morceau. L'exemple `play` dit, au
+démarrage, ce qui joue chacune de ces lignes.
+
+Ce que dit le bloc compte encore, dans la mesure où un instrument peut le
+prendre :
+
+- `level` est le niveau de la ligne, et une courbe le déplace :
+  `lead.level: 0.6 > 1.2`. Une note marquée `!` ou `?` est jouée plus fort
+  ou plus doucement, ce qui sur un instrument enregistré ou frappé est plus
+  brillant ou plus sourd, et pas seulement plus fort.
+- `reverb` est sa part de réverbération.
+- `vibrato` et `vibrato_rate` la font trembler ; sur un instrument
+  échantillonné le vibrato est celui de la banque, plus profond à mesure que
+  le réglage grandit. Le soliste en a un sauf indication contraire : écrivez
+  `vibrato 0` pour n'en avoir aucun.
+- `attack` et `release` sont les temps que met une note de l'`ensemble` à
+  monter et à s'éteindre. Une note enregistrée a les siens.
+
+Le reste appartient au synthétiseur et ne fait rien à un instrument : le
+filtre, l'onde, la voyelle, l'oscillateur lent, la saturation et le chorus.
+L'écho à bande est celui des machines : une ligne sur un instrument n'y est
+pas. Un glissé, `~`, est joué comme une note ordinaire. Et l'instrument est
+choisi pour tout le morceau : enregistré pendant la lecture, un changement
+d'instrument est refusé, comme un changement des parties, et il faut
+relancer le morceau pour l'entendre.
+
 ## Les courbes
 
 Une courbe fait bouger un réglage pendant une section au lieu de le laisser
@@ -1818,8 +1888,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.
 - Les trois sons de la boîte à rythmes existent en trois factures, `box`,
   `deep` et `dry`, et ne s'accordent ni ne se changent un par un.
-- Le piano électrique enregistré du style lofi n'est pas utilisable depuis
-  un morceau ; seule sa batterie l'est.
+- Une ligne à qui l'on donne un instrument s'en tient à ce qu'un instrument
+  peut prendre : elle n'a ni écho à bande ni glissé, elle n'est pas placée
+  au casque comme l'est son synthétiseur, et son instrument ne peut pas
+  changer d'une section à l'autre. La nappe et les cordes ne peuvent pas en
+  recevoir un, et une ligne ne peut pas recevoir l'un des six instruments
+  qu'une boucle fabrique pour elle-même : `pad`, `strings`, `flute`, `reed`,
+  `glass` ou `pluck`.
 - Au casque, chaque machine d'un morceau écrit a sa place autour de la
   tête : la séquence à gauche, le solo à droite, leurs échos loin de l'autre
   côté, les cordes larges, la batterie comme un kit vu de face, et un vent

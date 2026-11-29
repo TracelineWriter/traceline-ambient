@@ -67,8 +67,8 @@ use crate::groove::Drum;
 use crate::groove::{Entrances, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS};
 use crate::instrument::Instrument;
 use crate::piece::{
-    Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Section, Setting, Slot,
-    Sounds, Track, Vowel, Wave, What, BAR, CHORD,
+    Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
+    Setting, Slot, Sounds, Track, Vowel, Wave, What, BAR, CHORD,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -1629,7 +1629,72 @@ fn setting_value(setting: Setting, name: &str, value: &str) -> Read<f32> {
     }
 }
 
+/// The instrument a line is given in place of its synthesiser, as a
+/// sound block names it: « sampled cello », « sampled cello or vibes »,
+/// « kalimba », or « synthesiser » to give the line back to its own.
+fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
+    if value == "synthesiser" {
+        return Ok(None);
+    }
+    // What can take a written note: the instruments that are players of
+    // their own. The six a loop makes for itself cannot, and a line that
+    // named a synthesiser would be naming what it already is.
+    let takes_a_line = |instrument: &Instrument| {
+        matches!(
+            instrument,
+            Instrument::Sampled(_)
+                | Instrument::Struck(_)
+                | Instrument::Keys
+                | Instrument::Ensemble
+        )
+    };
+    let (asked, stand_in) = match value.split_once(" or ") {
+        Some((asked, stand_in)) => (asked.trim(), Some(stand_in.trim())),
+        None => (value, None),
+    };
+    let instrument = Instrument::named(asked).filter(takes_a_line).ok_or_else(|| {
+        format!(
+            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, keys or ensemble, or « synthesiser » to keep its own"
+        )
+    })?;
+    let stand_in = match stand_in {
+        None => None,
+        Some(name) => Some(
+            Instrument::named(name)
+                .filter(takes_a_line)
+                .filter(|own| !matches!(own, Instrument::Sampled(_)))
+                .filter(|_| matches!(instrument, Instrument::Sampled(_)))
+                .ok_or_else(|| {
+                    format!(
+                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, keys or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
+                    )
+                })?,
+        ),
+    };
+    Ok(Some(Played {
+        instrument,
+        stand_in,
+    }))
+}
+
 fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Read<()> {
+    // What plays a line in place of its synthesiser is a choice too.
+    if name == "instrument" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            _ => {
+                return Err(format!(
+                    "the {machine} has no setting called « instrument »: only a line of single notes is given one, the sequence, the bass, the lead, sequence2 or lead2"
+                ))
+            }
+        };
+        patch.played = line_instrument(machine, value)?;
+        return Ok(());
+    }
     // So is what its filter lets through.
     if name == "filter" {
         let patch = match machine {
@@ -3300,7 +3365,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 11);
+        assert_eq!(english.len(), 12);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -5280,5 +5345,96 @@ kick: as floor
         assert_eq!(kick.versions.len(), 2);
         assert_eq!(kick.versions[1].marks.len(), 2);
         assert_eq!(strings.versions.len(), 1);
+    }
+
+    #[test]
+    fn a_line_names_the_instrument_that_plays_it() {
+        use crate::modal::Struck;
+        const LINE: &str = "[a]\nbars 1\nlead: a4:16\nlead2: c5:16\nbass: a1:16";
+        let sounds = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n{LINE}"))
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"))
+                .sounds
+        };
+        // Left alone, every line is its synthesiser.
+        let plain = sounds("");
+        for layer in Layer::ALL {
+            assert_eq!(plain.patch(layer).played, None, "{}", layer.name());
+        }
+        // A sampled instrument, with or without the one that stands in.
+        let cello = sounds("[sound lead]\ninstrument sampled cello");
+        let played = cello.lead.played.expect("the lead names an instrument");
+        assert_eq!(played.instrument, Instrument::Sampled(42));
+        assert_eq!(played.stand_in, None);
+        let stood = sounds("[sound bass]\ninstrument sampled 43 or bowl");
+        let played = stood.bass.played.expect("the bass names an instrument");
+        assert_eq!(played.instrument, Instrument::Sampled(43));
+        assert_eq!(played.stand_in, Some(Instrument::Struck(Struck::ALL[3])));
+        // One of the engine's own that is a player of its own.
+        for own in ["marimba", "vibes", "kalimba", "bowl", "keys", "ensemble"] {
+            let named = sounds(&format!("[sound sequence]\ninstrument {own}"));
+            assert_eq!(
+                named.sequence.played.map(|played| played.instrument),
+                Instrument::named(own),
+                "{own}"
+            );
+        }
+        // The second lead is the first again, instrument included, and
+        // takes its own synthesiser back if it says so.
+        assert_eq!(cello.lead2.played, cello.lead.played);
+        let back =
+            sounds("[sound lead]\ninstrument sampled cello\n[sound lead2]\ninstrument synthesiser");
+        assert!(back.lead.played.is_some());
+        assert_eq!(back.lead2.played, None);
+        // Nothing else of the block is lost for it: the synthesiser is
+        // what plays where the instrument cannot.
+        let set = sounds("[sound lead]\ncutoff 2222\ninstrument sampled cello\nlevel 0.5");
+        assert_eq!((set.lead.cutoff, set.lead.level), (2222.0, 0.5));
+    }
+
+    #[test]
+    fn an_instrument_a_line_cannot_take_is_refused_with_what_to_write() {
+        for (block, said) in [
+            // What a loop makes for itself is not a player of its own.
+            ("[sound lead]\ninstrument flute", "cannot play the lead"),
+            ("[sound lead]\ninstrument strings", "cannot play the lead"),
+            // A line that named a synthesiser would name what it is.
+            ("[sound bass]\ninstrument lead", "cannot play the bass"),
+            ("[sound lead]\ninstrument sampled kazoo", "sampled cello"),
+            (
+                "[sound lead]\ninstrument kazoo",
+                "« synthesiser » to keep its own",
+            ),
+            // Only a line of single notes is given one.
+            (
+                "[sound pad]\ninstrument vibes",
+                "only a line of single notes",
+            ),
+            (
+                "[sound strings]\ninstrument sampled choir",
+                "only a line of single notes",
+            ),
+            (
+                "[sound drums]\ninstrument marimba",
+                "only a line of single notes",
+            ),
+            // « or » follows a sampled instrument, and names a player.
+            (
+                "[sound lead]\ninstrument vibes or bowl",
+                "after a sampled instrument",
+            ),
+            (
+                "[sound lead]\ninstrument sampled cello or flute",
+                "after a sampled instrument",
+            ),
+            (
+                "[sound lead]\ninstrument sampled cello or sampled viola",
+                "after a sampled instrument",
+            ),
+        ] {
+            let error = Piece::parse(&format!("{block}\n[a]\nbars 1\nlead: a4:16")).unwrap_err();
+            assert!(error.message.contains(said), "{block}: {error}");
+            assert_eq!(error.line, 2, "{block}");
+        }
     }
 }

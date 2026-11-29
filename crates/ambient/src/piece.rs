@@ -19,6 +19,7 @@ use crate::conductor::Scale;
 use crate::events::Events;
 use crate::groove::Drum;
 use crate::groove::{Rules, PLAYERS};
+use crate::instrument::Instrument;
 use crate::rng::Rng;
 use crate::score::Score;
 use crate::soundfont::SoundBank;
@@ -297,6 +298,43 @@ pub struct Patch {
     /// How loud the synthesiser is in the mix: `1` is its usual level,
     /// `0` silences it, `2` doubles it.
     pub level: f32,
+    /// What plays the line in place of the synthesiser, if the piece
+    /// names an instrument for it; see [`Played`].
+    pub(crate) played: Option<Played>,
+}
+
+/// The instrument a written line is given in place of its synthesiser: a
+/// sampled one, a struck one, the recorded piano or the string machine.
+/// The line is still written as it was, and the synthesiser, set as its
+/// block sets it, is what plays when a sampled instrument cannot: with no
+/// bank, or none that holds it, unless the piece names another stand-in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Played {
+    pub instrument: Instrument,
+    /// What plays when a sampled instrument cannot, if the piece says.
+    pub stand_in: Option<Instrument>,
+}
+
+impl Layer {
+    /// The five lines, in the order of their place in a list of them.
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Sequence,
+        Self::Bass,
+        Self::Lead,
+        Self::Sequence2,
+        Self::Lead2,
+    ];
+
+    /// The line as a piece names it.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Sequence => "sequence",
+            Self::Bass => "bass",
+            Self::Lead => "lead",
+            Self::Sequence2 => "sequence2",
+            Self::Lead2 => "lead2",
+        }
+    }
 }
 
 /// How the machines are set for a piece.
@@ -508,6 +546,17 @@ impl Setting {
 }
 
 impl Sounds {
+    /// How the synthesiser of a line is set.
+    pub(crate) fn patch(&self, layer: Layer) -> &Patch {
+        match layer {
+            Layer::Sequence => &self.sequence,
+            Layer::Bass => &self.bass,
+            Layer::Lead => &self.lead,
+            Layer::Sequence2 => &self.sequence2,
+            Layer::Lead2 => &self.lead2,
+        }
+    }
+
     /// Where a machine keeps a setting, if it has it. This is the one
     /// place that says which machine has which setting: the notation and
     /// the curves both go through it.
@@ -644,6 +693,7 @@ impl Default for Sounds {
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
+            played: None,
         };
         // Singing: a soft start, a slide between notes, a waver.
         let lead = Patch {
@@ -682,6 +732,7 @@ impl Default for Sounds {
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
+            played: None,
         };
         Self {
             sequence,
@@ -724,6 +775,7 @@ impl Default for Sounds {
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
+                played: None,
             },
             // A chord that swells in and dies slowly: three oscillators a
             // note, well apart, and a filter that opens rather than
@@ -763,6 +815,7 @@ impl Default for Sounds {
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
+                played: None,
             },
             strings_tone: 2_500.0,
             phaser: 0.14,
@@ -1117,7 +1170,13 @@ impl Piece {
     /// a change to the parts, the drone or the key is only heard by
     /// playing the piece again.
     pub fn keeps_loops_of(&self, playing: &Piece) -> bool {
-        self.score == playing.score && self.key == playing.key && self.rules == playing.rules
+        self.score == playing.score
+            && self.key == playing.key
+            && self.rules == playing.rules
+            // A line's player is made once too, with the engine.
+            && Layer::ALL
+                .iter()
+                .all(|layer| self.sounds.patch(*layer).played == playing.sounds.patch(*layer).played)
     }
 
     /// The generated parts of the piece: name and number of loops. Empty
@@ -1133,7 +1192,9 @@ impl Piece {
     /// Who plays each generated part, in words: its name, the instrument
     /// it asks for as the piece writes it, and the instrument that plays
     /// it with this bank, or without one, at that sample rate. The two
-    /// differ when a sampled instrument has to be stood in for.
+    /// differ when a sampled instrument has to be stood in for. The
+    /// written lines that name an instrument follow, each under the name
+    /// of its line.
     pub fn players(
         &self,
         bank: Option<&SoundBank>,
@@ -1151,6 +1212,14 @@ impl Piece {
                 );
                 (part.name.as_str(), part.instrument.name(), playing.name())
             })
+            // Then the written lines that name an instrument.
+            .chain(Layer::ALL.into_iter().filter_map(|layer| {
+                let played = self.sounds.patch(layer).played?;
+                let playing =
+                    crate::soundfont::line_played_by(played, bank, f64::from(sample_rate))
+                        .map_or_else(|| "its synthesiser".to_string(), Instrument::name);
+                Some((layer.name(), played.instrument.name(), playing))
+            }))
             .collect()
     }
 
@@ -2077,5 +2146,54 @@ mod tests {
         assert!(playhead.go_to(&piece, 1));
         playhead.stay(true);
         assert_eq!(started(&mut playhead, &piece, 16 * 3), ["b", "b", "b"]);
+    }
+
+    #[test]
+    fn the_lines_are_listed_in_the_order_they_are_counted_in() {
+        // The engine keeps a line's player at the place of its layer.
+        for (place, layer) in Layer::ALL.into_iter().enumerate() {
+            assert_eq!(layer as usize, place, "{}", layer.name());
+        }
+    }
+
+    #[test]
+    fn a_piece_says_what_plays_a_line_that_names_an_instrument() {
+        let piece = Piece::parse(
+            "key a minor\n[sound lead]\ninstrument sampled cello\n\
+             [sound lead2]\ninstrument sampled cello or vibes\n\
+             [sound bass]\ninstrument bowl\n\
+             [part one]\ninstrument sampled harp\nloops 2\nregister c4 c6\nloop 10 13\nhold 1 2\nrelease 0.3 0.5\n\
+             [a]\nbars 1\nlead: a4:16\nlead2: c5:16\nbass: a1:16\nsequence: a3:16",
+        )
+        .unwrap();
+        // Without a bank: the part on its stand-in, each line on what it
+        // chose, or on its synthesiser. A line that names nothing is not
+        // listed.
+        let players = piece.players(None, 48_000);
+        let said: Vec<(&str, &str, &str)> = players
+            .iter()
+            .map(|(name, asked, playing)| (*name, asked.as_str(), playing.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("one", "sampled harp", "pluck"),
+                ("bass", "bowl", "bowl"),
+                ("lead", "sampled cello", "its synthesiser"),
+                ("lead2", "sampled cello", "vibes"),
+            ]
+        );
+        // The instrument of a line is cast with the engine: a piece that
+        // changes it cannot take the place of the one playing.
+        let other = Piece::parse(
+            "key a minor\n[sound lead]\ninstrument sampled viola\n\
+             [sound lead2]\ninstrument sampled cello or vibes\n\
+             [sound bass]\ninstrument bowl\n\
+             [part one]\ninstrument sampled harp\nloops 2\nregister c4 c6\nloop 10 13\nhold 1 2\nrelease 0.3 0.5\n\
+             [a]\nbars 1\nlead: a4:16\nlead2: c5:16\nbass: a1:16\nsequence: a3:16",
+        )
+        .unwrap();
+        assert!(!other.keeps_loops_of(&piece));
+        assert!(piece.keeps_loops_of(&piece.clone()));
     }
 }
