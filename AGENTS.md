@@ -1,0 +1,202 @@
+# AGENTS.md
+
+The operating guide for coding agents working on Traceline Ambient.
+`.claude/CLAUDE.md` imports this file rather than copying it; other tools
+read it directly. There is one copy of shared knowledge, on purpose.
+
+Keep this file to what is useful in almost every session. Everything else
+is a pointer: see *Where to look next*.
+
+## What this is
+
+A generative music engine in Rust: ambient and lofi, composed from a seed
+or played from pieces written in a plain-text notation. One crate,
+`crates/ambient` (`traceline-ambient`), with its tools as examples. The top
+of `crates/ambient/src/lib.rs` is the map of the modules and says which one
+to edit for what; read it before looking for where something is decided.
+
+## The work is judged by ear
+
+The author listens and decides. A measure says what changed; it never says
+that something sounds right.
+
+- Say plainly what was heard, what was only measured, and what is neither.
+  `docs/roadmap.md` keeps that distinction entry by entry: keep it true
+  when you change something it describes.
+- What an ear settled is not undone by a measure. The list is at the top
+  of the roadmap, under *Where things stand*.
+- A new melody or sound is proposed as several sketches to choose from, in
+  `pieces/sketches/`, not as one finished answer.
+- When a change wants hearing, give the exact command that plays it.
+
+## Conventions
+
+- Reply in French when the author writes in French. Everything written
+  into the repository is in English: code, comments, identifiers, commit
+  messages, documentation. The notation and playlist documents exist in
+  both languages (`notation.md` and `notation.fr.md`, `playlist.md` and
+  `playlist.fr.md`): a change to one is made in the other in the same
+  commit.
+- The prose of comments, error messages and documents is plain and says
+  why. Follow the voice already there.
+- An error from the notation's parser names the line, says what is wrong
+  and what to write instead.
+- Commit only when asked, push only when asked. Commit messages follow
+  `type(ambient): what changed`, in the imperative.
+- Do not credit an AI with a commit or a pull request: no co-author
+  trailer naming one, no « Generated with » footer.
+- Markdown is hand-wrapped at 80 columns; table rows stay on one line.
+- Prefer current dependency versions. The engine itself has none, on
+  purpose: a new dependency goes behind a feature, as `cpal` and
+  `rustysynth` do.
+
+## Invariants
+
+These hold everywhere, and tests pin most of them.
+
+- **Rendering never allocates, locks or blocks.** `AmbientEngine::render`
+  is called from a real-time audio callback.
+- **The output is a pure function** of the seed, the sample rate and the
+  changes of mood made along the way, whatever the size of the blocks
+  asked for. A change that is not meant to alter the sound must leave a
+  render identical to the bit: check it by rendering before and after.
+- **What is played never mixes with how it sounds.** The composing modules
+  hold no audio code and know nothing of the sounding ones; only `engine`
+  knows both.
+- **A piece file never depends on anything outside it to be read.** A
+  sampled instrument falls back on a stand-in without a bank; `soundfont`
+  holds the one place that decides who plays a part.
+- **The notation is versioned** (`format 1`). A new setting has a default
+  that leaves every existing piece sounding as it did.
+- **One owner per decision.** Before adding a helper, a constant or a
+  second way to decide something, find where it is decided now.
+
+## Setting up from nothing
+
+A fresh clone holds the code, the pieces and the recipes, and none of the
+heavy files. Everything below is run from the root of the repository, and
+everything it makes lands under `target/ambient/`.
+
+**The toolchain.** Rust through `rustup`: `rust-toolchain.toml` picks the
+stable channel with `rustfmt` and `clippy`, and the workspace asks for Rust
+1.91 or later. The engine alone needs nothing else. The `playback` feature
+talks to the sound card: on Linux it needs the ALSA headers
+(`libasound2-dev` on Debian and Ubuntu); on macOS and Windows nothing.
+
+**Check the clone.** No bank is needed for this:
+
+```bash
+cargo test -p traceline-ambient
+```
+
+**The banks of sampled instruments.** They are built, never stored: the
+recipes under `crates/ambient/bank/` name each source, where it is
+fetched, its size and SHA-256, its licence, and what is taken from it.
+`fetch.sh` needs `curl` and `tar`, fetches the sources that are missing
+into `target/ambient/bank-sources/`, and builds the bank. A source already
+there is not fetched again, and the builder refuses a file that is not the
+one the recipe means.
+
+The general bank, a download of 216 MB for a bank of 130 MB:
+
+```bash
+crates/ambient/bank/fetch.sh
+```
+
+It writes `target/ambient/traceline-ambient.sf2`, with the licences and
+credits that must travel with it in a `.notices.txt` beside it.
+
+The detailed bank, laid over the first when a piece is played. Its one
+source is 1.3 GB once unpacked, for a bank of 780 MB: build it only when
+the detailed piano is wanted.
+
+```bash
+crates/ambient/bank/fetch.sh crates/ambient/bank/detailed.txt target/ambient/bank-sources target/ambient/traceline-ambient-detailed.sf2
+```
+
+Once the sources are there, a bank is made again after a change to its
+recipe by the same command, without fetching anything. To see what a
+SoundFont holds, and so what a recipe can take from it:
+
+```bash
+cargo run -p traceline-ambient --release --features soundfont --example bank -- --list target/ambient/bank-sources/MuseScore_General.sf2
+```
+
+**Hear that it works.** One piece on sampled instruments, with both banks:
+
+```bash
+cargo run -p traceline-ambient --release --features playback,soundfont --example play -- --piece crates/ambient/pieces/chapel.txt --soundfont target/ambient/traceline-ambient.sf2 --soundfont target/ambient/traceline-ambient-detailed.sf2
+```
+
+As it starts, `play` says what plays each part: a part « played by »
+something else than it asks for means the bank is missing, lacks that
+instrument, or the build lacks the `soundfont` feature.
+
+**The album.** Nothing rendered is stored either. The album is one
+playlist rendered twice, for loudspeakers and for headphones; the MP3
+needs `lame`:
+
+```bash
+cargo run -p traceline-ambient --release --example render -- --playlist crates/ambient/playlists/nebula.txt --bits 16 --out target/ambient/album/Nebula.wav
+```
+
+```bash
+cargo run -p traceline-ambient --release --example render -- --playlist crates/ambient/playlists/nebula.txt --bits 16 --binaural --out target/ambient/album/Nebula-binaural.wav
+```
+
+```bash
+lame --quiet -V 0 target/ambient/album/Nebula.wav target/ambient/album/Nebula.mp3
+```
+
+Two sessions building in the same clone share `target/`: one may rebuild a
+tool without the feature the other needs. Copy the binary you rely on, or
+give each session its own clone.
+
+## Build and test
+
+Run from the root of the repository.
+
+```bash
+cargo test -p traceline-ambient --features soundfont
+```
+
+```bash
+cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
+```
+
+- The suite renders audio and takes a minute or two. Run one test by name
+  while working, the whole suite before handing over.
+- Tests marked `ignored` are measurements, run by hand with
+  `-- --ignored --nocapture` when a number is wanted.
+- Some tests need a general SoundFont, which is not in the repository,
+  and pass by doing nothing without it. Name one with `AMBIENT_SOUNDFONT`,
+  as in `AMBIENT_SOUNDFONT=target/ambient/bank-sources/MuseScore_General.sf2`.
+- `check` says whether a piece has a stretch standing far above the rest:
+  run it on a piece you changed.
+- There is no CI yet: nothing runs unless you run it.
+
+## Files that are not in the repository
+
+Everything made by the tools goes under `target/ambient/`, which git
+ignores: renders, albums, the banks and their sources, listening notes.
+Banks are hundreds of megabytes: never commit one, nor any audio that is
+not a shipped asset. A recording added to `assets/` needs its source, its
+licence and its credit in the README beside it, and in `NOTICE`.
+
+## Where to look next
+
+| Topic | Owner |
+| --- | --- |
+| Which module decides what | the top of `crates/ambient/src/lib.rs` |
+| The piece format | `crates/ambient/docs/notation.md` |
+| Playlists | `crates/ambient/docs/playlist.md` |
+| What is built, heard and left | `crates/ambient/docs/roadmap.md` |
+| What each tool takes | the top of each file in `crates/ambient/examples/` |
+| The bank of sampled instruments | `crates/ambient/bank/recipe.txt`, `detailed.txt` |
+| The shipped recordings and their licences | `crates/ambient/assets/lofi/README.md` |
+
+## Maintaining this file
+
+Keep it for what almost every session needs. Do not repeat what the code
+already shows; point to the file that owns it. Prefer rewriting an entry
+to adding one.
