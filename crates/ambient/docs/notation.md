@@ -34,7 +34,7 @@ Version française : [`notation.fr.md`](notation.fr.md).
 ## Playing a piece
 
 ```bash
-cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula.txt
+cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula-1.txt
 ```
 
 The player reads the file again every time it is saved, without a break in
@@ -105,7 +105,10 @@ A piece is read line by line. Each line is one of:
 | `shimmer 0.5` | How much of the reverberation's tail climbs an octave and goes round again, from 0 to 1; 0, the default, is none. A tail then brightens as it dies instead of darkening: the glow over a slow chord. What is under 250 Hz does not climb. It is for the whole piece, and best under few, slow notes: over a busy passage it is a haze |
 | `key a minor` | The key, for a piece with generated parts or a band: see [Generated pieces](#generated-pieces) |
 | `album file.txt` | The file this piece shares its motifs and its sounds with, beside it: see [An album](#an-album) |
+| `tuning just d` | Where the twelve notes sit, and the note that is built on. Without it, the keyboard's equal steps: see [Tuning](#tuning) |
 | `swing 0.2` | How late every second sixteenth falls, as a share of a step: see [A groove](#a-groove-the-lofi-style) |
+| `late snare 0.12` | How late every note of one track falls, as a share of a step: a player who drags. One line a track: see [A groove](#a-groove-the-lofi-style) |
+| `loose 0.05` | How much later still a note may fall, by chance, as a share of a step: hands, not a machine. For every track, or for the one named, as in `loose hat 0.1` |
 | `play a b*2 c|d` | The order the sections are played in. Without it, each is played once, as written |
 | `loop name` | The section to return to after the last one. Without it, the piece returns to its first section |
 | `[name]` | Starts a section |
@@ -119,7 +122,8 @@ A piece is read line by line. Each line is one of:
 | `machine.setting: a > b` | A curve: a setting that moves during the section just started |
 
 Blank lines are ignored. Keywords and track names are lower case. `format`,
-`title`, `tempo`, `swing`, `key`, `play` and `loop` must come before the first section.
+`title`, `tempo`, `swing`, `late`, `loose`, `key`, `tuning`, `play` and
+`loop` must come before the first section.
 A piece needs at least one section, or one part, or a groove.
 
 A file without a `format` line is read as format 1. A file that names
@@ -180,6 +184,47 @@ A slide takes `glide` seconds, a setting of the sound (see
 first note of a line, `~` has no effect. Use it sparingly, as a player would:
 on a leap, or into the note a phrase comes to rest on. `~` may not stand
 before a rest or a chord.
+
+### Tuning
+
+A keyboard cuts the octave into twelve equal steps. No interval in it but
+the octave is a simple ratio, so every chord beats a little: its major
+third is fourteen cents wider than the 5 to 4 that two voices settle on by
+ear. A `tuning` line puts the twelve notes on ratios instead. The chords
+near the note the tuning is built on then stand still, and those further
+away pay for it: a fifth there may be narrow enough to be sour. It is
+heard most in slow, held music under a still sound, and least under a wide
+`detune`, which hides it.
+
+```piece
+format 1
+tempo 60
+tuning just d
+
+[only]
+bars 4
+pad: [d3 a3 d4 f#4]:64
+```
+
+| Written | The twelve notes | It gives |
+| --- | --- | --- |
+| `equal` | the keyboard's equal steps: the default | every chord the same, in any key |
+| `just` | thirds of 5 to 4 and fifths of 3 to 2 | chords at rest on the first, fourth and fifth degrees, in major and in minor; the fifths above the second degree and the minor seventh are a fifth of a semitone narrow |
+| `pythagorean` | fifths of 3 to 2 and nothing else | open fifths and fourths at rest everywhere but one; thirds wider and harder than the keyboard's |
+| `septimal` | `just`, with a minor third of 7 to 6 and a minor seventh of 7 to 4 | a minor seventh chord that is one harmonic series: both notes a third of a semitone low, strange and still |
+
+The note after the name is the one the tuning is built on, without an
+octave. It may be left out in a piece that has a `key`, whose tonic it then
+is. That note stays where the keyboard has it, so a piece is at the same
+pitch with a tuning as without: only the notes around it move.
+
+The synthesisers, the strings, the pad, the struck instruments, the
+generated parts and the drone, and the band's piano and bass all follow
+it. A sampled instrument does not: a bank plays its notes where it
+recorded them, and what stands in for it without a bank stays on the
+keyboard too, so that a piece is in one tuning with a bank and without. A tuning saved into a file that is playing is taken up by
+the next note of the machines and the band; loops keep the one they were
+cast in until the piece is started again.
 
 ## Sections
 
@@ -734,7 +779,7 @@ album, and an album names none.
 A motif of the album is in no key: each piece plays it in its own. The
 same theme, moved up a third in a piece in the relative major, is its major
 version; `pieces/nebula-3.txt` does exactly that with the theme of
-`pieces/nebula.txt`, both reading `pieces/nebula-album.txt`.
+`pieces/nebula-1.txt`, both reading `pieces/nebula-album.txt`.
 
 An error in the album is reported at the piece's `album` line, with the
 line of the album it is on. The player watches the album as well as the
@@ -771,6 +816,10 @@ filter that opens when a note starts and closes as it dies.
 | `voices` | How many oscillators are spread across the `detune`, a whole number. Two beat; seven no longer beat, they shimmer: a wall of them, for a broad pad or a lead that fills the room. Needs a `detune`, and is not used with an `interval` | 1 to 7 | 2 | 2 | 2 |
 | `width` | For a square wave, the share of each cycle spent up. 0.5 is the hollow square; towards either end it thins and turns nasal | 0.05 to 0.95 | 0.5 | 0.5 | 0.5 |
 | `pwm` | How far that width sways either side of where it is set, slowly: a pulse that moves | 0 to 0.45 | 0 | 0 | 0 |
+| `ratio` | For the `fm` wave, how many times faster than the note the tone that bends it turns. 1 gives every harmonic, 2 the odd ones, a number between two whole ones a bell | 0.25 to 16 | 1 | 1 | 1 |
+| `index` | For the `fm` wave, how far the note is bent, which is how bright it is. 0 is a pure tone, 1 a soft key, past 4 it clangs | 0 to 12 | 2 | 2 | 2 |
+| `bark` | For the `fm` wave, how much of that brightness is the strike's alone and falls away over `closing` seconds. 0 holds it, as an organ; 1 rings down to a pure tone | 0 to 1 | 0.7 | 0.7 | 0.7 |
+| `tine` | For the `fm` wave, how much of a tine is struck with the note: a ring high above it, gone twice as fast as the brightness falls. With it the sound is an electric piano | 0 to 1 | 0 | 0 | 0 |
 | `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
 | `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
 | `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
@@ -835,13 +884,31 @@ before anything is done to it. `wave` chooses it:
 | `square` | the odd harmonics only | hollow, like a clarinet; with a `width` away from 0.5, thin and nasal |
 | `triangle` | the odd harmonics, falling away fast | soft and round: a flute, a mellow bass |
 | `sine` | no harmonic at all | a pure tone: a whistle, a sub-bass, a bell with an `interval` |
+| `fm` | a pure tone whose pitch another pure tone bends, many times a cycle | struck things: an electric piano, bells, glass, a bass with metal in it |
 
-It is a choice and not a number, so no curve moves it. The four settings
-that go with it are numbers, and curves do move them: `sequence.width:
+It is a choice and not a number, so no curve moves it. The settings that
+go with it are numbers, and curves do move them: `sequence.width:
 0.5 > 0.1` thins a square over a section.
 
 - `width` and `pwm` are for a square wave. A width that sways is the sound
   of a pulse being swept, moving even on one held note.
+- `ratio`, `index`, `bark` and `tine` are for the `fm` wave. The other waves are
+  full, and a filter takes harmonics away from them; this one starts
+  pure, and bending it calls harmonics up. Which ones is the `ratio`:
+  whole numbers give harmonics of the note, 1 all of them and 2 the odd
+  ones; a number between two, 3.5 or 1.41, gives partials of no
+  harmonic, which is what struck metal has. How many is the `index`. A
+  note struck harder is bent further, so it is brighter and not only
+  louder, and the `bark` says how much of the brightness dies with the
+  strike. The filter still applies: set under the note, with `track 1`
+  and a wide `opening`, it closes onto the note and takes it down with
+  it, which is how a struck key dies away while it is held. Very high
+  notes are bent less than is asked, down to not at all, so that nothing
+  of them folds back into tones that belong to no note. The `tine` is a
+  second tone struck with the note, bent by one fourteen times faster:
+  its partials, thirteen and fifteen times the note, are a ring and not
+  a pitch. It is heard past the filter, harder for a note struck harder,
+  and is gone before the body has mellowed.
 - `interval` tunes the second oscillator a number of semitones away from
   the first, which stays on the note. An octave thickens a sound; a fifth
   makes it an organ; two sines a twelfth or more apart ring like metal.
@@ -1640,6 +1707,40 @@ alike. From 0, straight, to 0.5; lofi sits between 0.12 and 0.26. Without
 the line, a piece with a band swings as its band does, and a piece without
 one does not swing. Any written piece may swing, band or not.
 
+**Late and loose.** The swing moves every track alike. What makes a
+groove sound played is that its tracks do not sit alike: the hat keeps
+time, the snare leans back, the bass answers the kick rather than
+striking with it. `late snare 0.12` makes every note of the snare fall
+that share of a step after its place, from 0 to 0.4; write one line for
+each track that drags. `loose 0.05` lets every note of the piece fall a
+little later still, by chance, by up to that share of a step, from 0 to
+0.3; `loose hat 0.1` sets it for one track. A step being a sixteenth
+note, 0.1 at 90 beats a minute is seventeen milliseconds: a tenth is
+felt, a quarter is heard.
+
+```piece
+format 1
+tempo 86
+swing 0.12
+late snare 0.16
+late bass 0.1
+loose hat 0.08
+
+[groove]
+bars 1
+bass:  d2:6 d2:2 -:4 a1:4
+kick:  x... ..x. x... ....
+snare: .... x... .... x...
+hat:   x.x. x.x. x.x. x.xo
+```
+
+The tracks that can be moved are `sequence`, `sequence2`, `bass`, `lead`,
+`lead2`, `pad`, `kick`, `snare` and `hat`; the arpeggiator goes with the
+`sequence`. A note is only ever later, never early: to have one track
+ahead, make the others late. Whatever is asked, a note stays short of the
+next step. What is loose is drawn from the seed, so a render is the same
+twice, and a track made loose changes nothing of the others.
+
 ## How it is played
 
 A few things the engine does with what is written, worth knowing when
@@ -1729,8 +1830,12 @@ are not forgotten and so that a writer does not look for what is not there.
 - No triplets, and nothing shorter than a sixteenth note: durations are
   whole steps.
 - Four-four only: no other time signature.
-- The swing is one for the whole piece, and what is written has no human
-  irregularity: every written note falls exactly where the swing puts it.
+- The swing is one for the whole piece, and so are `late` and `loose`: a
+  section cannot sit differently from another, and no curve moves them.
+  A note is moved later, never earlier, and its strength is as written:
+  nothing makes a loose track uneven in loudness as well as in time. The
+  strings cannot be moved, and neither can the band of a groove, whose
+  own lateness is the engine's.
 - No gradual change of tempo, and no change of tempo inside a section.
 
 **Movement over time**
@@ -1780,10 +1885,19 @@ are not forgotten and so that a writer does not look for what is not there.
 - The three drums share one level, and one kit: a piece cannot take its
   kick from the box and its hat from the recorded kit.
 - Only three strengths of a note.
-- Every note is one of the twelve of the keyboard, tuned from an A of
-  440 Hz: no other tuning, and no note between two.
+- Every note is one of the twelve of the keyboard: a `tuning` moves the
+  twelve, but there is no note between two, and no tuning of one's own
+  written as ratios. A tuning is for the whole piece and is built on one
+  note: it does not follow the chords, as a choir's does, and a section
+  cannot change it. Sampled instruments stay on the keyboard's equal
+  steps.
 - A slide has one length for the whole piece: one note cannot slide more
   slowly than another.
+- The `fm` wave has one tone bending one other, and a tine. The tine is
+  the engine's: its ratio, how far it is bent and how fast it dies
+  cannot be set, only how much of it there is. A tone cannot bend
+  itself, and the level of a note does not fall while it is held unless
+  its filter closes onto it.
 - A synthesiser has one shape for both its oscillators and one filter,
   which opens and closes but cannot be held open for as long as a note
   lasts. The sway of a pulse's width has one pace.

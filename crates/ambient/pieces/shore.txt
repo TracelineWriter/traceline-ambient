@@ -12,6 +12,14 @@ format 1
 title Shore
 tempo 72
 key a minor
+# Fifths and fourths at rest under the long notes, as in Cloister.
+tuning pythagorean
+# The small rhythm is played by hands: the snare and the bass behind the
+# beat, every written note a little loose and the hat the most.
+late snare 0.14
+late bass 0.1
+loose 0.06
+loose hat 0.12
 play still stir walk walk|drift stir
 loop still
 

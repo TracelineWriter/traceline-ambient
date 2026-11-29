@@ -14,6 +14,7 @@
 use crate::dsp::Noise;
 use crate::groove::Drum;
 use crate::rng::Rng;
+use crate::tuning::Tuning;
 use std::f32::consts::{PI, TAU};
 
 /// How many modes a body may have.
@@ -353,6 +354,7 @@ const GRAIN: u64 = 0x5EED_0FAB_1055;
 
 /// A struck instrument, played by a part.
 pub(crate) struct Modal {
+    tuning: Tuning,
     body: &'static Body,
     notes: [Note; NOTES],
     noise: Noise,
@@ -362,11 +364,17 @@ pub(crate) struct Modal {
 impl Modal {
     pub(crate) fn new(struck: Struck, sample_rate: f64) -> Self {
         Self {
+            tuning: Tuning::EQUAL,
             body: struck.body(),
             notes: [Note::default(); NOTES],
             noise: Noise::new(&mut Rng::new(GRAIN)),
             sample_rate: sample_rate as f32,
         }
+    }
+
+    /// Puts the instrument in the piece's tuning.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
     }
 
     /// Strikes a note. `level` is the part's; `hold`, in seconds, is how
@@ -380,7 +388,7 @@ impl Modal {
         else {
             return;
         };
-        let hertz = 440.0 * 2f32.powf((note - 69) as f32 / 12.0);
+        let hertz = 440.0 * 2f32.powf((note - 69) as f32 / 12.0) * self.tuning.bend(note);
         // Low bars ring longer than high ones, on any such instrument.
         let pitch = (261.6 / hertz).powf(0.35).clamp(0.5, 2.0);
         // A third of the time given is the time to fall to a third: at

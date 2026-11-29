@@ -21,7 +21,7 @@
 //! # Where things are decided
 //!
 //! The crate is split so that *what is played* never mixes with *how it
-//! sounds*. Four modules compose; they hold no audio code and read as
+//! sounds*. Some modules compose; they hold no audio code and read as
 //! rules and data:
 //!
 //! | To change… | Edit | It holds |
@@ -35,6 +35,7 @@
 //! | pieces that follow one another without a seam | `playlist` | the playlist file, and the fade from one piece to the next |
 //! | a piece set down note by note | `piece`, `notation` | the written score, and the text it is read from |
 //! | which notes are allowed, when voices enter and leave | `conductor` | the harmony and its slow drift |
+//! | where each of the twelve notes sits | `tuning` | the tunings a piece may name, as ratios to its tonic |
 //! | the moods on offer | `atmosphere` | presets: liked modes, shading, place |
 //!
 //! The rest makes sound and decides nothing musical:
@@ -109,6 +110,7 @@ mod sample;
 mod score;
 mod soundfont;
 mod spatial;
+mod tuning;
 mod variation;
 mod voice;
 

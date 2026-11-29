@@ -48,6 +48,29 @@ own.
   each with its modes, its shading and a place made of rain, air, fire,
   drips or birdsong.
 
+## Desktop player
+
+A standalone [GPUI player](crates/player/README.md) opens local scores,
+shows elapsed time and section, and offers Play, Stop and Volume in a
+charcoal-and-green window. It uses the existing engine and built-in
+sounds. It does not edit scores or play playlists.
+
+```bash
+cargo run -p traceline-player
+```
+
+On macOS, build and install an app that opens without the source folder:
+
+```bash
+crates/player/install-macos.sh
+```
+
+It installs only in `~/Applications`, using Rust 1.100.0 and Xcode, without
+requiring the optional Metal Toolchain component. The app needs Rust
+1.100 or later and native desktop dependencies to build; see its
+README for setup, uninstall instructions and validation limits. Building
+the engine alone does not build the window or add its dependencies.
+
 ## Listening
 
 Rust 1.91 or later. Everything below is run from the root of this
@@ -62,7 +85,7 @@ cargo run -p traceline-ambient --release --features playback --example play -- -
 Play a shipped piece, or a playlist:
 
 ```bash
-cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula.txt
+cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula-1.txt
 ```
 
 ```bash
@@ -75,7 +98,7 @@ without a break in the sound: change a note, save, listen.
 Render to a file instead of playing:
 
 ```bash
-cargo run -p traceline-ambient --release --example render -- --piece crates/ambient/pieces/nebula.txt --minutes 5 --bits 16 --out target/ambient/nebula.wav
+cargo run -p traceline-ambient --release --example render -- --piece crates/ambient/pieces/nebula-1.txt --minutes 5 --bits 16 --out target/ambient/nebula.wav
 ```
 
 Each tool says what else it takes at the top of its source, under

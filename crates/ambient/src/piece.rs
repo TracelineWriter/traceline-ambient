@@ -23,6 +23,7 @@ use crate::instrument::Instrument;
 use crate::rng::Rng;
 use crate::score::Score;
 use crate::soundfont::SoundBank;
+use crate::tuning::Tuning;
 
 /// Steps in a bar.
 pub(crate) const BAR: usize = 16;
@@ -40,6 +41,59 @@ pub(crate) enum Layer {
     /// two lines of a kind.
     Sequence2,
     Lead2,
+}
+
+/// How a track sits against the grid, in shares of a step: how late each
+/// of its notes falls, as a player who drags does, and how much later
+/// still a note may fall, by chance, as a hand that is not a machine's.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Sits {
+    pub(crate) late: f64,
+    pub(crate) loose: f64,
+}
+
+impl Sits {
+    /// How many tracks sit on their own: the five lines, the pad and the
+    /// three drums. The strings change chord on the step, always.
+    pub(crate) const TRACKS: usize = 9;
+
+    /// The place of a line of notes among the tracks.
+    pub(crate) fn of_layer(layer: Layer) -> usize {
+        layer as usize
+    }
+
+    /// The place of the pad.
+    pub(crate) const PAD: usize = 5;
+
+    /// The place of a drum. The hat closed with the foot is the hat.
+    pub(crate) fn of_drum(drum: Drum) -> usize {
+        match drum {
+            Drum::Kick => 6,
+            Drum::Snare => 7,
+            Drum::Hat | Drum::HatPedal => 8,
+        }
+    }
+
+    /// The furthest a note is ever moved from its step, swing and all,
+    /// as a share of the step: short of the next one, where a machine
+    /// that plays one note at a time would lose the note still waiting.
+    const REACH: f64 = 0.9;
+
+    /// When a note of this track falls: `late` seconds after its step by
+    /// the swing and the band, and later by what the track asks. A track
+    /// that asks nothing draws nothing from `chance`, and its notes are
+    /// where they were.
+    fn place(self, late: f64, step: f64, chance: &mut Rng) -> f64 {
+        if self == Self::default() {
+            return late;
+        }
+        let loose = if self.loose > 0.0 {
+            self.loose * chance.unit()
+        } else {
+            0.0
+        };
+        (late + (self.late + loose) * step).min(Self::REACH * step)
+    }
 }
 
 /// Something for the machines to do.
@@ -92,14 +146,21 @@ pub enum Wave {
     Triangle,
     /// No harmonic at all: a pure tone.
     Sine,
+    /// A pure tone whose pitch another pure tone bends, many times a
+    /// cycle: frequency modulation. Its harmonics are not filtered out of
+    /// a full wave but called up by the bending, the more the harder a
+    /// note is struck, and they fall away as it rings: tines, bells,
+    /// glass. See the `ratio`, `index` and `bark` of a patch.
+    Fm,
 }
 
 impl Wave {
-    pub(crate) const NAMED: [(&'static str, Self); 4] = [
+    pub(crate) const NAMED: [(&'static str, Self); 5] = [
         ("saw", Self::Saw),
         ("square", Self::Square),
         ("triangle", Self::Triangle),
         ("sine", Self::Sine),
+        ("fm", Self::Fm),
     ];
 }
 
@@ -254,6 +315,25 @@ pub struct Patch {
     /// `0.05` to `0.95`. A half is the hollow square; towards either end
     /// it thins.
     pub width: f32,
+    /// For the `fm` wave: how many times faster than the note the tone
+    /// that bends it turns. A whole number gives the harmonics of the
+    /// note, `1` all of them and `2` the odd ones; `14` is the tine of an
+    /// electric piano; anything between two whole numbers is a bell.
+    pub ratio: f32,
+    /// For the `fm` wave: how far the note is bent, which is how bright
+    /// it is. `0` is a pure tone; `1` a soft key; past `4` it clangs.
+    pub index: f32,
+    /// For the `fm` wave: how much of that brightness belongs to the
+    /// strike alone, from `0` to `1`. It falls away as the filter closes,
+    /// over `closing` seconds: at `0` the sound is as bright held as
+    /// struck, an organ; at `1` it rings down to a pure tone.
+    pub bark: f32,
+    /// For the `fm` wave: how much of a tine is struck with the note,
+    /// from `0`, none, to `1`. A second pure tone on the note, bent by one
+    /// fourteen times faster: a ring high above the note at the strike,
+    /// gone twice as fast as the brightness falls. The body with it is an
+    /// electric piano; without, nearer an organ.
+    pub tine: f32,
     /// How far that width sways either side of where it is set, slowly:
     /// the moving, chorused sound of a pulse whose width is swept.
     pub pwm: f32,
@@ -446,6 +526,10 @@ pub(crate) enum Setting {
     Detune,
     Voices,
     Width,
+    Ratio,
+    Index,
+    Bark,
+    Tine,
     Pwm,
     Interval,
     Noise,
@@ -466,7 +550,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 33] = [
+    pub(crate) const NAMED: [(&'static str, Self); 37] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -482,6 +566,10 @@ impl Setting {
         ("swell", Self::Swell),
         ("detune", Self::Detune),
         ("voices", Self::Voices),
+        ("ratio", Self::Ratio),
+        ("index", Self::Index),
+        ("bark", Self::Bark),
+        ("tine", Self::Tine),
         ("width", Self::Width),
         ("pwm", Self::Pwm),
         ("interval", Self::Interval),
@@ -528,6 +616,9 @@ impl Setting {
             Self::Detune => (0.0, 50.0),
             Self::Voices => (1.0, 7.0),
             Self::Width => (0.05, 0.95),
+            Self::Ratio => (0.25, 16.0),
+            Self::Index => (0.0, 12.0),
+            Self::Bark | Self::Tine => (0.0, 1.0),
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
@@ -606,6 +697,10 @@ impl Sounds {
             Setting::Detune => &mut patch.detune,
             Setting::Voices => &mut patch.voices,
             Setting::Width => &mut patch.width,
+            Setting::Ratio => &mut patch.ratio,
+            Setting::Index => &mut patch.index,
+            Setting::Bark => &mut patch.bark,
+            Setting::Tine => &mut patch.tine,
             Setting::Pwm => &mut patch.pwm,
             Setting::Interval => &mut patch.interval,
             Setting::Noise => &mut patch.noise,
@@ -678,6 +773,10 @@ impl Default for Sounds {
             vowel: Vowel::Off,
             wave: Wave::Saw,
             width: 0.5,
+            ratio: 1.0,
+            index: 2.0,
+            bark: 0.7,
+            tine: 0.0,
             pwm: 0.0,
             interval: 0.0,
             noise: 0.0,
@@ -717,6 +816,10 @@ impl Default for Sounds {
             vowel: Vowel::Off,
             wave: Wave::Saw,
             width: 0.5,
+            ratio: 1.0,
+            index: 2.0,
+            bark: 0.7,
+            tine: 0.0,
             pwm: 0.0,
             interval: 0.0,
             noise: 0.0,
@@ -760,6 +863,10 @@ impl Default for Sounds {
                 vowel: Vowel::Off,
                 wave: Wave::Saw,
                 width: 0.5,
+                ratio: 1.0,
+                index: 2.0,
+                bark: 0.7,
+                tine: 0.0,
                 pwm: 0.0,
                 interval: 0.0,
                 noise: 0.0,
@@ -800,6 +907,10 @@ impl Default for Sounds {
                 vowel: Vowel::Off,
                 wave: Wave::Saw,
                 width: 0.5,
+                ratio: 1.0,
+                index: 2.0,
+                bark: 0.7,
+                tine: 0.0,
                 pwm: 0.0,
                 interval: 0.0,
                 noise: 0.0,
@@ -1117,6 +1228,11 @@ pub struct Piece {
     /// The key the piece is in, if it says: the root's pitch class and the
     /// conductor's mode. The harmony then stays there.
     pub(crate) key: Option<(i32, Scale)>,
+    /// How each track sits against the grid; see [`Sits`].
+    pub(crate) sits: [Sits; Sits::TRACKS],
+    /// Where each of the twelve notes sits: the keyboard's equal steps
+    /// unless the piece names a tuning.
+    pub(crate) tuning: Tuning,
     /// How loud the piece is as a whole, beside others: `1` as it is.
     pub(crate) level: f32,
     /// How much of the reverberation's tail climbs an octave and goes
@@ -1260,6 +1376,9 @@ pub(crate) struct Playhead {
     /// falls, as a share of a step, and how many seconds every note is
     /// held back so that it lands with a band that plays behind the beat.
     feel: (f64, f64),
+    /// The chance in where a loose track's notes fall: a stream of its
+    /// own, so that a track made loose changes nothing else of the piece.
+    loose: Rng,
     /// Whether the section being played is played again when it ends,
     /// rather than left for the next: what a listener asks for to work on
     /// one section.
@@ -1300,6 +1419,7 @@ impl Playhead {
             announce: true,
             rng: Rng::new(seed),
             feel: (0.0, 0.0),
+            loose: Rng::new(seed ^ 0x100_5E0F_7EE1),
             stays: false,
             arrived: false,
         }
@@ -1474,7 +1594,11 @@ impl Playhead {
                         note,
                         velocity: mark.velocity,
                         seconds: written * held(layer),
-                        late,
+                        late: piece.sits[Sits::of_layer(layer)].place(
+                            late,
+                            length,
+                            &mut self.loose,
+                        ),
                         slide,
                     },
                     What::Chord { notes, count } => Event::Chord { notes, count },
@@ -1485,12 +1609,12 @@ impl Playhead {
                         count,
                         velocity: mark.velocity,
                         seconds: written,
-                        late,
+                        late: piece.sits[Sits::PAD].place(late, length, &mut self.loose),
                     },
                     What::Drum { drum } => Event::Drum {
                         drum,
                         velocity: mark.velocity,
-                        late,
+                        late: piece.sits[Sits::of_drum(drum)].place(late, length, &mut self.loose),
                     },
                     // A rank only means something to an arpeggiator.
                     What::Rank { .. } => continue,
@@ -1551,7 +1675,11 @@ impl Playhead {
                         note,
                         velocity: mark.velocity,
                         seconds: mark.steps as f64 * length * held(Layer::Sequence),
-                        late,
+                        late: piece.sits[Sits::of_layer(Layer::Sequence)].place(
+                            late,
+                            length,
+                            &mut self.loose,
+                        ),
                         slide,
                     });
                 }
@@ -1649,6 +1777,49 @@ mod tests {
         // the swing's share of it, and all of them by the delay.
         assert_eq!(lates(0.2, 0.0), vec![0.0, 0.025, 0.0, 0.025]);
         assert_eq!(lates(0.2, 0.015), vec![0.015, 0.04, 0.015, 0.04]);
+    }
+
+    #[test]
+    fn a_track_that_drags_is_late_and_a_loose_one_is_never_early_nor_past_its_step() {
+        let lates = |top: &str, drum: Drum| -> Vec<f64> {
+            let text = format!("tempo 120\n{top}\n[a]\nbars 1\nhat: xxxx\nsnare: xxxx");
+            let piece = Piece::parse(&text).unwrap();
+            let mut playhead = Playhead::new();
+            playhead.set_feel(piece.swing.unwrap_or(0.0), 0.0);
+            let mut events = Events::new();
+            let mut lates = Vec::new();
+            for _ in 0..64 {
+                playhead.advance(&piece, &mut events);
+                lates.extend(events.iter().filter_map(|event| match event {
+                    Event::Drum {
+                        drum: hit, late, ..
+                    } if *hit == drum => Some(*late),
+                    _ => None,
+                }));
+            }
+            lates
+        };
+        // A step is an eighth of a second. The snare drags by a tenth of
+        // it; the hat, which asks nothing, stays on the grid.
+        assert!(lates("late snare 0.1", Drum::Snare)
+            .iter()
+            .all(|late| *late == 0.0125));
+        assert!(lates("late snare 0.1", Drum::Hat)
+            .iter()
+            .all(|late| *late == 0.0));
+        // A loose track falls on its step or after it, by no more than it
+        // says, and not twice at the same place.
+        let loose = lates("loose hat 0.2", Drum::Hat);
+        assert!(loose.iter().all(|late| (0.0..=0.025).contains(late)));
+        assert!(loose.iter().any(|late| *late > 0.015) && loose.iter().any(|late| *late < 0.01));
+        // Making the hat loose moves nothing of the snare.
+        assert!(lates("loose hat 0.2", Drum::Snare)
+            .iter()
+            .all(|late| *late == 0.0));
+        // With the widest swing, lateness and looseness, a note is still
+        // short of the next step.
+        let most = lates("swing 0.5\nlate hat 0.4\nloose hat 0.3", Drum::Hat);
+        assert!(most.iter().all(|late| *late <= 0.9 * 0.125));
     }
 
     #[test]

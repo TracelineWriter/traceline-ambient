@@ -82,24 +82,41 @@ What is left:
 
 ## A somewhat graphical editor for piece files, built with GPUI
 
-Today a piece is written in a text editor, and the only feedback is the
-ear and the parser's error line.
+A first desktop player lives beside the engine in `crates/player`, using
+GPUI directly. It opens local scores with a native file picker and shows
+the title, state, elapsed time and section, with Play, Stop and Volume.
+The charcoal-and-green window uses the existing player and built-in
+sounds; it neither edits nor reloads scores. The native window and
+controls were checked on Linux with X11 and a clocked null output, and
+on macOS with a runtime-shader debug build driven by events posted inside
+the app. The Mac check opened a score, played, stopped, changed volume,
+kept playing after an invalid file, and closed cleanly. Callback readings
+were measured, not heard. Physical listening and Windows remain
+unchecked. The existing player starts its stream at full gain before the
+window can apply its volume; keep the system output low at startup.
+See its README for the checks and listening journey. On macOS,
+`crates/player/install-macos.sh` now builds a release app in the user's
+Applications folder, with runtime shaders and embedded sounds. Its
+installed window was checked outside the source folder, without playing
+audio; that launch is not a listening check.
+
+A piece is still written in a text editor; a graphical score editor is
+left for later.
 
 Wanted: an editor for piece files with some graphics to it, built with
 [GPUI](https://www.gpui.rs/), the Rust interface toolkit of the Zed editor.
 The text file stays the piece: the editor is another way to read and write
 it, not a second format.
 
-- A note to look into (2026-11-28): Moonlight (moonlightHQ) for the
-  interface, instead of GPUI or beside it. Not looked at yet: what it is,
-  what it costs to depend on, and whether it suits a crate meant to stand
-  alone are all to be found out.
+- GPUI was chosen for the player. No public MoonlightHQ toolkit could be
+  verified; Anomaly's Rune is a newer alternative, not the Rune scripting
+  language. Neither is a dependency.
 - Open questions: what is drawn and what stays text (the sections along a
   timeline, the drum grids, the curves, the parts and their levels per
   section are the obvious candidates); whether it plays the piece itself,
   with the hot reload the `play` example has, and shows where the playhead
-  is; whether it lives in this crate or beside it, GPUI being a heavy
-  dependency for a crate that has none.
+  is. The player already lives in a separate app crate, keeping GPUI out
+  of the engine's default dependencies.
 
 ## A format a musician composes in
 
@@ -155,6 +172,31 @@ What is left:
   command to say how loud.
 - A short tutorial, from an empty file to a finished piece, beside the
   reference; and the vocabulary reviewed by a musician.
+- **How a piece is played has no way of its own to be said.** Found on
+  2026-11-29, after `tuning`, `late` and `loose` each joined `swing`,
+  `shimmer`, `air` and `level` at the top of the file, and each came
+  with the same three limits: it is for the whole piece, a section
+  cannot change it, no curve moves it. A limit that is written again
+  for every setting is a rule the notation lacks. Wanted, in this
+  order, and not before a shipped piece runs into the limit, so that
+  the need says what the words are:
+  - **One rule for where a setting holds.** Whatever says how the piece
+    is played is set for the piece, set again in a section, and may
+    follow a curve: a verse on the grid and a chorus that is loose,
+    without anything made for `loose` alone.
+  - **A way of playing that has a name.** The four lines of the sketch
+    `feel-loose` are written once and taken by name, as motifs and
+    sounds are through an album: a block such as `[feel lazy]`, then
+    `feel lazy` in a piece or a section. The word is then a musician's,
+    played behind the beat, and not the engine's, 0.14 of a step.
+  - **Strength that is uneven as time is.** What `loose` does to when a
+    note falls, done to how hard it is struck; it belongs in a named
+    way of playing.
+
+  Not wanted: marks of this kind note by note, such as one note a
+  little late. A line of notes says what is played and stays readable
+  because it carries three signs only; how it is played is said beside
+  it, as « laid back » is at the top of a score.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 
@@ -331,7 +373,7 @@ stereo and placed for headphones.
 
 | Part | File | What it is |
 | --- | --- | --- |
-| I | `nebula.txt` | the first theme |
+| I | `nebula-1.txt` | the first theme |
 | II | `nebula-2.txt` | the answer: a question, a second theme that sinks, a line that climbs; the first theme is not in it |
 | III | `nebula-3.txt` | the clearing: no drum, loops, the first theme in the relative major |
 | IV | `nebula-4.txt` | the dance, in threes against four, and a solo |
@@ -348,7 +390,11 @@ What is left:
 
 - **It is thirty minutes of fifteen.** Each part is played twice because
   each is short; the repeats are varied, not new. Sections to write, by
-  sketches chosen by ear, in the shortest parts: I, VI and VII.
+  sketches chosen by ear, in the shortest parts: I, VI and VII. For VII,
+  [two eight-bar sketches](../pieces/sketches/nebula-vii.md) are written
+  and rendered, not yet judged by ear: A changes the chords under the far
+  air, B answers its rests. The original and its two passages stay as they
+  are until a sketch is chosen.
 - **Generated parts that quote a motif**: loops that play fragments of a
   theme rather than notes of the scale. The loops of the clearing and of
   the long line know nothing of the album they are in. The Solstice
@@ -609,7 +655,6 @@ What is left, by what each would open:
 
 | Source | What it gives | What it opens |
 | --- | --- | --- |
-| FM, one oscillator bending another | bells, electric pianos, metallic basses, glass | lofi keys without a recording, bells richer than two sines |
 | Granular, a sound cut into grains played back as a cloud | frozen pads, textures that glitter | the most current ambient; it can take our own renders or the bank as its matter |
 | Wavetable, a shape that changes in time | pads that move without a filter | held sounds less still, the weakness that was measured |
 
@@ -625,6 +670,20 @@ What is left, by what each would open:
   piece, no curve moves it and no machine has its own share of it; the
   octave is made of grains of 85 ms, whose flutter may be heard on a
   pure held note.
+- **Where a track sits.** Built, and heard once on its sketches
+  (2026-11-29): `late`, a line for each track that drags, and `loose`,
+  by which a note falls later still by chance, both in shares of a
+  step. A piece without them renders as it did, to the bit, checked on
+  twelve renders. Four sketches, `pieces/sketches/feel-*.txt`, sit one
+  groove four ways. The loosest, `feel-loose`, was found very good:
+  snare and bass late, every track a little loose and the hat the most.
+  The others were not judged. Heard then on two shipped pieces against
+  themselves, and kept in both: Shore's small rhythm sits as that
+  sketch does, and the hand drum of Mirage is loose, no track late.
+  Left: a note is never moved
+  early; a loose track is not uneven in strength as well; a section
+  cannot sit differently from another; the band of a groove keeps the
+  engine's own lateness.
 - **Pumping.** Built and found right by ear (2026-11-29): `pump` in `[sound drums]` brings the
   bass, the strings and the pad down under each kick, by up to 14 dB,
   and back in a sixth of a second. Left: the time it takes to come back
@@ -652,7 +711,50 @@ What is left, by what each would open:
   to no note. Not measured (2026-11-29): to be looked for on a high lead
   driven hard, at 48 kHz against 96, before anything is built for it.
 
-In this order: FM, and granular last, the largest piece of work.
+- **A tuning.** Built, and heard once on its sketches (2026-11-29),
+  where `pythagorean` was found very good; the two others were not
+  judged. Cloister was put in it the same day, and is kept as it was in
+  `pieces/sketches/cloister-equal.txt`, to be heard beside. Heard then
+  on two more pieces against themselves: Shore was found good in it and
+  keeps it; Nebula VII was preferred as it was, on the keyboard's steps,
+  and stays there, though each of its four chords has a pure fifth in
+  it: what the count of pure intervals promises is not what an ear
+  takes. `tuning`, a line of the piece, puts the twelve notes on ratios
+  built on one note: `just`, `pythagorean`, `septimal`. Whatever makes
+  its own sound follows it; a
+  piece without the line renders as it did, to the bit, checked on
+  eleven renders. Four sketches, `pieces/sketches/tuning-*.txt`, play
+  one slow piece in each, with two chords far from the tonic so that the
+  price is heard with the gain. For an ear to say: which of them, if
+  any, a piece wants, and whether the narrow fifths far from the tonic
+  are sour or only dark. Left: sampled instruments stay on the
+  keyboard's steps; the tuning does not follow the chords, as a choir's
+  does; no tuning written as ratios in the piece, which the gamelan
+  below would want.
+
+- **FM.** Built, and its keys heard once (2026-11-29): `wave fm`, a
+  pure tone bent by another, with its `ratio`, its `index` and its
+  `bark`; any
+  synthesiser of a piece may be one, the pad for chords. A note struck
+  harder is brighter, and the brightness falls as the filter closes. A
+  piece without it renders as it did, to the bit, checked on fourteen
+  renders. Measured: nothing folds back, a high note being bent less,
+  down to a pure tone; in the sketch of the keys a chord loses five
+  decibels and two fifths of its brightness in a second. Three sketches,
+  `pieces/sketches/fm-*.txt`: keys, bells, and a pluck with a bass. The
+  keys were found good by ear, and a tine asked for them. Built since,
+  and found good by ear too: `tine`, a second tone struck with the note
+  and bent fourteen times faster, as the electric pianos of the time
+  had over their body; measured, it rings thirteen times above the note
+  at the strike and is gone a second and a half on. The sketch
+  `fm-keys-tine` is the keys with it, at 0.4 on the chords and 0.5 on
+  the line. For an ear to say: whether the bells and the pluck are
+  worth having beside the struck instruments. Left: the tine's ratio and its dying are the engine's;
+  no tone bends itself; the level of a held note falls only if its
+  filter closes onto it; the band of a groove still plays the
+  recording.
+
+In this order: granular last, the largest piece of work.
 
 ## Marking a moment while listening, to say what is wrong with it
 
@@ -690,7 +792,7 @@ clipboard.
   Sounding: lead (slide to a5), sequence, strings, bass
   Output: headphones, binaural
   Comment: the note the slide arrives on is held back
-  Replay: play --piece pieces/nebula.txt --seed 1 --from 1:35
+  Replay: play --piece pieces/nebula-1.txt --seed 1 --from 1:35
   ```
 
 It asks two things of the engine. To say at any moment what is sounding:
@@ -709,10 +811,12 @@ marks later.
 Found on 2026-11-29, by reading the crate against what a tool for making
 records is asked for.
 
-The player, the renderer and the three tools beside them are examples of
-the crate: each is run through `cargo`, from a checkout, by someone who
-builds Rust. The crate itself lives on a branch of its own, more than a
-hundred commits from the main one and never merged into it, so nothing
+The command-line player, the renderer and the three tools beside them
+are examples of the crate: each is run through `cargo`, from a checkout,
+by someone who builds Rust. The separate desktop player now has a macOS
+source-build installer; it is not a prebuilt distribution of these tools.
+The crate itself lives on a branch of its own, more than a hundred commits
+from the main one and never merged into it, so nothing
 of it is in a release. And it carries the licence of the workspace it
 grew in.
 

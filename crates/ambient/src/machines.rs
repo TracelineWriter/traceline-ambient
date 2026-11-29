@@ -24,6 +24,7 @@ use crate::modal::HandDrum;
 use crate::piece::{DrumKit, Event, Layer, Lfo, Pass, Patch, Sounds, Vowel, Wave};
 use crate::rng::Rng;
 use crate::spatial::{Orbit, Pair};
+use crate::tuning::Tuning;
 use std::f32::consts::{PI, TAU};
 
 // Levels, set by measurement rather than by ear.
@@ -60,6 +61,9 @@ const WIND_SEND: f32 = 0.3;
 #[derive(Clone, Copy, Default)]
 struct Saw {
     phase: f32,
+    /// For the `fm` wave: where the tone that bends this one is in its
+    /// own cycle.
+    bender: f32,
 }
 
 impl Saw {
@@ -108,10 +112,84 @@ impl Saw {
                 SQUARE_LEVEL * (value - (2.0 * width - 1.0))
             }
             Wave::Triangle => 4.0 * (t - 0.5).abs() - 1.0,
-            Wave::Sine => SINE_LEVEL * (t * TAU).sin(),
+            // Unbent, the `fm` wave is the pure tone it starts from.
+            Wave::Sine | Wave::Fm => SINE_LEVEL * (t * TAU).sin(),
+        }
+    }
+
+    /// One frame of the oscillator as a pure tone bent by another that
+    /// turns `ratio` times faster: frequency modulation. `index` is how
+    /// far it is bent, in radians, and so how many harmonics it has. It
+    /// is the caller's to keep it within [`fm_room`].
+    fn bent(&mut self, step: f32, ratio: f32, index: f32) -> f32 {
+        let bend = index * (self.bender * TAU).sin();
+        let value = (self.phase * TAU + bend).sin();
+        self.phase += step;
+        if self.phase >= 1.0 {
+            self.phase -= 1.0;
+        }
+        self.bender = (self.bender + step * ratio).fract();
+        SINE_LEVEL * value
+    }
+
+    /// One frame in the patch's shape, whichever it is: `bend` is the
+    /// ratio and the index of the `fm` wave at this moment.
+    fn voiced(&mut self, step: f32, wave: Wave, width: f32, bend: (f32, f32)) -> f32 {
+        if wave == Wave::Fm {
+            self.bent(step, bend.0, bend.1)
+        } else {
+            self.shaped(step, wave, width)
         }
     }
 }
+
+/// The highest a partial of the `fm` wave may be, as a share of the
+/// sample rate: a little under half of it, where nothing is carried.
+const FM_TOP: f32 = 0.45;
+
+/// The furthest a note may be bent, as an index, for none of what the
+/// bending makes to pass the top of what the sample rate can carry.
+/// `step` is the note's cycles a frame.
+///
+/// Bending makes partials either side of the note, `ratio` apart. How
+/// many of them are strong enough to be heard grows with the index: the
+/// index itself, and a few more that count for less as it grows, some
+/// `2.4` times its power `0.27`. There is room for so many under the
+/// top, and this is the index that fills it. A high note has less room
+/// than a low one, down to none: it is then purer, a pure tone at the
+/// last, rather than folded back into tones that belong to no note.
+fn fm_room(step: f32, ratio: f32) -> f32 {
+    let partials = (FM_TOP / step - 1.0) / ratio;
+    if partials <= 0.0 {
+        return 0.0;
+    }
+    // The index whose partials are that many, found by halving: what an
+    // index needs only grows with it.
+    let (mut low, mut high) = (0.0f32, partials);
+    for _ in 0..12 {
+        let index = 0.5 * (low + high);
+        if index + 2.4 * index.powf(0.27) > partials {
+            high = index;
+        } else {
+            low = index;
+        }
+    }
+    low
+}
+
+/// The tine of the `fm` wave: how many times faster than the note the
+/// tone that bends it turns, how far it is bent when struck at full
+/// strength, and how loud it is at a `tine` of `1` beside the body.
+/// Fourteen is the ratio the electric pianos of the 1980s gave theirs:
+/// partials thirteen and fifteen times the note, a ring and not a pitch.
+const TINE_RATIO: f32 = 14.0;
+const TINE_INDEX: f32 = 0.9;
+const TINE_LEVEL: f32 = 0.5;
+
+/// How much of its brightness a note of the `fm` wave has when struck at
+/// its softest, against a note struck at full strength: a tine struck
+/// harder does not only ring louder, it barks.
+const FM_TOUCH: f32 = 0.45;
 
 /// What rounds a jump upwards at the start of a cycle, `t` being how far
 /// into the cycle the oscillator is and `step` how far it moves a frame:
@@ -558,7 +636,14 @@ impl Mouth {
 }
 
 struct Mono {
+    /// For the `fm` wave: the furthest the note sounding may be bent,
+    /// and the furthest its tine may be; and the tine's own oscillator.
+    fm_room: f32,
+    tine_room: f32,
+    tine: Saw,
     patch: Patch,
+    /// Where the piece puts each of the twelve notes.
+    tuning: Tuning,
     sample_rate: f32,
     saw: Saw,
     /// The second oscillator, and how far either side of the note the two
@@ -619,12 +704,15 @@ impl Mono {
             sample_rate,
             saw: Saw::default(),
             // Started elsewhere in its cycle, so the two never coincide.
-            second: Saw { phase: 0.37 },
+            second: Saw {
+                phase: 0.37,
+                bender: 0.0,
+            },
             // Half the detune each way, so the note stays where it is.
             spread: 2f32.powf(patch.detune / 2400.0),
             // Each started elsewhere in its cycle: a wall of oscillators
             // that began together would begin as one loud one.
-            more: [0.71, 0.13, 0.54, 0.89, 0.26].map(|phase| Saw { phase }),
+            more: [0.71, 0.13, 0.54, 0.89, 0.26].map(|phase| Saw { phase, bender: 0.0 }),
             mouth: Mouth::new(patch.vowel, sample_rate),
             filter: Filter::new(patch.cutoff, patch.resonance, sample_rate),
             pitch: 110.0,
@@ -661,7 +749,15 @@ impl Mono {
             easing: smoothing(LFO_EASE, sample_rate),
             hiss: 0x2545_F491,
             next: None,
+            fm_room: 0.0,
+            tine_room: 0.0,
+            // Started elsewhere in its cycle than the body.
+            tine: Saw {
+                phase: 0.61,
+                bender: 0.0,
+            },
             patch,
+            tuning: Tuning::EQUAL,
         }
     }
 
@@ -702,7 +798,13 @@ impl Mono {
     /// pitch travels to the new note instead of jumping to it.
     fn play(&mut self, note: i32, velocity: f32, seconds: f64, late: f64, slide: bool) {
         let frames = |seconds: f64| (seconds.max(0.0) * f64::from(self.sample_rate)) as u32;
-        self.next = Some((frames(late), hertz(note), velocity, frames(seconds), slide));
+        self.next = Some((
+            frames(late),
+            hertz(note) * self.tuning.bend(note),
+            velocity,
+            frames(seconds),
+            slide,
+        ));
     }
 
     fn tick(&mut self, brightness: f32) -> f32 {
@@ -823,6 +925,11 @@ impl Mono {
                 hz
             };
             self.filter.set(hz, self.patch.resonance, self.sample_rate);
+            if self.patch.wave == Wave::Fm {
+                let step = self.pitch / self.sample_rate;
+                self.fm_room = fm_room(step, self.patch.ratio);
+                self.tine_room = fm_room(step, TINE_RATIO);
+            }
         }
         let step = self.pitch * bend / self.sample_rate;
         // The shape, and for a pulse its width, which may sway.
@@ -835,6 +942,19 @@ impl Mono {
         if moved == Lfo::Width {
             width = (width + LFO_WIDTH * swing).clamp(0.05, 0.95);
         }
+        // For the `fm` wave: how far the note is bent right now. All of
+        // it at the strike, and what the patch's `bark` leaves of it as
+        // the filter closes; more of it the harder the note was struck.
+        let bend_fm = if shape == Wave::Fm {
+            let touch = FM_TOUCH + (1.0 - FM_TOUCH) * self.peak.min(1.0);
+            let rung = 1.0 - self.patch.bark * (1.0 - self.open.min(1.0));
+            (
+                self.patch.ratio,
+                (self.patch.index * touch * rung).min(self.fm_room),
+            )
+        } else {
+            (1.0, 0.0)
+        };
         let wave = if self.patch.interval != 0.0 {
             // The second oscillator stands an interval above the first,
             // or below it: a fifth, an octave. The detune, if there is
@@ -842,8 +962,10 @@ impl Mono {
             // first one's.
             let apart = 1.0 + (self.spread * self.spread - 1.0) * high;
             TWO_AS_ONE
-                * (self.saw.shaped(step, shape, width)
-                    + self.second.shaped(step * self.above * apart, shape, width))
+                * (self.saw.voiced(step, shape, width, bend_fm)
+                    + self
+                        .second
+                        .voiced(step * self.above * apart, shape, width, bend_fm))
         } else if self.patch.detune > 0.0 && self.patch.voices >= 2.5 {
             // A wall of them, spread evenly from one end of the detune to
             // the other. Two beat against each other; seven no longer
@@ -861,9 +983,9 @@ impl Mono {
                 let place = even * index as f32 - 1.0 + even * off;
                 let tuned = step * (1.0 + place * reach);
                 sum += match index {
-                    0 => self.saw.shaped(tuned, shape, width),
-                    1 => self.second.shaped(tuned, shape, width),
-                    more => self.more[more - 2].shaped(tuned, shape, width),
+                    0 => self.saw.voiced(tuned, shape, width, bend_fm),
+                    1 => self.second.voiced(tuned, shape, width, bend_fm),
+                    more => self.more[more - 2].voiced(tuned, shape, width, bend_fm),
                 };
             }
             // As loud as one, as two are.
@@ -878,10 +1000,10 @@ impl Mono {
             // brought closer, and beat no faster than they did there.
             let spread = 1.0 + (self.spread - 1.0) * high;
             TWO_AS_ONE
-                * (self.saw.shaped(step / spread, shape, width)
-                    + self.second.shaped(step * spread, shape, width))
+                * (self.saw.voiced(step / spread, shape, width, bend_fm)
+                    + self.second.voiced(step * spread, shape, width, bend_fm))
         } else {
-            self.saw.shaped(step, shape, width)
+            self.saw.voiced(step, shape, width, bend_fm)
         };
         // The breath: noise, mixed in before the filter so that the
         // filter shapes it with the rest.
@@ -926,7 +1048,20 @@ impl Mono {
         // A swell only ever takes away, as a tremolo does: the note is
         // at its written level where it is fullest.
         let leant = 1.0 - BLOOM_DEPTH * swell * (1.0 - bloom);
-        (passed * high.powf(HIGH_LEAN) + sub) * self.level * tremolo * leant
+        let lean = high.powf(HIGH_LEAN);
+        // The tine: struck with the note and past the filter, which sits
+        // under the note and would take it away. It dies twice as fast
+        // as the brightness of the body falls, and a harder strike rings
+        // it harder. A patch without one adds nothing, not even a zero.
+        if shape == Wave::Fm && self.patch.tine > 0.0 {
+            let touch = FM_TOUCH + (1.0 - FM_TOUCH) * self.peak.min(1.0);
+            let rung = self.open.min(1.0);
+            let index = (TINE_INDEX * touch).min(self.tine_room);
+            let tine = self.tine.bent(step, TINE_RATIO, index);
+            let tine = TINE_LEVEL * self.patch.tine * touch * rung * rung * tine;
+            return (passed * lean + sub + tine * lean) * self.level * tremolo * leant;
+        }
+        (passed * lean + sub) * self.level * tremolo * leant
     }
 }
 
@@ -1261,6 +1396,7 @@ const STRING_MACHINE_LEVEL: f32 = 3.0;
 /// The string machine on its own, for generated parts: the ensemble of a
 /// written piece's `strings`, given single notes that come and go.
 pub(crate) struct StringMachine {
+    tuning: Tuning,
     notes: [StringNote; PAD_VOICES],
     tone: Filter,
     mouth: Mouth,
@@ -1274,12 +1410,18 @@ impl StringMachine {
     pub(crate) fn new(sample_rate: f64, vowel: Vowel) -> Self {
         let rate = sample_rate as f32;
         Self {
+            tuning: Tuning::EQUAL,
             notes: [StringNote::default(); PAD_VOICES],
             mouth: Mouth::new(vowel, rate),
             tone: Filter::new(Sounds::default().strings_tone, 0.7, rate),
             ensemble: Ensemble::new(rate),
             sample_rate: rate,
         }
+    }
+
+    /// Puts the machine in the piece's tuning.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
     }
 
     /// Starts a note: it rises over `attack` seconds, is held for `hold`,
@@ -1296,7 +1438,7 @@ impl StringMachine {
                     .then(self.notes[*a].level.total_cmp(&self.notes[*b].level))
             })
             .unwrap_or(0);
-        let step = hertz(note) / self.sample_rate;
+        let step = hertz(note) * self.tuning.bend(note) / self.sample_rate;
         let voice = &mut self.notes[quietest];
         voice.steps = [step * 0.996, step * 1.004, step * 2.002];
         voice.target = 1.0;
@@ -1360,12 +1502,14 @@ const POLY_SPREAD: f32 = 0.5;
 /// The pad: a synthesiser that plays several notes at once. Each note is
 /// a whole synthesiser, set as the piece sets the pad.
 struct Poly {
+    tuning: Tuning,
     notes: [Mono; POLY_NOTES],
 }
 
 impl Poly {
     fn new(patch: Patch, sample_rate: f32) -> Self {
         Self {
+            tuning: Tuning::EQUAL,
             notes: std::array::from_fn(|index| {
                 let mut note = Mono::new(patch, sample_rate);
                 // No two start at the same place in their cycle: the same
@@ -1383,13 +1527,20 @@ impl Poly {
         }
     }
 
+    fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
+        for note in &mut self.notes {
+            note.tuning = tuning;
+        }
+    }
+
     /// Plays `notes` together. A note already sounding is struck again
     /// where it is; the others take what is free, or failing that what
     /// has died away the most.
     fn play(&mut self, notes: &[i32], velocity: f32, seconds: f64, late: f64) {
         let mut taken = [false; POLY_NOTES];
         for &note in notes {
-            let hz = hertz(note);
+            let hz = hertz(note) * self.tuning.bend(note);
             let same = (0..POLY_NOTES).find(|&index| {
                 !taken[index] && self.notes[index].level > 0.0 && self.notes[index].goal == hz
             });
@@ -1496,6 +1647,13 @@ impl PartSynth {
             let mut patch = note.patch;
             patch.vibrato = depth;
             note.set_patch(patch);
+        }
+    }
+
+    /// Puts the synthesiser in the piece's tuning.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        for note in &mut self.notes {
+            note.tuning = tuning;
         }
     }
 
@@ -1672,6 +1830,8 @@ pub(crate) struct MachinesFrame {
 }
 
 pub(crate) struct Machines {
+    /// Where the piece puts each of the twelve notes.
+    tuning: Tuning,
     sample_rate: f32,
     brightness: f32,
     pad: [PadVoice; PAD_VOICES],
@@ -1738,6 +1898,7 @@ impl Machines {
     pub(crate) fn new(mut rng: Rng, sample_rate: f64, sounds: &Sounds) -> Self {
         let rate = sample_rate as f32;
         Self {
+            tuning: Tuning::EQUAL,
             sample_rate: rate,
             brightness: 0.5,
             pad: [PadVoice::default(); PAD_VOICES],
@@ -1826,6 +1987,22 @@ impl Machines {
         self.time_own_echoes();
     }
 
+    /// Puts every machine in the piece's tuning. A note already sounding
+    /// stays where it is: the next one is played in the new tuning.
+    pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
+        for mono in [
+            &mut self.sequence,
+            &mut self.bass,
+            &mut self.lead,
+            &mut self.sequence2,
+            &mut self.lead2,
+        ] {
+            mono.tuning = tuning;
+        }
+        self.poly.set_tuning(tuning);
+    }
+
     /// Gives each echo a machine has to itself the time its sound asks.
     fn time_own_echoes(&mut self) {
         for (echo, delay) in self.own.iter_mut().zip(self.delays) {
@@ -1872,7 +2049,7 @@ impl Machines {
                                 .then(self.pad[*a].level.total_cmp(&self.pad[*b].level))
                         })
                         .unwrap_or(0);
-                    let step = hertz(note) / self.sample_rate;
+                    let step = hertz(note) * self.tuning.bend(note) / self.sample_rate;
                     let voice = &mut self.pad[quietest];
                     // Seven cents either side, and an octave above.
                     voice.steps = [step * 0.996, step * 1.004, step * 2.002];
@@ -2349,7 +2526,10 @@ mod tests {
         assert!(after > 0.9 * before, "{before} {after}");
         // Half as much asked, about half as far down.
         let (before, under, _) = levels(0.5);
-        assert!(under > 0.45 * before && under < 0.8 * before, "{before} {under}");
+        assert!(
+            under > 0.45 * before && under < 0.8 * before,
+            "{before} {under}"
+        );
     }
 
     #[test]
@@ -2805,6 +2985,109 @@ mod tests {
         2.0 * (real * real + imaginary * imaginary).sqrt() / frames as f32
     }
 
+    /// How strong the tone at `hertz` is in a second of an oscillator at
+    /// `note` hertz, bent at that ratio by as much as is asked and no
+    /// more than there is room for.
+    fn bent_at(note: f32, ratio: f32, index: f32, hertz: f32) -> f32 {
+        let mut oscillator = Saw::default();
+        let step = note / 48_000.0;
+        let index = index.min(fm_room(step, ratio));
+        let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+        let frames = 48_000;
+        for frame in 0..frames {
+            let value = oscillator.bent(step, ratio, index);
+            let turns = f64::from(hertz) * frame as f64 / 48_000.0;
+            let angle = TAU * turns.fract() as f32;
+            real += value * angle.cos();
+            imaginary += value * angle.sin();
+        }
+        2.0 * (real * real + imaginary * imaginary).sqrt() / frames as f32
+    }
+
+    #[test]
+    fn a_bent_tone_has_the_partials_its_ratio_names_and_none_folded_back() {
+        // Unbent, it is the pure tone.
+        for n in 2..=6 {
+            assert!(bent_at(100.0, 1.0, 0.0, 100.0 * n as f32) < 0.005);
+        }
+        // Bent by a tone at its own pitch, it has every harmonic.
+        assert!(bent_at(100.0, 1.0, 2.0, 200.0) > 0.2);
+        assert!(bent_at(100.0, 1.0, 2.0, 300.0) > 0.1);
+        // By one twice as fast, the odd ones only. The third is what is
+        // left of two partials that fall on it and partly cancel.
+        assert!(bent_at(100.0, 2.0, 2.0, 300.0) > 0.1);
+        assert!(bent_at(100.0, 2.0, 2.0, 200.0) < 0.005);
+        // By one between two whole numbers, partials of no harmonic: a
+        // bell. Here three and a half times the note above it.
+        assert!(bent_at(100.0, 3.5, 2.0, 450.0) > 0.2);
+        // A low note has room for all that is asked.
+        assert!(fm_room(100.0 / 48_000.0, 1.0) > 12.0);
+        // A high one has not. At 3 kHz, bent two and a half times
+        // faster, the partials are 7.5 kHz apart: the third above the
+        // note would be at 25.5 kHz, and come back at 22.5; the fourth
+        // at 33 kHz, and come back at 15. Asked for the most, the tone
+        // is bent only as far as leaves those unheard.
+        let room = fm_room(3_000.0 / 48_000.0, 2.5);
+        assert!((0.2..1.5).contains(&room), "{room}");
+        assert!(bent_at(3_000.0, 2.5, 12.0, 10_500.0) > 0.1);
+        for folded in [15_000.0, 7_500.0, 21_000.0] {
+            let level = bent_at(3_000.0, 2.5, 12.0, folded);
+            assert!(level < 0.01, "{folded} Hz: {level}");
+        }
+        // Higher still, there is no room at all: the pure tone.
+        assert_eq!(fm_room(9_000.0 / 48_000.0, 14.0), 0.0);
+    }
+
+    #[test]
+    fn a_tine_rings_high_above_the_note_at_the_strike_and_is_gone_first() {
+        // How strong the tone at `hertz` is in a stretch of a note of 220
+        // Hz on the `fm` wave, from `from` seconds in, for a fifth of a
+        // second.
+        let ring = |tine: f32, wave: Wave, from: f32, hertz: f32| -> f32 {
+            let patch = Patch {
+                wave,
+                tine,
+                closing: 0.5,
+                detune: 0.0,
+                vibrato: 0.0,
+                attack: 0.002,
+                ..Sounds::default().lead
+            };
+            let mut mono = Mono::new(patch, RATE as f32);
+            mono.play(57, 0.9, 4.0, 0.0, false);
+            let skip = (from * RATE as f32) as usize;
+            let frames = 9_600;
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for frame in 0..skip + frames {
+                let value = mono.tick(1.0);
+                if frame >= skip {
+                    let turns = f64::from(hertz) * frame as f64 / RATE;
+                    let angle = TAU * turns.fract() as f32;
+                    real += value * angle.cos();
+                    imaginary += value * angle.sin();
+                }
+            }
+            2.0 * (real * real + imaginary * imaginary).sqrt() / frames as f32
+        };
+        // Thirteen times the note: 2860 Hz, where the tine rings and the
+        // body, behind its filter, has all but nothing.
+        let (struck, bare) = (
+            ring(1.0, Wave::Fm, 0.0, 2_860.0),
+            ring(0.0, Wave::Fm, 0.0, 2_860.0),
+        );
+        assert!(struck > 0.03, "{struck}");
+        assert!(struck > 8.0 * bare, "{struck} against {bare}");
+        // A second and a half on, it is gone, and the note is still there.
+        let later = ring(1.0, Wave::Fm, 1.5, 2_860.0);
+        assert!(later < 0.02 * struck, "{later} after {struck}");
+        assert!(ring(1.0, Wave::Fm, 1.5, 220.0) > 0.05);
+        // It belongs to the `fm` wave: another wave has none to strike.
+        assert_eq!(
+            ring(1.0, Wave::Sine, 0.0, 2_860.0),
+            ring(0.0, Wave::Sine, 0.0, 2_860.0)
+        );
+    }
+
     #[test]
     fn each_shape_has_the_harmonics_that_make_it_what_it_is() {
         let of = |wave, n| harmonic(wave, 0.5, n);
@@ -3190,6 +3473,39 @@ mod tests {
         };
         let ratio = loud(Layer::Lead2) / loud(Layer::Lead);
         assert!((0.8..1.25).contains(&ratio), "{ratio}");
+    }
+
+    #[test]
+    fn a_tuning_moves_the_notes_of_the_machines_and_the_equal_one_none() {
+        let stack = Event::Stack {
+            notes: [57, 61, 64, 69, 0, 0],
+            count: 4,
+            velocity: 0.6,
+            seconds: 2.0,
+            late: 0.0,
+        };
+        let goals = |tuning: Tuning| -> Vec<f32> {
+            let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+            machines.set_tuning(tuning);
+            machines.play(&stack);
+            for _ in 0..4_800 {
+                machines.tick();
+            }
+            let mut goals: Vec<f32> = machines.poly.notes.iter().map(|note| note.goal).collect();
+            goals.retain(|goal| *goal > 200.0);
+            goals.sort_by(f32::total_cmp);
+            goals
+        };
+        // A major on the keyboard: its third is 1.26 above the A.
+        let equal = goals(Tuning::EQUAL);
+        assert_eq!(equal[0], 220.0);
+        assert!((equal[1] / equal[0] - 1.2599).abs() < 1e-4);
+        // In a just tuning on A the chord is 4 to 5 to 6 to 8.
+        let just = goals(Tuning::named("just", 9).unwrap());
+        assert_eq!(just[0], 220.0);
+        for (goal, ratio) in just.iter().zip([1.0, 1.25, 1.5, 2.0]) {
+            assert!((goal / 220.0 - ratio).abs() < 1e-5, "{goal} for {ratio}");
+        }
     }
 
     #[test]

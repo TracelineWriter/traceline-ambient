@@ -19,6 +19,12 @@ format 1
 title Mirage
 tempo 88
 key e phrygian-dominant
+# The hand drum is a hand's: each blow falls on its step or a little
+# after, the low one the least and the light ones the most. Nothing
+# drags, and what the synthesisers play stays on the grid.
+loose kick 0.06
+loose snare 0.1
+loose hat 0.12
 play dawn call road heights crossing melisma solo road night
 loop call
 

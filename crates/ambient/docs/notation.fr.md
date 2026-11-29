@@ -36,7 +36,7 @@ English version: [`notation.md`](notation.md).
 ## Jouer un morceau
 
 ```bash
-cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula.txt
+cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula-1.txt
 ```
 
 Le lecteur relit le fichier à chaque enregistrement, sans couper le son :
@@ -108,7 +108,10 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `shimmer 0.5` | La part de la queue de la réverbération qui monte d'une octave et repasse par elle, de 0 à 1 ; 0, la valeur par défaut, n'en met pas. La queue s'éclaircit alors en mourant au lieu de s'assombrir : le halo au-dessus d'un accord lent. Ce qui est sous 250 Hz ne monte pas. Le réglage vaut pour tout le morceau, et sert mieux des notes rares et lentes : sur un passage chargé, c'est une brume |
 | `key a minor` | La tonalité, pour un morceau qui a des parties générées ou un groupe : voir [Les morceaux générés](#les-morceaux-générés) |
 | `album fichier.txt` | Le fichier avec lequel ce morceau partage ses motifs et ses sons, à côté de lui : voir [Un album](#un-album) |
+| `tuning just d` | La place des douze notes, et la note sur laquelle l'accord est bâti. Sans cette ligne, les pas égaux du clavier : voir [L'accord](#laccord) |
 | `swing 0.2` | Le retard de chaque seconde double croche, en part de pas : voir [Un groove](#un-groove--le-style-lofi) |
+| `late snare 0.12` | Le retard de toutes les notes d'une piste, en part de pas : un musicien qui traîne. Une ligne par piste : voir [Un groove](#un-groove--le-style-lofi) |
+| `loose 0.05` | De combien une note peut tomber plus tard encore, au hasard, en part de pas : des mains, pas une machine. Pour toutes les pistes, ou pour celle qu'on nomme, comme dans `loose hat 0.1` |
 | `play a b*2 c|d` | L'ordre dans lequel les sections sont jouées. Sans cette ligne, chacune est jouée une fois, dans l'ordre d'écriture |
 | `loop nom` | La section où revenir après la dernière. Sans cette ligne, le morceau revient à sa première section |
 | `[nom]` | Ouvre une section |
@@ -122,8 +125,9 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `machine.réglage: a > b` | Une courbe : un réglage qui bouge pendant la section qui vient d'être ouverte |
 
 Les lignes vides sont ignorées. Les mots-clés et les noms de pistes sont en
-minuscules. `format`, `title`, `tempo`, `swing`, `key`, `play` et `loop` se placent
-avant la première section. Un morceau a au moins une section, ou une partie, ou un groove.
+minuscules. `format`, `title`, `tempo`, `swing`, `late`, `loose`, `key`,
+`tuning`, `play` et `loop` se placent avant la première section. Un morceau
+a au moins une section, ou une partie, ou un groove.
 
 Un fichier sans ligne `format` est lu comme du format 1. Un fichier qui nomme
 un autre format est refusé : écrivez donc toujours cette ligne, c'est elle
@@ -190,6 +194,50 @@ sur la première note d'une ligne, `~` reste sans effet. Utilisez-le avec
 parcimonie, comme le ferait un instrumentiste : sur un saut, ou vers la note
 où une phrase se pose. `~` ne se place ni devant un silence ni devant un
 accord.
+
+### L'accord
+
+Un clavier découpe l'octave en douze pas égaux. Aucun de ses intervalles,
+sauf l'octave, n'est un rapport simple, si bien que tout accord bat un
+peu : sa tierce majeure est plus large de quatorze cents que le 5 pour 4
+sur lequel deux voix se posent d'oreille. Une ligne `tuning` place les
+douze notes sur des rapports. Les accords proches de la note sur laquelle
+l'accord est bâti se tiennent alors immobiles, et ceux qui en sont loin le
+paient : une quinte peut y être assez étroite pour sonner aigre. Cela
+s'entend surtout dans une musique lente et tenue, sous un son immobile, et
+très peu sous un `detune` large, qui le cache.
+
+```piece
+format 1
+tempo 60
+tuning just d
+
+[only]
+bars 4
+pad: [d3 a3 d4 f#4]:64
+```
+
+| Écrit | Les douze notes | Ce que cela donne |
+| --- | --- | --- |
+| `equal` | les pas égaux du clavier : le défaut | tous les accords pareils, dans toutes les tonalités |
+| `just` | des tierces de 5 pour 4 et des quintes de 3 pour 2 | des accords au repos sur les premier, quatrième et cinquième degrés, en majeur comme en mineur ; les quintes au-dessus du deuxième degré et de la septième mineure sont étroites d'un cinquième de demi-ton |
+| `pythagorean` | des quintes de 3 pour 2 et rien d'autre | des quintes et des quartes à vide au repos partout sauf une ; des tierces plus larges et plus dures que celles du clavier |
+| `septimal` | `just`, avec une tierce mineure de 7 pour 6 et une septième mineure de 7 pour 4 | un accord mineur septième qui est une seule série harmonique : les deux notes un tiers de demi-ton plus bas, étranges et immobiles |
+
+La note qui suit le nom est celle sur laquelle l'accord est bâti, sans
+octave. On peut l'omettre dans un morceau qui a une ligne `key` : c'est
+alors sa tonique. Cette note reste où le clavier la met, si bien qu'un
+morceau est à la même hauteur avec un accord que sans : seules les notes
+autour d'elle bougent.
+
+Les synthétiseurs, les cordes, la nappe, les instruments frappés, les
+parties générées et le bourdon, le piano et la basse du groupe le suivent
+tous. Un instrument échantillonné, non : une banque joue ses notes là où
+elle les a enregistrées, et ce qui le remplace sans banque reste aussi sur
+le clavier, pour qu'un morceau ait le même accord avec une banque et sans. Un accord enregistré dans un fichier qui joue est
+pris par la note suivante des machines et du groupe ; les boucles gardent
+celui dans lequel elles ont été tirées jusqu'à ce que le morceau soit
+relancé.
 
 ## Les sections
 
@@ -774,7 +822,7 @@ aucun.
 Un motif de l'album n'est dans aucune tonalité : chaque morceau le joue
 dans la sienne. Le même thème, monté d'une tierce dans un morceau au
 relatif majeur, en est la version majeure ; `pieces/nebula-3.txt` fait
-exactement cela avec le thème de `pieces/nebula.txt`, tous deux lisant
+exactement cela avec le thème de `pieces/nebula-1.txt`, tous deux lisant
 `pieces/nebula-album.txt`.
 
 Une erreur dans l'album est signalée à la ligne `album` du morceau, avec
@@ -815,6 +863,10 @@ qu'elle s'éteint.
 | `voices` | Le nombre d'oscillateurs répartis sur le `detune`, un nombre entier. Deux battent ; sept ne battent plus, ils scintillent : un mur d'oscillateurs, pour une nappe ample ou un soliste qui remplit la pièce. Demande un `detune`, et ne sert pas avec un `interval` | 1 à 7 | 2 | 2 | 2 |
 | `width` | Pour une onde carrée, la part de chaque cycle passée en haut. 0.5 est le carré creux ; vers l'un ou l'autre bout il s'amincit et devient nasal | 0.05 à 0.95 | 0.5 | 0.5 | 0.5 |
 | `pwm` | L'ampleur du balancement lent de cette largeur autour de son réglage : un carré qui bouge | 0 à 0.45 | 0 | 0 | 0 |
+| `ratio` | Pour l'onde `fm`, combien de fois plus vite que la note tourne le son qui la tord. 1 donne tous les harmoniques, 2 les impairs, un nombre entre deux entiers une cloche | 0.25 à 16 | 1 | 1 | 1 |
+| `index` | Pour l'onde `fm`, de combien la note est tordue, donc sa brillance. 0 est un son pur, 1 une touche douce, au-delà de 4 ça claque | 0 à 12 | 2 | 2 | 2 |
+| `bark` | Pour l'onde `fm`, la part de cette brillance qui n'appartient qu'à la frappe et retombe en `closing` secondes. 0 la tient, comme un orgue ; 1 redescend jusqu'au son pur | 0 à 1 | 0.7 | 0.7 | 0.7 |
+| `tine` | Pour l'onde `fm`, la part de lame frappée avec la note : un tintement très au-dessus d'elle, parti deux fois plus vite que la brillance ne retombe. Avec elle le son est un piano électrique | 0 à 1 | 0 | 0 | 0 |
 | `interval` | Le nombre de demi-tons dont le second oscillateur est accordé au-dessus du premier : 12 une octave, 7 une quinte, -12 une octave en dessous. Toute valeur autre que 0 fait entrer le second | -24 à 24 | 0 | 0 | 0 |
 | `noise` | La part de bruit mélangée avant le filtre : le souffle dans un son | 0 à 1 | 0 | 0 | 0 |
 | `rate` | Le nombre de tours par seconde de l'oscillateur lent, une fois que `lfo` a dit ce qu'il fait bouger. 0.05 fait un tour toutes les vingt secondes ; 5 est un trémolo | 0.005 à 20 | 0.25 | 0.25 | 0.25 |
@@ -882,13 +934,33 @@ qu'il sonne avant tout traitement. `wave` la choisit :
 | `square` | les harmoniques impairs seulement | creux, comme une clarinette ; avec une `width` éloignée de 0.5, mince et nasal |
 | `triangle` | les harmoniques impairs, qui s'effacent vite | doux et rond : une flûte, une basse moelleuse |
 | `sine` | aucun harmonique | un son pur : un sifflement, une sous-basse, une cloche avec un `interval` |
+| `fm` | un son pur dont un autre son pur tord la hauteur, plusieurs fois par cycle | ce qui est frappé : un piano électrique, des cloches, du verre, une basse avec du métal dedans |
 
-C'est un choix et non un nombre : aucune courbe ne le déplace. Les quatre
+C'est un choix et non un nombre : aucune courbe ne le déplace. Les
 réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
 `sequence.width: 0.5 > 0.1` amincit un carré au fil d'une section.
 
 - `width` et `pwm` concernent l'onde carrée. Une largeur qui se balance est
   le son d'un carré qu'on balaie, qui bouge même sur une note tenue.
+- `ratio`, `index`, `bark` et `tine` concernent l'onde `fm`. Les autres ondes sont
+  pleines, et un filtre leur retire des harmoniques ; celle-ci part pure,
+  et la tordre fait apparaître des harmoniques. Lesquels, c'est le
+  `ratio` : les nombres entiers donnent des harmoniques de la note, 1
+  tous et 2 les impairs ; un nombre entre deux, 3.5 ou 1.41, donne des
+  partiels qui ne sont d'aucun harmonique, ce qu'a le métal frappé.
+  Combien, c'est l'`index`. Une note frappée plus fort est tordue plus
+  loin : elle est plus brillante, et pas seulement plus forte ; le `bark`
+  dit quelle part de la brillance meurt avec la frappe. Le filtre
+  s'applique toujours : réglé sous la note, avec `track 1` et un
+  `opening` large, il se referme sur la note et l'emmène avec lui, et
+  c'est ainsi qu'une touche frappée s'éteint pendant qu'on la tient. Les
+  notes très aiguës sont tordues moins qu'on ne le demande, jusqu'à pas
+  du tout, pour que rien d'elles ne se replie en sons qui n'appartiennent
+  à aucune note. La `tine`, la lame, est un second son frappé avec la
+  note, tordu par un autre quatorze fois plus rapide : ses partiels,
+  treize et quinze fois la note, sont un tintement et non une hauteur.
+  Elle s'entend après le filtre, plus fort pour une note frappée plus
+  fort, et elle est partie avant que le corps se soit adouci.
 - `interval` accorde le second oscillateur à quelques demi-tons du premier,
   qui reste sur la note. Une octave épaissit un son ; une quinte en fait un
   orgue ; deux sinus à une douzième ou plus sonnent comme du métal. Avec un
@@ -1726,6 +1798,42 @@ double croche tombe alors en retard de cette part de pas, sur les pistes
 groupe, et un morceau sans groupe ne swingue pas. Tout morceau écrit peut
 swinguer, avec ou sans groupe.
 
+**En retard et lâche.** Le swing déplace toutes les pistes de la même
+façon. Ce qui fait qu'un groove sonne joué, c'est que ses pistes ne se
+posent pas pareil : le charleston tient le temps, la caisse claire se
+penche en arrière, la basse répond à la grosse caisse au lieu de frapper
+avec elle. `late snare 0.12` fait tomber chaque note de la caisse claire
+cette part de pas après sa place, de 0 à 0,4 ; écrivez une ligne par piste
+qui traîne. `loose 0.05` laisse chaque note du morceau tomber un peu plus
+tard encore, au hasard, d'au plus cette part de pas, de 0 à 0,3 ;
+`loose hat 0.1` le règle pour une seule piste. Un pas étant une double
+croche, 0,1 à 90 battements par minute fait dix-sept millisecondes : un
+dixième se sent, un quart s'entend.
+
+```piece
+format 1
+tempo 86
+swing 0.12
+late snare 0.16
+late bass 0.1
+loose hat 0.08
+
+[groove]
+bars 1
+bass:  d2:6 d2:2 -:4 a1:4
+kick:  x... ..x. x... ....
+snare: .... x... .... x...
+hat:   x.x. x.x. x.x. x.xo
+```
+
+Les pistes qu'on peut déplacer sont `sequence`, `sequence2`, `bass`,
+`lead`, `lead2`, `pad`, `kick`, `snare` et `hat` ; l'arpégiateur va avec
+la `sequence`. Une note n'est jamais que plus tard, jamais en avance : pour
+qu'une piste soit devant, mettez les autres en retard. Quoi qu'on demande,
+une note reste en deçà du pas suivant. Ce qui est lâche est tiré de la
+graine : un rendu est deux fois le même, et rendre une piste lâche ne
+change rien aux autres.
+
 ## Comment c'est joué
 
 Quelques choix du moteur, utiles à connaître quand on écrit :
@@ -1819,9 +1927,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Pas de triolets, et rien de plus court qu'une double croche : les durées
   sont des pas entiers.
 - Quatre temps seulement : aucune autre mesure.
-- Le swing est le même pour tout le morceau, et ce qui est écrit n'a pas
-  d'irrégularité humaine : chaque note écrite tombe exactement où le swing
-  la place.
+- Le swing est le même pour tout le morceau, et `late` et `loose` aussi :
+  une section ne peut pas se poser autrement qu'une autre, et aucune
+  courbe ne les déplace. Une note est déplacée plus tard, jamais plus
+  tôt, et sa force reste celle qui est écrite : rien ne rend une piste
+  lâche inégale en force comme elle l'est en temps. Les cordes ne peuvent
+  pas être déplacées, ni le groupe d'un groove, dont le retard est celui
+  du moteur.
 - Pas de changement progressif de tempo, ni de changement de tempo à
   l'intérieur d'une section.
 
@@ -1879,10 +1991,19 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   batterie : un morceau ne peut pas prendre sa grosse caisse à la boîte et
   son charleston à la batterie enregistrée.
 - Trois forces de note seulement.
-- Toute note est l'une des douze du clavier, accordée sur un la à 440 Hz :
-  pas d'autre accord, et aucune note entre deux.
+- Toute note est l'une des douze du clavier : un `tuning` déplace les
+  douze, mais il n'y a aucune note entre deux, ni d'accord à soi écrit en
+  rapports. Un accord vaut pour tout le morceau et est bâti sur une seule
+  note : il ne suit pas les accords joués, comme le fait un chœur, et une
+  section ne peut pas en changer. Les instruments échantillonnés restent
+  sur les pas égaux du clavier.
 - Un glissé a une seule durée pour tout le morceau : une note ne peut pas
   glisser plus lentement qu'une autre.
+- L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
+  celle du moteur : son rapport, de combien elle est tordue et à quelle
+  vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un
+  son ne peut pas se tordre lui-même, et le niveau d'une note ne retombe
+  pas pendant qu'elle est tenue, sauf si son filtre se referme sur elle.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul
   filtre, qui s'ouvre et se referme mais ne peut pas rester ouvert le temps
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.

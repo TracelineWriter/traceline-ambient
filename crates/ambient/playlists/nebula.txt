@@ -27,7 +27,7 @@ repeat no            # an album ends: after the last part, silence
 
 # I. The first theme.
 [theme]
-piece ../pieces/nebula.txt
+piece ../pieces/nebula-1.txt
 passes 2
 
 # II. The question, and the second theme, which sinks where the first
