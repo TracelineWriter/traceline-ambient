@@ -1778,6 +1778,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   peut pas en jouer un.
 - Un motif ne se déplace que par degrés, pas par demi-tons, et il ne peut
   pas être joué plus fort ou plus doux qu'il n'est écrit.
+- Un motif ne se renverse qu'autour de sa première note : on ne peut pas
+  donner à `mirror` une autre note autour de laquelle tourner.
 - Un choix dans la ligne `play` se fait entre des sections entières : on ne
   peut pas grouper des endroits, comme dans « a puis b, ou bien c ».
 - Les choix sont équilibrés : une version ou une section ne peut pas être
@@ -1849,7 +1851,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Une grille retarde une note jusqu'à un pas ; elle ne la fait pas swinguer
   et ne peut pas demander une place dans la mesure, comme le deuxième temps.
 - L'harmonie d'un tel morceau ne peut ni dériver ni changer de tonalité
-  d'une section à l'autre.
+  d'une section à l'autre. Le bourdon tient la tonique d'un bout à
+  l'autre : une section règle son niveau, pas sa note.
+- Un bourdon ne peut pas être seul sous des sections écrites : un morceau
+  qui a un bourdon doit avoir une partie, sinon il est refusé.
 - Une section règle le niveau d'une partie, pas son registre ni sa densité,
   et ce niveau ne peut pas suivre une courbe : il change avec la section.
 - Le groupe génère ce qu'il joue : une section ne peut pas écrire les

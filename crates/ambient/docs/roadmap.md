@@ -126,12 +126,21 @@ What is left:
   shared is what differs by a little: a bass taken cannot be moved onto
   other chords, so the walking bass is still written out for each
   progression, and three drum grids are no shorter taken than written.
+  The Solstice sketch plays the same eight bars over C where they were
+  over A, which is its whole point: its chords and its bass are written
+  out twice.
 - **What is chosen rather than measured is set once for the piece**: the
   kit, a wave, a vowel. A section cannot change kit, and a voice cannot
   go from one vowel to another.
-- **Struck instruments play generated parts only.** A written line cannot
-  be given to the kalimba or the vibraphone: the tune of a music box has
-  to be left to the engine.
+- **A written line is played by a synthesiser.** It cannot be given to
+  the kalimba or the vibraphone: the tune of a music box has to be left
+  to the engine. Nor to an instrument of the bank, which plays generated
+  parts only: in the Solstice sketch the place is recorded cellos, an
+  english horn and a bell, and the theme sung over them is two leads,
+  where a voice or a viol was wanted.
+- **The drone stays on the tonic.** A section sets how loud it is, not
+  its note. Where the bass of Solstice leaves A for C the drone can only
+  be silenced, not carried there.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album.
@@ -338,7 +347,9 @@ What is left:
   sketches chosen by ear, in the shortest parts: I, VI and VII.
 - **Generated parts that quote a motif**: loops that play fragments of a
   theme rather than notes of the scale. The loops of the clearing and of
-  the long line know nothing of the album they are in.
+  the long line know nothing of the album they are in. The Solstice
+  sketch does it by hand: the first three notes of its theme are written
+  far off into its sections of loops, and heard on one pass in two.
 - **Two voices.** A second lead and a second sequence exist now. A melody
   that answers itself between two registers was sketched for Mirage on
   one instrument and set aside; the album has no counter-melody at all.
@@ -389,7 +400,10 @@ What is left:
   of the `levels` module. Run on every shipped piece with three seeds, it
   marks Chapel (10 dB, seed 2), Shore (7.5 dB, seed 2) and the default
   ambient style (8.5 dB, seed 2, up to -9.8 LUFS). It does not yet say
-  which part brings a surge, nor check a playlist.
+  which part brings a surge, nor check a playlist. Nor does it take a
+  bank: a piece written for recorded instruments is checked on their
+  stand-ins, another orchestra. Solstice was measured with its bank for
+  one seed only, by rendering it.
 - **Where the surges came from.** Not from loops starting together: over
   six seeds they fell anywhere in a piece. Each came from one part of
   low held notes (Chapel's cellos, Shore's body), and from the
@@ -419,7 +433,12 @@ What is left:
 - One low note of a pad or of bowed strings is loud by itself: Shore's
   surge was a single note, which sharing a level among several does
   nothing for. The level of those instruments in their low register is
-  worth a look.
+  worth a look. Met again on 2026-11-29 in the Solstice sketch: the bowed
+  strings standing in for its cellos, from C2 to C4, were its loudest
+  five seconds with seed 4, 7.6 dB over the piece and above its drum and
+  its two leads. The part was found by rendering each one alone, and
+  turned down by hand in the sections where it surged. Measured, not
+  heard.
 - **The wind does not mean the same level everywhere.** In Mirage a wind
   of 0.5 measured about -43 dB alone, all but silent, where Nebula's
   windy opening is the loudest part of the piece. Not looked into: it may

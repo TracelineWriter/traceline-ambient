@@ -1689,6 +1689,8 @@ are not forgotten and so that a writer does not look for what is not there.
   one.
 - A motif is moved by degrees only, not by semitones, and it cannot be
   played louder or softer than it is written.
+- A motif is turned over around its first note only: `mirror` cannot be
+  given another note to turn around.
 - A choice in the `play` line is between whole sections: places cannot be
   grouped, as in « a then b, or else c ».
 - Picks are even: a version or a section cannot be made rarer than another,
@@ -1754,7 +1756,10 @@ are not forgotten and so that a writer does not look for what is not there.
 - A grid delays a note to a step; it does not swing it, and it cannot ask
   for a place in the bar, such as the second beat.
 - The harmony of such a piece cannot drift or change key from one section
-  to the next.
+  to the next. The drone holds the tonic throughout: a section sets its
+  level, not its note.
+- A drone cannot be the only generated thing under written sections: a
+  piece that has a drone must have a part, or it is refused.
 - A section sets the level of a part, not its register or its density, and
   that level cannot follow a curve: it changes with the section.
 - The band generates what it plays: a section cannot write the chords the
