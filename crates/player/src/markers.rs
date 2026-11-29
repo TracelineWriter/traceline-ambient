@@ -1,0 +1,225 @@
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
+use traceline_ambient::{Piece, PlaybackPosition};
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Identity {
+    pub engine: String,
+    pub sources: Vec<String>,
+}
+
+impl Identity {
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let sources = Piece::sources(path)
+            .into_iter()
+            .map(|source| {
+                fs::read(&source)
+                    .map(|bytes| format!("{:x}", Sha256::digest(bytes)))
+                    .map_err(|error| {
+                        format!("Could not identify score: {error}. Reopen a readable score.")
+                    })
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            engine: env!("TRACELINE_ENGINE_ID").into(),
+            sources,
+        })
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct CaptureContext {
+    pub title: String,
+    pub sections: Vec<String>,
+    pub identity: Identity,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Marker {
+    pub id: u64,
+    pub frames: u64,
+    pub rate: u32,
+    pub section: Option<String>,
+    pub step: Option<usize>,
+    pub seed: u64,
+    pub spatial: String,
+    pub volume: u8,
+    pub title: String,
+    pub identity: Identity,
+    pub note: String,
+}
+
+impl Marker {
+    pub fn capture(
+        id: u64,
+        position: PlaybackPosition,
+        rate: u32,
+        volume: u8,
+        score: &CaptureContext,
+    ) -> Self {
+        Self {
+            id,
+            frames: position.frames,
+            rate,
+            section: position
+                .place
+                .and_then(|(section, _)| score.sections.get(section).cloned()),
+            step: position.place.map(|(_, step)| step),
+            seed: traceline_ambient::AmbientConfig::default().seed,
+            spatial: "stereo".into(),
+            volume,
+            title: score.title.clone(),
+            identity: score.identity.clone(),
+            note: String::new(),
+        }
+    }
+
+    pub fn seconds(&self) -> f64 {
+        self.frames as f64 / f64::from(self.rate)
+    }
+
+    pub fn label(&self) -> String {
+        let mut label = format!(
+            "{}.{:03}",
+            crate::session::elapsed(self.frames / u64::from(self.rate)),
+            (self.frames % u64::from(self.rate)) * 1000 / u64::from(self.rate)
+        );
+        if let Some(section) = &self.section {
+            label.push_str(&format!(" · {section}"));
+        }
+        if let Some(step) = self.step {
+            label.push_str(&format!(" · bar {}", step / 16 + 1));
+        }
+        label
+    }
+
+    pub fn copied(&self, path: &Path) -> String {
+        let start = (self.seconds() - 5.0).max(0.0);
+        let quoted = format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
+        format!(
+            "{}\n{}\n{}\nframes={} rate={} seed={} placement={} volume={}%\nengine={}\nsources={}\n\ncargo run -p traceline-ambient --release --example render -- --piece {} --seed {} --rate {} --from {:.9} --minutes 0.25 --out excerpt.wav\n",
+            self.title,
+            self.label(),
+            self.note,
+            self.frames,
+            self.rate,
+            self.seed,
+            self.spatial,
+            self.volume,
+            self.identity.engine,
+            self.identity.sources.join(","),
+            quoted,
+            self.seed,
+            self.rate,
+            start
+        )
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Ledger {
+    pub markers: Vec<Marker>,
+    #[serde(skip)]
+    pub error: Option<String>,
+    #[serde(skip)]
+    unreadable: bool,
+}
+
+pub struct Store {
+    root: Result<PathBuf, String>,
+}
+
+impl Store {
+    #[cfg(test)]
+    pub(crate) fn at(path: PathBuf) -> Self {
+        Self { root: Ok(path) }
+    }
+
+    pub fn local() -> Self {
+        let root = if let Some(path) = std::env::var_os("TRACELINE_PLAYER_DATA") {
+            Some(PathBuf::from(path))
+        } else if cfg!(target_os = "macos") {
+            std::env::var_os("HOME").map(|home| {
+                PathBuf::from(home).join("Library/Application Support/Traceline Ambient")
+            })
+        } else if cfg!(target_os = "windows") {
+            std::env::var_os("LOCALAPPDATA")
+                .map(|home| PathBuf::from(home).join("Traceline Ambient"))
+        } else {
+            std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .or_else(|| {
+                    std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
+                })
+                .map(|root| root.join("traceline-ambient"))
+        };
+        Self {
+            root: root.ok_or_else(|| {
+                "No local data directory. Set TRACELINE_PLAYER_DATA to a writable folder.".into()
+            }),
+        }
+    }
+
+    fn file(&self, score: &Path) -> Result<PathBuf, String> {
+        Ok(self.root.as_ref().map_err(Clone::clone)?.join(format!(
+            "{:x}.json",
+            Sha256::digest(score.as_os_str().as_encoded_bytes())
+        )))
+    }
+
+    pub fn load(&self, score: &Path) -> Ledger {
+        let result = self.file(score).and_then(|path| match fs::read(path) {
+            Ok(bytes) => {
+                serde_json::from_slice::<Ledger>(&bytes).map_err(|error| error.to_string())
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Ledger::default()),
+            Err(error) => Err(error.to_string()),
+        });
+        match result {
+            Ok(mut ledger) => {
+                if ledger.markers.iter().any(|marker| marker.rate == 0) {
+                    return Ledger { error: Some("Could not read markers: invalid sample rate. Existing file left untouched.".into()), unreadable: true, ..Ledger::default() };
+                }
+                ledger
+                    .markers
+                    .sort_by(|a, b| a.seconds().total_cmp(&b.seconds()).then(a.id.cmp(&b.id)));
+                ledger
+            }
+            Err(error) => Ledger {
+                error: Some(format!(
+                    "Could not read markers: {error}. Existing file left untouched; new notes stay in memory."
+                )),
+                unreadable: true,
+                ..Ledger::default()
+            },
+        }
+    }
+
+    pub fn save(&self, score: &Path, ledger: &mut Ledger) {
+        if ledger.unreadable {
+            return;
+        }
+        let result = (|| -> Result<(), String> {
+            let path = self.file(score)?;
+            let parent = path.parent().ok_or("No marker directory")?;
+            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            let bytes = serde_json::to_vec_pretty(ledger).map_err(|error| error.to_string())?;
+            let temporary = path.with_extension("json.tmp");
+            let mut file = fs::File::create(&temporary).map_err(|error| error.to_string())?;
+            use std::io::Write;
+            file.write_all(&bytes)
+                .and_then(|_| file.sync_all())
+                .map_err(|error| error.to_string())?;
+            fs::rename(&temporary, path).map_err(|error| error.to_string())
+        })();
+        ledger.error = result.err().map(|error| {
+            format!(
+                "Notes not saved: {error}. Notes remain here; choose Retry save before closing."
+            )
+        });
+    }
+}

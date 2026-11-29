@@ -1,3 +1,7 @@
+mod comment;
+#[cfg(test)]
+mod marker_tests;
+mod markers;
 mod session;
 mod worker;
 
@@ -17,6 +21,10 @@ struct PlayerWindow {
     opening: bool,
     picker_error: Option<String>,
     font: SharedString,
+    editing: Option<(std::path::PathBuf, u64, gpui::Entity<comment::Comment>)>,
+    edit_subscription: Option<gpui::Subscription>,
+    next_marker: u64,
+    marker_scroll: gpui::ScrollHandle,
 }
 
 impl PlayerWindow {
@@ -44,6 +52,20 @@ impl PlayerWindow {
                     .update(cx, |view, cx| {
                         if let Some(worker) = &view.worker {
                             while let Ok(display) = worker.updates.try_recv() {
+                                if view.display.path != display.path {
+                                    view.editing = None;
+                                    view.edit_subscription = None;
+                                }
+                                view.next_marker = view.next_marker.max(
+                                    display
+                                        .ledger
+                                        .markers
+                                        .iter()
+                                        .map(|marker| marker.id)
+                                        .max()
+                                        .unwrap_or(0)
+                                        .saturating_add(1),
+                                );
                                 view.display.refresh_playback(display);
                                 cx.notify();
                             }
@@ -73,6 +95,10 @@ impl PlayerWindow {
             opening: false,
             picker_error: None,
             font,
+            editing: None,
+            edit_subscription: None,
+            next_marker: 1,
+            marker_scroll: gpui::ScrollHandle::new(),
         }
     }
 
@@ -115,14 +141,18 @@ impl PlayerWindow {
     }
 
     fn can_play(&self) -> bool {
-        self.worker.is_some() && matches!(self.display.state, State::Ready | State::Stopped)
+        self.worker.is_some()
+            && matches!(
+                self.display.state,
+                State::Ready | State::Stopped | State::Paused
+            )
     }
 
     fn can_stop(&self) -> bool {
-        self.display.state == State::Playing
+        matches!(self.display.state, State::Playing | State::Paused)
     }
 
-    fn activate(&mut self, index: usize, cx: &mut Context<Self>) {
+    fn activate(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.control = index;
         match index {
             0 => self.open(cx),
@@ -134,9 +164,77 @@ impl PlayerWindow {
                 self.display.state = State::Stopping;
                 self.send(Command::Stop, cx);
             }
+            4 => self.mark(false, window, cx),
+            index if index >= 5 => {
+                let row = (index - 5) / 2;
+                if index == 5 + self.display.ledger.markers.len() * 2
+                    && self.display.ledger.error.is_some()
+                {
+                    self.send(Command::RetrySave, cx);
+                } else if let Some(marker) = self.display.ledger.markers.get(row).cloned() {
+                    if (index - 5) % 2 == 0 {
+                        self.edit(marker.id, marker.note, window, cx);
+                    } else if let Some(path) = &self.display.path {
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(marker.copied(path)));
+                    }
+                }
+            }
             _ => {}
         }
         cx.notify();
+    }
+
+    fn edit(&mut self, id: u64, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.display.path.clone() else {
+            return;
+        };
+        let editor = cx.new(|cx| comment::Comment::new(text, cx));
+        let save_path = path.clone();
+        self.edit_subscription = Some(cx.subscribe(
+            &editor,
+            move |view, _, change: &comment::Changed, cx| {
+                view.send(
+                    Command::Note {
+                        path: save_path.clone(),
+                        id,
+                        text: change.0.clone(),
+                    },
+                    cx,
+                );
+            },
+        ));
+        let focus = editor.read(cx).focus.clone();
+        window.focus(&focus, cx);
+        self.editing = Some((path, id, editor));
+        cx.notify();
+    }
+
+    fn mark(&mut self, pause: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.display.state != State::Playing {
+            return;
+        }
+        let (Some(reader), Some(path)) = (&self.display.position, &self.display.path) else {
+            return;
+        };
+        let position = reader.read();
+        let Some(context) = &self.display.context else {
+            return;
+        };
+        let rate = reader.sample_rate;
+        let id = self.next_marker;
+        self.next_marker = self.next_marker.saturating_add(1);
+        let marker = markers::Marker::capture(id, position, rate, self.display.volume, context);
+        self.send(
+            Command::Mark {
+                path: path.clone(),
+                marker,
+                pause,
+            },
+            cx,
+        );
+        if pause {
+            self.edit(id, String::new(), window, cx);
+        }
     }
 
     fn volume(&mut self, volume: u8, cx: &mut Context<Self>) {
@@ -145,21 +243,43 @@ impl PlayerWindow {
         self.send(Command::Volume(self.display.volume), cx);
     }
 
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((_, _, editor)) = &self.editing
+            && editor.read(cx).focus.is_focused(window)
+        {
+            if matches!(event.keystroke.key.as_str(), "escape" | "enter" | "tab") {
+                self.editing = None;
+                self.edit_subscription = None;
+                window.focus(&self.focus, cx);
+                cx.stop_propagation();
+                cx.notify();
+            }
+            return;
+        }
+        let controls = 5
+            + self.display.ledger.markers.len() * 2
+            + usize::from(self.display.ledger.error.is_some());
         match event.keystroke.key.as_str() {
+            "m" | "M"
+                if !event.keystroke.modifiers.control
+                    && !event.keystroke.modifiers.platform
+                    && !event.is_held =>
+            {
+                self.mark(event.keystroke.modifiers.shift, window, cx);
+            }
             "tab" => {
                 self.control = (self.control
                     + if event.keystroke.modifiers.shift {
-                        3
+                        controls - 1
                     } else {
                         1
                     })
-                    % 4
+                    % controls
             }
             "o" if event.keystroke.modifiers.control || event.keystroke.modifiers.platform => {
                 self.open(cx)
             }
-            "enter" | "space" => self.activate(self.control, cx),
+            "enter" | "space" => self.activate(self.control, window, cx),
             "left" | "down" if self.control == 3 => {
                 self.volume(self.display.volume.saturating_sub(5), cx)
             }
@@ -169,6 +289,10 @@ impl PlayerWindow {
             "home" if self.control == 3 => self.volume(0, cx),
             "end" if self.control == 3 => self.volume(100, cx),
             _ => return,
+        }
+        if self.control >= 5 {
+            self.marker_scroll
+                .scroll_to_item(1 + (self.control - 5) / 2);
         }
         cx.stop_propagation();
         cx.notify();
@@ -201,8 +325,12 @@ impl PlayerWindow {
                     .hover(|style| style.bg(rgb(0x4b574d)))
             })
             .on_click(cx.listener(move |view, _, window, cx| {
-                window.focus(&view.focus, cx);
-                view.activate(index, cx);
+                if index == 4 {
+                    view.mark(false, window, cx);
+                } else {
+                    window.focus(&view.focus, cx);
+                    view.activate(index, window, cx);
+                }
             }))
             .child(label)
     }
@@ -300,6 +428,7 @@ impl Render for PlayerWindow {
                     .gap_3()
                     .child(self.button("Play", 1, self.can_play(), cx))
                     .child(self.button("Stop", 2, self.can_stop(), cx))
+                    .child(self.button("Mark · M", 4, self.display.state == State::Playing, cx))
                     .child(div().flex_1())
                     .child(div().child("Volume"))
                     .child(
@@ -350,6 +479,25 @@ impl Render for PlayerWindow {
                     ),
             )
             .child(
+                div().id("markers").track_scroll(&self.marker_scroll).flex().flex_col().gap_2().h(px(180.)).flex_shrink_0().overflow_y_scroll()
+                    .child(format!("Markers ({}) · Shift-M: mark, pause and comment", self.display.ledger.markers.len()))
+                    .children(self.display.ledger.markers.iter().enumerate().map(|(row, marker)| {
+                        let changed = self.display.context.as_ref().map(|context| &context.identity) != Some(&marker.identity);
+                        div().id(("marker", marker.id)).flex().flex_col().gap_1().p_2().bg(rgb(0x101813))
+                            .child(div().flex().items_center().gap_2()
+                                .child(div().flex_1().min_w_0().text_ellipsis().child(marker.label()))
+                                .child(self.button("Note", 5 + row * 2, true, cx))
+                                .child(self.button("Copy", 6 + row * 2, true, cx)))
+                            .when(!marker.note.is_empty(), |row| row.child(div().text_size(px(13.)).child(marker.note.clone())))
+                            .when(changed, |row| row.child(div().text_size(px(12.)).text_color(rgb(0xf0d0ac)).child("Different engine, score or album version; the original time is unchanged.")))
+                    }))
+
+            )
+            .when(self.display.ledger.error.is_some(), |panel| panel.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 2, true, cx)))
+            .when_some(self.editing.as_ref().map(|(_, _, editor)| editor.clone()), |panel, editor| panel.child(
+                div().flex().flex_col().gap_1().child("Comment · Enter, Tab or Escape: finish (saved as you type)").child(editor)
+            ))
+            .child(
                 div()
                     .id("message")
                     .h(px(56.))
@@ -360,6 +508,7 @@ impl Render for PlayerWindow {
                     .child(
                         self.picker_error
                             .clone()
+                            .or_else(|| self.display.ledger.error.clone())
                             .or_else(|| self.display.error.clone())
                             .unwrap_or_else(|| {
                                 "Tab: focus · Enter: activate · Volume: ← → · Ctrl/Cmd+O: open"
@@ -378,11 +527,11 @@ fn main() {
             }
         })
         .detach();
-        let bounds = Bounds::centered(None, size(px(700.), px(380.)), cx);
+        let bounds = Bounds::centered(None, size(px(820.), px(660.)), cx);
         if let Err(error) = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(620.), px(360.))),
+                window_min_size: Some(size(px(760.), px(620.))),
                 titlebar: Some(gpui::TitlebarOptions {
                     title: Some("Traceline Ambient".into()),
                     ..Default::default()

@@ -5123,6 +5123,9 @@ version = "0.1.0"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "serde",
+ "serde_json",
+ "sha2",
  "traceline-ambient",
 ]
 

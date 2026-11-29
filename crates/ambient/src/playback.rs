@@ -170,6 +170,7 @@ struct Shared {
     /// the time in the piece whatever it was started from.
     place: AtomicU64,
     piece_frames: AtomicU64,
+    position_version: AtomicU64,
 }
 
 /// An engine to fade to: how long the fade lasts, and the mood the engine
@@ -197,6 +198,7 @@ impl Shared {
             go_to: AtomicU32::new(NOWHERE),
             place: AtomicU64::new(packed(engine.place())),
             piece_frames: AtomicU64::new(engine.frames_rendered()),
+            position_version: AtomicU64::new(0),
             volume: AtomicU32::new(volume_bits(volume)),
             intensity: AtomicU32::new(piece.intensity.to_bits()),
             density: AtomicU32::new(piece.density.to_bits()),
@@ -290,7 +292,64 @@ pub struct Player {
     sample_rate: u32,
 }
 
+/// One completed audio buffer's position in the piece, not device time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlaybackPosition {
+    pub frames: u64,
+    pub place: Option<(usize, usize)>,
+}
+
+/// A window can capture the latest buffer at a key press without waiting
+/// for its playback worker or rounding the displayed seconds.
+#[derive(Clone)]
+pub struct PositionReader {
+    shared: Arc<Shared>,
+    pub sample_rate: u32,
+}
+
+impl fmt::Debug for PositionReader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PositionReader")
+            .field("sample_rate", &self.sample_rate)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PositionReader {
+    pub fn read(&self) -> PlaybackPosition {
+        loop {
+            let before = self.shared.position_version.load(Ordering::SeqCst);
+            if before & 1 != 0 {
+                continue;
+            }
+            let position = PlaybackPosition {
+                frames: self.shared.piece_frames.load(Ordering::SeqCst),
+                place: unpacked(self.shared.place.load(Ordering::SeqCst)),
+            };
+            if before == self.shared.position_version.load(Ordering::SeqCst) {
+                return position;
+            }
+        }
+    }
+}
+
 impl Player {
+    pub fn position_reader(&self) -> PositionReader {
+        PositionReader {
+            shared: self.shared.clone(),
+            sample_rate: self.sample_rate,
+        }
+    }
+
+    /// Pauses the device stream without discarding the engine or its position.
+    pub fn pause(&self) -> Result<(), PlaybackError> {
+        self.stream.pause().map_err(Into::into)
+    }
+
+    pub fn resume(&self) -> Result<(), PlaybackError> {
+        self.stream.play().map_err(Into::into)
+    }
+
     /// Casts the piece and starts playing it at full volume. The piece is
     /// cast for the default output's own sample rate: `config.sample_rate`
     /// is ignored.
@@ -861,12 +920,15 @@ impl Build<'_> {
                     .fetch_add(frames as u64, Ordering::Relaxed);
             }
             let newest = deck.newest();
+            // Publish the musical place and frame count as one completed buffer.
+            in_callback.position_version.fetch_add(1, Ordering::SeqCst);
             in_callback
                 .place
-                .store(packed(newest.place()), Ordering::Relaxed);
+                .store(packed(newest.place()), Ordering::SeqCst);
             in_callback
                 .piece_frames
-                .store(newest.frames_rendered(), Ordering::Relaxed);
+                .store(newest.frames_rendered(), Ordering::SeqCst);
+            in_callback.position_version.fetch_add(1, Ordering::SeqCst);
             let budget = asked as f64 / sample_rate;
             let load = (began.elapsed().as_secs_f64() / budget * 1000.0) as u32;
             in_callback.worst_load.fetch_max(load, Ordering::Relaxed);

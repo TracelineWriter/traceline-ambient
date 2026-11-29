@@ -1,5 +1,6 @@
-use std::path::Path;
-use traceline_ambient::{Piece, Player};
+use crate::markers::{CaptureContext, Identity, Ledger};
+use std::path::{Path, PathBuf};
+use traceline_ambient::{Piece, Player, PositionReader};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -7,6 +8,7 @@ pub enum State {
     Ready,
     Starting,
     Playing,
+    Paused,
     Stopping,
     Stopped,
 }
@@ -18,6 +20,7 @@ impl State {
             Self::Ready => "Ready",
             Self::Starting => "Starting…",
             Self::Playing => "Playing",
+            Self::Paused => "Paused",
             Self::Stopping => "Stopping…",
             Self::Stopped => "Stopped",
         }
@@ -36,6 +39,10 @@ pub struct Display {
     pub worst_load: f32,
     pub callbacks: u64,
     pub late: u64,
+    pub path: Option<PathBuf>,
+    pub ledger: Ledger,
+    pub position: Option<PositionReader>,
+    pub context: Option<CaptureContext>,
 }
 
 impl Default for Display {
@@ -51,6 +58,10 @@ impl Default for Display {
             worst_load: 0.0,
             callbacks: 0,
             late: 0,
+            path: None,
+            ledger: Ledger::default(),
+            position: None,
+            context: None,
         }
     }
 }
@@ -68,19 +79,34 @@ pub struct Score {
     pub piece: Piece,
     pub title: String,
     pub sections: Vec<String>,
+    pub path: PathBuf,
+    pub identity: Identity,
 }
 
 impl Score {
+    pub fn context(&self) -> CaptureContext {
+        CaptureContext {
+            title: self.title.clone(),
+            sections: self.sections.clone(),
+            identity: self.identity.clone(),
+        }
+    }
+
     pub fn read(path: &Path) -> Result<Self, String> {
         let piece = Piece::open(path).map_err(|error| {
             format!("{error}. Choose a readable score and keep its album file beside it.")
         })?;
-        Ok(Self::from_piece(
+        let mut score = Self::from_piece(
             piece,
             path.file_stem()
                 .and_then(|name| name.to_str())
                 .unwrap_or("Untitled"),
-        ))
+        );
+        score.path = path.canonicalize().map_err(|error| {
+            format!("Could not identify score path: {error}. Reopen the score.")
+        })?;
+        score.identity = Identity::read(&score.path)?;
+        Ok(score)
     }
 
     fn from_piece(piece: Piece, fallback: &str) -> Self {
@@ -99,6 +125,11 @@ impl Score {
             piece,
             title,
             sections,
+            path: PathBuf::new(),
+            identity: Identity {
+                engine: env!("TRACELINE_ENGINE_ID").into(),
+                sources: Vec::new(),
+            },
         }
     }
 }
@@ -121,6 +152,9 @@ impl Session {
         match result {
             Ok(score) => {
                 self.display.title = score.title.clone();
+                self.display.path = Some(score.path.clone());
+                self.display.context = Some(score.context());
+                self.display.position = None;
                 self.display.state = State::Ready;
                 self.display.seconds = 0;
                 self.display.section = None;
@@ -140,7 +174,7 @@ impl Session {
     }
 
     pub fn observe(&mut self, player: &Player) {
-        self.display.seconds = player.frames_played() / u64::from(player.sample_rate());
+        self.display.seconds = player.piece_frames() / u64::from(player.sample_rate());
         self.display.section = player
             .place()
             .and_then(|(index, _)| self.score.as_ref()?.sections.get(index).cloned());

@@ -1,4 +1,6 @@
+use crate::markers::{Ledger, Marker, Store};
 use crate::session::{Display, Score, Session, State};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
@@ -8,6 +10,17 @@ pub enum Command {
     Open(PathBuf),
     Play,
     Stop,
+    Mark {
+        path: PathBuf,
+        marker: Marker,
+        pause: bool,
+    },
+    Note {
+        path: PathBuf,
+        id: u64,
+        text: String,
+    },
+    RetrySave,
     Volume(u8),
     Quit,
 }
@@ -20,11 +33,16 @@ pub struct Worker {
 
 impl Worker {
     pub fn start() -> std::io::Result<Self> {
+        Self::start_with_store(Store::local())
+    }
+
+    fn start_with_store(store: Store) -> std::io::Result<Self> {
         let (commands, receive) = mpsc::channel();
         let (updates, snapshots) = mpsc::sync_channel(1);
         let thread = std::thread::Builder::new().name("ambient-player".into()).spawn(move || {
             let mut session = Session::new();
             let mut player: Option<Player> = None;
+            let mut ledgers: HashMap<PathBuf, Ledger> = HashMap::new();
             let diagnostics = std::env::var_os("TRACELINE_PLAYER_DIAGNOSTICS").is_some();
             let mut last_reading = None;
             loop {
@@ -36,15 +54,25 @@ impl Worker {
                             let _ = updates.try_send(session.display.clone());
                             if let Some(old) = player.take() { old.stop(); }
                         }
-                        session.accept(result);
+                        if session.accept(result) && let Some(path) = &session.display.path {
+                            let ledger = ledgers.entry(path.clone()).or_insert_with(|| store.load(path));
+                            session.display.ledger = ledger.clone();
+                        }
                     }
                     Ok(Command::Play) => {
+                        if session.display.state == State::Paused && let Some(playing) = &player {
+                            match playing.resume() {
+                                Ok(()) => session.display.state = State::Playing,
+                                Err(error) => session.display.error = Some(format!("Could not resume: {error}. Try Stop, then Play.")),
+                            }
+                        }
                         if player.is_none() && let Some(score) = &session.score {
                                 session.display.state = State::Starting;
                                 let _ = updates.try_send(session.display.clone());
                                 match Player::start_piece(AmbientConfig::default(), score.piece.clone()) {
                                     Ok(started) => {
                                         started.set_volume(f32::from(session.display.volume) / 100.0);
+                                        session.display.position = Some(started.position_reader());
                                         player = Some(started);
                                         session.display.error = None;
                                         session.display.state = State::Playing;
@@ -65,6 +93,30 @@ impl Worker {
                         }
                         session.display.state = if session.score.is_some() { State::Stopped } else { State::Empty };
                     }
+                    Ok(Command::Mark { path, marker, pause }) => {
+                        // A replacement can finish after the keypress; the captured marker still belongs to its original score.
+                        let ledger = ledgers.entry(path.clone()).or_insert_with(|| store.load(&path));
+                        ledger.markers.push(marker);
+                        ledger.markers.sort_by(|a, b| a.seconds().total_cmp(&b.seconds()).then(a.id.cmp(&b.id)));
+                        if pause && session.display.path.as_ref() == Some(&path)
+                            && session.display.state == State::Playing && let Some(playing) = &player {
+                            match playing.pause() {
+                                Ok(()) => session.display.state = State::Paused,
+                                Err(error) => session.display.error = Some(format!("Marker added, but could not pause: {error}. Use Stop before commenting.")),
+                            }
+                        }
+                        store.save(&path, ledger);
+                    }
+                    Ok(Command::Note { path, id, text }) => {
+                        if let Some(ledger) = ledgers.get_mut(&path)
+                            && let Some(marker) = ledger.markers.iter_mut().find(|marker| marker.id == id) {
+                            marker.note = text;
+                            store.save(&path, ledger);
+                        }
+                    }
+                    Ok(Command::RetrySave) => {
+                        for (path, ledger) in &mut ledgers { store.save(path, ledger); }
+                    }
                     Ok(Command::Volume(volume)) => {
                         session.display.volume = volume.min(100);
                         if let Some(player) = &player {
@@ -84,6 +136,9 @@ impl Worker {
                         session.display.state = State::Stopped;
                         if let Some(old) = player.take() { old.stop(); }
                     }
+                }
+                if let Some(path) = &session.display.path && let Some(ledger) = ledgers.get(path) {
+                    session.display.ledger = ledger.clone();
                 }
                 let reading = (session.display.state, session.display.seconds, session.display.volume);
                 if diagnostics && last_reading != Some(reading) {
@@ -146,6 +201,89 @@ mod tests {
                 return display;
             }
         }
+    }
+
+    #[test]
+    #[ignore = "needs a real default output, or an isolated clocked null sink"]
+    fn real_output_marker_capture_pause_and_notes() {
+        // Approved marker keys: capture the keypress clock, keep ordinary playback, pause for a comment.
+        let scratch = crate::marker_tests::Scratch::new();
+        let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        until(&worker, |display| display.state == State::Ready);
+        worker.send(Command::Play).unwrap();
+        let playing = until(&worker, |display| {
+            display.state == State::Playing && display.seconds >= 1
+        });
+        let reader = playing.position.as_ref().unwrap();
+        let captured = reader.read();
+        let marker = Marker::capture(
+            1,
+            captured,
+            reader.sample_rate,
+            playing.volume,
+            playing.context.as_ref().unwrap(),
+        );
+        worker
+            .send(Command::Mark {
+                path: path.clone(),
+                marker,
+                pause: false,
+            })
+            .unwrap();
+        let marked = until(&worker, |display| display.ledger.markers.len() == 1);
+        assert_eq!(marked.state, State::Playing);
+        assert_eq!(marked.ledger.markers[0].frames, captured.frames);
+        assert!(marked.ledger.error.is_none());
+        let position = reader.read();
+        let marker = Marker::capture(
+            2,
+            position,
+            reader.sample_rate,
+            playing.volume,
+            playing.context.as_ref().unwrap(),
+        );
+        worker
+            .send(Command::Mark {
+                path: path.clone(),
+                marker,
+                pause: true,
+            })
+            .unwrap();
+        let paused = until(&worker, |display| display.state == State::Paused);
+        assert_eq!(paused.ledger.markers.len(), 2);
+        worker
+            .send(Command::Note {
+                path,
+                id: 2,
+                text: "m — écouter cette attaque".into(),
+            })
+            .unwrap();
+        let noted = until(&worker, |display| {
+            display
+                .ledger
+                .markers
+                .get(1)
+                .is_some_and(|marker| marker.note == "m — écouter cette attaque")
+        });
+        assert_eq!(noted.state, State::Paused);
+        assert_eq!(noted.ledger.markers.len(), 2);
+        assert!(noted.ledger.error.is_none());
+        let paused_frames = paused.position.as_ref().unwrap().read().frames;
+        worker.send(Command::Play).unwrap();
+        let resumed = until(&worker, |display| {
+            display.state == State::Playing
+                && display.position.as_ref().unwrap().read().frames > paused_frames
+        });
+        assert!(resumed.callbacks > playing.callbacks);
+        worker.send(Command::Stop).unwrap();
+        until(&worker, |display| display.state == State::Stopped);
+        worker.send(Command::Quit).unwrap();
+        worker.thread.take().unwrap().join().unwrap();
     }
 
     #[test]
