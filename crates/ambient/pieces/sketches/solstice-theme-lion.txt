@@ -66,6 +66,7 @@ layer -24 1 0.06
 # long notes. The second lead has no block of its own, and so is the
 # first again, on the other side.
 [sound lead]
+instrument sampled horn
 cutoff 1500
 opening 0.8
 rising 0.08
@@ -127,17 +128,17 @@ snare: ....o.......o.o.
 # The theme alone, over the choir.
 [alone]
 like dark without bass kick snare
-lead: theme
+lead: theme down 7
 
 # With its sister, and the drum and the bass.
 [braid]
 like dark
-lead: theme
-lead2: theme mirror
+lead: theme down 7
+lead2: theme mirror down 7
 
 # The drone holds A: it steps out, or the sun would be A minor still.
 [sun]
 like light
 drone 0
-lead: theme
-lead2: theme mirror
+lead: theme down 7
+lead2: theme mirror down 7

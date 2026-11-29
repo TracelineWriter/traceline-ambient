@@ -56,15 +56,15 @@ loop banners
 # from E, up to G and back; a climb by step, C D E; the same fall; and E.
 # It keeps to the five notes from C to G and begins and ends on E, as the
 # widow does, and so can be turned over and sung against itself over C
-# and over A. In this key C is the first degree: the marks lift each note
-# into the octave the widow sings in.
+# and over A. In this key C is the first degree, and the theme is written
+# from middle C: an octave under the widow, where a horn sings.
 #
 # Its rhythm is long and short, six steps and two, and its last E is held:
 # both were set by ear on 2026-11-29, in « solstice-theme-lion.txt »
 # beside this file, and are taken from there.
 [motif lion]
-3':6 1':2 5':6 4':2 | 3':12 -:4 | 3':6 1':2 5':8 | 4':8 2':8 |
-3':6 5':2 3':8 | 1':6 2':2 3':8 | 4':12 2':4 | 3':12 -:4 |
+3:6 1:2 5:6 4:2 | 3:12 -:4 | 3:6 1:2 5:8 | 4:8 2:8 |
+3:6 5:2 3:8 | 1:6 2:2 3:8 | 4:12 2:4 | 3:12 -:4 |
 
 # The floor: cellos, low and long. The sections hold them back, as in the
 # first part: three of them together, low, are louder than the parade.
@@ -147,10 +147,13 @@ layer 0 3 0.08
 layer -24 1 0.06
 layer 7 3 0.05
 
-# The voice of the first part, for both sisters: bowed rather than blown,
-# leaning into its long notes. The second lead has no block of its own,
-# and so is the first again, on the other side.
+# The lion's voice: a horn of the bank, chosen by ear on 2026-11-29 over
+# an oboe and a choir of men, and an octave under the widow's viola. The
+# second lead has no block of its own, and so is the same horn. Without a
+# bank the line is the synthesiser this block sets, the bowed voice the
+# part was written on.
 [sound lead]
+instrument sampled horn
 cutoff 1500
 opening 0.8
 rising 0.08
@@ -205,7 +208,7 @@ wind 0.2
 parts cellos:0.8 body horns bells:0.8
 chords: [c3 g3 c4 e4]:128 [f2 c3 f3 a3]:128
 lead.reverb: 2 > 2
-lead.level: 0.4 > 0.4
+lead.level: 0.51 > 0.51
 lead: -:96 lion first 4 -:144
 or: -:16
 
@@ -219,7 +222,7 @@ parts cellos:0.6 body choir bells harp
 drone 1
 chords: [f2 c3 f3 a3]:64 [c3 g3 c4 e4]:64 [bb2 f3 bb3 d4]:64 [c3 g3 c4 e4]:64
 lead2.reverb: 2 > 2
-lead2.level: 0.4 > 0.4
+lead2.level: 0.51 > 0.51
 lead2: -:200 lion mirror first 4 -:40
 or: -:16
 
@@ -297,12 +300,12 @@ bass: f1:14? -:2 | f1:14? -:2 | bb1:14? -:2 | bb1:14? -:2 | d2:14? -:2 | bb1:14?
 kick:  X...x...x...x...
 snare: ....o.......o.o. ....o.......o.o. ....o.......o.o. ....o.......o.o.
 snare: ..o...o...o...o. ..o...o...o...o. ..o...o...o.o.o. ....o...o.o.oooo
-lead: lion first 4 -:16 f5:8 d5:8 -:16
-lead: c5:6 d5:2 -:8 d5:6 f5:2 -:8
-lead: d5:8 f5:20 -:4
-lead2: -:16 lion mirror first 4 -:16 d5:8 f5:8
-lead2: -:8 g5:6 f5:2 -:8 f5:6 d5:2
-lead2: f5:8 d5:20 -:4
+lead: lion first 4 -:16 f4:8 d4:8 -:16
+lead: c4:6 d4:2 -:8 d4:6 f4:2 -:8
+lead: d4:8 f4:20 -:4
+lead2: -:16 lion mirror first 4 -:16 d4:8 f4:8
+lead2: -:8 g4:6 f4:2 -:8 f4:6 d4:2
+lead2: f4:8 d4:20 -:4
 
 # The eclipse. The two voices sing what they sang in the parade, note for
 # note; the bass and the choir are on A where they were on C, the choir
@@ -326,8 +329,8 @@ lead2: lion mirror
 # Dusk: the fanfare once more, by one voice, an octave lower, twice as
 # slowly and far off, over the bare fifth of A. Its C makes the chord
 # minor. One last stroke of the drum; the choir fades and the wind comes
-# back. The voice is held down: an octave lower it is louder. This is the
-# section the part is left on.
+# back. The horn is held down, and two octaves under the widow's viola.
+# This is the section the part is left on.
 [dusk]
 bars 8
 echo 6

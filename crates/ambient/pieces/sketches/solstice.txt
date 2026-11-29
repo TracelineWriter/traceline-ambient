@@ -167,10 +167,14 @@ layer 0 3 0.08
 layer -24 1 0.06
 layer -5 3 0.05
 
-# One voice for both sisters: bowed rather than blown, leaning into its
-# long notes. The second lead has no block of its own, and so is the
-# first again, on the other side.
+# One voice for both sisters: a viola of the bank, chosen by ear on
+# 2026-11-29 over a cello and an english horn. The second lead has no
+# block of its own, and so is the same viola. Without a bank the line is
+# the synthesiser this block sets, bowed rather than blown, leaning into
+# its long notes: the voice the piece was written on. The level is the
+# viola's, set by measure to the loudness the synthesiser had.
 [sound lead]
+instrument sampled viola
 cutoff 1500
 opening 0.8
 rising 0.08
@@ -183,7 +187,7 @@ swell 0.5
 detune 7
 echo 0.5
 reverb 1.3
-level 0.66
+level 0.56
 
 # The strings are a choir, humming. They are kept for the second part:
 # no voice is heard in the first but the far one.
@@ -224,7 +228,7 @@ wind 0.25
 parts cellos:0.8 body reed bell:0.8 flame:0.6
 chords: [a2 e3 a3 c4]:128 [f2 c3 f3 a3]:128
 lead.reverb: 2 > 2
-lead.level: 0.4 > 0.4
+lead.level: 0.44 > 0.44
 lead: -:96 theme first 3 -:144
 or: -:16
 
@@ -248,7 +252,7 @@ parts cellos:0.6 body reed flame bell:0.8
 drone 0.8
 chords: [f2 c3 f3 a3]:64 [c3 g3 c4 e4]:64 [d3 a3 d4 f4]:64 [a2 e3 a3 c4]:64
 lead2.reverb: 2 > 2
-lead2.level: 0.4 > 0.4
+lead2.level: 0.44 > 0.44
 lead2: -:200 theme mirror first 3 -:40
 or: -:16
 
@@ -262,7 +266,7 @@ parts cellos:0.8 body:0.5 horn:1.2
 drone 1.2
 chords: [d2 a2 d3 f3]:128 [bb2 f3 bb3 d4]:64 [a2 e3 a3]:64
 lead.reverb: 2 > 2
-lead.level: 0.4 > 0.4
+lead.level: 0.44 > 0.44
 lead: -:208 theme first 3 -:32
 or: -:16
 
@@ -326,10 +330,10 @@ lead2: theme first 20 e5:12 -:4
 # two are kept beside this file, as « solstice-middle-quarrel.txt » and
 # « solstice-middle-nadir.txt ».
 #
-# The voice is further off than it was, and held down: an octave lower
-# the same voice is louder, and at its own level this passage measured as
-# loud as the procession. The chord written here is played by nothing: it
-# keeps the bell and the cellos on A and E.
+# The voice is further off than it was, and held down: with the viola
+# the passage measures 4 dB under what is on either side of it. The chord
+# written here is played by nothing: it keeps the bell and the cellos on
+# A and E.
 [prayer]
 bars 8
 echo 6
@@ -338,7 +342,7 @@ parts bell cellos:0.4
 drone 0.8
 chords: [a2 e3 a3]:128
 lead.reverb: 1.8 > 1.8
-lead.level: 0.45 > 0.45
+lead.level: 0.44 > 0.44
 lead: theme first 11 slower down 7
 
 # The solstice. The two voices sing what they sang in the procession, note

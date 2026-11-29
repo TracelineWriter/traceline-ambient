@@ -25,7 +25,7 @@
 #       --example render -- \
 #       --playlist crates/ambient/pieces/sketches/solstice-playlist.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2 --bits 16 \
-#       --out target/ambient/solstice/Solstice.wav
+#       --out target/ambient/solstice/solstice-album.wav
 
 format 1
 title Solstice

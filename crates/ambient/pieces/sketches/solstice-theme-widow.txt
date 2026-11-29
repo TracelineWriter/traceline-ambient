@@ -76,10 +76,14 @@ layer -12 2 0.07
 layer 0 3 0.08
 layer -24 1 0.06
 
-# One voice for both sisters: bowed rather than blown, leaning into its
-# long notes. The second lead has no block of its own, and so is the
-# first again, on the other side.
+# One voice for both sisters: a viola of the bank, chosen by ear on
+# 2026-11-29 over a cello and an english horn. The second lead has no
+# block of its own, and so is the same viola. Without a bank the line is
+# the synthesiser this block sets, bowed rather than blown, leaning into
+# its long notes: the voice the piece was written on. The level is the
+# viola's, set by measure to the loudness the synthesiser had.
 [sound lead]
+instrument sampled viola
 cutoff 1500
 opening 0.8
 rising 0.08
@@ -92,7 +96,7 @@ swell 0.5
 detune 7
 echo 0.5
 reverb 1.3
-level 0.66
+level 0.56
 
 # The strings are a choir, humming.
 [sound strings]
