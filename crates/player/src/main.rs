@@ -44,7 +44,7 @@ impl PlayerWindow {
                     .update(cx, |view, cx| {
                         if let Some(worker) = &view.worker {
                             while let Ok(display) = worker.updates.try_recv() {
-                                view.display = display;
+                                view.display.refresh_playback(display);
                                 cx.notify();
                             }
                         }

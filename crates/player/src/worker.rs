@@ -170,6 +170,10 @@ mod tests {
         let changed = until(&worker, |display| display.volume == 35);
         assert_eq!(changed.state, State::Playing);
         assert!(changed.seconds >= playing.seconds);
+        // Delayed readings must not undo the newer volume request.
+        let mut window = changed.clone();
+        window.refresh_playback(playing.clone());
+        assert_eq!(window.volume, 35);
         worker
             .send(Command::Open(pieces.join("nebula-7.txt/missing.txt")))
             .unwrap();

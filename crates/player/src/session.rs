@@ -55,6 +55,15 @@ impl Default for Display {
     }
 }
 
+impl Display {
+    pub fn refresh_playback(&mut self, reading: Self) {
+        // A delayed worker reading must not undo volume keys already pressed in the window.
+        let requested_volume = self.volume;
+        *self = reading;
+        self.volume = requested_volume;
+    }
+}
+
 pub struct Score {
     pub piece: Piece,
     pub title: String,
