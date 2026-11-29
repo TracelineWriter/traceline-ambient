@@ -987,7 +987,13 @@ réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
   note, tordu par un autre quatorze fois plus rapide : ses partiels,
   treize et quinze fois la note, sont un tintement et non une hauteur.
   Elle s'entend après le filtre, plus fort pour une note frappée plus
-  fort, et elle est partie avant que le corps se soit adouci.
+  fort, et elle est partie avant que le corps se soit adouci. Une ligne
+  de notes seules sur cette onde veut `detune 0` et pas de `chorus` : une
+  note longue redescend jusqu'au son pur, et deux sons purs à quelques
+  cents d'écart, ou un son et sa copie passée au chorus, s'annulent puis
+  reviennent, ce qui s'entend comme la touche pressée une seconde fois
+  avant la fin de la note. Un accord le cache, chacune de ses notes
+  revenant à un autre moment.
 - `interval` accorde le second oscillateur à quelques demi-tons du premier,
   qui reste sur la note. Une octave épaissit un son ; une quinte en fait un
   orgue ; deux sinus à une douzième ou plus sonnent comme du métal. Avec un

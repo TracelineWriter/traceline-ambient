@@ -933,7 +933,12 @@ go with it are numbers, and curves do move them: `sequence.width:
   second tone struck with the note, bent by one fourteen times faster:
   its partials, thirteen and fifteen times the note, are a ring and not
   a pitch. It is heard past the filter, harder for a note struck harder,
-  and is gone before the body has mellowed.
+  and is gone before the body has mellowed. A line of single notes on
+  this wave wants `detune 0` and no `chorus`: a long note rings down to
+  a pure tone, and two pure tones a few cents apart, or one and its
+  chorused copy, cancel and come back, which is heard as the key pressed
+  again before the note ends. A chord hides it, each of its notes coming
+  back at another moment.
 - `interval` tunes the second oscillator a number of semitones away from
   the first, which stays on the note. An octave thickens a sound; a fifth
   makes it an organ; two sines a twelfth or more apart ring like metal.

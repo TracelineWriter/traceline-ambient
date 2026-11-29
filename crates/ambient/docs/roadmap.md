@@ -824,10 +824,48 @@ What is left, by what each would open:
   answer » had first been taken. The others are gone. The piece as a whole was
   then heard and found good, with the order of its sections and the one where
   the round is all but taken away under the song at half its pace. It is still
-  a sketch: it has a working title, and is not among the shipped pieces. Left:
-  the tine's ratio and its dying are the engine's; no tone bends itself; the
-  level of a held note falls only if its filter closes onto it; the band of a
-  groove still plays the recording.
+  a sketch: it has a working title, and is not among the shipped pieces. Heard
+  in it afterwards: long notes of the line that took a little strength back
+  before their end, as if the key were pressed again. Found by measure, on one
+  note of six seconds alone: such a note rings down to a pure tone, and a pure
+  tone cancels and comes back against a copy of itself that moves, which the
+  two oscillators of a detune, the chorus, the echo and above all the room
+  each made. The line now has one oscillator, no chorus, and little of the
+  echo and the room: it came back by up to 4 dB and comes back by half of one.
+  Heard since, on headphones: the notes no longer come back, and the piece as
+  a whole was found much better for it. A chord does not show it. What is not
+  settled is the room itself, whose moving lengths do this to any pure tone
+  that dies in it. Left: the tine's ratio and its dying are the engine's; no
+  tone bends itself; the level of a held note falls only if its filter closes
+  onto it; the band of a groove still plays the recording.
+
+- **A held note that comes back.** Heard (2026-11-29) on the line of
+  Veranda and on those of the widow and the lion in Solstice: a long
+  note takes a little strength back before its end, as if it were
+  played again. Measured on one note alone, held eight seconds. Without
+  a bank the lines of Solstice are two sawtooths 7 cents apart behind a
+  dark filter, and they beat: the note rises and falls by more than 3
+  dB about every second. The room, at 1.3, makes it move by nearly 2 dB
+  by itself; the `swell` of those lines is not the cause. With the bank
+  the recorded viola moves by one or two decibels, of its own vibrato
+  and the room. Nothing misbehaves: two tones nearly alike cancel and
+  return, and the detune is what gives a synthesiser its body. But
+  under a dark filter or on a pure tone the whole note beats, where on
+  a bright one each harmonic beats at its own pace and none is missed.
+
+  Tried in the engine, and taken out: a setting that stood the two
+  oscillators of a detune apart, one to a side. Measured, it ended the
+  beating in plain stereo with no echo and no room, from 3.3 dB to 0.2,
+  and changed nothing on headphones, 3.2 dB: a sound placed around the
+  head reaches both ears, and both oscillators with it. The room mixes
+  them again in either case. What ends it everywhere is in the sound:
+  no detune on a line that is dark or pure, which then does not move at
+  all, and a room kept low under it. Veranda's line was corrected so,
+  and heard; Solstice is as it was. Open: the same for the lines of
+  Solstice, as sketches beside the piece; a tool that says which lines
+  of a piece beat, since the engine cannot prevent it, `check` being
+  where it would go; and whether the room should move less under a
+  tone that dies in it.
 
 In this order: granular last, the largest piece of work.
 
