@@ -182,7 +182,53 @@ struct Incoming {
     density: f32,
 }
 
+fn volume_bits(volume: f32) -> u32 {
+    let volume = if volume.is_finite() { volume } else { 0.0 };
+    volume.clamp(0.0, 1.0).to_bits()
+}
+
 impl Shared {
+    fn new(piece: AmbientConfig, engine: &AmbientEngine, volume: f32) -> Self {
+        // What the engine was built to do is what the player wants of it
+        // until it is told otherwise.
+        Self {
+            heard: AtomicU64::new(engine.heard().bits()),
+            stays: AtomicBool::new(engine.stays()),
+            go_to: AtomicU32::new(NOWHERE),
+            place: AtomicU64::new(packed(engine.place())),
+            piece_frames: AtomicU64::new(engine.frames_rendered()),
+            volume: AtomicU32::new(volume_bits(volume)),
+            intensity: AtomicU32::new(piece.intensity.to_bits()),
+            density: AtomicU32::new(piece.density.to_bits()),
+            atmosphere: piece
+                .atmosphere
+                .to_array()
+                .map(|value| AtomicU32::new(value.to_bits())),
+            atmosphere_version: AtomicU32::new(0),
+            frames: AtomicU64::new(0),
+            failed: AtomicBool::new(false),
+            glitches: AtomicU64::new(0),
+            first_glitch: AtomicU64::new(u64::MAX),
+            worst_load: AtomicU32::new(0),
+            loads: std::array::from_fn(|_| AtomicU32::new(0)),
+            load_sum: AtomicU64::new(0),
+            buffer_frames: AtomicU32::new(0),
+            handoff: Mutex::new(None),
+            piece_waiting: AtomicBool::new(false),
+            incoming: Mutex::new(None),
+            engine_waiting: AtomicBool::new(false),
+            retired: Mutex::new(None),
+            fading: AtomicBool::new(false),
+            finishing: Mutex::new(None),
+            finishing_waiting: AtomicBool::new(false),
+            report: Mutex::new(None),
+        }
+    }
+
+    fn set_volume(&self, volume: f32) {
+        self.volume.store(volume_bits(volume), Ordering::Relaxed);
+    }
+
     /// Files one report from the sound system. Three kinds leave the stream
     /// playing — a rerouted output, a late buffer, a refused real-time
     /// priority — and are counted rather than treated as the end.
@@ -267,15 +313,14 @@ impl Player {
         Self::begin(config, piece, Some(bank))
     }
 
-    /// Starts playing an engine built by the caller, for a player that
-    /// goes on to play others: see [`Player::fade_to`]. The engine must be
-    /// built for the output's own sample rate, which `build` is given.
-    /// `config` says the mood it is built in; its sample rate is ignored.
+    /// Starts playing an engine built by the caller at full volume.
+    /// See [`Player::start_engine_with_volume`] for a different starting
+    /// volume and [`Player::fade_to`] to go on to play other engines.
     pub fn start_engine(
         config: AmbientConfig,
         build: impl FnOnce(AmbientConfig) -> AmbientEngine,
     ) -> Result<Self, PlaybackError> {
-        Self::open(config, build)
+        Self::start_engine_with_volume(config, 1.0, build)
     }
 
     fn begin(
@@ -283,15 +328,33 @@ impl Player {
         written: Option<Piece>,
         bank: Option<SoundBank>,
     ) -> Result<Self, PlaybackError> {
-        Self::open(config, |cast| match (written, &bank) {
+        Self::start_engine(config, |cast| match (written, &bank) {
             (written, Some(bank)) => AmbientEngine::with_bank(cast, written, bank),
             (Some(written), None) => AmbientEngine::with_piece(cast, written),
             (None, None) => AmbientEngine::new(cast),
         })
     }
 
-    fn open(
+    /// Starts playing an engine built by the caller, at `volume` from the
+    /// first sample. Values outside `0` (silent) to `1` (as rendered) are
+    /// clamped; non-finite values start silent. Later changes made with
+    /// [`Player::set_volume`] still glide.
+    ///
+    /// `config` says the mood the engine is built in. `build` receives it
+    /// with the default output's own sample rate in place of the given one.
+    ///
+    /// ```no_run
+    /// use traceline_ambient::{AmbientConfig, AmbientEngine, Player};
+    ///
+    /// let player = Player::start_engine_with_volume(
+    ///     AmbientConfig::default(), 0.0, AmbientEngine::new,
+    /// )?;
+    /// player.set_volume(0.25);
+    /// # Ok::<(), traceline_ambient::PlaybackError>(())
+    /// ```
+    pub fn start_engine_with_volume(
         config: AmbientConfig,
+        volume: f32,
         build: impl FnOnce(AmbientConfig) -> AmbientEngine,
     ) -> Result<Self, PlaybackError> {
         let piece = config;
@@ -314,40 +377,7 @@ impl Player {
         };
         let engine = build(cast);
         let sample_rate = engine.sample_rate();
-        // What the engine was built to do is what the player wants of it
-        // until it is told otherwise.
-        let shared = Arc::new(Shared {
-            heard: AtomicU64::new(engine.heard().bits()),
-            stays: AtomicBool::new(engine.stays()),
-            go_to: AtomicU32::new(NOWHERE),
-            place: AtomicU64::new(packed(engine.place())),
-            piece_frames: AtomicU64::new(engine.frames_rendered()),
-            volume: AtomicU32::new(1.0f32.to_bits()),
-            intensity: AtomicU32::new(piece.intensity.to_bits()),
-            density: AtomicU32::new(piece.density.to_bits()),
-            atmosphere: piece
-                .atmosphere
-                .to_array()
-                .map(|value| AtomicU32::new(value.to_bits())),
-            atmosphere_version: AtomicU32::new(0),
-            frames: AtomicU64::new(0),
-            failed: AtomicBool::new(false),
-            glitches: AtomicU64::new(0),
-            first_glitch: AtomicU64::new(u64::MAX),
-            worst_load: AtomicU32::new(0),
-            loads: std::array::from_fn(|_| AtomicU32::new(0)),
-            load_sum: AtomicU64::new(0),
-            buffer_frames: AtomicU32::new(0),
-            handoff: Mutex::new(None),
-            piece_waiting: AtomicBool::new(false),
-            incoming: Mutex::new(None),
-            engine_waiting: AtomicBool::new(false),
-            retired: Mutex::new(None),
-            fading: AtomicBool::new(false),
-            finishing: Mutex::new(None),
-            finishing_waiting: AtomicBool::new(false),
-            report: Mutex::new(None),
-        });
+        let shared = Arc::new(Shared::new(piece, &engine, volume));
 
         let build = Build {
             device: &device,
@@ -400,10 +430,7 @@ impl Player {
     /// Sets the volume, from `0` (silent) to `1` (as rendered). The change
     /// glides over a few hundredths of a second.
     pub fn set_volume(&self, volume: f32) {
-        let volume = if volume.is_finite() { volume } else { 0.0 };
-        self.shared
-            .volume
-            .store(volume.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        self.shared.set_volume(volume);
     }
 
     /// Plays through the finishing a published render is given, so that
@@ -679,167 +706,179 @@ impl Build<'_> {
     where
         T: SizedSample + FromSample<f32>,
     {
-        let channels = usize::from(self.config.channels).max(1);
-        let glide = (1.0
-            - (-1.0 / (VOLUME_GLIDE_SECONDS * f64::from(self.config.sample_rate))).exp())
-            as f32;
-        let mut deck = Deck::new(self.engine);
-        let sample_rate = f64::from(self.config.sample_rate);
-        let mut stereo = vec![0.0f32; PASS_FRAMES * 2];
-        let mut volume = 1.0f32;
-        let mut finisher: Option<Finisher> = None;
-        let mut intensity_bits = self.shared.intensity.load(Ordering::Relaxed);
-        let mut density_bits = self.shared.density.load(Ordering::Relaxed);
-        let mut heard_bits = self.shared.heard.load(Ordering::Relaxed);
-        let mut stays = self.shared.stays.load(Ordering::Relaxed);
-        let mut atmosphere_version = 0u32;
-        let in_callback = Arc::clone(self.shared);
         let on_error = Arc::clone(self.shared);
-
+        let mut render = Self::callback::<T>(self.config, self.engine, Arc::clone(self.shared));
         self.device.build_output_stream(
             self.config,
-            move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
-                let began = std::time::Instant::now();
-                let asked = data.len() / channels;
-                if in_callback.piece_waiting.load(Ordering::Acquire) {
-                    // Never wait for the lock: if the other thread holds
-                    // it, the piece is taken at the next callback.
-                    if let Ok(mut handoff) = in_callback.handoff.try_lock() {
-                        if let Some(piece) = handoff.as_mut() {
-                            deck.newest().replace_piece(piece);
-                        }
-                        in_callback.piece_waiting.store(false, Ordering::Release);
-                    }
-                }
-                if in_callback.engine_waiting.load(Ordering::Acquire) {
-                    if let Ok(mut incoming) = in_callback.incoming.try_lock() {
-                        if let Some(waiting) = incoming.as_mut() {
-                            // Taken only if the deck is free; otherwise it
-                            // waits here for the next callback.
-                            if deck.fade_to(&mut waiting.engine, waiting.seconds) {
-                                // Its mood is now the player's: what is
-                                // set from here on is set on it.
-                                intensity_bits = waiting.intensity.to_bits();
-                                density_bits = waiting.density.to_bits();
-                                in_callback
-                                    .intensity
-                                    .store(intensity_bits, Ordering::Relaxed);
-                                in_callback.density.store(density_bits, Ordering::Relaxed);
-                                for (slot, value) in in_callback
-                                    .atmosphere
-                                    .iter()
-                                    .zip(waiting.atmosphere.to_array())
-                                {
-                                    slot.store(value.to_bits(), Ordering::Relaxed);
-                                }
-                                atmosphere_version =
-                                    in_callback.atmosphere_version.load(Ordering::Acquire);
-                                // So are what is heard of it, and whether
-                                // it stays in a section. A section asked
-                                // for was one of the piece that leaves.
-                                heard_bits = deck.newest().heard().bits();
-                                stays = deck.newest().stays();
-                                in_callback.heard.store(heard_bits, Ordering::Relaxed);
-                                in_callback.stays.store(stays, Ordering::Relaxed);
-                                in_callback.go_to.store(NOWHERE, Ordering::Relaxed);
-                                // Nothing is freed: the engine has left.
-                                *incoming = None;
-                                in_callback.engine_waiting.store(false, Ordering::Release);
-                            }
-                        }
-                    }
-                }
-                if deck.has_retired() {
-                    if let Ok(mut retired) = in_callback.retired.try_lock() {
-                        deck.retire_into(&mut retired);
-                    }
-                }
-                in_callback
-                    .fading
-                    .store(deck.is_fading(), Ordering::Relaxed);
-                if in_callback.finishing_waiting.load(Ordering::Acquire) {
-                    if let Ok(mut slot) = in_callback.finishing.try_lock() {
-                        // The one that was playing goes back in its place.
-                        std::mem::swap(&mut *slot, &mut finisher);
-                        in_callback
-                            .finishing_waiting
-                            .store(false, Ordering::Release);
-                    }
-                }
-                let wanted = f32::from_bits(in_callback.volume.load(Ordering::Relaxed));
-                let bits = in_callback.intensity.load(Ordering::Relaxed);
-                if bits != intensity_bits {
-                    intensity_bits = bits;
-                    deck.newest().set_intensity(f32::from_bits(bits));
-                }
-                let bits = in_callback.density.load(Ordering::Relaxed);
-                if bits != density_bits {
-                    density_bits = bits;
-                    deck.newest().set_density(f32::from_bits(bits));
-                }
-                let bits = in_callback.heard.load(Ordering::Relaxed);
-                if bits != heard_bits {
-                    heard_bits = bits;
-                    deck.newest().set_heard(Heard::from_bits(bits));
-                }
-                let wanted_to_stay = in_callback.stays.load(Ordering::Relaxed);
-                if wanted_to_stay != stays {
-                    stays = wanted_to_stay;
-                    deck.newest().stay(stays);
-                }
-                let section = in_callback.go_to.swap(NOWHERE, Ordering::Relaxed);
-                if section != NOWHERE {
-                    deck.newest().go_to(section as usize);
-                }
-                let version = in_callback.atmosphere_version.load(Ordering::Acquire);
-                if version != atmosphere_version {
-                    atmosphere_version = version;
-                    let fields = std::array::from_fn(|index| {
-                        f32::from_bits(in_callback.atmosphere[index].load(Ordering::Relaxed))
-                    });
-                    deck.newest().set_atmosphere(Atmosphere::from_array(fields));
-                }
-                for pass in data.chunks_mut(PASS_FRAMES * channels) {
-                    let frames = pass.len().div_ceil(channels);
-                    let rendered = &mut stereo[..frames * 2];
-                    deck.render(rendered);
-                    if let Some(finisher) = &mut finisher {
-                        for pair in rendered.chunks_exact_mut(2) {
-                            let (left, right) = finisher.tick(pair[0], pair[1]);
-                            pair[0] = left;
-                            pair[1] = right;
-                        }
-                    }
-                    for (out, pair) in pass.chunks_mut(channels).zip(rendered.chunks_exact(2)) {
-                        volume += (wanted - volume) * glide;
-                        write_frame(out, pair[0] * volume, pair[1] * volume);
-                    }
-                    in_callback
-                        .frames
-                        .fetch_add(frames as u64, Ordering::Relaxed);
-                }
-                let newest = deck.newest();
-                in_callback
-                    .place
-                    .store(packed(newest.place()), Ordering::Relaxed);
-                in_callback
-                    .piece_frames
-                    .store(newest.frames_rendered(), Ordering::Relaxed);
-                let budget = asked as f64 / sample_rate;
-                let load = (began.elapsed().as_secs_f64() / budget * 1000.0) as u32;
-                in_callback.worst_load.fetch_max(load, Ordering::Relaxed);
-                in_callback.loads[(load as usize / 10).min(LOAD_PLACES - 1)]
-                    .fetch_add(1, Ordering::Relaxed);
-                in_callback
-                    .load_sum
-                    .fetch_add(u64::from(load), Ordering::Relaxed);
-                in_callback
-                    .buffer_frames
-                    .store(asked as u32, Ordering::Relaxed);
-            },
+            move |data, _| render(data),
             move |error| on_error.record(&error),
             None,
         )
+    }
+
+    fn callback<T>(
+        config: cpal::StreamConfig,
+        engine: AmbientEngine,
+        in_callback: Arc<Shared>,
+    ) -> impl FnMut(&mut [T]) + Send + 'static
+    where
+        T: SizedSample + FromSample<f32>,
+    {
+        let channels = usize::from(config.channels).max(1);
+        let glide =
+            (1.0 - (-1.0 / (VOLUME_GLIDE_SECONDS * f64::from(config.sample_rate))).exp()) as f32;
+        let mut deck = Deck::new(engine);
+        let sample_rate = f64::from(config.sample_rate);
+        let mut stereo = vec![0.0f32; PASS_FRAMES * 2];
+        // The first buffer starts at the requested gain without a glide
+        // from full volume, even if the device calls back immediately.
+        let mut volume = f32::from_bits(in_callback.volume.load(Ordering::Relaxed));
+        let mut finisher: Option<Finisher> = None;
+        let mut intensity_bits = in_callback.intensity.load(Ordering::Relaxed);
+        let mut density_bits = in_callback.density.load(Ordering::Relaxed);
+        let mut heard_bits = in_callback.heard.load(Ordering::Relaxed);
+        let mut stays = in_callback.stays.load(Ordering::Relaxed);
+        let mut atmosphere_version = 0u32;
+
+        move |data| {
+            let began = std::time::Instant::now();
+            let asked = data.len() / channels;
+            if in_callback.piece_waiting.load(Ordering::Acquire) {
+                // Never wait for the lock: if the other thread holds
+                // it, the piece is taken at the next callback.
+                if let Ok(mut handoff) = in_callback.handoff.try_lock() {
+                    if let Some(piece) = handoff.as_mut() {
+                        deck.newest().replace_piece(piece);
+                    }
+                    in_callback.piece_waiting.store(false, Ordering::Release);
+                }
+            }
+            if in_callback.engine_waiting.load(Ordering::Acquire) {
+                if let Ok(mut incoming) = in_callback.incoming.try_lock() {
+                    if let Some(waiting) = incoming.as_mut() {
+                        // Taken only if the deck is free; otherwise it
+                        // waits here for the next callback.
+                        if deck.fade_to(&mut waiting.engine, waiting.seconds) {
+                            // Its mood is now the player's: what is
+                            // set from here on is set on it.
+                            intensity_bits = waiting.intensity.to_bits();
+                            density_bits = waiting.density.to_bits();
+                            in_callback
+                                .intensity
+                                .store(intensity_bits, Ordering::Relaxed);
+                            in_callback.density.store(density_bits, Ordering::Relaxed);
+                            for (slot, value) in in_callback
+                                .atmosphere
+                                .iter()
+                                .zip(waiting.atmosphere.to_array())
+                            {
+                                slot.store(value.to_bits(), Ordering::Relaxed);
+                            }
+                            atmosphere_version =
+                                in_callback.atmosphere_version.load(Ordering::Acquire);
+                            // So are what is heard of it, and whether
+                            // it stays in a section. A section asked
+                            // for was one of the piece that leaves.
+                            heard_bits = deck.newest().heard().bits();
+                            stays = deck.newest().stays();
+                            in_callback.heard.store(heard_bits, Ordering::Relaxed);
+                            in_callback.stays.store(stays, Ordering::Relaxed);
+                            in_callback.go_to.store(NOWHERE, Ordering::Relaxed);
+                            // Nothing is freed: the engine has left.
+                            *incoming = None;
+                            in_callback.engine_waiting.store(false, Ordering::Release);
+                        }
+                    }
+                }
+            }
+            if deck.has_retired() {
+                if let Ok(mut retired) = in_callback.retired.try_lock() {
+                    deck.retire_into(&mut retired);
+                }
+            }
+            in_callback
+                .fading
+                .store(deck.is_fading(), Ordering::Relaxed);
+            if in_callback.finishing_waiting.load(Ordering::Acquire) {
+                if let Ok(mut slot) = in_callback.finishing.try_lock() {
+                    // The one that was playing goes back in its place.
+                    std::mem::swap(&mut *slot, &mut finisher);
+                    in_callback
+                        .finishing_waiting
+                        .store(false, Ordering::Release);
+                }
+            }
+            let wanted = f32::from_bits(in_callback.volume.load(Ordering::Relaxed));
+            let bits = in_callback.intensity.load(Ordering::Relaxed);
+            if bits != intensity_bits {
+                intensity_bits = bits;
+                deck.newest().set_intensity(f32::from_bits(bits));
+            }
+            let bits = in_callback.density.load(Ordering::Relaxed);
+            if bits != density_bits {
+                density_bits = bits;
+                deck.newest().set_density(f32::from_bits(bits));
+            }
+            let bits = in_callback.heard.load(Ordering::Relaxed);
+            if bits != heard_bits {
+                heard_bits = bits;
+                deck.newest().set_heard(Heard::from_bits(bits));
+            }
+            let wanted_to_stay = in_callback.stays.load(Ordering::Relaxed);
+            if wanted_to_stay != stays {
+                stays = wanted_to_stay;
+                deck.newest().stay(stays);
+            }
+            let section = in_callback.go_to.swap(NOWHERE, Ordering::Relaxed);
+            if section != NOWHERE {
+                deck.newest().go_to(section as usize);
+            }
+            let version = in_callback.atmosphere_version.load(Ordering::Acquire);
+            if version != atmosphere_version {
+                atmosphere_version = version;
+                let fields = std::array::from_fn(|index| {
+                    f32::from_bits(in_callback.atmosphere[index].load(Ordering::Relaxed))
+                });
+                deck.newest().set_atmosphere(Atmosphere::from_array(fields));
+            }
+            for pass in data.chunks_mut(PASS_FRAMES * channels) {
+                let frames = pass.len().div_ceil(channels);
+                let rendered = &mut stereo[..frames * 2];
+                deck.render(rendered);
+                if let Some(finisher) = &mut finisher {
+                    for pair in rendered.chunks_exact_mut(2) {
+                        let (left, right) = finisher.tick(pair[0], pair[1]);
+                        pair[0] = left;
+                        pair[1] = right;
+                    }
+                }
+                for (out, pair) in pass.chunks_mut(channels).zip(rendered.chunks_exact(2)) {
+                    volume += (wanted - volume) * glide;
+                    write_frame(out, pair[0] * volume, pair[1] * volume);
+                }
+                in_callback
+                    .frames
+                    .fetch_add(frames as u64, Ordering::Relaxed);
+            }
+            let newest = deck.newest();
+            in_callback
+                .place
+                .store(packed(newest.place()), Ordering::Relaxed);
+            in_callback
+                .piece_frames
+                .store(newest.frames_rendered(), Ordering::Relaxed);
+            let budget = asked as f64 / sample_rate;
+            let load = (began.elapsed().as_secs_f64() / budget * 1000.0) as u32;
+            in_callback.worst_load.fetch_max(load, Ordering::Relaxed);
+            in_callback.loads[(load as usize / 10).min(LOAD_PLACES - 1)]
+                .fetch_add(1, Ordering::Relaxed);
+            in_callback
+                .load_sum
+                .fetch_add(u64::from(load), Ordering::Relaxed);
+            in_callback
+                .buffer_frames
+                .store(asked as u32, Ordering::Relaxed);
+        }
     }
 }
 
@@ -863,6 +902,80 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const STARTUP: &str = "format 1\ntempo 120\n[start]\nbars 1\nkick: x... .... .... ....";
+    const SAMPLES: usize = 512;
+
+    fn startup() -> AmbientEngine {
+        let mut engine =
+            AmbientEngine::with_piece(AmbientConfig::default(), Piece::parse(STARTUP).unwrap());
+        // Put the first device buffer past the engine's own fade-in.
+        engine.warm_up(4.0);
+        engine
+    }
+
+    fn callback(volume: f32) -> (Arc<Shared>, impl FnMut(&mut [f32])) {
+        let engine = startup();
+        let shared = Arc::new(Shared::new(AmbientConfig::default(), &engine, volume));
+        let config = cpal::StreamConfig {
+            sample_rate: engine.sample_rate(),
+            channels: 2,
+            buffer_size: cpal::BufferSize::Default,
+        };
+        let render = Build::callback(config, engine, Arc::clone(&shared));
+        (shared, render)
+    }
+
+    fn buffer(mut render: impl FnMut(&mut [f32])) -> [f32; SAMPLES] {
+        let mut output = [f32::NAN; SAMPLES];
+        render(&mut output);
+        output
+    }
+
+    #[test]
+    fn startup_gain_applies_to_the_first_callback() {
+        let full = buffer(callback(1.0).1);
+        assert_eq!(
+            full.map(f32::to_bits),
+            buffer(|out| startup().render(out)).map(f32::to_bits)
+        );
+        assert!(full[0].abs() > 0.001, "the first sample must carry sound");
+
+        for (requested, applied) in [
+            (0.0, 0.0),
+            (0.25, 0.25),
+            (-0.5, 0.0),
+            (1.5, 1.0),
+            (f32::NAN, 0.0),
+            (f32::INFINITY, 0.0),
+            (f32::NEG_INFINITY, 0.0),
+        ] {
+            let output = buffer(callback(requested).1);
+            for (index, (actual, original)) in output.into_iter().zip(full).enumerate() {
+                assert_eq!(
+                    actual,
+                    original * applied,
+                    "gain {requested}, sample {index}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn startup_gain_does_not_skip_the_glide_for_later_changes() {
+        let (shared, mut muted) = callback(0.0);
+        let (_, mut full) = callback(1.0);
+        assert_eq!(buffer(&mut muted), [0.0; SAMPLES]);
+        buffer(&mut full);
+
+        shared.set_volume(1.0);
+        let output = buffer(&mut muted);
+        let reference = buffer(&mut full);
+        let gain = |index: usize| output[index] / reference[index];
+        assert!(0.0 < gain(0) && gain(0) < 0.01);
+        let last = gain(SAMPLES - 1);
+        assert!(gain(0) < last && last < 1.0);
+    }
 
     #[test]
     fn an_output_is_known_as_worn_by_what_it_is_called() {
