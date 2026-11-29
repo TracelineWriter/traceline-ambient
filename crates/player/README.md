@@ -4,7 +4,41 @@ An old-school desktop window for playing local Traceline Ambient scores.
 The charcoal panel, green display and square controls have no animation or
 flicker. This is a player, not an editor.
 
-## Run
+## Install on macOS
+
+From the project root, run:
+
+```sh
+crates/player/install-macos.sh
+```
+
+This builds a release application and installs it as
+`~/Applications/Traceline Ambient.app`. Open it in Finder, or from any
+folder with:
+
+```sh
+open "$HOME/Applications/Traceline Ambient.app"
+```
+
+The app embeds its sounds and needs neither the source folder nor Rust
+once installed. Scores remain separate: keep the scores you want to open,
+including their album files where applicable. No SoundFont bank is needed.
+
+The command requires Xcode and an installed Rust 1.100.0 through rustup.
+It does not install or update either. To use another installed Rust 1.100
+or later, prefix it with `RUSTUP_TOOLCHAIN=stable` (or a toolchain name).
+It compiles shaders at launch, so Xcode's optional Metal Toolchain
+component is not required. The first release build can take several
+minutes. Build output stays in `target/player-install/`.
+
+Run the command again to rebuild and replace this app; quit it first.
+An unsuccessful build leaves the installed app untouched. The command
+refuses to replace an unrelated application or a symbolic link at that
+name. It uses no sudo, adds no dependencies and installs nothing
+system-wide. To uninstall, move this app to the Trash. This is a local
+build, not a signed and notarized distribution for other Macs.
+
+## Run from source
 
 The app needs Rust 1.100 or later. The engine still needs only Rust 1.91;
 its default dependencies have not changed. GPUI and its platform crates
@@ -26,8 +60,10 @@ cargo +1.100.0 run -p traceline-player --locked \
 ```
 
 Use an installed Rust 1.100 or later in place of `+1.100.0`. The native
-Mac check used this runtime-shader debug build; the default precompiled
-shader build and a release build have not been checked there.
+Mac prototype check used this runtime-shader debug build. The installer
+also builds with runtime shaders; its release bundle has been launched
+outside the source folder on macOS. The default precompiled-shader build
+has not been checked there.
 
 On Debian or Ubuntu, install the native build dependencies first:
 
@@ -75,7 +111,8 @@ At Volume, **Left/Down** and **Right/Up** adjust it; **Home/End** choose 0%
 and 100%. **Ctrl+O** (or **Cmd+O**) opens a score.
 
 This prototype does not edit, reload on save, play playlists, seek,
-export or install itself. Running the unbundled app on macOS can leave
+or export. The macOS install command above packages the player separately.
+Running the unbundled app on macOS can leave
 `traceline-player.plist` in `~/Library/Preferences`; the app does not save
 scores there. The system title bar follows the Mac's appearance, so it
 can stay light above the charcoal panel.
