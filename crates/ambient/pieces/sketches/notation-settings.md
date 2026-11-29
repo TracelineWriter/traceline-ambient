@@ -8,30 +8,29 @@ table of them would hold and where they disagree today.
 What each setting means stays in `docs/notation.md`, and its bounds in the
 code: this note repeats neither more than it must. Nothing reads it.
 
-What is counted was counted on 2026-11-29 in the 22 pieces of `pieces/`
-and their album, by a script that is a check and is not kept. Nothing was
-heard, and nothing needed to be: no rule here changes what a piece plays.
+What is counted was counted on 2026-11-29 in the 25 pieces of `pieces/`
+and the album of Nebula, by a script that is a check and is not kept.
+Nothing was heard, and nothing needed to be: no rule here changes what a
+piece plays.
 
-The reader and the pieces are those of commit `b0e91b6`. The main branch
-has since gained Solstice, in three pieces, and three settings:
-`wind-profile` and `uneven` for the piece, `instrument` for a machine. With
-them the 113 below are 116, and none of the three is in the tables.
+The reader and the pieces are those of the main branch at commit
+`2c593ea`, Solstice and its three parts among them.
 
 ## Where a setting is decided today
 
-Format 1 reads 113 settings, counting a word once for each place it is
+Format 1 reads 116 settings, counting a word once for each place it is
 read in. They are decided in three ways.
 
 | Where | How many | What it holds |
 | --- | --- | --- |
 | `Setting` in `piece.rs` | 37 | the numbers of a machine: the word, its bounds, and in `Sounds::slot` which machine has it |
 | `TAPE_SETTINGS` in `notation.rs` | 6 | the tape of a groove: the word, its bounds, what it is called when it is missing |
-| line by line in the reader | 70 | each its own lines of code: its bounds and its sentence |
+| line by line in the reader | 73 | each its own lines of code: its bounds and its sentence |
 
 The first is a table of settings already, and it is why a curve can be
 written for any of the 37 and for nothing else but the wind: a curve asks
-the table. The 70 others are 14 of the piece, 12 of a section, 17 of a
-part, 2 of the drone, 5 words of a machine and 20 rules of a groove.
+the table. The 73 others are 16 of the piece, 12 of a section, 17 of a
+part, 2 of the drone, 6 words of a machine and 20 rules of a groove.
 
 ## What a row would hold
 
@@ -48,24 +47,24 @@ part, 2 of the drone, 5 words of a machine and 20 rules of a groove.
 
 ## The kinds of value
 
-| Kind | Written | How many of the 113 |
+| Kind | Written | How many of the 116 |
 | --- | --- | --- |
 | a number | `620`, `0.18`, `8` | 73 |
 | a range, one number or two | `22 41` | 7 |
-| a word from a list | `triangle` | 9 |
+| a word from a list | `triangle` | 11 |
 | notes | `c3 c6` | 4 |
 | names | `still stir walk` | 6 |
 | a line | `x..x..x.` | 3 |
 | choices with their weights | `2:3 5:1` | 3 |
-| several of these on one line | `vibrato 8 5.5`, `layer -12 2 0.1` | 7 |
+| several of these on one line | `vibrato 8 5.5`, `layer -12 2 0.1` | 8 |
 | words of one's own | `title Shore` | 1 |
 
 A curve is not a kind of value. It is a number that moves, and any number
 may be one if its owner can move it.
 
-The seven lines that hold several things are `key`, `tuning`, `late`,
-`loose`, a part's `vibrato` and `figure`, and a drone's `layer`. The last
-says most: `layer -12 2 0.1` is semitones, cents and a level, which a
+The eight lines that hold several things are `key`, `tuning`, `late`,
+`loose`, `uneven`, a part's `vibrato` and `figure`, and a drone's `layer`.
+The last says most: `layer -12 2 0.1` is semitones, cents and a level, which a
 machine writes `interval`, `detune` and `level`. Three settings that have
 words, written without them.
 
@@ -80,6 +79,8 @@ words, written without them.
 | `air`, `shimmer` | a number | a share, 0 to 1 | |
 | `swing` | a number | a share of a step, 0 to 0.5 | as a range in a groove |
 | `late`, `loose` | a track and a number | a share of a step, to 0.4 and to 0.3 | |
+| `uneven` | a track and a number | a share of a note's strength, to 0.5 | |
+| `wind-profile` | a word from a list | | |
 | `key`, `tuning` | a note and a word | | |
 | `play`, `loop`, `album` | names | | |
 | `format`, `title` | a number, words | | |
@@ -118,9 +119,10 @@ Every one may move.
 | 1 is the usual | `level`, `echo`, `reverb`, `chorus_depth` |
 | none | `resonance`, `index`, `voices` |
 
-And five words from a list, which no curve moves: `wave`, `filter`, `lfo`
+And six words from a list, which no curve moves: `wave`, `filter`, `lfo`
 and `vowel` on a synthesiser, `vowel` again on the strings, `kit` on the
-drums.
+drums, and `instrument` on a line of single notes, which says what plays
+it in place of its synthesiser.
 
 ### A part of loops
 
@@ -157,7 +159,9 @@ settings of a sound, and nothing below asks them to change.
 | `tempo`, `swing` | for the piece, a number | in a groove, a range |
 
 And two words for one thing: where a filter sits, in hertz, is `cutoff` on
-a synthesiser and `tone` on the strings and on the tape.
+a synthesiser and `tone` on the strings and on the tape. `instrument` is
+the other way about, one word for one thing in three places, a part, the
+drone and a line, each with its own list of who may play.
 
 The pieces show what the two units of `vibrato` cost. A lead's is written
 from 0.003 to 0.016, a part's 7 and 9. By the notation's own count 0.006 is
@@ -183,22 +187,22 @@ Each word is read in one place, and what a piece wants to say elsewhere it
 says by going round.
 
 **A machine's number, for one section.** A section cannot set one; it can
-only write a curve. Of the 132 curves in the pieces, 25 go from a value to
+only write a curve. Of the 167 curves in the pieces, 45 go from a value to
 the same value: `lead.level: 1.2 > 1.2` in Mirage, a lead's vibrato, its
-delay and its swell in four pieces of Nebula. They are settings of a
-section, written as curves because nothing else is read there. Three
-settings are never written anywhere else: `swell`, `vibrato_delay` and
-`vibrato_rate`.
+delay and its swell in four pieces of Nebula, the level and the
+reverberation of a voice in eight sections of Solstice. They are settings
+of a section, written as curves because nothing else is read there. One
+setting is never written anywhere else: `vibrato_rate`.
 
 **A section's number, for the piece.** `echo`, the wind and the
-arpeggiator's settings are read in a section only. Six pieces say the same
-`echo` in two or three sections, and three say `arp.octave 1` in every
-section that has an arpeggio. With one more each for `tempo` and the wind,
-16 lines say again what a line above them said.
+arpeggiator's settings are read in a section only. Nine pieces say the
+same `echo` in several sections, Solstice in up to seven, and three say
+`arp.octave 1` in every section that has an arpeggio. With one more each
+for `tempo` and the wind, 31 lines say again what a line above them said.
 
-**How it is played, for one section.** `swing`, `late` and `loose` are
-read for the piece only. This is the roadmap's entry « How a piece is
-played has no way of its own to be said ».
+**How it is played, for one section.** `swing`, `late`, `loose` and
+`uneven` are read for the piece only. This is the roadmap's entry « How a
+piece is played has no way of its own to be said ».
 
 One rule would do for the three. **A setting is written where it holds:**
 at the top it holds for the piece, in a section for that section, and the
@@ -219,17 +223,19 @@ Format 2 is another version: a piece of format 1 goes on being read as it
 is. What is counted here is what would be written otherwise in a piece
 brought over.
 
-| Rule | In the 23 files |
+| Rule | In the 26 files |
 | --- | --- |
-| One word is one thing | `echo`: 63 lines in a section, 2 lines and 3 curves on a machine. `loop`: 20 lines for the piece, 25 in a part. One of each pair takes another word |
-| One word has one unit | `vibrato`: 8 lines and 4 curves as a ratio, 2 lines in cents. `level`: 35 lines on a machine and 25 in a part, on two scales |
-| A setting of a section needs no curve | 25 curves of 132 become a line |
-| A setting is said once where it holds for the piece | 16 lines go |
+| One word is one thing | `echo`: 81 lines in a section, 5 lines and 3 curves on a machine. `loop`: 22 lines for the piece, 44 in a part. One of each pair takes another word |
+| One word has one unit | `vibrato`: 11 lines and 4 curves as a ratio, 2 lines in cents. `level`: 48 lines on a machine and 44 in a part, on two scales |
+| A setting of a section needs no curve | 45 curves of 167 become a line |
+| A setting is said once where it holds for the piece | 31 lines go |
 | A number is within its bounds | nothing refused: the reader checks it today |
 
 Of the 37 numbers of a machine, the pieces write 29. The eight that no
 piece writes are `ratio`, `index`, `bark` and `tine`, which came with the
-`fm` wave, and `delay`, `chorus_rate`, `chorus_depth` and `pump`.
+`fm` wave, and `delay`, `chorus_rate`, `chorus_depth` and `pump`. Of the
+three newest words, `wind-profile` is written by five pieces, a line's
+`instrument` by the three parts of Solstice, and `uneven` by none.
 
 ## What this does not settle
 

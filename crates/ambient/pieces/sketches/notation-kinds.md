@@ -5,17 +5,15 @@ of writing a piece; this one says what a piece is made of whatever the
 writing: what kinds of thing it holds, what each place takes, and what may
 be done to each. Nothing reads it.
 
-Its rules were then passed over the 22 pieces of `pieces/`, to see what
+Its rules were then passed over the 25 pieces of `pieces/`, to see what
 they would refuse of what plays today. What is counted below was counted on
 2026-11-29 by a script that reads format 1 the way `notation.rs` does, far
 enough to say what each line holds. The script is a check and is not kept.
 Nothing here was heard, and nothing needed to be: no rule changes what a
 piece plays.
 
-The pieces and the reader are those of commit `b0e91b6`. The main branch
-has since gained Solstice, in three pieces, and lets a machine name the
-`instrument` that plays its line, which bears on what each instrument
-takes, below. Neither is counted here.
+The pieces and the reader are those of the main branch at commit
+`2c593ea`, Solstice and its three parts among them.
 
 ## Format 1 has kinds already
 
@@ -87,7 +85,7 @@ event, where the hits have `X` and `o`.
 
 Notes and degrees are one alphabet with two writings, as the reader already
 has it: a motif written in notes is brought to degrees as soon as it is
-moved. The 75 motifs of the pieces are 45 in notes and 30 in degrees, and
+moved. The 79 motifs of the pieces are 45 in notes and 34 in degrees, and
 none mixes the two.
 
 A rank and a degree are written alike. Nothing has to tell them apart as
@@ -106,7 +104,8 @@ entry.
 | sequence | its own | pitches | `sequence:` |
 | sequence | `arp` | ranks | `arp:` |
 | bass, lead | its own | pitches | `bass:`, `lead:` |
-| ensemble | its own | chords | `strings:` |
+| a sampled or a struck instrument, the keys | its own | pitches | a line that names it: `instrument sampled viola` under `[sound lead]` |
+| ensemble | its own | chords, or pitches | `strings:`; a line that names it |
 | polysynth | its own | chords, a note alone being a chord of one | `pad:` |
 | drums | `kick`, `snare`, `hat` | hits | `kick:`, `snare:`, `hat:` |
 | a section | `chords` | chords: the harmony, which nothing plays | `chords:` |
@@ -115,6 +114,13 @@ entry.
 With that, `sequence.arp:` is no special case: it is an entry, as
 `drums.kick:` is. And a second sequence or a second kit is a second
 instance, where format 1 has `sequence2` and `lead2` by name.
+
+Format 1 has taken a step this way already. A line of single notes may
+name the instrument that plays it, in its `[sound]` block: a sampled one, a
+struck one, the keys or an ensemble, in place of its synthesiser. The word
+before the colon is then the name of a line more than of a machine. Four
+lines do it, all in Solstice: `lead` is a viola in its first and last
+parts and a horn in the second, and `lead2` is a horn in the last.
 
 Three rules of format 1 stay, each the engine's and each an entry's own:
 
@@ -151,9 +157,9 @@ neither can be written. Moving ranks is what `arp.turn` does by chance;
 moving chords by degrees of the scale is not in the engine. Both are left
 out of the table until one is wanted.
 
-**In the shipped pieces.** A motif is played 566 times, 131 of them as
-written. The words, by use: `down` 287, `varied` 146, `busy` 68, `up` 26,
-`faster` 24, `slower` 19, `first` 14, `reversed` 5, `mirror` 3, `last` 1.
+**In the shipped pieces.** A motif is played 595 times, 136 of them as
+written. The words, by use: `down` 292, `varied` 146, `busy` 68, `first`
+33, `up` 26, `faster` 24, `slower` 21, `mirror` 13, `reversed` 5, `last` 1.
 `varied` is the last word every time, as the notation asks and the reader
 does not check.
 
@@ -161,27 +167,30 @@ does not check.
 
 A motif holds notes and nothing else: it cannot hold a motif, and nothing
 but notes can be one. This is what the pieces write again for want of a
-name, counted inside each piece. The album's backing is counted once, not
-with each of the nine pieces that read it.
+name, counted inside each piece. The backing of the Nebula album is counted
+once, not with each of the nine pieces that read it.
 
 | Alphabet | Versions written | Different ones | Written again |
 | --- | --- | --- | --- |
-| hits | 64 | 44 | 20 |
-| pitches | 146 | 110 | 36 |
-| chords | 25 | 19 | 6 |
+| hits | 81 | 58 | 23 |
+| pitches | 195 | 148 | 47 |
+| chords | 46 | 40 | 6 |
 | ranks | 13 | 9 | 4 |
 | the pad's chords | 4 | 2 | 2 |
 
-Of the 36 lines of pitches written again, 32 are made of motifs only: a
+Of the 47 lines of pitches written again, 38 are made of motifs only: a
 line of motifs is the thing with no name. And chords are named already, by
-the long way round. No piece has a `like` line. A track is taken `as`
-another's 35 times, 29 of them the strings, and 27 from the one backing of
-the album, `round`, which is there to hold four chords and their bass.
-`strings: as round` is a named line of chords; `strings: round` says it.
+the long way round. A track is taken `as` another's 35 times, 29 of them
+the strings, and 26 from the backing of the Nebula album, `round`, which is
+there to hold four chords and their bass. `strings: as round` is a named
+line of chords; `strings: round` says it.
 
 A **lot** is the second thing a name may hold: lines put by entry, which
 is what a backing is. A section is a lot with a length, and what it writes
-replaces what it takes, entry by entry, as `like` does today.
+replaces what it takes, entry by entry, as `like` does today. Solstice is
+where that is used: it has the two other backings, `march` and `sun`, and
+all seven `like` lines of the pieces, four of them `without bass kick
+snare`.
 
 ## Lengths
 
@@ -191,15 +200,15 @@ notes, ranks or chords and in a motif; `faster` on an odd length; and that
 no version is longer than its section. A bar line in a drum pattern is
 skipped unread.
 
-| In the 22 pieces | |
+| In the 25 pieces | |
 | --- | --- |
-| Versions written | 252, in 82 sections and one backing |
+| Versions written | 339, in 110 sections and three backings |
 | Of a whole number of bars | all |
 | Coming round a whole number of times in their section | all |
-| Drum patterns | 64, all of one bar, none with a bar line |
+| Drum patterns | 81: 71 of one bar, 5 of two, 5 of eight; none with a bar line |
 | Arpeggios | 13, all of one bar |
-| Lines of pitches | from 1 to 16 bars; 112 of 146 are 8 bars |
-| Tracks whose versions differ in length | 1: the voice of Tide's `flow`, 8 bars or 1 |
+| Lines of pitches | from 1 to 16 bars; 144 of 195 are 8 bars |
+| Tracks whose versions differ in length | 6: a voice of 16 bars or 1, five times in Solstice; of 8 or 1 in Tide's `flow` |
 
 So two rules could be added and refuse nothing: a line is whole bars, and
 it comes round whole in its section. Only the first half of that should
@@ -224,16 +233,16 @@ word is two things today.
 | `attack`, `release` | a sound; a part | seconds; a range of seconds |
 | `vibrato` | a sound; a part | a ratio; cents, then hertz |
 
-A curve is written for 27 things across the pieces: the wind, `arp.fill`
-and 25 settings of the machines. The filter of the sequence has one most
-often (24 times), then the wind (23), the filter of the lead (15) and the
-level of the strings (14). Nothing else can have one. And `arp.octave 1` is
+A curve is written for 30 things across the pieces: the wind, `arp.fill`
+and 28 settings of the machines. The wind has one most often (33 times),
+then the filter of the sequence (24), the level of the strings (16) and
+the filter of the lead (15). Nothing else can have one. And `arp.octave 1` is
 said in each of the eight sections that have an arpeggio, in three pieces:
 eight lines where three would do.
 
 ## The rules, passed over the pieces
 
-| Rule | Refused in the 22 pieces |
+| Rule | Refused in the 25 pieces |
 | --- | --- |
 | A line is over one alphabet, and fits its entry | nothing |
 | A motif is in notes or in degrees | nothing |
@@ -255,7 +264,7 @@ is on the other side, what may be named and changed.
 - Ranks beside degrees, once a place takes both.
 - Whether the name of a section should go on feeding its takes, or the
   section be given a word of its own for that.
-- `like` and a lot, on a piece that uses them: the sketches
-  `nebula-vii-a.txt` and `nebula-vii-b.txt` do, no shipped piece does.
+- A lot, written out on a piece that uses `like`. Solstice does, in two of
+  its three parts; no sketch of the notation has tried it.
 - Which word changes where one word is two things: see
   `notation-settings.md`.
