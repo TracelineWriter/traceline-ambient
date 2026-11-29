@@ -1,0 +1,126 @@
+# Tide, written in a notation that does not exist yet: a sketch, to judge
+# by eye. Nothing reads this file. The piece that plays is
+# pieces/tide.txt, and this says the same music.
+#
+# It is « definitions », as in notation-shore-definitions.txt and
+# notation-mirage-definitions.txt, tried on what neither of them has: the
+# arpeggiator, a track with several versions of several lines each, and a
+# string machine. What the trial showed is in notation-shore.md.
+#
+# The arpeggiator is written as something a part does. A kit has its
+# three drums, « drums.kick »; a synthesiser has its arpeggio,
+# « sequence.arp ». The line says whose arpeggio it is, where format 1
+# has one, the sequence's by rule.
+
+format 2
+title Tide
+tempo 92
+play rise flow flow|ebb   # the rise once, then the flow, then the flow or the ebb
+loop flow
+
+# The four chords the tide comes in on: E minor, C, G and D.
+let current = chords { [e2 b2 e3 g3]:32 [c2 g2 c3 e3]:32 [g2 d3 g3 b3]:32 [d2 a2 d3 f#3]:32 }
+
+# The arpeggio, in ranks of the chord: 1 is its lowest note. Ranks and
+# the degrees of a scale are written alike, so what kind of thing it is
+# says which these are.
+let climb = ranks { 1! 3 4 5 6 4 5 3 1 3 5 6 7 6 5 3 }
+
+# Half a bar of the bass: a soft note and a silence, on whatever note it
+# is given.
+let pull(root) = notes { root:12? -:4 }
+
+# The slow voice, eight bars: a long note, then two that lean into the
+# next chord.
+let voice = notes {
+    b4:12 -:4 | -:8 g4:4 ~a4:4 |
+    g4:12 -:4 | -:8 e4:4 ~g4:4 |
+    d5:12 -:4 | -:8 b4:4 ~a4:4 |
+    a4:12 -:4 | -:8 f#4:4 ~a4:4 |
+}
+
+# The same voice an idea higher.
+let voice-higher = notes {
+    e5:12 -:4 | -:8 b4:4 ~d5:4 |
+    e5:12 -:4 | -:8 c5:4 ~e5:4 |
+    g5:12 -:4 | -:8 d5:4 ~b4:4 |
+    f#5:12 -:4 | -:8 d5:4 ~a4:4 |
+}
+
+# The arpeggio is the sequence's, and plays an octave above its chords
+# wherever it plays: said once, here, and not again in each section.
+let sequence = part {
+    instrument sequence
+    cutoff 620
+    opening 2.6
+    closing 0.2
+    resonance 1.3
+    release 0.16
+    level 1.5
+    arp.octave 1
+}
+
+let bass = part {
+    instrument bass
+    cutoff 180
+    sub 0.2
+}
+
+let lead = part {
+    instrument lead
+    cutoff 1400
+    glide 0.1
+}
+
+# The string machine. As an instrument it is the « ensemble »; the part
+# keeps the name « strings ».
+let strings = part {
+    instrument ensemble
+    tone 2400
+    phaser 0.08
+}
+
+# The arpeggio comes out of the wind, its filter opening as it goes.
+let rise = section {
+    bars 8
+    echo 3
+    wind 0.6 > 0.3 > 0.08
+    # The four chords, softly. They are written again: nothing says
+    # « current, softer ».
+    strings: [e2 b2 e3 g3]:32? [c2 g2 c3 e3]:32? [g2 d3 g3 b3]:32? [d2 a2 d3 f#3]:32?
+    sequence.arp: climb
+    sequence.cutoff 300 > 620
+    sequence.level 0.7 > 1.5
+    strings.level 0.2 > 0.8
+}
+
+# The bass and a slow voice join it. Here the arpeggio wanders.
+let flow = section {
+    bars 16
+    echo 3
+    wind 0.08
+    strings: current
+    sequence.arp: climb
+    or: 1! 3 5 6 4 3 5 3 1 4 5 7 6 5 4 3
+    or: 1! 4 3 5 6 5 4 3 1! 4 5 6 7 5 6 4
+    sequence.arp.vary 0.18
+    bass: pull(e1)*2 | pull(c2)*2 | pull(g1)*2 | pull(d2)*2 |
+    lead: voice
+    or: voice-higher
+    # Or it says nothing, and the arpeggio is left alone.
+    or: -:16
+    sequence.cutoff 620 > 900 > 620 > 1100 > 620
+}
+
+# The tide goes out: no bass, no voice, the arpeggio slower and darker.
+let ebb = section {
+    bars 8
+    echo 6
+    wind 0.08 > 0.4 > 0.12
+    strings: current
+    sequence.arp: 1:2! 3:2 5:2 4:2 6:2 5:2 3:2 2:2
+    or: 1:2! 4:2 5:2 3:2 6:2 4:2 5:2 3:2
+    sequence.arp.vary 0.1
+    sequence.cutoff 620 > 380 > 620
+    strings.level 1 > 1.3 > 1
+}
