@@ -48,6 +48,21 @@ own.
   each with its modes, its shading and a place made of rain, air, fire,
   drips or birdsong.
 
+## Desktop player
+
+A standalone [GPUI player](crates/player/README.md) opens local scores,
+shows elapsed time and section, and offers Play, Stop and Volume in a
+charcoal-and-green window. It uses the existing engine and built-in
+sounds. It does not edit scores or play playlists.
+
+```bash
+cargo run -p traceline-player
+```
+
+The app needs Rust 1.100 or later and native desktop dependencies; see its
+README for setup and validation limits. Building the engine alone does not
+build the window or add its dependencies.
+
 ## Listening
 
 Rust 1.91 or later. Everything below is run from the root of this

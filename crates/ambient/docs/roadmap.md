@@ -82,24 +82,37 @@ What is left:
 
 ## A somewhat graphical editor for piece files, built with GPUI
 
-Today a piece is written in a text editor, and the only feedback is the
-ear and the parser's error line.
+A first desktop player lives beside the engine in `crates/player`, using
+GPUI directly. It opens local scores with a native file picker and shows
+the title, state, elapsed time and section, with Play, Stop and Volume.
+The charcoal-and-green window uses the existing player and built-in
+sounds; it neither edits nor reloads scores. The native window and
+controls were checked on Linux with X11 and a clocked null output, and
+on macOS with a runtime-shader debug build driven by events posted inside
+the app. The Mac check opened a score, played, stopped, changed volume,
+kept playing after an invalid file, and closed cleanly. Callback readings
+were measured, not heard. Physical listening and Windows remain
+unchecked. The existing player starts its stream at full gain before the
+window can apply its volume; keep the system output low at startup.
+See its README for the checks and listening journey.
+
+A piece is still written in a text editor; a graphical score editor is
+left for later.
 
 Wanted: an editor for piece files with some graphics to it, built with
 [GPUI](https://www.gpui.rs/), the Rust interface toolkit of the Zed editor.
 The text file stays the piece: the editor is another way to read and write
 it, not a second format.
 
-- A note to look into (2026-11-28): Moonlight (moonlightHQ) for the
-  interface, instead of GPUI or beside it. Not looked at yet: what it is,
-  what it costs to depend on, and whether it suits a crate meant to stand
-  alone are all to be found out.
+- GPUI was chosen for the player. No public MoonlightHQ toolkit could be
+  verified; Anomaly's Rune is a newer alternative, not the Rune scripting
+  language. Neither is a dependency.
 - Open questions: what is drawn and what stays text (the sections along a
   timeline, the drum grids, the curves, the parts and their levels per
   section are the obvious candidates); whether it plays the piece itself,
   with the hot reload the `play` example has, and shows where the playhead
-  is; whether it lives in this crate or beside it, GPUI being a heavy
-  dependency for a crate that has none.
+  is. The player already lives in a separate app crate, keeping GPUI out
+  of the engine's default dependencies.
 
 ## A format a musician composes in
 

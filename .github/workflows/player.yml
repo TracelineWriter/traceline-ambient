@@ -1,0 +1,32 @@
+name: Player
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  player:
+    name: Player tests and lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev
+      - name: Cache the player build
+        uses: Swatinem/rust-cache@v2
+      - name: Check player formatting
+        run: cargo fmt -p traceline-player --check
+      - name: Run player unit tests
+        run: cargo test -p traceline-player --locked
+      - name: Lint the player
+        run: cargo clippy -p traceline-player --all-targets --no-deps --locked -- -D warnings

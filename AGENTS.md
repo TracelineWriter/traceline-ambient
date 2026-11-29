@@ -11,9 +11,12 @@ is a pointer: see *Where to look next*.
 
 A tool for making ambient and lofi music in plain text, in Rust: pieces
 written note by note, generated as loops, or played by a lofi band, and
-music the engine composes by itself from a seed. One crate,
-`crates/ambient` (`traceline-ambient`), with its tools as examples. The top
-of `crates/ambient/src/lib.rs` is the map of the modules and says which one
+music the engine composes by itself from a seed. The engine is
+`crates/ambient` (`traceline-ambient`), with its tools as examples. A
+standalone GPUI desktop player lives in `crates/player`; its README owns
+its setup, controls and checks. The workspace defaults to the engine.
+The top of `crates/ambient/src/lib.rs` is the map of the modules and says
+which one
 to edit for what; read it before looking for where something is decided.
 
 ## The work is judged by ear
@@ -174,7 +177,9 @@ cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
   as in `AMBIENT_SOUNDFONT=target/ambient/bank-sources/MuseScore_General.sf2`.
 - `check` says whether a piece has a stretch standing far above the rest:
   run it on a piece you changed.
-- There is no CI yet: nothing runs unless you run it.
+- Pull requests run the engine tests and the desktop player's unit tests.
+  The player also runs clippy; its native playback probe is run by hand.
+  See `crates/player/README.md` for its gate and native window journey.
 
 ## Files that are not in the repository
 
