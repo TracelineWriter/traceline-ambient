@@ -155,6 +155,31 @@ What is left:
   command to say how loud.
 - A short tutorial, from an empty file to a finished piece, beside the
   reference; and the vocabulary reviewed by a musician.
+- **How a piece is played has no way of its own to be said.** Found on
+  2026-11-29, after `tuning`, `late` and `loose` each joined `swing`,
+  `shimmer`, `air` and `level` at the top of the file, and each came
+  with the same three limits: it is for the whole piece, a section
+  cannot change it, no curve moves it. A limit that is written again
+  for every setting is a rule the notation lacks. Wanted, in this
+  order, and not before a shipped piece runs into the limit, so that
+  the need says what the words are:
+  - **One rule for where a setting holds.** Whatever says how the piece
+    is played is set for the piece, set again in a section, and may
+    follow a curve: a verse on the grid and a chorus that is loose,
+    without anything made for `loose` alone.
+  - **A way of playing that has a name.** The four lines of the sketch
+    `feel-loose` are written once and taken by name, as motifs and
+    sounds are through an album: a block such as `[feel lazy]`, then
+    `feel lazy` in a piece or a section. The word is then a musician's,
+    played behind the beat, and not the engine's, 0.14 of a step.
+  - **Strength that is uneven as time is.** What `loose` does to when a
+    note falls, done to how hard it is struck; it belongs in a named
+    way of playing.
+
+  Not wanted: marks of this kind note by note, such as one note a
+  little late. A line of notes says what is played and stays readable
+  because it carries three signs only; how it is played is said beside
+  it, as « laid back » is at the top of a score.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 
