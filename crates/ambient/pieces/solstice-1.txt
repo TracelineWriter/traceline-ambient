@@ -1,8 +1,9 @@
-# Solstice — a sketch of a whole piece, to be judged by ear. It is written
-# for the world of Benjamin Lupu's novel « Le Solstice des ombres » as its
-# publisher tells it: a land on the edge of a war of religion, two sisters
-# at the head of the two sides, a god of the sun and a thin one, and a
-# young monk who is a spark in a storm.
+# Solstice, part one: the widow. The first of the three parts of a small
+# album, which « playlists/solstice.txt » plays as one piece of music. It
+# is written for the world of Benjamin Lupu's novel « Le Solstice des
+# ombres » as its publisher tells it: a land on the edge of a war of
+# religion, two sisters at the head of the two sides, a god of the sun and
+# a thin one, and a young monk who is a spark in a storm.
 #
 # It has two parts.
 #
@@ -22,7 +23,7 @@
 # goes down by step, C, B flat, A, and the place is there again.
 #
 # The theme is one of three candidates, the widow. Each has a file of its
-# own beside this one, « solstice-theme-widow.txt », « -lion » and
+# own in « sketches/ », « solstice-theme-widow.txt », « -lion » and
 # « -flame », which also say what the three share. To try another here,
 # replace the block « [motif theme] » by its notes: the three keep to the
 # same bars, so the chords stay. The far voice takes the first three notes
@@ -34,7 +35,7 @@
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
-#       --example play -- --piece crates/ambient/pieces/sketches/solstice.txt \
+#       --example play -- --piece crates/ambient/pieces/solstice-1.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2
 #
 # Add « --from voice » to start at the theme. The place lasts five
@@ -337,7 +338,7 @@ lead2: theme first 20 e5:12 -:4
 # the wind: the monk, in the nave, while the war waits. It ends hanging on
 # D, a fourth above the drone. Chosen by ear on 2026-11-29, over a middle
 # where the voices quarrel and one where they sing a step lower: those
-# two are kept beside this file, as « solstice-middle-quarrel.txt » and
+# two are kept in « sketches/ », as « solstice-middle-quarrel.txt » and
 # « solstice-middle-nadir.txt ».
 #
 # The voice is further off than it was, and held down: with the viola

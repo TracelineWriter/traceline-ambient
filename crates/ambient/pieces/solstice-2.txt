@@ -1,6 +1,7 @@
-# Solstice, part two: the lion — a sketch of a whole part, to be judged by
-# ear. « Solstice » is thought of as a small album: the widow, which is
-# « solstice.txt » beside this file, then the lion, then perhaps a finale.
+# Solstice, part two: the lion. « Solstice » is a small album of three
+# parts, which « playlists/solstice.txt » plays as one piece of music: the
+# widow, which is « solstice-1.txt » beside this file, then the lion, then
+# a finale.
 # It is written for the world of Benjamin Lupu's novel « Le Solstice des
 # ombres » as its publisher tells it; this part is the other side of the
 # war, the cult of the sun.
@@ -26,7 +27,7 @@
 # part taught the ear it does, and the eclipse begins. Then the fanfare
 # once more, low, slow and far, over a chord with no third in it.
 #
-# The theme is the lion as its own sketch has it, « solstice-theme-lion.txt »,
+# The theme is the lion as its own sketch has it, in « sketches/ »,
 # with the rhythm set there by ear. It ends on its E, held, where the
 # widow leads back in.
 #
@@ -36,7 +37,7 @@
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
 #       --example play -- \
-#       --piece crates/ambient/pieces/sketches/solstice-lion.txt \
+#       --piece crates/ambient/pieces/solstice-2.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2
 #
 # Add « --from herald » to start at the theme.
@@ -61,7 +62,7 @@ loop banners
 #
 # Its rhythm is long and short, six steps and two, and its last E is held:
 # both were set by ear on 2026-11-29, in « solstice-theme-lion.txt »
-# beside this file, and are taken from there.
+# under « sketches/ », and are taken from there.
 [motif lion]
 3:6 1:2 5:6 4:2 | 3:12 -:4 | 3:6 1:2 5:8 | 4:8 2:8 |
 3:6 5:2 3:8 | 1:6 2:2 3:8 | 4:12 2:4 | 3:12 -:4 |

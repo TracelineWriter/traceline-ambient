@@ -1,6 +1,7 @@
-# Solstice, finale — a sketch, to be judged by ear. « Solstice » is
-# thought of as a small album: the widow (« solstice.txt »), the lion
-# (« solstice-lion.txt »), then this. It is where the two themes meet.
+# Solstice, finale. « Solstice » is a small album of three parts, which
+# « playlists/solstice.txt » plays as one piece of music: the widow
+# (« solstice-1.txt »), the lion (« solstice-2.txt »), then this. It is
+# where the two themes meet.
 #
 # They cannot simply be sung at once. Written one over the other they are
 # a tone or a semitone apart seven times in eight bars, for half a beat
@@ -46,7 +47,7 @@
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
 #       --example play -- \
-#       --piece crates/ambient/pieces/sketches/solstice-finale.txt \
+#       --piece crates/ambient/pieces/solstice-3.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2
 #
 # Add « --from meeting » to start where the two themes meet.

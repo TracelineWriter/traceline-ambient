@@ -1060,13 +1060,25 @@ mod tests {
     }
 
     #[test]
+    fn the_second_album_plays_its_three_parts_once_each() {
+        let album = Playlist::open(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/playlists/solstice.txt"
+        ))
+        .expect("Solstice");
+        assert_eq!(album.len(), 3);
+        assert!((0..album.len()).all(|index| album.entries[index].passes == Some(1)));
+    }
+
+    #[test]
     fn an_entry_counted_in_passes_is_left_as_its_piece_ends() {
         let album = Playlist::open(concat!(env!("CARGO_MANIFEST_DIR"), "/playlists/nebula.txt"))
             .expect("the album");
         // Nebula: a dawn of eight bars and an air of sixteen heard once,
         // then thirty-two bars that come round, at 104 to the minute.
         let bar = 16.0 * 15.0 / 104.0;
-        let piece = Piece::open(concat!(env!("CARGO_MANIFEST_DIR"), "/pieces/nebula-1.txt")).unwrap();
+        let piece =
+            Piece::open(concat!(env!("CARGO_MANIFEST_DIR"), "/pieces/nebula-1.txt")).unwrap();
         assert!((piece.pass_seconds(1).unwrap() - 56.0 * bar).abs() < 1e-9);
         assert!((piece.pass_seconds(2).unwrap() - 88.0 * bar).abs() < 1e-9);
         // The first entry is left so that the fade to the second ends

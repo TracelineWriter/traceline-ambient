@@ -5297,6 +5297,17 @@ kick: as floor
             ("Halo", 2, include_str!("../pieces/halo.txt")),
             ("Braid", 2, include_str!("../pieces/braid.txt")),
             ("Distance", 3, include_str!("../pieces/distance.txt")),
+            ("Solstice", 12, include_str!("../pieces/solstice-1.txt")),
+            (
+                "Solstice, part two: the lion",
+                11,
+                include_str!("../pieces/solstice-2.txt"),
+            ),
+            (
+                "Solstice, finale",
+                5,
+                include_str!("../pieces/solstice-3.txt"),
+            ),
         ];
         for (title, sections, text) in shipped {
             assert!(

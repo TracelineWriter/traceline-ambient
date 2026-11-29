@@ -12,8 +12,8 @@ Last gone through on 2026-11-28, against the commits of that day.
 ## Where things stand
 
 - **Three kinds of piece in one notation**, written, generated and groove,
-  and pieces that mix them. Twenty-two shipped pieces, an album of eight
-  among them, and three playlists.
+  and pieces that mix them. Twenty-five shipped pieces, an album of eight
+  and a smaller one of three among them, and four playlists.
 - **A player** that plays a piece or a playlist, reloads a file as it is
   saved, and places the sound for headphones or loudspeakers by itself.
 - **A renderer** that writes a piece or a whole playlist to a file.
@@ -148,7 +148,7 @@ What is left:
   shared is what differs by a little: a bass taken cannot be moved onto
   other chords, so the walking bass is still written out for each
   progression, and three drum grids are no shorter taken than written.
-  The Solstice sketch plays the same eight bars over C where they were
+  Solstice plays the same eight bars over C where they were
   over A, which is its whole point: its chords and its bass are written
   out twice.
 - **What is chosen rather than measured is set once for the piece**: the
@@ -408,8 +408,22 @@ Its motifs and its sounds are in `nebula-album.txt`. What was written as
 its second part, the first theme alone turned every way, is kept outside
 it as `nebula-run.txt`.
 
+A second, smaller album was made on 2026-11-29: *Solstice*, three parts
+in one playlist of eighteen minutes, on recorded instruments. A widow's
+theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
+and a finale where the two meet (`solstice-3.txt`). Chosen by ear, one
+thing at a time and among sketches: the widow's theme, its rhythm and
+the way it leads back in; the two voices; the prayer in the middle of
+the first part; her drone; the choirs of the finale and its ending on
+the one note the themes share. Its levels are set by measure. The second
+part and the finale were written whole: whether the three hold together
+as an album is for an ear to say.
+
 What is left:
 
+- **Solstice has no album file.** Each of its parts carries its own copy
+  of the two themes and of the sounds, the finale both themes: a theme
+  changed is changed in three files, and in the sketches it came from.
 - **It is thirty minutes of fifteen.** Each part is played twice because
   each is short; the repeats are varied, not new. Sections to write, by
   sketches chosen by ear, in the shortest parts: I, VI and VII. For VII,
@@ -419,9 +433,9 @@ What is left:
   are until a sketch is chosen.
 - **Generated parts that quote a motif**: loops that play fragments of a
   theme rather than notes of the scale. The loops of the clearing and of
-  the long line know nothing of the album they are in. The Solstice
-  sketch does it by hand: the first three notes of its theme are written
-  far off into its sections of loops, and heard on one pass in two.
+  the long line know nothing of the album they are in. Solstice does it
+  by hand: the first three notes of its theme are written far off into
+  its sections of loops, and heard on one pass in two.
 - **Two voices.** A second lead and a second sequence exist now. A melody
   that answers itself between two registers was sketched for Mirage on
   one instrument and set aside; the album has no counter-melody at all.
@@ -505,7 +519,7 @@ What is left:
 - One low note of a pad or of bowed strings is loud by itself: Shore's
   surge was a single note, which sharing a level among several does
   nothing for. The level of those instruments in their low register is
-  worth a look. Met again on 2026-11-29 in the Solstice sketch: the bowed
+  worth a look. Met again on 2026-11-29 in Solstice: the bowed
   strings standing in for its cellos, from C2 to C4, were its loudest
   five seconds with seed 4, 7.6 dB over the piece and above its drum and
   its two leads. The part was found by rendering each one alone, and
