@@ -104,6 +104,7 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `title Quelques mots` | Le titre du morceau |
 | `tempo 96` | Battements par minute, pour toute section qui ne donne pas le sien |
 | `level 1.2` | Le niveau du morceau dans son ensemble, de 0,25 à 4 ; 1 le laisse tel qu'il est écrit. Pour des morceaux entendus l'un après l'autre, afin qu'un morceau calme ne se perde pas à côté d'un morceau fort. Il agit avant le limiteur, qui garde sous le plafond un morceau qu'on a monté |
+| `wind-profile breeze` | Une couleur de vent pour un morceau avec sections : `classic` (par défaut), `breeze`, `gusts` ou `whistle`. Une seule ligne dans l’en-tête, avant tout bloc |
 | `air 0.3` | La part du lit d'air posé sous le morceau, de 0, aucun, à 1, la valeur par défaut. L'air est un bruit léger entre 400 Hz et 8 kHz, qui évite aux notes tenues de sonner trop propres. Sous des instruments doux et sombres, les échantillonnés surtout, rien d'autre n'occupe cette zone et on l'entend comme un souffle : le baisser |
 | `shimmer 0.5` | La part de la queue de la réverbération qui monte d'une octave et repasse par elle, de 0 à 1 ; 0, la valeur par défaut, n'en met pas. La queue s'éclaircit alors en mourant au lieu de s'assombrir : le halo au-dessus d'un accord lent. Ce qui est sous 250 Hz ne monte pas. Le réglage vaut pour tout le morceau, et sert mieux des notes rares et lentes : sur un passage chargé, c'est une brume |
 | `key a minor` | La tonalité, pour un morceau qui a des parties générées ou un groupe : voir [Les morceaux générés](#les-morceaux-générés) |
@@ -277,6 +278,31 @@ commencer par le mot `sound`, `motif`, `part` ou `lofi`, ni être `drone`. Ses r
 | `tempo 110` | Battements par minute pour cette section | 20 à 300 | le `tempo` du morceau, ou 100 |
 | `wind 0.6` | Niveau du vent. `wind: 0.9 > 0.2` le fait bouger : voir [Les courbes](#les-courbes) | 0 à 1 | 0 |
 | `echo 3` | Durée de l'écho à bande, en pas | 0,25 à 16 | 3 |
+
+L’en-tête choisit la couleur, pas le niveau. `classic`, ou l’absence de
+ligne `wind-profile`, garde exactement le vent balayé d’origine. `breeze`
+est large, clair et stable ; `gusts` est plus grave, avec des poussées et
+des accalmies irrégulières ; `whistle` est une résonance étroite qui dérive
+dans le bruit, pas une note accordée. Le lit d’air et les ambiances de
+lieu sont distincts et ne changent pas.
+
+Un profil ne peut être répété, écrit dans un bloc ni utilisé dans un
+morceau sans sections. Les niveaux et les courbes des sections règlent
+toujours le même vent, avec son solo, sa coupure, son placement et sa
+réverbération. Enregistrer un profil modifié dans un lecteur qui recharge
+déjà le morceau fait passer au nouveau timbre en un quart de seconde,
+sans reprendre le morceau au début. Les points de courbe ne relancent pas
+cette transition.
+
+Trois passages identiques dans `pieces/sketches/wind-breeze.txt`,
+`wind-gusts.txt` et `wind-whistle.txt` ne diffèrent que par leur profil.
+Les comparer dans le mixage, puis ajouter `--solo wind` pour le vent seul :
+
+```bash
+cargo run -p traceline-ambient --release --features playback \
+    --example play -- \
+    --piece crates/ambient/pieces/sketches/wind-breeze.txt
+```
 
 Au début d'une section, le vent monte ou descend vers son nouveau niveau en
 cinq secondes environ. Un écho de 3 pas, soit une croche pointée, est le

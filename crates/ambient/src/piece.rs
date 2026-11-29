@@ -1220,10 +1220,21 @@ impl Section {
     }
 }
 
+/// The colour of a section's wind, chosen once for the piece.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum WindProfile {
+    #[default]
+    Classic,
+    Breeze,
+    Gusts,
+    Whistle,
+}
+
 /// A written piece of music. Build one with [`Piece::parse`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Piece {
     pub(crate) title: String,
+    pub(crate) wind_profile: WindProfile,
     pub(crate) sections: Vec<Section>,
     /// The order the sections are played in.
     pub(crate) order: Vec<Slot>,

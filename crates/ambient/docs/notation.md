@@ -101,6 +101,7 @@ A piece is read line by line. Each line is one of:
 | `title Some words` | The piece's title |
 | `tempo 96` | Beats per minute for every section that does not give its own |
 | `level 1.2` | How loud the piece is as a whole, from 0.25 to 4; 1 is as written. For pieces heard one after another, so that a quiet one is not lost beside a loud one. It comes before the limiter, which still keeps a piece turned up under the ceiling |
+| `wind-profile breeze` | One wind colour for a piece with sections: `classic` (the default), `breeze`, `gusts` or `whistle`. Write it once in the header, before any block |
 | `air 0.3` | How much of the bed of air is laid under the piece, from 0, none, to 1, the default. The air is a faint noise between 400 Hz and 8 kHz that keeps held tones from sounding too clean. Under soft, dark instruments, sampled ones above all, nothing else is up there and it is heard as hiss: turn it down |
 | `shimmer 0.5` | How much of the reverberation's tail climbs an octave and goes round again, from 0 to 1; 0, the default, is none. A tail then brightens as it dies instead of darkening: the glow over a slow chord. What is under 250 Hz does not climb. It is for the whole piece, and best under few, slow notes: over a busy passage it is a haze |
 | `key a minor` | The key, for a piece with generated parts or a band: see [Generated pieces](#generated-pieces) |
@@ -263,6 +264,29 @@ start with the word `sound`, `motif`, `part` or `lofi`, nor be `drone`. Its sett
 | `tempo 110` | Beats per minute for this section | 20 to 300 | the piece's `tempo`, or 100 |
 | `wind 0.6` | Level of the wind. `wind: 0.9 > 0.2` makes it move: see [Curves](#curves) | 0 to 1 | 0 |
 | `echo 3` | Time of the tape echo, in steps | 0.25 to 16 | 3 |
+
+The header chooses the colour, not the level. `classic`, or no
+`wind-profile` line, keeps the original sweeping wind exactly. `breeze` is
+broad, bright and steady; `gusts` is lower, with uneven surges and lulls;
+`whistle` is a narrow drifting resonance in noise, not a tuned note.
+The bed of air and the place sounds are separate and do not change.
+
+A profile cannot be repeated, written inside a block, or used in a piece
+without sections. Section levels and curves still control the same wind,
+including its solo, mute, placement and reverberation. Saving a changed
+profile in a player that already reloads the piece blends to it over a
+quarter of a second, without restarting the piece. Curve points do not
+restart that blend.
+
+Three matched passages in `pieces/sketches/wind-breeze.txt`,
+`wind-gusts.txt` and `wind-whistle.txt` differ only in their profile.
+Compare them in the mix, then add `--solo wind` to hear the wind alone:
+
+```bash
+cargo run -p traceline-ambient --release --features playback \
+    --example play -- \
+    --piece crates/ambient/pieces/sketches/wind-breeze.txt
+```
 
 The wind rises or falls to its new level over about five seconds when a
 section starts. An echo of 3 steps, a dotted eighth note, is the classic

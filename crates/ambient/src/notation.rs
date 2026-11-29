@@ -11,6 +11,7 @@
 //! format 1              # the version of this notation
 //! title Example
 //! tempo 96              # beats per minute; a section may give its own
+//! wind-profile breeze   # classic (default), breeze, gusts or whistle
 //! loop theme            # where to go back to after the last section
 //!
 //! [sound lead]          # optional: how a machine is set
@@ -68,7 +69,7 @@ use crate::groove::{Entrances, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, 
 use crate::instrument::Instrument;
 use crate::piece::{
     Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
-    Setting, Sits, Slot, Sounds, Track, Vowel, Wave, What, BAR, CHORD,
+    Setting, Sits, Slot, Sounds, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2243,6 +2244,7 @@ impl Piece {
     /// grooves find what they leave out.
     pub(crate) fn read(text: &str, shipped: bool, album: Album) -> Result<Self, PieceError> {
         let mut title = String::new();
+        let mut wind_profile = None;
         let mut tempo = 100.0f64;
         let mut loop_name: Option<(usize, String)> = None;
         let mut play: Option<(usize, String)> = None;
@@ -2683,6 +2685,22 @@ impl Piece {
                         "a piece has one album, named once: put what the two hold in one file".into(),
                     ))
                 }
+                (Block::Top, "wind-profile") => {
+                    if wind_profile.is_some() {
+                        return Err(fail("write wind-profile only once in the header: wind-profile classic|breeze|gusts|whistle".into()));
+                    }
+                    let profile = match value {
+                        "classic" => WindProfile::Classic,
+                        "breeze" => WindProfile::Breeze,
+                        "gusts" => WindProfile::Gusts,
+                        "whistle" => WindProfile::Whistle,
+                        _ => return Err(fail("expected wind-profile classic|breeze|gusts|whistle in the header".into())),
+                    };
+                    wind_profile = Some((line, profile));
+                }
+                (_, "wind-profile") => return Err(fail(
+                    "wind-profile belongs in the header, before any block: wind-profile classic|breeze|gusts|whistle".into(),
+                )),
                 (Block::Top, "title") => title = value.to_string(),
                 (Block::Top, "tempo") => tempo = tempo_of(value).map_err(fail)?,
                 (Block::Top, "loop") => loop_name = Some((line, value.to_string())),
@@ -2819,7 +2837,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, swing, late, loose, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, air, wind-profile, swing, late, loose, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -2842,6 +2860,14 @@ impl Piece {
                 drone_line: draft.drone.map(|(line, _)| line),
             });
             sections.push(finish(draft, tempo, piece_key)?);
+        }
+        if let Some((line, _)) = wind_profile {
+            if sections.is_empty() {
+                return Err(PieceError {
+                    line,
+                    message: "wind-profile needs a piece with sections: add a section such as [intro], or remove the wind-profile line".into(),
+                });
+            }
         }
         // The generated side of the piece: its parts and its drone.
         let score = if parts.is_empty() {
@@ -3102,6 +3128,7 @@ impl Piece {
         };
         Ok(Self {
             title,
+            wind_profile: wind_profile.map_or(WindProfile::Classic, |(_, profile)| profile),
             sections,
             order,
             loop_from,
@@ -3122,6 +3149,51 @@ impl Piece {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wind_profile_is_one_header_choice_for_sectioned_pieces() {
+        // The accepted wind plan owns the names, default and diagnostic cases.
+        let sketch = include_str!("../pieces/sketches/wind-breeze.txt");
+        let omitted = sketch.replace("wind-profile breeze\n", "");
+        let plain = Piece::parse(&omitted).unwrap();
+        assert_eq!(plain.wind_profile, WindProfile::Classic);
+        assert_eq!(
+            plain,
+            Piece::parse(&sketch.replace("breeze", "classic")).unwrap()
+        );
+        for (name, expected) in [
+            ("breeze", WindProfile::Breeze),
+            ("gusts", WindProfile::Gusts),
+            ("whistle", WindProfile::Whistle),
+        ] {
+            assert_eq!(
+                Piece::parse(&sketch.replace("breeze", name))
+                    .unwrap()
+                    .wind_profile,
+                expected
+            );
+        }
+        for (text, line, message) in [
+            (
+                "wind-profile storm\n[open]\nbars 4",
+                1,
+                "classic|breeze|gusts|whistle",
+            ),
+            (
+                "wind-profile breeze\nwind-profile gusts\n[open]\nbars 4",
+                2,
+                "only once",
+            ),
+            ("[open]\nbars 4\nwind-profile breeze", 3, "header"),
+            ("wind-profile breeze\n", 1, "with sections"),
+            ("wind-profile classic\n[lofi]", 1, "with sections"),
+        ] {
+            let error = Piece::parse(text).unwrap_err();
+            assert_eq!(error.line, line, "{text}: {error}");
+            assert!(error.message.contains(message), "{error}");
+            assert!(error.message.contains("wind-profile"), "{error}");
+        }
+    }
 
     const TAKING: &str = "tempo 100
 [dawn]
