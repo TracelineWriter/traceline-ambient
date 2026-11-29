@@ -651,7 +651,9 @@ What is left, by what each would open:
   twelve renders. Four sketches, `pieces/sketches/feel-*.txt`, sit one
   groove four ways. The loosest, `feel-loose`, was found very good:
   snare and bass late, every track a little loose and the hat the most.
-  The others were not judged, and no shipped piece sits this way yet.
+  The others were not judged. Heard then on two shipped pieces against
+  themselves, and kept in both: Shore's small rhythm sits as that
+  sketch does, and the hand drum of Mirage is loose, no track late.
   Left: a note is never moved
   early; a loose track is not uneven in strength as well; a section
   cannot sit differently from another; the band of a groove keeps the
@@ -686,10 +688,14 @@ What is left, by what each would open:
 - **A tuning.** Built, and heard once on its sketches (2026-11-29),
   where `pythagorean` was found very good; the two others were not
   judged. Cloister was put in it the same day, and is kept as it was in
-  `pieces/sketches/cloister-equal.txt`, to be heard beside. `tuning`, a
-  line of the piece, puts the twelve notes on ratios built on one note:
-  `just`, `pythagorean`, `septimal`. Whatever makes its own sound
-  follows it; a
+  `pieces/sketches/cloister-equal.txt`, to be heard beside. Heard then
+  on two more pieces against themselves: Shore was found good in it and
+  keeps it; Nebula VII was preferred as it was, on the keyboard's steps,
+  and stays there, though each of its four chords has a pure fifth in
+  it: what the count of pure intervals promises is not what an ear
+  takes. `tuning`, a line of the piece, puts the twelve notes on ratios
+  built on one note: `just`, `pythagorean`, `septimal`. Whatever makes
+  its own sound follows it; a
   piece without the line renders as it did, to the bit, checked on
   eleven renders. Four sketches, `pieces/sketches/tuning-*.txt`, play
   one slow piece in each, with two chords far from the tonic so that the
