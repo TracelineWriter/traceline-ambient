@@ -719,7 +719,11 @@ What is left, by what each would open:
   keeps it; Nebula VII was preferred as it was, on the keyboard's steps,
   and stays there, though each of its four chords has a pure fifth in
   it: what the count of pure intervals promises is not what an ear
-  takes. `tuning`, a line of the piece, puts the twelve notes on ratios
+  takes. Mirage was heard in three and took `just`, the first piece to:
+  it narrows the wide step of its scale, as that music is sung, and
+  leaves the fifth of its D minor 22 cents narrow; it is kept as it was
+  in `pieces/sketches/mirage-equal.txt`. `tuning`, a line of the piece,
+  puts the twelve notes on ratios
   built on one note: `just`, `pythagorean`, `septimal`. Whatever makes
   its own sound follows it; a
   piece without the line renders as it did, to the bit, checked on

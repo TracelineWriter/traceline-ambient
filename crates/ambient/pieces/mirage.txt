@@ -19,6 +19,13 @@ format 1
 title Mirage
 tempo 88
 key e phrygian-dominant
+# A just tuning, built on E: the F is 12 cents higher than the keyboard's
+# and the G sharp 14 lower, so the wide step of the scale is narrower, as
+# this music is sung, and the chords of E and of F stand still. The fifth
+# of D minor is 22 cents narrow and pays for it. Chosen by ear on
+# 2026-11-29 over the keyboard's steps and over a pythagorean tuning; the
+# piece as it was is « sketches/mirage-equal.txt ».
+tuning just
 # The hand drum is a hand's: each blow falls on its step or a little
 # after, the low one the least and the light ones the most. Nothing
 # drags, and what the synthesisers play stays on the grid.
