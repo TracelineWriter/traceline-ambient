@@ -17,6 +17,11 @@ Last gone through on 2026-11-28, against the commits of that day.
 - **A player** that plays a piece or a playlist, reloads a file as it is
   saved, and places the sound for headphones or loudspeakers by itself.
 - **A renderer** that writes a piece or a whole playlist to a file.
+- **Four wind colours** for sectioned pieces: the original `classic`,
+  `breeze`, `gusts` and `whistle`, chosen by `wind-profile` in the header.
+  Three matched sketches propose the new colours; measurements and
+  compatibility checks are not an ear's approval. The catalogue is
+  unchanged; trials in Tide and Attic remain separate.
 - **About two hundred tests**, run by hand: see the last entry.
 
 What a day of listening settled, and should not be undone without an ear:
