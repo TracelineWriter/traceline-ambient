@@ -36,5 +36,5 @@ minutes 5
 fade 30
 
 [nebula]
-piece ../pieces/nebula.txt
+piece ../pieces/nebula-1.txt
 minutes 6

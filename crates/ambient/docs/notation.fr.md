@@ -36,7 +36,7 @@ English version: [`notation.md`](notation.md).
 ## Jouer un morceau
 
 ```bash
-cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula.txt
+cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula-1.txt
 ```
 
 Le lecteur relit le fichier à chaque enregistrement, sans couper le son :
@@ -774,7 +774,7 @@ aucun.
 Un motif de l'album n'est dans aucune tonalité : chaque morceau le joue
 dans la sienne. Le même thème, monté d'une tierce dans un morceau au
 relatif majeur, en est la version majeure ; `pieces/nebula-3.txt` fait
-exactement cela avec le thème de `pieces/nebula.txt`, tous deux lisant
+exactement cela avec le thème de `pieces/nebula-1.txt`, tous deux lisant
 `pieces/nebula-album.txt`.
 
 Une erreur dans l'album est signalée à la ligne `album` du morceau, avec

@@ -62,7 +62,7 @@ cargo run -p traceline-ambient --release --features playback --example play -- -
 Play a shipped piece, or a playlist:
 
 ```bash
-cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula.txt
+cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/nebula-1.txt
 ```
 
 ```bash
@@ -75,7 +75,7 @@ without a break in the sound: change a note, save, listen.
 Render to a file instead of playing:
 
 ```bash
-cargo run -p traceline-ambient --release --example render -- --piece crates/ambient/pieces/nebula.txt --minutes 5 --bits 16 --out target/ambient/nebula.wav
+cargo run -p traceline-ambient --release --example render -- --piece crates/ambient/pieces/nebula-1.txt --minutes 5 --bits 16 --out target/ambient/nebula.wav
 ```
 
 Each tool says what else it takes at the top of its source, under

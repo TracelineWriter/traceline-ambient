@@ -56,7 +56,7 @@
 //! asks for (with the `soundfont` feature; given again, the second bank is
 //! laid over the first and its instruments are played in its place),
 //! `--lofi` for the lofi style, `--piece FILE` to play a
-//! written piece (see `pieces/nebula.txt`), `--binaural` for headphones, `--volume V`, and
+//! written piece (see `pieces/nebula-1.txt`), `--binaural` for headphones, `--volume V`, and
 //! `--seconds S` to stop by itself instead of listening to the keyboard.
 //!
 //! The sound is placed around the listener when the output is headphones
