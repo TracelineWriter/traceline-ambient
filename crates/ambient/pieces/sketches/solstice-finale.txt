@@ -1,0 +1,239 @@
+# Solstice, finale — a sketch, to be judged by ear. « Solstice » is
+# thought of as a small album: the widow
+# (« solstice.txt »), the lion (« solstice-lion.txt »), then this. It is
+# where the two themes meet.
+#
+# They cannot simply be sung at once. Written one over the other they are
+# a tone or a semitone apart seven times in eight bars, for half a beat
+# to a beat and a half: that is read from the notes, not heard. But they
+# are made alike. Both begin and end on E; their third and fourth bars
+# arrive on the same notes; and in the seventh bar one is the other
+# upside down, in the same rhythm. So here each sister sings the opening of
+# her own theme in turn, over her own ground, the widow over A and the
+# lion over C, and they sing the rest together. Twice: the widow first,
+# over the choir alone; then the lion first, with the drum, which is his
+# parade under him and her procession under her.
+#
+# Nothing in it settles between A and C. The drone holds neither: it is
+# on E, the note both themes begin and end on, the fifth of the one chord
+# and the third of the other. And each time the two voices reach their
+# last E the choir is on F, which has A and C in it.
+#
+# The ending does not settle it either. It says the close once more,
+# twice as slowly, F and D over B flat, then the E; and the bass goes
+# nowhere. The choir, the voices and the drone are all on E, and there is
+# no chord. It was chosen by ear on 2026-11-29 over two others, written
+# the same way but for the bass: one where it rose to C, a major chord,
+# and one where it fell to A, the chord with no third in it that every
+# statement of the first part ends on.
+#
+# It wants a SoundFont, as « chapel.txt » does, and plays without one:
+# each sampled instrument then falls back on one of the engine's own.
+#
+# Play it:
+#   cargo run -p traceline-ambient --release --features playback,soundfont \
+#       --example play -- \
+#       --piece crates/ambient/pieces/sketches/solstice-finale.txt \
+#       --soundfont target/ambient/traceline-ambient.sf2
+#
+# Add « --from meeting » to start where the two themes meet.
+
+format 1
+title Solstice, finale
+tempo 66
+key a phrygian
+# Soft recorded instruments leave the top of the sound empty: the bed of
+# air would be heard alone there, as hiss.
+air 0.1
+play gathering meeting answer alone
+
+# The widow, as the first part has it.
+[motif widow]
+5:8 6:2 5:6 | 4:4 3:12 | 5:8 6:2 7:6 | 6:4 5:4 4:8 |
+5:8 6:2 5:3 -:1 5:2 | 7:8 6:6 5:2 | 4:12 6:4 | 5:8 -:4 3:2 4:2 |
+
+# The lion, as the second part has it, written here in the degrees of
+# this key: the same notes. Both rhythms were set by ear on 2026-11-29.
+[motif lion]
+5:6 3:2 7:6 6:2 | 5:12 -:4 | 5:6 3:2 7:8 | 6:8 4:8 |
+5:6 7:2 5:8 | 3:6 4:2 5:8 | 6:12 4:4 | 5:12 -:4 |
+
+# The floor: cellos, low and long, held back as in the two parts.
+[part cellos]
+instrument sampled cello
+loops 3
+register c2 c4
+level 0.1
+loop 26 43
+hold 4 8
+release 1.6 2.6
+
+# The body: a string section in the middle of the keyboard.
+[part body]
+instrument sampled string-section or ensemble
+loops 3
+register g3 g5
+level 0.12
+shyness 0.15
+loop 24 41
+hold 3 7
+release 1.6 2.6
+
+# The bell of the monastery.
+[part bell]
+instrument sampled tubular-bells or bowl
+loops 2
+register a3 a4
+level 0.11
+shyness 0.2
+loop 23 37
+hold 5 8
+release 1 2
+
+# The horns of the camp.
+[part horns]
+instrument sampled horn or reed
+loops 2
+figure phrase 2 3
+contour arpeggio
+spacing 0.8 1.4
+register c3 g4
+level 0.1
+shyness 0.2
+loop 31 47
+hold 1.2 2.4
+release 0.8 1.4
+
+# The thin flame of the first part: struck glass, high up.
+[part flame]
+instrument glass
+brightness 0.7
+loops 3
+figure phrase 2 3
+contour wander
+spacing 0.9 1.8
+register e5 e7
+level 0.09
+shyness 0.25
+loop 21 34
+hold 1.2 2.4
+release 1 1.6
+
+# The drone is on E in three octaves, and on nothing else: the key is A,
+# and E is seven semitones above it, or five and seventeen below.
+[drone]
+instrument strings
+layer -5 2 0.07
+layer 7 3 0.08
+layer -17 1 0.06
+
+# The voice of the two parts, for both sisters.
+[sound lead]
+cutoff 1500
+opening 0.8
+rising 0.08
+closing 0.9
+attack 0.06
+release 0.45
+vibrato 0.007
+vibrato_delay 0.9
+swell 0.5
+detune 7
+echo 0.5
+reverb 1.3
+level 0.66
+
+# The strings are a choir, humming: between the widow's, closed, and the
+# lion's, open.
+[sound strings]
+tone 1900
+vowel o
+level 1.1
+
+# The bass holds one soft note to the bar, well under the voices.
+[sound bass]
+wave triangle
+cutoff 320
+sub 0.45
+level 0.45
+
+[sound drums]
+kit deep
+reverb 0.5
+level 0.5
+
+# The gathering: the bell and the horns in one place, over a ground that
+# goes from A to C and back every four bars. Far off, the widow says her
+# three notes on the right, and the lion his first bar on the left.
+[gathering]
+bars 16
+echo 6
+wind: 0.3 > 0.15
+parts cellos:0.7 body:0.8 bell horns
+chords: [a2 e3 a3 c4]:64 [c3 g3 c4 e4]:64 [a2 e3 a3 c4]:64 [c3 g3 c4 e4]:64
+lead.reverb: 2 > 2
+lead.level: 0.4 > 0.4
+lead2.reverb: 2 > 2
+lead2.level: 0.4 > 0.4
+lead: -:32 widow first 3 -:208
+lead2: -:96 lion first 4 -:144
+
+# The meeting, over the choir alone. Two bars of the widow, over A; two of
+# the lion, over C; then together. In the fifth bar each has her own
+# third bar, and the lion holds his C half a beat longer than he does
+# alone, so that the two arrive on G at once: as he has it, his G would
+# sound against her F. In the sixth both sing the widow's fall, F E D.
+# In the seventh each has her own, a third apart, long and short. They
+# share the last E; he holds it, and she alone leads back in.
+[meeting]
+bars 8
+echo 6
+wind 0.1
+parts cellos:0.5 bell:0.5
+drone 0.7
+strings: [a2 e3 a3 c4]:32 [c3 g3 c4 e4]:32 [f2 c3 f3 a3]:16 [d3 a3 d4 f4]:16 [bb2 f3 bb3 d4]:16 [f2 c3 e3 a3]:16
+lead: widow first 5 -:32
+lead: e5:8 f5:2 g5:6 f5:4 e5:4 d5:8
+lead: d5:12 f5:4 e5:8 -:4 c5:2 d5:2
+lead2: -:32 lion first 5 -:4
+lead2: e5:6 c5:4 g5:6 f5:4 e5:4 d5:8
+lead2: f5:12 d5:4 e5:12 -:4
+
+# The answer: the lion first this time, over C, then the widow over A,
+# and in the sixth bar both sing his fall, F and D. The drum is his parade
+# under him, her procession under her, and walks on every beat once they
+# are together. The last E is held: the ending is next.
+[answer]
+bars 8
+echo 6
+wind 0.05
+parts cellos:0.6 body:0.6
+drone 0.5
+strings: [c3 g3 c4 e4]:32 [a2 e3 a3 c4]:32 [f2 c3 f3 a3]:16 [d3 a3 d4 f4]:16 [bb2 f3 bb3 d4]:16 [f2 c3 e3 a3]:16
+bass: c2:14? -:2 | c2:14? -:2 | a1:14? -:2 | a1:14? -:2 | f1:14? -:2 | d2:14? -:2 | bb1:14? -:2 | f1:14? -:2 |
+kick:  X...x...x...x... X...x...x...x... X.......x....... X.......x.......
+kick:  X...x...x...x... X...x...x...x... X...x...x...x... X...............
+snare: ....o.......o.o. ....o.......o.o. ............o... ............o.o.
+snare: ....o.......o.o. ....o.......o.o. ..o...o...o.o.o. ................
+lead2: lion first 5 -:4 -:32
+lead2: e5:6 c5:4 g5:6 f5:8 d5:8
+lead2: f5:12 d5:4 e5:12 -:4
+lead: -:32 widow first 5
+lead: e5:8 f5:2 g5:6 f5:8 d5:8
+lead: d5:12 f5:4 e5:12 -:4
+
+# Alone. The close once more, twice as slowly, the widow on F and the
+# lion on D over B flat; then the E, and the bass stops: the choir, the
+# two voices and the drone are on E, in octaves, and nothing says whether
+# it is the fifth of A or the third of C. No drum. This is the section
+# the piece is left on.
+[alone]
+bars 8
+echo 6
+wind: 0.1 > 0.25
+parts flame:0.8
+drone 1
+strings: [bb2 f3 bb3 d4]:32 [e3 e4]:96
+bass: bb1:30? -:98
+lead: -:8 f5:24 e5:48 -:48
+lead2: -:8 d5:24 e5:48 -:48
