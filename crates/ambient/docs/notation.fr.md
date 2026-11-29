@@ -1807,6 +1807,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   batterie : un morceau ne peut pas prendre sa grosse caisse à la boîte et
   son charleston à la batterie enregistrée.
 - Trois forces de note seulement.
+- Toute note est l'une des douze du clavier, accordée sur un la à 440 Hz :
+  pas d'autre accord, et aucune note entre deux.
 - Un glissé a une seule durée pour tout le morceau : une note ne peut pas
   glisser plus lentement qu'une autre.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul

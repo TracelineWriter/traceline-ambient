@@ -31,6 +31,11 @@ What a day of listening settled, and should not be undone without an ear:
 - What plays behind a melody must vary from piece to piece in what it
   plays, not only in its sound.
 
+Read on 2026-11-29 against what a tool for making records is asked for,
+which this is not yet. Four entries came of it: a way in and a way out, a
+desk the piece sets, a tool that is installed, and a piece that sounds
+tomorrow as it does today.
+
 ## A player for piece files, with playlists
 
 Built: a playlist of pieces and styles, each with its mood and the fade
@@ -55,7 +60,10 @@ What is left:
   wait for a musical moment is the same need as a live event, below.
   Going to a time is worked out at thirty times the speed of the music
   and no faster. The three drums are left alone or out together, and so
-  is the band of a groove.
+  is the band of a groove. A sound that gives way under the kick still
+  does when the drums are left out, since leaving a sound out changes
+  what is heard and not what the piece does: whether a bass that dips to
+  a kick no one hears is what is wanted is for an ear to say.
 - Two pieces in different keys still overlap for the length of a fade.
   Leaving a piece at its end, over a quiet section, hides it; nothing
   makes the arriving piece take the key of the one that leaves.
@@ -69,7 +77,8 @@ What is left:
 - No random order; the playlist file is not reloaded while it plays.
 - The renderer writes WAV only. The album was made an MP3 with a tool
   from outside; a compressed format of the renderer's own is not needed
-  as long as that is one command.
+  as long as that is one command. What a distributor asks beyond that is
+  in the entry on a way in and a way out.
 
 ## A somewhat graphical editor for piece files, built with GPUI
 
@@ -133,6 +142,85 @@ What is left:
   command to say how loud.
 - A short tutorial, from an empty file to a finished piece, beside the
   reference; and the vocabulary reviewed by a musician.
+
+## A way in and a way out: MIDI, stems, files to hand on
+
+Found on 2026-11-29, by reading the crate against what a tool for making
+records is asked for.
+
+The engine is a closed circuit. Music comes in as text typed in a file
+and goes out as one stereo mix: nothing played on a keyboard reaches a
+piece, and nothing of a piece reaches another tool but its finished
+sound. Whoever makes records works across several tools, and what this
+one lacks can be finished in another only if the music can leave it in
+pieces.
+
+Wanted, by what each would open:
+
+- **Stems**: every sound of a piece in a file of its own, rendered
+  together so that the files add up to the piece. It is what whoever
+  mixes it elsewhere asks for, and a label that wants the piece without
+  its melody, and a game that brings a layer in and out. A first step
+  exists: `render --solo NAME` writes one sound alone. But that is one
+  render for each sound, and each goes through the engine's limiter and
+  the widening alone, so the files do not add up to the piece.
+- **MIDI out**: the notes of a piece as a MIDI file, track by track, with
+  its tempo and its sections, so that a line written here can be played
+  on any instrument elsewhere. What is generated is written as it fell
+  for one seed.
+- **MIDI in**: the notes of a file read into the notation, as a track or
+  as a motif; and a keyboard heard through a piece's machines while the
+  piece plays, to look for a melody over it, with what was played kept
+  as text. Today a melody is found by writing it.
+- **Files a distributor takes**: 24 bits, a compressed format that loses
+  nothing, a title and a track number in the file. Like the MP3 the
+  album was made into, these can come from a tool from outside for as
+  long as that is one command. What only the renderer can do is cut an
+  album into its tracks: a playlist is written to one file, and the
+  renderer alone knows where a part gives way to the next.
+- Other formats of sampled instruments are in the entry on the bank.
+
+Open questions: what makes a stem, each machine or a few groups (the
+drums, the bass, what carries the harmony, what sings); and what a stem
+carries of the echo and of the reverberation, which the machines share:
+its own part of them, as a sound heard alone has now, or none, with the
+room in a file of its own.
+
+## A desk the piece sets
+
+Found on 2026-11-29, the same way.
+
+The machines of a written piece are a fixed cast, the instruments of a
+record of the 1970s: two sequences, two leads, one bass, one pad, one
+string machine, and three drums that share a level. A piece sets how
+loud each is and how much of it goes into the echo and into the room.
+It does not set where one stands between left and right, there is one
+reverberation for all of them, and the dip the engine cuts in the low
+middle cannot be changed. Each of these is a line of
+[`notation.md`](notation.md) § *What the format cannot do yet*. Together
+they are one thing a piece cannot do: say what its band is.
+
+It was the point. One palette, chosen and balanced once, is why a piece
+of a hundred lines sounds mixed. It is also what keeps the tool to one
+kind of record.
+
+Wanted: that a piece can say what plays it and how it is mixed, as far
+as it wishes and no further. Tracks in the number it needs, each with
+the instrument it names, its place between left and right, and its
+share of more than one room; and the engine's own choices, the dip among
+them, as settings whose defaults are what they are today. A piece that
+says nothing must sound exactly as it does now.
+
+- It is the largest piece of work in this file. The machines are one
+  module written around that cast, and the placement for headphones and
+  the pumping each name its members.
+- To be decided before any of it: whether the fixed cast stays the
+  engine's and a freer desk is one more kind of piece beside it, as a
+  groove is beside a written piece, or whether one takes the place of
+  the other.
+- Two other entries are this one seen from a side: a piece that chooses
+  where its machines stand, under enveloping sound, and each sound in a
+  file of its own, under a way in and a way out.
 
 ## A live side: the music follows events
 
@@ -212,7 +300,11 @@ What is left:
   fetched once on first use.
 - Open questions: which instruments are worth their weight, measured
   against our own synthesis (the struck ones hold up; the bowed and blown
-  ones do not); whether the SF3 format, compressed, is worth reading.
+  ones do not); whether the SF3 format, compressed, is worth reading; and
+  whether SFZ is, the format detailed instruments are first published
+  in. Only SF2 is read: Salamander is taken from a conversion made by
+  others, and the recorded electric piano was cut by hand out of an SFZ
+  instrument.
 
 ## An album from one piece
 
@@ -528,6 +620,14 @@ What is left, by what each would open:
 - Our held sounds, flute, strings, reed and pad, measured eight to
   fourteen decibels duller above 2 kHz than a recorded bank, with half
   its movement. The new sources were not measured against it again.
+- **Folding back.** The oscillators are rounded so that their own
+  harmonics do not fold back from above what the sample rate can carry.
+  What is driven is not guarded: the drive of a synthesiser and of the
+  drums, the wear of a groove's tape and the engine's last soft stage
+  each bend the sound at the rate it is played at, and bending makes
+  harmonics that may pass that limit and come back as tones that belong
+  to no note. Not measured (2026-11-29): to be looked for on a high lead
+  driven hard, at 48 kHz against 96, before anything is built for it.
 
 In this order: FM, and granular last, the largest piece of work.
 
@@ -540,7 +640,11 @@ has to guess where. The player should let the listener mark the moment
 and say what is wrong there, and hand back something that can be pasted
 as it is.
 
-None of it is built.
+Built: `m` puts a marker without stopping the music, with a note or one
+added after it, and each is written to a file of notes with the time, the
+section and the bar. The rest of this list is not: the key for « good
+here », what is sounding, the output and the commit, the excerpt and the
+clipboard.
 
 - **A key marks the moment** without stopping the music, and opens a line
   to type the comment on. A second key marks « good here », so that what
@@ -576,6 +680,65 @@ or while staying in one, has no time that would find it again.
 
 The command line is enough to begin with; the editor would read the same
 marks later.
+
+## A tool that is installed, and a crate that can leave
+
+Found on 2026-11-29, by reading the crate against what a tool for making
+records is asked for.
+
+The player, the renderer and the three tools beside them are examples of
+the crate: each is run through `cargo`, from a checkout, by someone who
+builds Rust. The crate itself lives on a branch of its own, more than a
+hundred commits from the main one and never merged into it, so nothing
+of it is in a release. And it carries the licence of the workspace it
+grew in.
+
+Wanted:
+
+- **One command, installed.** The player, the renderer, `check`,
+  `analyze` and `bank` as the words of one program, which a musician
+  installs without building anything.
+- **The branch brought into the main one**, with its tests run as the
+  last entry asks. Until then every other change to the repository moves
+  away from it.
+- **A crate that can leave, under Apache 2.0.** It depends on nothing of
+  Traceline, which was kept so on purpose. What is left to settle is
+  what travels with it: the recorded electric piano is under CC BY 4.0
+  and asks for a credit wherever credits are shown, the drum kit is CC0,
+  and the texts of the licences a bank must carry are not yet joined, as
+  the entry on the bank says.
+
+## A piece that sounds tomorrow as it does today
+
+Found on 2026-11-29, the same way.
+
+Nothing tells a piece that was found right by ear from what the engine
+now plays under its name. The engine changes under many pieces at once:
+the two repairs of the reverberation altered every shipped piece, the
+rule that shares a part's level among its loops every piece that has
+loops, and each is noted above as « measured, not yet heard ». The tests
+say that the engine does what it is meant to. None says that Nebula is
+still the Nebula that was approved.
+
+A render is a pure function of the piece, the seed and the engine, so a
+change of sound can be seen without an ear, though not judged.
+
+Wanted:
+
+- **A trace of each shipped piece's sound, kept with the code**, that a
+  change to the engine is compared against: which pieces moved, and by
+  how much, is said before the change is kept. Whoever makes it then
+  says whether it was meant.
+- **What was heard and what was only measured, in one place.** The
+  verdicts of an ear are scattered through this file. A piece should
+  carry which state of it was approved, so that « measured, not yet
+  heard » is a list to listen through and not a phrase to search for.
+
+Open questions: whether the trace is exact, which any change of
+arithmetic breaks, or a measure by band and by section, which says how
+far a piece moved; and whether a piece should name the engine it was
+written for, as its `format` line names its notation, so that an old
+piece can be told from one written since.
 
 ## Tests that run without being asked
 

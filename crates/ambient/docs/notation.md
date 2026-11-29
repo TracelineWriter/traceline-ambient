@@ -1714,6 +1714,8 @@ are not forgotten and so that a writer does not look for what is not there.
 - The three drums share one level, and one kit: a piece cannot take its
   kick from the box and its hat from the recorded kit.
 - Only three strengths of a note.
+- Every note is one of the twelve of the keyboard, tuned from an A of
+  440 Hz: no other tuning, and no note between two.
 - A slide has one length for the whole piece: one note cannot slide more
   slowly than another.
 - A synthesiser has one shape for both its oscillators and one filter,
