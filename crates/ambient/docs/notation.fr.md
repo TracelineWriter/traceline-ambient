@@ -1928,12 +1928,20 @@ il est joué, infléchie par l'atmosphère et l'intensité.
 
 | Ligne | Sens |
 | --- | --- |
-| `phrase 16` | le nombre de mesures d'une phrase d'accords, de 1 à 64 |
+| `phrase 16` | le nombre de mesures d'une phrase d'accords, de 1 à 64, qu'elle peut dépasser ; `phrase 16 cut` l'y tient |
 | `returns 0.4` | la chance qu'une phrase terminée soit rejouée plutôt que remplacée |
 | `ninths 0.6` | la chance qu'un accord garde sa neuvième, là où la gamme lui en donne une majeure |
 | `open 1:3 6:2` | les degrés sur lesquels une phrase peut s'ouvrir, chacun avec son poids |
 | `lasts 2:6 1:1.2` | le nombre de mesures que peut durer un accord, de 1 à 16, chaque durée avec son poids |
 | `from 2 to 5:4 1:0.5` | depuis un accord sur un degré, les degrés où le suivant peut se construire, chacun avec son poids. Une ligne pour chacun des sept degrés |
+
+Une phrase fait au moins ses mesures. Le groupe tire des accords, chacun
+avec sa durée, jusqu'à remplir la phrase, et joue le dernier jusqu'au bout :
+là où un accord dure une, deux ou quatre mesures, comme dans le style
+livré, une phrase déborde d'une à trois mesures quatre ou cinq fois sur dix.
+`cut`, après les mesures, coupe ce dernier accord là où la phrase finit :
+`phrase 8 cut` fait huit mesures et pas davantage. À écrire là où les
+phrases doivent s'ouvrir avec des sections d'autant de mesures.
 
 `[lofi keys]` est le piano électrique. Il joue chaque accord de l'une de
 deux façons, choisie pour l'accord : il le plaque en entier sur quelques pas

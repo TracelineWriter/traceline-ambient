@@ -1823,12 +1823,20 @@ at, leaned by the atmosphere and the intensity.
 
 | Line | Meaning |
 | --- | --- |
-| `phrase 16` | bars in a phrase of chords, 1 to 64 |
+| `phrase 16` | bars in a phrase of chords, 1 to 64, which it may run over; `phrase 16 cut` keeps it to them |
 | `returns 0.4` | the chance that a finished phrase is played again rather than replaced |
 | `ninths 0.6` | the chance that a chord keeps its ninth, where the scale gives it a major one |
 | `open 1:3 6:2` | the degrees a phrase may open on, each with its weight |
 | `lasts 2:6 1:1.2` | how many bars a chord may last, 1 to 16, each length with its weight |
 | `from 2 to 5:4 1:0.5` | from a chord on one degree, the degrees the next may be built on, each with its weight. One line for each of the seven degrees |
+
+A phrase is at least its bars. The band draws chords, each with a length
+of its own, until they fill the phrase, and plays the last to its end:
+where a chord lasts one, two or four bars, as in the shipped style, a
+phrase runs over by one to three bars four or five times in ten. `cut`,
+after the bars, cuts that last chord where the phrase ends: `phrase 8 cut`
+is eight bars and no more. Write it where the phrases should open with
+sections of as many bars.
 
 `[lofi keys]` is the electric piano. It plays each chord one of two ways,
 picked for the chord: it strikes it whole on a few steps of the bar, or

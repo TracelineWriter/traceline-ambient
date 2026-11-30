@@ -32,7 +32,9 @@ drums 0.46
 melody 0.6
 
 # The chords. A phrase is sixteen bars, and four times in ten it is played
-# again rather than replaced.
+# again rather than replaced. Its last chord is played to its end, so one
+# phrase in two is a bar to three longer: « phrase 16 cut » would cut that
+# chord where the phrase ends.
 [lofi chords]
 phrase 16
 returns 0.4

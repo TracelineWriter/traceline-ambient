@@ -67,7 +67,8 @@
 use crate::conductor::{Harmony, Notes, Scale};
 use crate::groove::Drum;
 use crate::groove::{
-    stacked, Entrances, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS, SEVENTH,
+    stacked, Entrances, PhraseEnd, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS,
+    SEVENTH,
 };
 use crate::instrument::Instrument;
 use crate::piece::{
@@ -1411,6 +1412,7 @@ struct RulesDraft {
     swing: Option<(f64, f64)>,
     entrances: [Option<f64>; 4],
     phrase_bars: Option<usize>,
+    phrase_end: Option<PhraseEnd>,
     phrase_returns: Option<f64>,
     ninths: Option<f64>,
     openings: Option<Weighted<usize>>,
@@ -1508,12 +1510,28 @@ fn set_groove(rules: &mut RulesDraft, block: GrooveBlock, key: &str, value: &str
         },
         GrooveBlock::Chords => match key {
             "phrase" => {
-                let bars: usize = number(value, "a number of bars")?;
+                let (bars, end) = match value.split_once(char::is_whitespace) {
+                    Some((bars, end)) => (bars, end.trim()),
+                    None => (value, ""),
+                };
+                let bars: usize = number(bars, "a number of bars")?;
                 if !(1..=MOST_PHRASE_BARS).contains(&bars) {
                     return Err(format!(
                         "a phrase lasts between 1 and {MOST_PHRASE_BARS} bars"
                     ));
                 }
+                // The line says both: a piece that writes « phrase 8 »
+                // and no more plays its last chord to its end, whatever
+                // the style it takes the rest from does.
+                rules.phrase_end = Some(match end {
+                    "" => PhraseEnd::Over,
+                    "cut" => PhraseEnd::Cut,
+                    other => {
+                        return Err(format!(
+                            "« {other} » has no place after the bars of a phrase: write « cut » there, as in phrase 8 cut, to cut the last chord where the phrase ends, or nothing, and that chord is played to its end"
+                        ))
+                    }
+                });
                 rules.phrase_bars = Some(bars);
             }
             "returns" => rules.phrase_returns = Some(chance(value, "a chance")?),
@@ -1684,6 +1702,7 @@ fn finish_rules(draft: RulesDraft, shipped: Option<&Rules>) -> Result<Rules, Pie
         tempo: rule!(draft.tempo, tempo, "its tempo"),
         swing: rule!(draft.swing, swing, "its swing"),
         phrase_bars: rule!(draft.phrase_bars, phrase_bars, "how long a phrase is"),
+        phrase_end: rule!(draft.phrase_end, phrase_end, "how long a phrase is"),
         phrase_returns: rule!(
             draft.phrase_returns,
             phrase_returns,
@@ -4218,6 +4237,17 @@ kick: as floor
         assert_eq!(rules.entrances.melody, 0.9);
         assert_eq!(rules.entrances.bass, shipped.entrances.bass);
         assert_eq!(rules.phrase_bars, 8);
+        // Its last chord is played to its end, as the style's is, unless
+        // the line says how the phrase is kept to its bars.
+        assert_eq!(
+            (rules.phrase_end, shipped.phrase_end),
+            (PhraseEnd::Over, PhraseEnd::Over)
+        );
+        let cut = Piece::parse(&text.replace("phrase 8", "phrase 8  cut"))
+            .expect("a phrase kept to its bars")
+            .rules
+            .expect("rules");
+        assert_eq!((cut.phrase_bars, cut.phrase_end), (8, PhraseEnd::Cut));
         assert_eq!(rules.chord_moves[4], vec![(0, 1.0)]);
         assert_eq!(rules.chord_moves[0], shipped.chord_moves[0]);
         // Its own ways of striking replace the style's; the walks stay.
@@ -4230,6 +4260,8 @@ kick: as floor
         for (wrong, said) in [
             (with("tempo 70", "tempo 500"), "between 20 and 300"),
             (with("tempo 70", "speed 70"), "means nothing here"),
+            (with("phrase 8", "phrase 8 held"), "as in phrase 8 cut"),
+            (with("phrase 8", "phrase eight"), "is not a number of bars"),
             (
                 with("from 5 to 1:1", "from 8 to 1:1"),
                 "from 1, the tonic, to 7",

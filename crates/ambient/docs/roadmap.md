@@ -154,17 +154,41 @@ What is left:
   a `chords` track takes a degree of the key, `2:32`, and the band of a
   piece with sections plays its bars on it, where it drew chords of its
   own. It came of reading the band against Band-in-a-Box, where the
-  writer says the harmony and a style plays it. Measured, not heard: 58
-  renders, of the shipped pieces, two sketches and the two styles, are
-  the same to the bit before and after, and no shipped piece writes a
-  degree. What is to hear is the sketch `attic-chords-degrees`, Attic on
-  the chords its band draws at seed 1; the two sketches beside it,
-  spelled chords and chord names, are not built. Left: a chord outside
+  writer says the harmony and a style plays it. Heard: the author
+  listened on 2026-11-30 to the sketch `attic-chords-degrees`, Attic on
+  the chords its band draws at seed 1, and, asked whether sections that
+  open on their own chords are worth a harmony that comes round the same
+  every 104 seconds, found it convincing. Measured: 58 renders, of the
+  shipped pieces, two sketches and the two styles, are the same to the
+  bit before and after, and no shipped piece writes a degree. The two
+  sketches beside it, spelled chords and chord names, are not built.
+  Whether Attic itself takes a grid is not said. Left: a chord outside
   the key, a chord shorter than a bar, a bass on another note than the
   root, and chords that vary from one pass to the next, as drawn ones do
   and written ones do not. Found on the way, at three seeds: a phrase the
   band draws is at least its bars, not exactly, so Attic's `phrase 8`
   does not keep its chords in step with its sections for long.
+- **A phrase of chords that is its bars and no more.** Built on
+  2026-11-30. The band plays the last chord of a phrase to its end: of
+  10 000 phrases of eight bars, 39 in 100 run over, by one to three bars.
+  Under Attic's sections of eight bars, one section in eleven opens on a
+  phrase at seed 2 and four at seed 3. `cut`, after the bars, cuts that
+  chord where the phrase ends: `phrase 8 cut`. Heard: of two ways to keep
+  a phrase to its bars, cutting its last chord or holding the one before
+  it, the author kept *cut* on 2026-11-30, from a reel of bars 5 to 12 of
+  Attic as it ships and of each way, at seed 24. The other is not built
+  any more. Attic writes the word since that day, on the author's word
+  after the reel, whose first two takes are Attic before and after at
+  seed 24. Measured: with the word, every one of the first eleven
+  sections opens on a phrase at seeds 1 to 3. Of 58 renders one changes,
+  Attic at seed 2. At its default seed Attic is what it was, to the bit,
+  until bar 73, 3:53; the tavern of the adventure playlist changes at
+  1:18, and the evening playlist at 30:23, soon after Attic begins
+  there. `check` does not mark Attic: 5.4 dB, against 4.7 before. Heard
+  too, the same day, before it was committed: bars 69 to 78 of Attic at
+  its default seed, as it was and then as it is. Not heard: Attic
+  further on, and in the two playlists. Left: the lofi style, whose
+  phrases run over one time in two, does not write the word.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
