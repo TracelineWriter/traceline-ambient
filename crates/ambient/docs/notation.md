@@ -942,6 +942,7 @@ filter that opens when a note starts and closes as it dies.
 | `bark` | For the `fm` wave, how much of that brightness is the strike's alone and falls away over `closing` seconds. 0 holds it, as an organ; 1 rings down to a pure tone | 0 to 1 | 0.7 | 0.7 | 0.7 |
 | `tine` | For the `fm` wave, how much of a tine is struck with the note: a ring high above it, gone twice as fast as the brightness falls. With it the sound is an electric piano | 0 to 1 | 0 | 0 | 0 |
 | `scan` | For the `table` wave, where in its table it is read: 0 is its first shape, 1 its last, and a place between two shapes is the two mixed | 0 to 1 | 0 | 0 | 0 |
+| `travel` | For the `table` wave, how far along its table a note carries the place as it opens, over `rising` seconds, and brings it back as it closes, over `closing`. 1 is the whole table further, -1 the whole table back | -1 to 1 | 0 | 0 | 0 |
 | `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
 | `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
 | `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
@@ -1028,7 +1029,7 @@ go with it are numbers, and curves do move them: `sequence.width:
 
 - `width` and `pwm` are for a square wave. A width that sways is the sound
   of a pulse being swept, moving even on one held note.
-- `table` and `scan` are for the `table` wave. The other waves are one
+- `table`, `scan` and `travel` are for the `table` wave. The other waves are one
   shape each, and what moves in them is a filter; a table is a row of
   eight shapes, each a little further than the last, and `scan` is the
   place it is read at. Moving it moves the harmonics themselves, each
@@ -1036,7 +1037,12 @@ go with it are numbers, and curves do move them: `sequence.width:
   `cutoff` and an `opening` of 0, to hear only that. `scan` is a
   number, so a curve moves it, `pad.scan: 0 > 1` from one end of the
   table to the other through a section, and so does the slow
-  oscillator, with `lfo scan`. `table` names the row, and is a choice:
+  oscillator, with `lfo scan`. Both move it for every note alike;
+  `travel` is each note's own: it carries the place further as the
+  note opens and brings it back as it closes, at the pace of `rising`
+  and `closing`, so a chord of the pad opens and closes whatever the
+  slow oscillator is doing under it. `table` names the row, and is a
+  choice:
 
   | `table` | What its shapes are | What moving through it sounds like |
   | --- | --- | --- |
@@ -2216,8 +2222,9 @@ are not forgotten and so that a writer does not look for what is not there.
 - The `table` wave has three tables, and they are the engine's: a piece
   cannot draw its own, nor read one from a recording. A table has eight
   shapes of at most sixty-four harmonics. The place it is read at is
-  one for all the oscillators of a sound, and a note's strength or its
-  filter does not move it: only a curve and the slow oscillator do.
+  one for all the oscillators of a note. A note carries it as it opens
+  and closes, with `travel`, but how hard the note is struck does not
+  move it.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend

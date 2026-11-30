@@ -5483,9 +5483,15 @@ kick: as floor
                 (Wave::Table, table, 0.4)
             );
         }
+        let lead = Piece::parse(&piece("wave table\ntravel -0.4"))
+            .unwrap()
+            .sounds
+            .lead;
+        assert_eq!((plain.travel, lead.travel), (0.0, -0.4));
         for (lines, said) in [
             ("table organ", "is not a table"),
             ("scan 2", "scan must be between"),
+            ("travel 2", "travel must be between"),
         ] {
             let error = error(&piece(lines));
             assert!(error.message.contains(said), "{said}: {error}");

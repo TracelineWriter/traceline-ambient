@@ -392,6 +392,12 @@ pub struct Patch {
     /// the two mixed, so a curve or the slow oscillator moves it
     /// without a step.
     pub scan: f32,
+    /// For the `table` wave: how far along its table a note carries the
+    /// place as its filter opens, and brings it back as it closes, over
+    /// `rising` and `closing` seconds. `1` is the whole table further,
+    /// `-1` the whole table back; `0` leaves the place where it is set,
+    /// the same for every note.
+    pub travel: f32,
     /// How far that width sways either side of where it is set, slowly:
     /// the moving, chorused sound of a pulse whose width is swept.
     pub pwm: f32,
@@ -636,6 +642,7 @@ pub(crate) enum Setting {
     Bark,
     Tine,
     Scan,
+    Travel,
     Pwm,
     Interval,
     Noise,
@@ -659,7 +666,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 41] = [
+    pub(crate) const NAMED: [(&'static str, Self); 42] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -680,6 +687,7 @@ impl Setting {
         ("bark", Self::Bark),
         ("tine", Self::Tine),
         ("scan", Self::Scan),
+        ("travel", Self::Travel),
         ("width", Self::Width),
         ("pwm", Self::Pwm),
         ("interval", Self::Interval),
@@ -732,6 +740,7 @@ impl Setting {
             Self::Ratio => (0.25, 16.0),
             Self::Index => (0.0, 12.0),
             Self::Bark | Self::Tine | Self::Scan | Self::Still => (0.0, 1.0),
+            Self::Travel => (-1.0, 1.0),
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
@@ -822,6 +831,7 @@ impl Sounds {
             Setting::Bark => &mut patch.bark,
             Setting::Tine => &mut patch.tine,
             Setting::Scan => &mut patch.scan,
+            Setting::Travel => &mut patch.travel,
             Setting::Pwm => &mut patch.pwm,
             Setting::Interval => &mut patch.interval,
             Setting::Noise => &mut patch.noise,
@@ -903,6 +913,7 @@ impl Default for Sounds {
             tine: 0.0,
             table: Table::Formant,
             scan: 0.0,
+            travel: 0.0,
             pwm: 0.0,
             interval: 0.0,
             noise: 0.0,
@@ -951,6 +962,7 @@ impl Default for Sounds {
             tine: 0.0,
             table: Table::Formant,
             scan: 0.0,
+            travel: 0.0,
             pwm: 0.0,
             interval: 0.0,
             noise: 0.0,
@@ -1003,6 +1015,7 @@ impl Default for Sounds {
                 tine: 0.0,
                 table: Table::Formant,
                 scan: 0.0,
+                travel: 0.0,
                 pwm: 0.0,
                 interval: 0.0,
                 noise: 0.0,
@@ -1052,6 +1065,7 @@ impl Default for Sounds {
                 tine: 0.0,
                 table: Table::Formant,
                 scan: 0.0,
+                travel: 0.0,
                 pwm: 0.0,
                 interval: 0.0,
                 noise: 0.0,

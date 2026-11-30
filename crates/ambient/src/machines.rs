@@ -995,11 +995,17 @@ impl Mono {
             (1.0, 0.0)
         };
         // For the `table` wave: where it is read right now, which the
-        // slow oscillator may move.
+        // slow oscillator may move, for every note alike, and each note
+        // for itself as it opens and closes.
         let place = if moved == Lfo::Scan {
             self.patch.scan + LFO_SCAN * swing
         } else {
             self.patch.scan
+        };
+        let place = if self.patch.travel != 0.0 {
+            place + self.patch.travel * self.open.min(1.0)
+        } else {
+            place
         };
         let voicing = Voicing {
             ratio,
@@ -3239,6 +3245,51 @@ mod tests {
         for from in [0.4, 1.4] {
             assert!(strength(0.5, Lfo::Off, from, 16) < 0.001);
         }
+    }
+
+    #[test]
+    fn a_note_carries_the_place_of_its_table_as_it_opens_and_closes() {
+        // The octave stop of the organ, in a note of 220 Hz that starts
+        // on the note alone: how strong it is over a fifth of a second
+        // from `from` seconds in.
+        let octave = |travel: f32, from: f32| -> f32 {
+            let patch = Patch {
+                wave: Wave::Table,
+                table: Table::Drawbars,
+                scan: 0.0,
+                travel,
+                rising: 0.0,
+                closing: 0.5,
+                cutoff: 12_000.0,
+                opening: 0.0,
+                detune: 0.0,
+                vibrato: 0.0,
+                attack: 0.002,
+                ..Sounds::default().lead
+            };
+            let mut mono = Mono::new(patch, RATE as f32);
+            mono.play(57, 0.9, 8.0, 0.0, false);
+            let skip = (from * RATE as f32) as usize;
+            let frames = 9_600;
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for frame in 0..skip + frames {
+                let value = mono.tick(1.0);
+                if frame >= skip {
+                    let turns = 440.0 * frame as f64 / RATE;
+                    let angle = TAU * turns.fract() as f32;
+                    real += value * angle.cos();
+                    imaginary += value * angle.sin();
+                }
+            }
+            2.0 * (real * real + imaginary * imaginary).sqrt() / frames as f32
+        };
+        // Struck, the stop is out; four seconds on, the note has closed
+        // and it is back in.
+        let (struck, later) = (octave(0.5, 0.0), octave(0.5, 4.0));
+        assert!(struck > 0.05, "{struck}");
+        assert!(later < 0.1 * struck, "{later} against {struck}");
+        // A note that carries nothing stays on the note alone.
+        assert!(octave(0.0, 0.0) < 0.002);
     }
 
     #[test]

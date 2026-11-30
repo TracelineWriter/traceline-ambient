@@ -40,28 +40,32 @@ cutoff 300
 sub 0.3
 drive 0.35
 
-# Close and dry to begin with; the sections move it.
+# Close and dry to begin with; the sections move it. One oscillator, in
+# the room that holds still, so that a long note does not fall and come
+# back.
 [sound lead]
 cutoff 1700
 attack 0.04
-detune 6
+detune 0
+still 1
 echo 0
 reverb 0.2
 
 # One oscillator a note, made wide by the chorus rather than by a crowd.
 # It is an organ whose stops come out and go back in, once every twenty
-# seconds: the chord moves with no second oscillator to beat against the
-# first.
+# seconds, and each chord pulls a few more as it opens, « travel »: the
+# chord moves with no second oscillator to beat against the first.
 [sound pad]
 wave table
 table drawbars
-scan 0.4
+scan 0.35
+travel 0.3
 lfo scan
 rate 0.05
-depth 0.5
+depth 0.4
 voices 1
 detune 0
-cutoff 2500
+cutoff 4500
 opening 0
 chorus 0.8
 level 0.9

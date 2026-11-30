@@ -997,6 +997,7 @@ qu'elle s'éteint.
 | `bark` | Pour l'onde `fm`, la part de cette brillance qui n'appartient qu'à la frappe et retombe en `closing` secondes. 0 la tient, comme un orgue ; 1 redescend jusqu'au son pur | 0 à 1 | 0.7 | 0.7 | 0.7 |
 | `tine` | Pour l'onde `fm`, la part de lame frappée avec la note : un tintement très au-dessus d'elle, parti deux fois plus vite que la brillance ne retombe. Avec elle le son est un piano électrique | 0 à 1 | 0 | 0 | 0 |
 | `scan` | Pour l'onde `table`, l'endroit de sa table où elle est lue : 0 est sa première forme, 1 sa dernière, et un endroit entre deux formes est le mélange des deux | 0 à 1 | 0 | 0 | 0 |
+| `travel` | Pour l'onde `table`, de combien une note emmène l'endroit le long de sa table en s'ouvrant, sur `rising` secondes, et le ramène en se refermant, sur `closing`. 1 est toute la table plus loin, -1 toute la table en arrière | -1 à 1 | 0 | 0 | 0 |
 | `interval` | Le nombre de demi-tons dont le second oscillateur est accordé au-dessus du premier : 12 une octave, 7 une quinte, -12 une octave en dessous. Toute valeur autre que 0 fait entrer le second | -24 à 24 | 0 | 0 | 0 |
 | `noise` | La part de bruit mélangée avant le filtre : le souffle dans un son | 0 à 1 | 0 | 0 | 0 |
 | `rate` | Le nombre de tours par seconde de l'oscillateur lent, une fois que `lfo` a dit ce qu'il fait bouger. 0.05 fait un tour toutes les vingt secondes ; 5 est un trémolo | 0.005 à 20 | 0.25 | 0.25 | 0.25 |
@@ -1086,7 +1087,7 @@ réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
 
 - `width` et `pwm` concernent l'onde carrée. Une largeur qui se balance est
   le son d'un carré qu'on balaie, qui bouge même sur une note tenue.
-- `table` et `scan` concernent l'onde `table`. Les autres ondes ont chacune
+- `table`, `scan` et `travel` concernent l'onde `table`. Les autres ondes ont chacune
   une seule forme, et ce qui y bouge est un filtre ; une table est une
   rangée de huit formes, chacune un peu plus loin que la précédente, et
   `scan` est l'endroit où elle est lue. Le déplacer déplace les
@@ -1094,8 +1095,13 @@ réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
   laissez le filtre ouvert, avec un `cutoff` haut et un `opening` de 0,
   pour n'entendre que cela. `scan` est un nombre, donc une courbe le
   déplace, `pad.scan: 0 > 1` d'un bout de la table à l'autre au fil d'une
-  section, et l'oscillateur lent aussi, avec `lfo scan`. `table` nomme
-  la rangée, et c'est un choix :
+  section, et l'oscillateur lent aussi, avec `lfo scan`. Tous deux le
+  déplacent pour toutes les notes à la fois ; `travel` est propre à
+  chaque note : il emmène l'endroit plus loin quand la note s'ouvre et
+  le ramène quand elle se referme, à l'allure de `rising` et de
+  `closing`, si bien qu'un accord du pad s'ouvre et se referme quoi que
+  fasse l'oscillateur lent en dessous. `table` nomme la rangée, et
+  c'est un choix :
 
   | `table` | Ce que sont ses formes | Ce qu'on entend en la parcourant |
   | --- | --- | --- |
@@ -2343,9 +2349,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - L'onde `table` a trois tables, et ce sont celles du moteur : un morceau
   ne peut pas dessiner la sienne, ni en lire une dans un enregistrement.
   Une table a huit formes d'au plus soixante-quatre harmoniques.
-  L'endroit où elle est lue est le même pour tous les oscillateurs d'un
-  son, et ni la force d'une note ni son filtre ne le déplacent : seuls
-  une courbe et l'oscillateur lent le font.
+  L'endroit où elle est lue est le même pour tous les oscillateurs
+  d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
+  `travel`, mais la force de sa frappe ne le déplace pas.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un

@@ -1213,11 +1213,34 @@ What is left, by what each would open:
   being brighter than the filter ever let through; and the pad of
   Distance on `drawbars`, still one oscillator a note. They are the
   only two shipped pieces with a pad. The chords of both albums are on
-  the string machine, which has one shape and no table. Left: the
-  tables are
-  the engine's, a piece cannot draw one nor take one from a recording;
-  the place is one for all the oscillators of a sound, and neither a
-  note's strength nor its filter moves it.
+  the string machine, which has one shape and no table.
+
+  Measured on those two, pad alone, against what they were: the levels
+  are the same to 0.3 dB; the colour of a held chord of Halo travels
+  1.3 octaves where it did 0.85, and of Distance 0.66 where it did
+  0.5. In the whole of Distance nothing measures, its pad being 15 dB
+  under the rest; and on the organ that pad lost 22 dB above 2 kHz.
+  The slow oscillator turns without regard for the chords, so a chord
+  was caught wherever the sweep happened to be. Built for that
+  (2026-11-30): `travel`, a setting of a sound, by which each
+  note carries the place as it opens and brings it back as it closes,
+  over `rising` and `closing`. A piece without it renders as it did,
+  to the bit, checked on twenty-four renders. Proposed as two sketches
+  of each piece. In the first the pad had it: measured, a chord of Halo is brightest
+  within its first second and falls from there, chord after chord,
+  and travels 1.1 octaves; the pad of Distance, its filter at 4500 Hz,
+  has 10 of its 22 dB back above 2 kHz. The second was the same with
+  the line made one oscillator in the still room: by `check` its longest
+  note comes back by 2.2 dB on loudspeakers and 1.4 on headphones in
+  Halo, where it did by 7.3 and 10.6, and by 0.1 in Distance, where it
+  did by 3.4 and 3.8. Heard, each piece as it was and then as each
+  sketch in one file at one level, and the second kept for both: the
+  two shipped pieces are put so, render as those sketches did, to the
+  bit, and the sketches are gone.
+
+  Left: the tables are the engine's, a piece cannot draw one nor take
+  one from a recording; the place is one for all the oscillators of a
+  note, and how hard a note is struck does not move it.
 
 - **A held note that comes back.** Heard (2026-11-29) on the line of
   Veranda and on those of the widow and the lion in Solstice: a long
