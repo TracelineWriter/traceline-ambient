@@ -18,9 +18,11 @@ play alone join full full|air join
 loop join
 
 # The band, as the lofi style has it, with phrases half as long so that
-# the chords come round within a section.
+# the chords come round within a section, and cut where they end: a phrase
+# left to run over its eight bars would put every section after it out of
+# step.
 [lofi chords]
-phrase 8
+phrase 8 cut
 
 [sound strings]
 tone 1800

@@ -55,6 +55,8 @@ pub struct Rules {
     pub(crate) swing: (f64, f64),
     /// Bars in a phrase of chords.
     pub(crate) phrase_bars: usize,
+    /// What becomes of the chord that would run past them.
+    pub(crate) phrase_end: PhraseEnd,
     /// How often a finished phrase is played again rather than replaced.
     pub(crate) phrase_returns: f64,
     /// Which degree of the scale a phrase may open on.
@@ -97,6 +99,21 @@ pub struct Rules {
     pub(crate) entrances: Entrances,
     /// What the band is heard through.
     pub(crate) tape: Tape,
+}
+
+/// How a phrase of chords ends. Chords are drawn one after another until
+/// they fill the phrase, and each has a length of its own, so the last
+/// one drawn may be longer than what is left: this says what becomes of
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PhraseEnd {
+    /// It is played to its end, and the phrase is that much longer than
+    /// its bars: by one to three bars, for one phrase in two of the
+    /// shipped style and four in ten where a phrase is eight bars.
+    Over,
+    /// It is cut where the phrase ends, which is then its bars and no
+    /// more: a short chord before the turn.
+    Cut,
 }
 
 /// The tape the band is recorded on, the record it is pressed on, and
@@ -426,7 +443,11 @@ impl Groove {
         let mut degree = pick(&mut self.rng, &self.rules.openings);
         let (mut bars, mut len) = (0, 0);
         while bars < self.rules.phrase_bars && len < self.phrase.len() {
-            let lasts = pick(&mut self.rng, &self.rules.chord_bars);
+            let drawn = pick(&mut self.rng, &self.rules.chord_bars);
+            let lasts = match self.rules.phrase_end {
+                PhraseEnd::Over => drawn,
+                PhraseEnd::Cut => drawn.min(self.rules.phrase_bars - bars),
+            };
             self.phrase[len] = (degree, lasts);
             len += 1;
             bars += lasts;
@@ -1155,6 +1176,73 @@ mod tests {
                     assert!((62..=83).contains(&note), "seed {seed}: melody note {note}");
                 }
             }
+        }
+    }
+
+    /// The first phrase a band draws at a seed, as (degree, bars), for
+    /// phrases of `bars` bars that end as `end` says.
+    fn first_phrase(seed: u64, bars: usize, end: PhraseEnd) -> Vec<(usize, usize)> {
+        let mut rules = Rules::lofi();
+        (rules.phrase_bars, rules.phrase_end) = (bars, end);
+        let mut groove = Groove::new(Rng::new(seed), rules);
+        groove.next_phrase();
+        groove.phrase[..groove.phrase_len].to_vec()
+    }
+
+    #[test]
+    fn a_phrase_that_is_cut_is_its_bars_and_no_more() {
+        let total = |phrase: &[(usize, usize)]| phrase.iter().map(|chord| chord.1).sum::<usize>();
+        for bars in [8, 16] {
+            let mut ran_over = 0;
+            for seed in 0..200 {
+                let over = first_phrase(seed, bars, PhraseEnd::Over);
+                let cut = first_phrase(seed, bars, PhraseEnd::Cut);
+                assert_eq!(total(&cut), bars, "seed {seed}");
+                // It is the same chords, the last one shorter by what ran
+                // over: a phrase that fits is the same phrase both ways.
+                let beyond = total(&over) - bars;
+                ran_over += usize::from(beyond > 0);
+                let mut shortened = over.clone();
+                shortened.last_mut().unwrap().1 -= beyond;
+                assert_eq!(cut, shortened, "seed {seed}");
+            }
+            // Both cases are met: the phrases that fit and those that do
+            // not.
+            assert!((20..180).contains(&ran_over), "{bars} bars: {ran_over}");
+        }
+    }
+
+    #[test]
+    fn a_band_whose_phrases_are_cut_opens_one_every_eight_bars() {
+        for seed in 0..12 {
+            let mut rules = Rules::lofi();
+            (rules.phrase_bars, rules.phrase_end) = (8, PhraseEnd::Cut);
+            let mut groove = Groove::new(Rng::new(seed), rules);
+            let mut events = Events::new();
+            for bar in 0..80 {
+                for step in 0..STEPS {
+                    groove.advance(&DORIAN, 1.0, &mut events);
+                    if step == 0 {
+                        let opens = groove.chord_index == 0 && groove.bar_in_chord == 0;
+                        assert_eq!(opens, bar % 8 == 0, "seed {seed}, bar {bar}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// A measure, run by hand: how often a phrase the shipped style draws
+    /// runs over its bars, and by how many.
+    #[test]
+    #[ignore]
+    fn how_often_a_phrase_runs_over_its_bars() {
+        for bars in [8, 16] {
+            let mut beyond = [0usize; 4];
+            for seed in 0..10_000 {
+                let phrase = first_phrase(seed, bars, PhraseEnd::Over);
+                beyond[phrase.iter().map(|chord| chord.1).sum::<usize>() - bars] += 1;
+            }
+            println!("phrase {bars}: of 10000, {beyond:?} run over by 0, 1, 2 and 3 bars");
         }
     }
 
