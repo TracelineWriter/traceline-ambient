@@ -106,10 +106,8 @@ unchecked. Library callers can set the gain for the first sample with
 the desktop player shares the window's current gain through
 `Player::start_engine_with_shared_volume`, so a mute after preparation
 still reaches the first callback.
-The player now has a project-owned macOS Quit delegate that waits for
-saving and offers cancellation or recovery on failure, using the same
-note-safety decision as window close. Portable checks cover that decision;
-the native delegate build and final Mac journey have not yet been checked.
+The desktop marker entry below describes the project-owned macOS Quit
+protection. Its native build and final Mac journey remain unverified.
 The marker change's final reviewed native journey and listening check
 remain to be run. See the player README for the checks and listening
 journey. On macOS,
@@ -981,8 +979,12 @@ to a separate file when protected notes need recovery. Clipboard copying
 alone never authorizes closing. Normal window close awaits accepted saves;
 read warnings without edits do not block it. Window recovery also covers
 edits the worker could not accept. A failed retry leaves an unchanged backup
-credited. Native application Quit still needs its separate protection
-against failed writes.
+credited. A project-owned macOS delegate routes Menu Quit, Command-Q and
+Dock Quit through the same note-safety decision. Failed saving keeps the
+window open with Cancel Quit, retry and recovery; cancellation returns to
+editing. AppKit's immediate attempt is cancelled so normal events keep
+running; only safe notes permit a fresh native termination. Portable gate
+checks cover the decision, not the still-unverified AppKit lifecycle.
 Changed versions warn without moving old markers. Focused unit and
 null-output development checks exercised capture, notes and replay; the
 committed change still

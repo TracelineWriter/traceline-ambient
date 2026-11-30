@@ -121,7 +121,7 @@ mod native {
     }
 
     extern "C" fn request() {
-        // AppKit must receive NSTerminateLater before GPUI can process and reply.
+        // Native Quit returns Cancel; the normal GPUI loop owns the pending decision.
         REQUESTED.store(true, Ordering::Release);
     }
 
@@ -138,7 +138,7 @@ mod native {
     }
 
     pub fn reply(allow: bool) {
-        // Only the GPUI main thread calls this, after checking the window's notes.
+        // AppKit termination must run on the main thread, outside GPUI's borrow.
         unsafe { traceline_quit_reply(allow) }
     }
 }

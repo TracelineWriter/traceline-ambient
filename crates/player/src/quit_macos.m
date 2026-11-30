@@ -32,7 +32,9 @@ typedef void (*TracelineQuitRequest)(void);
         self.waiting = YES;
         self.requestQuit();
     }
-    return NSTerminateLater;
+    // Later would occupy GPUI's serial main queue. Retain the intent here,
+    // return to normal events, then start a fresh termination after approval.
+    return NSTerminateCancel;
 }
 @end
 
@@ -59,9 +61,9 @@ void traceline_quit_reply(bool allow) {
     // The framework's termination observer borrows GPUI; leave its current update first.
     dispatch_async(dispatch_get_main_queue(), ^{
         quitDelegate.approved = allow;
-        if (quitDelegate.waiting) {
-            quitDelegate.waiting = NO;
-            [NSApp replyToApplicationShouldTerminate:allow];
+        quitDelegate.waiting = NO;
+        if (allow) {
+            [NSApp terminate:nil];
         }
     });
 }

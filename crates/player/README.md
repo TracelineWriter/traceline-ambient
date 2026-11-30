@@ -151,9 +151,15 @@ save a recovery file before closing again. A failed retry keeps an existing
 recovery credited until its notes change. If the worker stops before
 accepting an edit, the window retains its full context and can save the
 recovery file without the worker. Read warnings alone do not block close
-or offer an empty copy. The macOS application Quit route still needs its
-separate protection; writing synchronously cannot guarantee recovery when the
-write fails. Memory alone cannot preserve an unsaved comment after quitting.
+or offer an empty copy. On macOS, Menu Quit, Command-Q and Dock Quit use
+the same safety decision. Failed saving leaves the window open with
+**Cancel Quit**, **Retry save** when possible and **Save recovery…**.
+Cancel Quit returns to editing without stopping the worker. Successful
+saving or recovery of the current notes completes the pending Quit; a
+newer edit requires a new save or recovery. The player cancels AppKit's
+immediate attempt to keep normal events running, then requests termination
+after approval. Native verification of this bridge is still pending.
+Force Quit, process kills and power loss cannot run this protection.
 Unreadable or externally changed files are never silently overwritten. The
 `TRACELINE_PLAYER_DATA` environment variable selects an isolated data folder for
 checks or recovery. Nothing is uploaded automatically.
@@ -225,14 +231,11 @@ check the reopened notes. With a damaged or externally changed notes file,
 check changed notes in Copy unsaved and save a recovery file instead of a
 dead retry. Replace the clipboard, close, and verify that the recovery file
 still exists. Opening damaged notes without editing must not block close.
-Exercise window close and native application Quit separately. On macOS,
-Menu Quit, Command-Q and Dock Quit wait for pending saves. If notes cannot
-be saved, the window stays open with Cancel Quit, Retry save when possible,
-and Save recovery. Cancel Quit returns to editing without stopping the
-worker; successful saving or a recovery file containing the current notes
-completes the pending Quit. A newer edit requires its own save or recovery.
-Clipboard copying alone never permits exit. Force Quit, process kills and
-power loss cannot run this protection.
+Exercise window close separately from Menu Quit, Command-Q and Dock Quit
+on macOS. With failed saves, cancel Quit and continue typing; then retry
+Quit and complete saving or recovery. Verify the note after process exit.
+Repeat Quit and close requests while saving is pending. These native
+checks remain unverified; the portable gate tests are not AppKit proof.
 
 Replay one marker before five seconds and one after: check the clamped start and
 the piece-relative clock after replay. At 0%, check both the ordinary start and

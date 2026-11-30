@@ -10,8 +10,6 @@ use gpui::{
     App, Bounds, Context, FocusHandle, KeyDownEvent, MouseButton, PathPromptOptions, SharedString,
     Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
-#[cfg(test)]
-use quit::close_ready;
 use session::{Display, State, elapsed};
 use std::time::Duration;
 use worker::{Command, Worker};

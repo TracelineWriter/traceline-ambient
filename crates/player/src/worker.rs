@@ -539,26 +539,78 @@ mod tests {
         publish.send(cached.clone()).unwrap();
         drop(publish);
         let mut window = cached;
-        assert!(!crate::close_ready(revision, &window, false));
         assert!(!window.refresh_if_current(readings.try_recv().unwrap(), revision));
         let disconnected = matches!(readings.try_recv(), Err(mpsc::TryRecvError::Disconnected));
         assert!(disconnected);
-        assert!(crate::close_ready(revision, &window, disconnected));
         let drafts = crate::Drafts::new();
         let mut recovered = crate::markers::Notes::new();
-        assert!(!crate::notes_are_safe(&window, &drafts, &recovered, false));
+        for (target, warning, allowed) in [
+            (
+                crate::quit::Target::Window,
+                crate::quit::Decision::WarnWindow,
+                crate::quit::Decision::CloseWindow,
+            ),
+            (
+                crate::quit::Target::Application,
+                crate::quit::Decision::ConfirmQuit,
+                crate::quit::Decision::QuitApplication,
+            ),
+        ] {
+            let mut gate = crate::quit::Gate::default();
+            gate.begin(target, Some(revision));
+            assert!(!gate.needs_poll(&window, false, false));
+            assert!(gate.needs_poll(&window, disconnected, false));
+            assert_eq!(
+                gate.poll(
+                    &window,
+                    disconnected,
+                    crate::notes_are_safe(&window, &drafts, &recovered, false)
+                ),
+                warning
+            );
+            let mut safe = crate::quit::Gate::default();
+            safe.begin(target, Some(revision));
+            assert!(safe.needs_poll(&clean, disconnected, false));
+            assert_eq!(
+                safe.poll(
+                    &clean,
+                    disconnected,
+                    crate::notes_are_safe(&clean, &drafts, &recovered, false)
+                ),
+                allowed
+            );
+        }
         let notes = crate::pending_notes(&window, &drafts);
         let recovery = scratch.0.join("accepted-close-recovery.txt");
         Store::recover(&recovery, &notes).unwrap();
         recovered.extend(notes);
-        assert!(crate::notes_are_safe(&window, &drafts, &recovered, false));
+        for (target, allowed) in [
+            (
+                crate::quit::Target::Window,
+                crate::quit::Decision::CloseWindow,
+            ),
+            (
+                crate::quit::Target::Application,
+                crate::quit::Decision::QuitApplication,
+            ),
+        ] {
+            let mut gate = crate::quit::Gate::default();
+            gate.begin(target, Some(revision));
+            assert!(gate.needs_poll(&window, disconnected, false));
+            assert_eq!(
+                gate.poll(
+                    &window,
+                    disconnected,
+                    crate::notes_are_safe(&window, &drafts, &recovered, false)
+                ),
+                allowed
+            );
+        }
         assert!(
             std::fs::read_to_string(&recovery)
                 .unwrap()
                 .contains("keep the note after an accepted close request")
         );
-        assert!(crate::close_ready(revision, &clean, disconnected));
-        assert!(crate::notes_are_safe(&clean, &drafts, &recovered, false));
     }
 
     #[test]
