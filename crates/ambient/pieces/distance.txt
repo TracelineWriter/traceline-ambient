@@ -49,10 +49,20 @@ echo 0
 reverb 0.2
 
 # One oscillator a note, made wide by the chorus rather than by a crowd.
+# It is an organ whose stops come out and go back in, once every twenty
+# seconds: the chord moves with no second oscillator to beat against the
+# first.
 [sound pad]
+wave table
+table drawbars
+scan 0.4
+lfo scan
+rate 0.05
+depth 0.5
 voices 1
 detune 0
-cutoff 1100
+cutoff 2500
+opening 0
 chorus 0.8
 level 0.9
 

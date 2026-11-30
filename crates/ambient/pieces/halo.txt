@@ -1,6 +1,7 @@
 # Halo — a study of the pad: a synthesiser that plays chords. Each note of
 # a chord is a whole synthesiser, three oscillators a little apart, so a
-# chord of four is twelve sawtooths that never quite agree.
+# chord of four is twelve of them that never quite agree. They are on the
+# « table » wave, and what moves in a chord is the place it is read at.
 #
 # The player reads this file again when it is saved: change a setting of
 # « [sound pad] » below and save, to hear what it does.
@@ -23,20 +24,24 @@ loop still
 5:8 1':4 7:4 | 1':12 -:4 |
 
 # Slow to come and slow to go: a chord takes half a second to swell and
-# dies away under the next one. Its filter turns slowly on its own, so a
-# chord held for two bars is not the same from one end to the other.
+# dies away under the next one. Its filter is left open and still: what
+# turns slowly on its own is the place the table is read at, so a chord
+# held for two bars is not the same from one end to the other because
+# its harmonics move, not because a filter does.
 [sound pad]
-cutoff 800
-opening 1.2
-rising 0.6
-closing 3
+wave table
+table formant
+scan 0.2
+lfo scan
+rate 0.07
+depth 0.3
+cutoff 3500
+opening 0
+resonance 0.7
 attack 0.4
 release 2
 detune 16
 voices 3
-lfo cutoff
-rate 0.07
-depth 0.3
 
 [sound bass]
 wave triangle
@@ -63,12 +68,12 @@ bass: floor down 2
 bass: floor up 2
 bass: floor down 1
 
-# The same chords with the filter opening through the section, and a line
-# over them.
+# The same chords with the table read further and further through the
+# section, and a line over them.
 [open]
 bars 8
 echo 4
-pad.cutoff: 800 > 2600
+pad.scan: 0.2 > 0.6
 pad: [a2 e3 a3 c4 e4]:32 [f2 c3 f3 a3 c4]:32 [c3 g3 c4 e4 g4]:32 [g2 d3 g3 b3 d4]:32
 bass: floor
 bass: floor down 2

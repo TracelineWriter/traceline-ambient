@@ -1164,8 +1164,15 @@ What is left, by what each would open:
   `pieces/sketches/table-*.txt`, the same chords and the same line on
   each table. Their line first came back by 3 to 8 dB by `check`, of
   the echo and the room, and was put in the still room: 0.4 to 1.6.
-  Not yet heard in a piece: whether a pad that travels is the movement
-  that was missing. Left: the tables are
+  Heard since in two pieces, each against itself as it was in one file
+  at one level, and kept (2026-11-30): the pad of Halo on `formant`,
+  where the slow oscillator and the curve that moved its filter now
+  move the place, up to 0.6 and no further, the top of that table
+  being brighter than the filter ever let through; and the pad of
+  Distance on `drawbars`, still one oscillator a note. They are the
+  only two shipped pieces with a pad. The chords of both albums are on
+  the string machine, which has one shape and no table. Left: the
+  tables are
   the engine's, a piece cannot draw one nor take one from a recording;
   the place is one for all the oscillators of a sound, and neither a
   note's strength nor its filter moves it.
