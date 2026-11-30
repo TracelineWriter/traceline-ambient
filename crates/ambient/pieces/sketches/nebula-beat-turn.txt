@@ -18,7 +18,9 @@
 #
 # Chosen by ear on 2026-11-30: the first part of the album plays it, the
 # two strokes at the end of its « pulse » and the one at the start of
-# its « drift ».
+# its « drift ». The return of the last part plays it too, without the
+# two strokes: what comes before it there ends on a silence that was
+# written.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
