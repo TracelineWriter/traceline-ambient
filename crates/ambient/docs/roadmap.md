@@ -145,8 +145,22 @@ from one another, and backings written to be taken.
 
 What is left:
 
-- Chord names (`Dm7`, `F/A`) beside spelled chords, and degrees (`ii V I`)
-  where a piece names its key.
+- Chord names (`Dm7`, `F/A`) beside spelled chords.
+- **A chord by its degree, which the band follows.** Built on 2026-11-30:
+  a `chords` track takes a degree of the key, `2:32`, and the band of a
+  piece with sections plays its bars on it, where it drew chords of its
+  own. It came of reading the band against Band-in-a-Box, where the
+  writer says the harmony and a style plays it. Measured, not heard: 58
+  renders, of the shipped pieces, two sketches and the two styles, are
+  the same to the bit before and after, and no shipped piece writes a
+  degree. What is to hear is the sketch `attic-chords-degrees`, Attic on
+  the chords its band draws at seed 1; the two sketches beside it,
+  spelled chords and chord names, are not built. Left: a chord outside
+  the key, a chord shorter than a bar, a bass on another note than the
+  root, and chords that vary from one pass to the next, as drawn ones do
+  and written ones do not. Found on the way, at three seeds: a phrase the
+  band draws is at least its bars, not exactly, so Attic's `phrase 8`
+  does not keep its chords in step with its sections for long.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
