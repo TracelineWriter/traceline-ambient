@@ -1532,10 +1532,19 @@ Two section settings say what the generated side does there:
 `chords` track or else on its `strings`, a loop that comes round takes the
 note of the chord nearest to its own, so that it never holds a note against
 the bass. Only the parts on the `consonant` notes do this; a `colour` part
-keeps to the scale, tension being what it is for. A note already sounding
+keeps to the scale, tension being what it is for. Where a section writes no
+chord, the loops keep to the scale of the key.
+
+**A loop reads the chords it will be held over.** A note already sounding
 when the chord changes is not moved: it rings on over the new chord, as a
-held note does on a piano. Where a section writes no chord, the loops keep
-to the scale of the key.
+held note does on a piano. So a loop chooses with that in mind. Among the
+notes of the chord it starts on, it leaves out those that would come to
+stand a semitone from a note of a later chord without being one of its
+notes: on F major, with C major a bar away, it takes the A or the C and not
+the F, which would rub against the E. What counts is the time the note is
+held, not the time it takes to die away. Where every note of the chord
+would rub, the nearest is taken all the same. A loop reads to the end of
+its section and no further.
 
 **A part may land on the beat.** Loops know nothing of the tempo, and a
 slow pad should not. But a part of short notes sounds loose over a beat:
@@ -1981,8 +1990,11 @@ are not forgotten and so that a writer does not look for what is not there.
 
 **Mixing written and generated music**
 
-- A loop takes the chord's note when it starts, and keeps it: a long note
-  rings on over the next chord.
+- A loop takes its note when it starts, and keeps it. It reads the chords
+  of its own section to choose one that lasts, but not those of the
+  section that follows, nor the notes of the written lines: a note held
+  into the next section, or under a melody, may still stand a semitone
+  from what is played there.
 - A grid delays a note to a step; it does not swing it, and it cannot ask
   for a place in the bar, such as the second beat.
 - The harmony of such a piece cannot drift or change key from one section

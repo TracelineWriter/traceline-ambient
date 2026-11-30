@@ -179,6 +179,20 @@ What is left:
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there.
+- **A loop reads the chords ahead.** Built on 2026-11-29: a loop that
+  comes round on a written chord takes, among its notes, one that will
+  not come to stand a semitone from a chord it is held over. Found by
+  measuring Solstice, where a cello took its note on one chord and held
+  it against the next. Heard by the author on excerpts of Solstice,
+  before and after, found better and kept for every piece. As the albums
+  play them, and Mirage with the default seed, it changes thirteen notes
+  of Solstice, six of Nebula III and eight of Mirage, and leaves Nebula
+  VI and VII and Shore untouched: Nebula III and Mirage are measured,
+  not yet heard. Left: a loop reads to the end of its section, so a note
+  held into the next may still rub, as a bell does, lightly, where the
+  lion's `camp` begins. And it knows the chords, not the melody: in the
+  finale's `answer` a cello still holds an F under the E of both voices,
+  which was heard and seemed fine.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album.
@@ -910,7 +924,9 @@ Nothing tells a piece that was found right by ear from what the engine
 now plays under its name. The engine changes under many pieces at once:
 the two repairs of the reverberation altered every shipped piece, the
 rule that shares a part's level among its loops every piece that has
-loops, and each is noted above as « measured, not yet heard ». The tests
+loops, and each is noted above as « measured, not yet heard ». The rule
+that has a loop read the chords ahead changed notes in Solstice, where
+it was heard, and in Nebula III and Mirage, where it was not. The tests
 say that the engine does what it is meant to. None says that Nebula is
 still the Nebula that was approved.
 

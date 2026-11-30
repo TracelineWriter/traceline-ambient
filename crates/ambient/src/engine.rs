@@ -8,7 +8,7 @@
 
 use crate::atmosphere::Atmosphere;
 use crate::band::Band;
-use crate::conductor::{nearest_in_chord, Conductor, Notes};
+use crate::conductor::{nearest_to_hold, rubbing, Conductor, Notes};
 use crate::dsp::{Filter, Pink};
 use crate::events::Events;
 use crate::groove::{self, Groove, Rules};
@@ -16,7 +16,7 @@ use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
 use crate::machines::Machines;
 use crate::outboard::PartPlayer;
-use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead};
+use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, Section};
 use crate::place::PlaceSound;
 use crate::reverb::{Reverb, Shimmer};
 use crate::rng::Rng;
@@ -145,14 +145,48 @@ struct Lofi {
 
 /// The note a loop plays now. On a written chord, the consonant voices
 /// take the chord's notes, so that a loop never holds a note against the
-/// bass; the colour voices keep to the scale, tension being what they are
-/// for. Where no chord is written, the conductor's harmony decides alone.
-fn note_for(conductor: &Conductor, chord: u16, voice: &LoopVoice) -> i32 {
+/// bass, and among them one that will not rub against the chords it is
+/// held over, `rubbed` being the notes that would; the colour voices keep
+/// to the scale, tension being what they are for. Where no chord is
+/// written, the conductor's harmony decides alone.
+fn note_for(conductor: &Conductor, chord: u16, rubbed: u16, voice: &LoopVoice) -> i32 {
     if chord != 0 && voice.notes == Notes::Consonant {
-        nearest_in_chord(voice.target, chord)
+        nearest_to_hold(voice.target, chord, rubbed)
     } else {
         conductor.note_for(voice.target, voice.notes)
     }
+}
+
+/// The notes that would rub against a chord to come while a loop holds the
+/// note it starts now: what [`note_for`] keeps a consonant voice from.
+///
+/// A loop takes its note once and holds it, for seconds, while a section
+/// may change chord every bar: a note of the chord of the moment was heard
+/// to stand a semitone from the next one, a cello's F taken on D minor
+/// and held under A minor. So the steps the note lasts are read ahead,
+/// from `step`, the one being sounded: the next falls on the frame `next`,
+/// each lasts `step_frames`, and the note is let go on the frame `let_go`.
+///
+/// It reads no further than the end of the section: which section follows
+/// may be left to chance, and is not drawn before its time. Allocates
+/// nothing: this is asked on the audio path, once a note.
+fn rubbed_ahead(playing: &Section, step: usize, next: f64, step_frames: f64, let_go: f64) -> u16 {
+    let mut rubbed = 0;
+    if step_frames <= 0.0 {
+        return rubbed;
+    }
+    let (mut step, mut at) = (step + 1, next);
+    while at < let_go && step < playing.steps {
+        rubbed |= rubbing(playing.chord_notes(step));
+        step += 1;
+        at += step_frames;
+    }
+    rubbed
+}
+
+/// The frame on which a loop lets go of a note it starts now.
+fn let_go(voice: &LoopVoice, frame: u64, sample_rate: f64) -> f64 {
+    frame as f64 + (voice.attack_seconds + voice.hold_seconds) * sample_rate
 }
 
 /// Starts a loop's note on whatever plays its part: the voice itself, or
@@ -377,6 +411,10 @@ pub struct AmbientEngine {
     written: Option<Written>,
     #[cfg(test)]
     probe: [f64; 5],
+    /// The note each loop started last, for the tests that ask what a
+    /// loop played.
+    #[cfg(test)]
+    played: Vec<i32>,
     /// The low end held back from the reverberation, per side, and the
     /// coefficient of the filter that finds it.
     send_low: [f32; 2],
@@ -664,6 +702,8 @@ impl AmbientEngine {
             frame: 0,
             conductor,
             ringing: vec![0; voices.len()],
+            #[cfg(test)]
+            played: vec![0; voices.len()],
             voices,
             drone,
             drone_gain,
@@ -1090,11 +1130,25 @@ impl AmbientEngine {
                 // Its note waits for the grid: see where steps are played.
                 voice.waiting = true;
             } else if plays {
-                let note = note_for(&self.conductor, self.chord, voice);
+                let rubbed = self.written.as_ref().map_or(0, |written| {
+                    let (section, step) = written.playhead.sounding();
+                    rubbed_ahead(
+                        &written.piece.sections[section],
+                        step,
+                        written.next_step,
+                        written.step_frames,
+                        let_go(voice, self.frame, self.sample_rate),
+                    )
+                });
+                let note = note_for(&self.conductor, self.chord, rubbed, voice);
                 // Only now, when a note starts, is the part's crowd counted.
                 let crowd = among(&self.voices, &self.ringing, index, self.frame);
                 let voice = &mut self.voices[index];
                 self.ringing[index] = rings_until(voice, self.frame, self.sample_rate);
+                #[cfg(test)]
+                {
+                    self.played[index] = note;
+                }
                 sound(
                     voice,
                     note,
@@ -1219,10 +1273,22 @@ impl AmbientEngine {
                         voice.waiting = false;
                         let gain = self.part_gain[voice.part];
                         if gain > 0.0 {
-                            let note = note_for(&self.conductor, self.chord, voice);
+                            let step_frames = seconds * self.sample_rate;
+                            let rubbed = rubbed_ahead(
+                                playing,
+                                step,
+                                written.next_step + step_frames,
+                                step_frames,
+                                let_go(voice, self.frame, self.sample_rate),
+                            );
+                            let note = note_for(&self.conductor, self.chord, rubbed, voice);
                             let crowd = among(&self.voices, &self.ringing, index, self.frame);
                             let voice = &mut self.voices[index];
                             self.ringing[index] = rings_until(voice, self.frame, self.sample_rate);
+                            #[cfg(test)]
+                            {
+                                self.played[index] = note;
+                            }
                             sound(
                                 voice,
                                 note,
@@ -2418,6 +2484,368 @@ mod tests {
                 decibels(probe[2], done * 2),
                 decibels(probe[2], done * 2) - decibels(probe[1], done * 2),
             );
+        }
+    }
+
+    /// A note a loop sounded, in frames: when it started, when it was let
+    /// go, and when it had died away.
+    struct Sounded {
+        part: usize,
+        colour: bool,
+        note: i32,
+        from: u64,
+        held: u64,
+        over: u64,
+    }
+
+    /// A note of a written line, in frames.
+    struct Said {
+        layer: Layer,
+        note: i32,
+        from: u64,
+        until: u64,
+    }
+
+    /// What a written piece was found to play: the notes of its loops and
+    /// of its lines, and the frames where its chord and its section
+    /// changed.
+    struct Listened {
+        sounded: Vec<Sounded>,
+        said: Vec<Said>,
+        chords: Vec<(u64, u16)>,
+        sections: Vec<(u64, usize)>,
+    }
+
+    /// Plays a written piece for `frames`, a frame at a time, and notes
+    /// what it plays as it does.
+    fn listen(engine: &mut AmbientEngine, frames: u64) -> Listened {
+        let rate = engine.sample_rate;
+        let mut heard = Listened {
+            sounded: Vec::new(),
+            said: Vec::new(),
+            chords: vec![(0, 0)],
+            sections: Vec::new(),
+        };
+        let mut ringing = engine.ringing.clone();
+        let mut next_step = engine.written.as_ref().expect("written").next_step;
+        for _ in 0..frames {
+            let frame = engine.frame;
+            engine.next_frame();
+            let written = engine.written.as_ref().expect("written");
+            if written.next_step != next_step {
+                next_step = written.next_step;
+                let (section, _) = written.playhead.sounding();
+                if heard.sections.last().map(|last| last.1) != Some(section) {
+                    heard.sections.push((frame, section));
+                }
+                if heard.chords.last().map(|last| last.1) != Some(engine.chord) {
+                    heard.chords.push((frame, engine.chord));
+                }
+                for event in written.events.iter() {
+                    if let Event::Note {
+                        layer,
+                        note,
+                        seconds,
+                        late,
+                        ..
+                    } = *event
+                    {
+                        let from = frame + (late.max(0.0) * rate) as u64;
+                        let until = from + (seconds * rate) as u64;
+                        heard.said.push(Said {
+                            layer,
+                            note,
+                            from,
+                            until,
+                        });
+                    }
+                }
+            }
+            for (index, voice) in engine.voices.iter().enumerate() {
+                let over = engine.ringing[index];
+                if over == ringing[index] {
+                    continue;
+                }
+                ringing[index] = over;
+                heard.sounded.push(Sounded {
+                    part: voice.part,
+                    colour: voice.notes == Notes::Colour,
+                    note: engine.played[index],
+                    from: frame,
+                    held: over - (voice.release_seconds * rate) as u64,
+                    over,
+                });
+            }
+        }
+        heard
+    }
+
+    #[test]
+    fn a_loop_does_not_take_a_note_it_would_hold_against_the_next_chord() {
+        // Two chords a bar each, and loops whose notes outlast a bar: from
+        // F major into C major an F comes to stand against the E, and
+        // from C major into F major an E against the F. Each chord has
+        // notes that stand against nothing in the other.
+        const PIECE: &str = "format 1
+            tempo 120
+            key c major
+            [part pad]
+            loops 6
+            register c4 c6
+            loop 6 9
+            hold 2 3
+            attack 0.02 0.05
+            release 0.2 0.4
+            level 0.3
+            [long]
+            bars 32
+            chords: [f3 a3 c4]:16 [c4 e4 g4]:16";
+        for (text, seed) in [
+            (PIECE.to_string(), 9),
+            (PIECE.replace("loops 6", "loops 6\ngrid 4"), 4),
+        ] {
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+            let config = AmbientConfig {
+                seed,
+                sample_rate: RATE,
+                density: 1.0,
+                ..AmbientConfig::default()
+            };
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            // Short of the section's end: what comes after it is not known
+            // to a note that starts in it.
+            let frames = 56 * u64::from(RATE);
+            let heard = listen(&mut engine, frames);
+            let mut crossed = 0;
+            for note in &heard.sounded {
+                for (at, &(from, chord)) in heard.chords.iter().enumerate() {
+                    let until = heard.chords.get(at + 1).map_or(frames, |next| next.0);
+                    // The chords it is held on after the one it started on.
+                    if from <= note.from || from >= note.held.min(until) {
+                        continue;
+                    }
+                    crossed += 1;
+                    let class = note.note.rem_euclid(12);
+                    let of_it = chord & (1 << class) != 0;
+                    let beside = [class + 11, class + 1]
+                        .iter()
+                        .any(|other| chord & (1 << (other % 12)) != 0);
+                    assert!(
+                        of_it || !beside,
+                        "seed {seed}: note {} started at {} is held against {chord:012b} from {from}",
+                        note.note,
+                        note.from,
+                    );
+                }
+            }
+            // The piece does put notes across a change of chord.
+            assert!(crossed > 10, "seed {seed}: {crossed}");
+        }
+    }
+
+    /// Diagnosis, not a check: where, in the three parts of Solstice, a
+    /// note a loop plays stands a semitone from the chord its section is
+    /// on or from a note a written line plays over it, and where the drone
+    /// does. Each part is played once through with the seed the album
+    /// gives it, at the renderer's own rate, so that a time printed here
+    /// is a time to go to in the player.
+    ///
+    /// It says where to listen and nothing of how it sounds: a section may
+    /// be written for that very clash, as the storm is. Run with
+    /// `--release --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measure, printed"]
+    fn where_a_generated_note_stands_a_semitone_from_the_chord_or_a_line() {
+        const NAMES: [&str; 12] = [
+            "c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb", "b",
+        ];
+        // The shortest stretch that gets a line of its own, in seconds.
+        const WORTH_A_LINE: f64 = 0.5;
+        let class = |note: i32| NAMES[note.rem_euclid(12) as usize];
+        let name = |note: i32| format!("{}{}", class(note), note.div_euclid(12) - 1);
+        let has = |chord: u16, note: i32| chord & (1 << note.rem_euclid(12)) != 0;
+        // The notes of a chord a semitone from a note that is not in it.
+        let beside = |chord: u16, note: i32| -> Vec<&str> {
+            let near = [note + 11, note + 1].into_iter();
+            let near = near.filter(|other| has(chord, *other)).map(class);
+            if has(chord, note) {
+                Vec::new()
+            } else {
+                near.collect()
+            }
+        };
+        let spelled = |chord: u16| -> String {
+            let notes = (0..12).filter(|note| has(chord, *note)).map(class);
+            notes.collect::<Vec<_>>().join(" ")
+        };
+
+        for (file, text, seed) in [
+            (
+                "solstice-1.txt",
+                include_str!("../pieces/solstice-1.txt"),
+                1,
+            ),
+            (
+                "solstice-2.txt",
+                include_str!("../pieces/solstice-2.txt"),
+                2,
+            ),
+            (
+                "solstice-3.txt",
+                include_str!("../pieces/solstice-3.txt"),
+                3,
+            ),
+        ] {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{file}: {error}"));
+            let seconds = piece.pass_seconds(1).expect("a piece with sections");
+            let config = AmbientConfig {
+                seed,
+                ..AmbientConfig::default()
+            };
+            let rate = f64::from(config.sample_rate);
+            let frames = (seconds * rate) as u64;
+            let mut engine = AmbientEngine::with_piece(config, piece);
+
+            let Listened {
+                sounded,
+                said,
+                chords,
+                sections,
+            } = listen(&mut engine, frames);
+
+            let piece = &engine.written.as_ref().expect("written").piece;
+            let parts = &piece.score.as_ref().expect("parts").parts;
+            let clock = |frame: u64| {
+                let seconds = frame as f64 / rate;
+                format!("{}:{:04.1}", (seconds / 60.0) as u32, seconds % 60.0)
+            };
+            let section_at = |frame: u64| {
+                let found = sections.iter().rev().find(|(from, _)| *from <= frame);
+                &piece.sections[found.map_or(0, |found| found.1)]
+            };
+            let together = |a: (u64, u64), b: (u64, u64)| {
+                a.1.min(b.1).saturating_sub(a.0.max(b.0)) as f64 / rate
+            };
+            let spans = |at: usize| {
+                let until = chords.get(at + 1).map_or(frames, |next| next.0);
+                (chords[at].0, until.min(frames))
+            };
+            let print = |rows: &mut Vec<(u64, String)>| {
+                rows.sort_by_key(|row| row.0);
+                for (at, row) in rows.iter() {
+                    println!("    {:>7}  {row}", clock(*at));
+                }
+                if rows.is_empty() {
+                    println!("    nothing");
+                }
+            };
+
+            let held: f64 = sounded
+                .iter()
+                .map(|note| together((note.from, note.held), (0, frames)))
+                .sum();
+            println!(
+                "\n{file}, seed {seed}: {} played, {} notes from the loops, held {held:.0} s in all",
+                clock(frames),
+                sounded.len(),
+            );
+
+            println!("  a loop against the chord: outside it, a semitone from one of its notes");
+            let mut rows = Vec::new();
+            let (mut held, mut dying, mut shorter) = (0.0, 0.0, 0);
+            for note in &sounded {
+                for (at, &(from, chord)) in chords.iter().enumerate() {
+                    let near = beside(chord, note.note);
+                    let span = spans(at);
+                    let here = together((note.from, note.held), span);
+                    let after = together((note.held, note.over), span);
+                    if near.is_empty() || here + after == 0.0 {
+                        continue;
+                    }
+                    held += here;
+                    dying += after;
+                    if here < WORTH_A_LINE {
+                        shorter += 1;
+                        continue;
+                    }
+                    let start = note.from.max(from);
+                    let how = match (from > note.from, note.colour) {
+                        (true, _) => "held over the change of chord",
+                        (false, true) => "from its start, a colour",
+                        (false, false) => "from its start",
+                    };
+                    rows.push((
+                        start,
+                        format!(
+                            "{:<11} {:<7} {:<4} against {:<5} of [{}]: held {here:.1} s, dying {after:.1} s, {how}",
+                            section_at(start).name,
+                            parts[note.part].name,
+                            name(note.note),
+                            near.join(" "),
+                            spelled(chord),
+                        ),
+                    ));
+                }
+            }
+            print(&mut rows);
+            println!("    in all: held {held:.1} s, dying {dying:.1} s; {shorter} stretches under {WORTH_A_LINE} s held are not listed");
+
+            println!("  a loop against a written line: a semitone apart, whatever the octave");
+            let mut rows = Vec::new();
+            let (mut held, mut shorter) = (0.0, 0);
+            for note in &sounded {
+                for line in &said {
+                    let apart = (note.note - line.note).rem_euclid(12);
+                    let here =
+                        together((note.from, note.held), (line.from, line.until.min(frames)));
+                    if !matches!(apart, 1 | 11) || here == 0.0 {
+                        continue;
+                    }
+                    held += here;
+                    if here < WORTH_A_LINE {
+                        shorter += 1;
+                        continue;
+                    }
+                    let start = note.from.max(line.from);
+                    rows.push((
+                        start,
+                        format!(
+                            "{:<11} {:<7} {:<4} against {} {:<4}: together {here:.1} s",
+                            section_at(start).name,
+                            parts[note.part].name,
+                            name(note.note),
+                            line.layer.name(),
+                            name(line.note),
+                        ),
+                    ));
+                }
+            }
+            print(&mut rows);
+            println!("    in all: {held:.1} s; {shorter} stretches under {WORTH_A_LINE} s are not listed");
+
+            let tonic = engine.conductor.root();
+            println!("  the drone, on {}, against the chord", class(tonic));
+            let mut rows = Vec::new();
+            for (at, &(from, chord)) in chords.iter().enumerate() {
+                let near = beside(chord, tonic);
+                let section = section_at(from);
+                let span = spans(at);
+                if near.is_empty() || section.drone <= 0.0 || span.1 <= span.0 {
+                    continue;
+                }
+                rows.push((
+                    from,
+                    format!(
+                        "{:<11} against {:<5} of [{}]: {:.1} s, the drone at {}",
+                        section.name,
+                        near.join(" "),
+                        spelled(chord),
+                        together(span, span),
+                        section.drone,
+                    ),
+                ));
+            }
+            print(&mut rows);
         }
     }
 
