@@ -233,6 +233,33 @@ What is left:
   out. Left: the scale changes and not the tonic, so a motif is not
   played in another key for a passage; and the scale asked for has as
   many notes as the key's.
+- **What a take adds, read and not heard.** Built on 2026-11-30: `check`
+  reads the harmony of what is written, without rendering it. It says
+  where a chord starts over a bass note it does not have, and what the
+  takes of a varied line add a semitone from a note another track plays
+  with it. Run on every shipped piece: the bass is on the chord at each
+  of the 255 places a chord starts over it, and still at each of 479
+  when the takes of a varied bass are counted, which the tool does not
+  read. Four notes are added for a beat or more: two in Mirage, where
+  the line as written holds the same two notes, one in Nebula V and one
+  in Nebula VI. The counts are measured. The two Nebula takes are
+  written out to be heard, in
+  `pieces/sketches/check-harmony-horizon.txt` and `-joy.txt`, and
+  `check-harmony.md` beside them has the counts, with three other things
+  `check` could say and why they were left.
+
+  Heard on 2026-11-30, Nebula VI. The take draws a G natural from the
+  key the piece names, A minor, in a section that is in A major. It was
+  set beside the same take with its G made sharp, in two renders alike
+  to the sample until that note, the notes a take adds at the strength
+  a take gives them. The author kept the G natural. So nothing here
+  asks for a section to have a key of its own.
+
+  Heard the same day, Nebula V. The F a take slips in over the E of the
+  strings' chord was set beside the same take without it, in two
+  renders alike to the sample until the F. The author heard a passing
+  note and no fault. So nothing asks for a rule in how a take is made,
+  and both marks stay what `check` says they are: places to listen.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without
@@ -1089,7 +1116,10 @@ What is left, by what each would open:
   render as the sketches did, to the bit, and the sketches are gone;
   what the parts were is in the history. `check` now gives their lines
   0.1 to 1.5 dB, and 2.7 for the long note of the finale, where it gave
-  6 to 7. Not heard since against the parts as they were.
+  6 to 7. Heard since (2026-11-30), on headphones: part one from where
+  the widow sings, on its synthesisers and then with the bank, its
+  lines on the recorded viola, and found good. Not heard against the
+  parts as they were, and nothing is said here of parts two and three.
 
 In this order: granular last, the largest piece of work.
 

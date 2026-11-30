@@ -33,6 +33,23 @@
 //! unless `--back 2` says how many decibels are too many: then a piece
 //! written to hold still is guarded against it.
 //!
+//! Last, it reads the harmony of what is written, which costs nothing:
+//! nothing is rendered for it. It says where a chord starts over a bass
+//! note it does not have, in the sections that write both chords and a
+//! bass. And it says what the takes of a line played `varied` add a
+//! semitone from a note another track plays with it, for a beat or more
+//! (`--added 2` for two steps or more): the upper note a minor second or
+//! a minor ninth above the lower. A take is the engine's, a passing note
+//! of the piece's key slipped between the written ones, so this is where
+//! a piece plays what nobody wrote.
+//!
+//! Neither is a fault. A bass under a chord that lacks it is how another
+//! chord is written, and a passing note is meant to pass: both are
+//! places to listen. A take is one pass among several, so stay on its
+//! section to hear it, with `--loop NAME --solo lead,strings` on the
+//! `play` example. With `--on-chord` a bass off its chord makes the
+//! command fail, for a piece written to keep its bass on its chords.
+//!
 //! A piece with loops is cast again for every seed, which is why one
 //! render says little: the stretch that swells may be in the next one.
 //! Each row gives the piece at its worst seed, and where to listen:
@@ -110,6 +127,10 @@ fn main() -> ExitCode {
     // Whether a held note that comes back fails the command: only when
     // the caller says how much is too much.
     let (mut least, mut back, mut guarded) = (2.0f64, 2.0f64, false);
+    // How long a note a take adds must sound against another to be
+    // said, in steps: a beat. And whether a bass off its chord fails the
+    // command.
+    let (mut added, mut on_chord) = (4usize, false);
     let mut files = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -129,9 +150,14 @@ fn main() -> ExitCode {
                 back = n;
                 guarded = true;
             }),
+            "--added" => number("steps").map(|n| added = n.max(1.0) as usize),
+            "--on-chord" => {
+                on_chord = true;
+                Some(())
+            }
             flag if flag.starts_with("--") => {
                 eprintln!(
-                    "usage: check [--seeds N] [--minutes M] [--surge DB] [--held S] [--back DB] [PIECE ...]"
+                    "usage: check [--seeds N] [--minutes M] [--surge DB] [--held S] [--back DB] [--added STEPS] [--on-chord] [PIECE ...]"
                 );
                 None
             }
@@ -275,7 +301,72 @@ fn main() -> ExitCode {
             "\n{returned} marked: a held note falls and comes back, as if played again. Listen for it; see the top of this tool."
         );
     }
-    if marked > 0 || (guarded && returned > 0) {
+
+    // The harmony, read from what is written: nothing is rendered.
+    let (mut off, mut starts, mut adds) = (Vec::new(), 0, Vec::new());
+    for subject in &subjects {
+        let Some(piece) = &subject.piece else {
+            continue;
+        };
+        let (found, looked) = piece.bass_off_chord();
+        starts += looked;
+        off.extend(found.into_iter().map(|found| (&subject.name, found)));
+        let found = piece.added_by_takes(added);
+        adds.extend(found.into_iter().map(|found| (&subject.name, found)));
+    }
+    if starts > 0 && off.is_empty() {
+        println!(
+            "\nThe bass is on the chord at each of the {starts} places a chord starts over it."
+        );
+    }
+    if !off.is_empty() {
+        println!("\nThe bass off its chord, of {starts} places a chord starts over it:\n");
+        println!(
+            "{:<24} {:<12} {:>4}  {:<5} {:<24} {:>5}",
+            "piece", "section", "bar", "bass", "chord", "times"
+        );
+        for (name, found) in &off {
+            println!(
+                "{:<24} {:<12} {:>4}  {:<5} {:<24} {:>5}",
+                name, found.section, found.bar, found.bass, found.chord, found.times
+            );
+        }
+        println!(
+            "\n{} marked: a chord starts over a bass note it does not have. It may be meant, as another chord: listen for it.",
+            off.len()
+        );
+    }
+    if !adds.is_empty() {
+        println!(
+            "\nNotes a take adds a semitone from a note that sounds with it, for {added} steps or more:\n"
+        );
+        println!(
+            "{:<24} {:<12} {:>4}  {:<10} {:<24} {:>7}  takes",
+            "piece", "section", "bar", "line", "adds", "for"
+        );
+        for (name, found) in &adds {
+            let side = if found.above { "over" } else { "under" };
+            println!(
+                "{:<24} {:<12} {:>4}  {:<10} {:<24} {:>6.2}s  {} of {}",
+                name,
+                found.section,
+                found.bar,
+                found.line,
+                format!(
+                    "{} {side} {} {}",
+                    found.note, found.against.0, found.against.1
+                ),
+                found.seconds,
+                found.takes.0,
+                found.takes.1
+            );
+        }
+        println!(
+            "\n{} marked: a take plays what the line does not write. It is one pass among several: stay on the section to hear it.",
+            adds.len()
+        );
+    }
+    if marked > 0 || (guarded && returned > 0) || (on_chord && !off.is_empty()) {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
