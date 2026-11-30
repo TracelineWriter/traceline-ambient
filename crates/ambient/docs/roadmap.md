@@ -312,6 +312,22 @@ What is left:
   that stretch did not move. Left: a loop knows the chords, not the
   melody: in the finale's `answer` a cello still holds an F under the E
   of both voices, which was heard and seemed fine.
+- **A loop's note may leave its part's register.** The register says
+  which notes the loops are given; on a written chord the nearest note of
+  the chord is taken wherever it is, six semitones outside at most.
+  Measured on 2026-11-30 in the eight pieces that have parts and written
+  chords, with the seeds the playlists give them and Mirage with the
+  default one: 30 of the 668 notes their loops play, all on a written
+  chord, by five semitones at most. Among them the B flat and the A
+  under the lowest string of Solstice's cellos, and the E of the men
+  that the finale ends on, a third above their register. Two ways of
+  keeping a loop inside were tried outside the repository, the nearest
+  note inside and the same note an octave nearer: each changes those 30
+  notes and no other. The author heard the cellos of the storm the three
+  ways and kept them as they are. Three other excerpts were made, of the
+  finale's women and men and of the chime of Nebula III: nothing was
+  said of them. The notation said that a register is the lowest and
+  highest note: it now says what the engine does.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album. Built on
@@ -1089,7 +1105,7 @@ What is left, by what each would open:
 
 | Source | What it gives | What it opens |
 | --- | --- | --- |
-| Granular, a sound cut into grains played back as a cloud | frozen pads, textures that glitter | the most current ambient; it can take our own renders or the bank as its matter |
+| Grains of something other than a sound's own last seconds: a recording, an instrument of the bank, a render | textures whose matter is not a synthesiser | what the cloud below cannot be made of |
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the
@@ -1271,6 +1287,54 @@ What is left, by what each would open:
   one from a recording; the place is one for all the oscillators of a
   note, and how hard a note is struck does not move it.
 
+- **A cloud of grains.** Built, heard, corrected and heard again
+  (2026-11-30): `cloud`, a setting of a synthesiser's sound,
+  lays beside it its own last four seconds played back as grains,
+  about eight at once, each leaning a little to one side, spread where
+  the strings are. `grain` is how long one
+  lasts, `scatter` how far back it may be taken from, `glitter` the
+  share played an octave up, and `freeze` holds the memory, so that a
+  chord goes on after its notes have ended. All five follow curves. A
+  piece without it renders as it did, to the bit, checked on
+  twenty-four renders; a cloud is run only while its sound asks for
+  it, and which grain starts when is a seeded chance of its own.
+  Measured: a full cloud is about as loud each side as a full chorus;
+  one fed for two seconds is silent four seconds on, and held it is
+  still there; the grains that glitter are at twice the pitch. The
+  memory was first held by shares that summed to one, and a chord held
+  little by little came out 7 dB under itself: the shares now keep
+  its power, and it is held as loud whether at once or over seconds.
+  Three sketches, `pieces/sketches/cloud-*.txt`: a haze beside a pad;
+  a glitter above it; and a chord frozen under a line, where the cloud
+  alone holds level for a minute, 4 dB under the pad it was taken
+  from. For an ear to say: whether it is a haze or a smear, whether
+  the glitter is sparks or a buzz, and whether a frozen chord is
+  heard to go round every four seconds.
+
+  The first version had four grains at once, each on a side of its
+  own, of a sixth of a second in the sketches. By ear, in all three:
+  an irritating vibration in two phases. Measured, the balance of the
+  two sides wobbled three to twelve times a second by 1.4 to 1.6 dB
+  where the pad alone does by 0.4, and by 3 dB once frozen; on a pure
+  tone it stepped by 4 dB every fiftieth of a second. Grains of a held
+  tone are that tone many times over, each at its own point in its
+  cycle, and their sum rises and falls as one gives way to the next:
+  few of them, far apart, made that a flutter from ear to ear. There
+  are now eight at once, none far from the middle, a grain is a
+  quarter of a second unless told and may last a second, and the
+  sketches use half a second: the balance wobbles by 0.4 to 0.5 dB in
+  the haze, as the pad alone, by 0.7 in the glitter and once frozen,
+  and steps by 1.1 dB on a pure tone, which a test holds under 1.5.
+  What is left of it is slow, under three times a second, where two
+  oscillators a little apart already move a pad. Heard again on the
+  three sketches: a small oscillation is left, no longer unpleasant.
+  It is not put there: it is what grains of a held note do, and a
+  longer `grain` slows it. Not said yet: which of the three is worth
+  a piece. Left: a cloud is made of its
+  own sound and of nothing else; only the six synthesisers have one;
+  grains are not played slower nor backwards, and how many sound at
+  once cannot be set.
+
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
   trial, and heard in a piece. `tools/piano-model` measures the
   piano of the detailed bank note by note, finds the laws under what it
@@ -1401,7 +1465,8 @@ What is left, by what each would open:
   Solstice as a whole that it is much better than it was. Not heard
   side by side with the parts as they were.
 
-Granular is what is left, the largest piece of work.
+What is left of granular is in the table above: other matter than a
+sound's own.
 
 ## Marking a moment while listening, to say what is wrong with it
 

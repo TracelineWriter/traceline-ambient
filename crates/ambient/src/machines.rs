@@ -17,6 +17,7 @@
 //! A written piece says what is played; nothing here decides a note.
 
 use crate::band::{self, Kit};
+use crate::cloud::{self, Cloud};
 use crate::dsp::{Filter, Noise, Widen};
 use crate::groove::Drum;
 use crate::heard::{self, Heard};
@@ -1314,6 +1315,16 @@ fn drifts(sounds: &Sounds) -> [(f32, f32); SYNTHS] {
     synths(sounds).map(|patch| (patch.chorus_rate, patch.chorus_depth))
 }
 
+/// How the cloud of each synthesiser is set.
+fn shapes(sounds: &Sounds) -> [cloud::Shape; SYNTHS] {
+    synths(sounds).map(|patch| cloud::Shape {
+        size: patch.grain,
+        scatter: patch.scatter,
+        glitter: patch.glitter,
+        freeze: patch.freeze,
+    })
+}
+
 /// The synthesisers that have effects of their own, in the order their
 /// amounts are kept: the sequence, the bass, the lead, the second
 /// sequence, the second lead, the pad.
@@ -1329,6 +1340,8 @@ struct Mix {
     /// How much of what each sends to the reverberation goes to the room
     /// that holds still.
     still: [f32; SYNTHS],
+    /// How much of a cloud of grains each has beside it.
+    cloud: [f32; SYNTHS],
     /// The same for the strings and the drums, and the drums' drive.
     strings_echo: f32,
     strings_reverb: f32,
@@ -1361,6 +1374,7 @@ impl Mix {
             reverb: synths.map(|patch| patch.reverb),
             chorus: synths.map(|patch| patch.chorus),
             still: synths.map(|patch| patch.still),
+            cloud: synths.map(|patch| patch.cloud),
             strings_echo: sounds.strings_echo,
             strings_reverb: sounds.strings_reverb,
             drums_echo: sounds.drums_echo,
@@ -1384,6 +1398,7 @@ impl Mix {
         let usual = Mix::of(&Sounds::default());
         self.chorus.iter().any(|chorus| *chorus > 0.0)
             || self.still.iter().any(|still| *still > 0.0)
+            || self.cloud.iter().any(|cloud| *cloud > 0.0)
             || self.echo != usual.echo
             || self.reverb != usual.reverb
             || (self.strings_echo, self.strings_reverb)
@@ -1422,6 +1437,7 @@ impl Mix {
             step(&mut self.reverb[index], goal.reverb[index]);
             step(&mut self.chorus[index], goal.chorus[index]);
             step(&mut self.still[index], goal.still[index]);
+            step(&mut self.cloud[index], goal.cloud[index]);
         }
         step(&mut self.strings_echo, goal.strings_echo);
         step(&mut self.strings_reverb, goal.strings_reverb);
@@ -1919,6 +1935,10 @@ pub(crate) struct Machines {
     effects: bool,
     /// How each synthesiser's chorus drifts: its pace and its depth.
     drifts: [(f32, f32); SYNTHS],
+    /// A cloud of grains for each synthesiser, and how each is set. One
+    /// is run only while its sound asks for some of it.
+    clouds: [Cloud; SYNTHS],
+    shapes: [cloud::Shape; SYNTHS],
     /// An echo for each synthesiser that asks for a time of its own, the
     /// time each asks for in steps, and how long a step is in seconds.
     own: [Echo; SYNTHS],
@@ -1986,6 +2006,8 @@ impl Machines {
             chorus: std::array::from_fn(|_| Chorus::new(rate)),
             effects: Mix::of(sounds).has_effects() || delays(sounds).iter().any(|d| *d > 0.0),
             drifts: drifts(sounds),
+            clouds: std::array::from_fn(|which| Cloud::new(rate, which as u64)),
+            shapes: shapes(sounds),
             own: std::array::from_fn(|_| Echo::new(rate)),
             delays: delays(sounds),
             step_seconds: 0.125,
@@ -2066,6 +2088,7 @@ impl Machines {
         // amount gliding back to the usual gets there.
         self.effects |= self.mix_goal.has_effects();
         self.drifts = drifts(sounds);
+        self.shapes = shapes(sounds);
         self.delays = delays(sounds);
         self.effects |= self.delays.iter().any(|delay| *delay > 0.0);
         self.time_own_echoes();
@@ -2427,6 +2450,11 @@ impl Machines {
                     wet.0 += CHORUS_LEVEL * mix.chorus[index] * copies.0;
                     wet.1 += CHORUS_LEVEL * mix.chorus[index] * copies.1;
                 }
+                if mix.cloud[index] > 1e-4 {
+                    let grains = self.clouds[index].tick(dry[index], &self.shapes[index]);
+                    wet.0 += mix.cloud[index] * grains.0;
+                    wet.1 += mix.cloud[index] * grains.1;
+                }
             }
             let into = (poly.0 * mix.echo[5], poly.1 * mix.echo[5]);
             if self.delays[5] > 0.0 {
@@ -2447,6 +2475,11 @@ impl Machines {
                 let copies = self.chorus[5].tick(0.5 * (poly.0 + poly.1), rate, depth);
                 wet.0 += CHORUS_LEVEL * mix.chorus[5] * copies.0;
                 wet.1 += CHORUS_LEVEL * mix.chorus[5] * copies.1;
+            }
+            if mix.cloud[5] > 1e-4 {
+                let grains = self.clouds[5].tick(0.5 * (poly.0 + poly.1), &self.shapes[5]);
+                wet.0 += mix.cloud[5] * grains.0;
+                wet.1 += mix.cloud[5] * grains.1;
             }
             let pad_room = (poly.0 * mix.reverb[5], poly.1 * mix.reverb[5]);
             let pad_room = if mix.still[5] > 0.0 {
@@ -3380,6 +3413,61 @@ mod tests {
             let ratio = loudness(wave) / saw;
             assert!((0.7..1.42).contains(&ratio), "{wave:?}: {ratio}");
         }
+    }
+
+    #[test]
+    fn a_cloud_goes_on_after_its_note_once_its_memory_is_held() {
+        // One note of the lead of a second, no echo and no room of its
+        // own to carry it; then, half a second after it, the sound's
+        // « freeze » is set or left. What reaches the listener between
+        // the eighth second and the tenth.
+        let after = |cloud: f32, freeze: f32| -> f32 {
+            let lead = Patch {
+                cloud,
+                echo: 0.0,
+                reverb: 0.0,
+                release: 0.05,
+                ..Sounds::default().lead
+            };
+            let sounds = Sounds {
+                lead,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Note {
+                layer: Layer::Lead,
+                note: 69,
+                velocity: 0.6,
+                seconds: 1.0,
+                late: 0.0,
+                slide: false,
+            });
+            let mut energy = 0.0f32;
+            for frame in 0..480_000 {
+                if frame % 32 == 0 {
+                    machines.control(32.0 / RATE, 0.5);
+                }
+                if frame == 72_000 {
+                    machines.set_sounds(&Sounds {
+                        lead: Patch { freeze, ..lead },
+                        ..Sounds::default()
+                    });
+                }
+                let out = machines.tick().direct;
+                assert!(out.0.is_finite() && out.0.abs() < 1.0);
+                if frame >= 384_000 {
+                    energy += out.0 * out.0 + out.1 * out.1;
+                }
+            }
+            (energy / 96_000.0).sqrt()
+        };
+        // Held, the note is still there as grains; let go, the memory
+        // has gone round and it is gone; and with no cloud there was
+        // never anything.
+        let (held, let_go, none) = (after(1.0, 1.0), after(1.0, 0.0), after(0.0, 1.0));
+        assert!(held > 0.01, "{held}");
+        assert!(let_go < 1e-4, "{let_go}");
+        assert!(none < 1e-4, "{none}");
     }
 
     #[test]

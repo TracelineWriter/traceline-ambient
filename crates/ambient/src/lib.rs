@@ -49,6 +49,7 @@
 //! | `band`, `sample` | the lofi instruments: recorded electric piano and drums, a bass |
 //! | `wear` | what a recording is heard through: a tape's wobble, dulled top, squeeze and hiss, a record's crackle |
 //! | `machines` | a written piece's instruments: string ensemble and phaser, synthesisers, rhythm box, wind, tape echo |
+//! | `cloud` | a cloud of grains: a sound's last seconds played back as many short pieces of it, and held |
 //! | `wavetable` | the `table` wave of those synthesisers: the rows of shapes, and how one is read between two |
 //! | `piano` | the measured piano: a grand played from a table of its partials, which `tools/piano-model` writes |
 //! | `place` | rain, air, fire, drips and birdsong, from noise |
@@ -92,6 +93,7 @@
 mod atmosphere;
 mod band;
 pub mod bank;
+mod cloud;
 mod conductor;
 mod dsp;
 mod engine;

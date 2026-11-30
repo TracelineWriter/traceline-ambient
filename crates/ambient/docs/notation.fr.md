@@ -1007,6 +1007,11 @@ qu'elle s'éteint.
 | `echo` | La part qui va dans l'écho à bande. 1 est ce qu'envoient la séquence et le soliste ; 0 l'en tient à l'écart | 0 à 2 | 1 | 0 | 1 |
 | `reverb` | La part qui va dans la réverbération. 0 est proche et sec ; 2 est lointain | 0 à 2 | 1 | 0 | 1 |
 | `still` | La part de ce qu'il envoie à la réverbération qui va dans une salle immobile. Les longueurs de la salle bougent, pour qu'une longue queue ne sonne pas métallique ; une note longue et sombre qui s'y éteint retombe puis revient, et s'entend comme rejouée. Pour une ligne de notes longues et lentes : écoutez ses queues | 0 à 1 | 0 | 0 | 0 |
+| `cloud` | La part de nuage de grains posée à côté du son : ses dernières secondes rejouées en beaucoup de courts morceaux à la fois, étalés autour de lui. 1 est à peu près aussi fort qu'un chorus complet | 0 à 2 | 0 | 0 | 0 |
+| `grain` | La durée d'un grain du nuage, en secondes. Un quart de seconde ou plus fond les notes les unes dans les autres et bouge lentement ; sous un dixième il papillote, et quelques centièmes sont un bourdonnement | 0.02 à 1 | 0.25 | 0.25 | 0.25 |
+| `scatter` | Jusqu'à combien de secondes en arrière, dans ce que le son a joué, un grain est pris. 0 est le son tel qu'il est, un peu en retard ; des secondes mêlent ce qui a été joué à ce qui l'est | 0 à 3 | 0.5 | 0.5 | 0.5 |
+| `glitter` | La part des grains joués deux fois plus vite, une octave au-dessus : des étincelles au-dessus d'un accord | 0 à 1 | 0 | 0 | 0 |
+| `freeze` | Ce que la mémoire du nuage garde de ce qu'elle tient : 0 prend ce qui est joué, 1 retient ce qui s'y trouve, et un accord continue en nuage après la fin de ses notes | 0 à 1 | 0 | 0 | 0 |
 | `delay` | La durée d'un écho à lui, en pas. 0 : aucun, ce qu'il envoie à l'écho va sur la bande que le morceau partage | 0 à 16 | 0 | 0 | 0 |
 | `chorus_rate` | La vitesse à laquelle son chorus dérive, en tours par seconde | 0.05 à 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
@@ -1210,6 +1215,42 @@ Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
 - `reverb` est la part qui va dans la réverbération, c'est-à-dire la
   distance à laquelle le son paraît. À 0 un soliste est proche et sec,
   devant le reste ; à 2 il est au fond de la salle.
+
+Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`.
+Le nuage se souvient des quatre dernières secondes de ce que le son a
+joué, et les rejoue en grains : de courts passages, chacun long de `grain`
+secondes et fondu à ses deux bouts, environ huit à la fois, chacun pris
+jusqu'à `scatter` secondes en arrière et chacun penché un peu d'un
+côté. C'est le son dont on a retiré le temps : sa couleur reste, ses
+notes se fondent les unes dans les autres, sans les répétitions d'un écho
+ni la queue d'une salle. Le son lui-même reste où il est, et le nuage est
+étalé à côté de lui, là où sont les cordes, et va avec elles dans la
+réverbération.
+
+`glitter` joue une part des grains deux fois plus vite, une octave
+au-dessus, sans aucune pulsation. `freeze` retient la mémoire : à 1 le
+nuage ne prend plus rien de nouveau et continue avec ce qu'il a, aussi
+longtemps qu'on le retient, si bien qu'un accord dure après la fin de ses
+notes et qu'on peut jouer autre chose par-dessus. Les cinq sont des
+nombres, et les courbes les déplacent. Une courbe lâche un réglage à la
+fin de sa section, donc une retenue qui dure prend une ligne dans chaque
+section qu'elle traverse :
+
+```text
+[said]
+bars 8
+pad.freeze: 0 > 0 > 0 > 0 > 1
+pad: [d3 a3 d4 f4]:64 | [bb2 f3 bb3 d4]:64
+
+[held]
+bars 16
+pad.freeze: 1 > 1
+lead: a4:32 f4:16 d5:16 | d5:24 c5:8 bb4:32
+```
+
+Un nuage ne tourne que tant que son son en demande, et commence vide.
+Quel grain part quand, et d'où, relève du hasard propre au morceau : le
+même morceau donne le même nuage à chaque fois.
 
 Trois autres les accompagnent. `delay` donne à un synthétiseur un écho à
 lui, avec sa propre durée en pas : `delay 3` sous une section dont l'`echo`
@@ -1544,7 +1585,7 @@ donne cette valeur à toutes les boucles.
 | Ligne d'une partie | Sens | Si elle manque |
 | --- | --- | --- |
 | `loops 5` | le nombre de boucles de la partie, de 1 à 32 | obligatoire |
-| `register c3 c6` | la note la plus basse et la plus haute, à une octave d'écart au moins | obligatoire |
+| `register c3 c6` | la note la plus basse et la plus haute données aux boucles, à une octave d'écart au moins. Une boucle joue ensuite la note la plus proche de la sienne que l'harmonie permet, qui peut en sortir de six demi-tons au plus | obligatoire |
 | `loop 22 41` | la longueur d'une boucle, en secondes | obligatoire |
 | `hold 2.5 6` | la durée pendant laquelle une note est tenue, en secondes | obligatoire |
 | `notes consonant` | `consonant` : les notes de la gamme qui ne frottent jamais ; `colour` : les deux qui apportent de la tension | `consonant` |
@@ -1816,10 +1857,14 @@ endroit :
 **Les boucles suivent les accords.** Là où une section écrit des accords,
 sur une piste `chords` ou sinon sur ses `strings`, une boucle qui revient
 prend la note de l'accord la plus proche de la sienne : elle ne tient donc
-jamais une note contre la basse. Seules les parties sur les notes
-`consonant` le font ; une partie `colour` reste dans la gamme, la tension
-étant son rôle. Là où une section n'écrit aucun accord, les boucles restent
-dans la gamme de la tonalité.
+jamais une note contre la basse. Cette note peut sortir du `register` de la
+partie, de six demi-tons au plus : le registre dit quelles notes sont
+données aux boucles, et la note de l'accord la plus proche est prise où
+qu'elle soit. Un violoncelle qui a reçu le do du bas de `register c2 c4`
+joue le si bémol en dessous sur un accord de si bémol. Seules les parties
+sur les notes `consonant` le font ; une partie `colour` reste dans la gamme,
+la tension étant son rôle. Là où une section n'écrit aucun accord, les
+boucles restent dans la gamme de la tonalité.
 
 **Une boucle lit les accords sur lesquels elle sera tenue.** Une note qui
 sonne déjà quand l'accord change n'est pas déplacée : elle continue sur le
@@ -2346,6 +2391,17 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   pour un seul passage. Et les quatre n'ont pas le même niveau pour un
   même `wind` : une couleur changée demande de régler à nouveau ses
   niveaux.
+- Un nuage de grains est fait des quatre dernières secondes de son
+  propre son, et de rien d'autre : ni d'un enregistrement, ni d'un autre
+  son du morceau. Seuls les six synthétiseurs en ont un ; les cordes, la
+  batterie, une partie générée et une ligne sur un instrument enregistré
+  n'en ont pas. Ses grains sont joués tels quels ou une octave au-dessus,
+  jamais plus lentement ni à l'envers, et environ huit à la fois, ce
+  qui ne se règle pas. Les grains d'une note tenue sont cette note
+  plusieurs fois, et leur somme monte et retombe un peu quand l'un cède
+  la place au suivant : lentement avec des grains longs, en
+  papillotement avec des grains courts. Il est posé à côté du son : pour entendre le nuage
+  seul, retenez-le et laissez le son s'arrêter.
 - L'onde `table` a trois tables, et ce sont celles du moteur : un morceau
   ne peut pas dessiner la sienne, ni en lire une dans un enregistrement.
   Une table a huit formes d'au plus soixante-quatre harmoniques.

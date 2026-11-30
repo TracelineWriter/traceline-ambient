@@ -952,6 +952,11 @@ filter that opens when a note starts and closes as it dies.
 | `echo` | How much of it goes into the tape echo. 1 is what the sequence and the lead send; 0 keeps it out | 0 to 2 | 1 | 0 | 1 |
 | `reverb` | How much of it goes into the reverberation. 0 is close and dry; 2 is far away | 0 to 2 | 1 | 0 | 1 |
 | `still` | How much of what it sends to the reverberation goes to a room that holds still. The room's lengths move, so that a long tail does not ring like metal; a long dark note that dies in it falls and comes back, and is heard to be played again. For a line of long slow notes: listen to its tails | 0 to 1 | 0 | 0 | 0 |
+| `cloud` | How much of a cloud of grains is laid beside the sound: its last few seconds played back as many short pieces of it at once, spread about it. 1 is about as loud as a full chorus | 0 to 2 | 0 | 0 | 0 |
+| `grain` | Seconds a grain of the cloud lasts. A quarter of a second or more blurs the notes into one another and moves slowly; under a tenth it flutters, and a few hundredths is a buzz | 0.02 to 1 | 0.25 | 0.25 | 0.25 |
+| `scatter` | Seconds back in what the sound played, at the most, a grain is taken from. 0 is the sound as it is, a little late; seconds mix what was played with what is | 0 to 3 | 0.5 | 0.5 | 0.5 |
+| `glitter` | The share of grains played twice as fast, an octave up: sparks above a chord | 0 to 1 | 0 | 0 | 0 |
+| `freeze` | How much of what it holds the cloud's memory keeps: 0 takes in what is played, 1 holds what is there, and a chord goes on as a cloud after its notes have ended | 0 to 1 | 0 | 0 | 0 |
 | `delay` | The time of an echo of its own, in steps. 0 is none: what it sends to the echo goes on the tape the piece shares | 0 to 16 | 0 | 0 | 0 |
 | `chorus_rate` | How fast its chorus drifts, in turns a second | 0.05 to 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
@@ -1147,6 +1152,41 @@ Four settings are **effects**, and each synthesiser has its own:
 - `reverb` is how much goes into the reverberation, which is how far away
   the sound seems. At 0 a lead is close and dry, in front of the rest; at
   2 it is at the back of the hall.
+
+A synthesiser may also be given a **cloud of grains**, with `cloud`. The
+cloud remembers the last four seconds of what the sound played, and plays
+them back as grains: short stretches, each `grain` seconds long and faded
+in and out, about eight of them at any moment, each taken from up to
+`scatter` seconds back and each leaning a little to one side. It is the
+sound
+with its time taken out: its colour stays, its notes run into one
+another, with neither the repeats of an echo nor the tail of a room. The
+sound itself stays where it is, and the cloud is spread wide beside it,
+where the strings are, and goes into the reverberation with them.
+
+`glitter` plays a share of the grains twice as fast, an octave up, at no
+pulse. `freeze` holds the memory: at 1 the cloud takes in nothing new and
+goes on with what it has, for as long as it is held, so a chord lasts
+after its notes have ended and something else may be played over it. All
+five are numbers, and curves move them. A curve lets go of a setting
+when its section ends, so a hold that lasts takes a line in each section
+it lasts through:
+
+```text
+[said]
+bars 8
+pad.freeze: 0 > 0 > 0 > 0 > 1
+pad: [d3 a3 d4 f4]:64 | [bb2 f3 bb3 d4]:64
+
+[held]
+bars 16
+pad.freeze: 1 > 1
+lead: a4:32 f4:16 d5:16 | d5:24 c5:8 bb4:32
+```
+
+A cloud is run only while its sound asks for some of it, and starts
+empty. Which grain starts when, and from where, is the piece's own
+chance: the same piece is the same cloud every time.
 
 Three more go with them. `delay` gives a synthesiser an echo of its own,
 with its own time in steps: `delay 3` under a section whose `echo` is 6
@@ -1464,7 +1504,7 @@ given, the smaller first; one number alone means every loop gets that value.
 | Line of a part | Meaning | If left out |
 | --- | --- | --- |
 | `loops 5` | how many loops the part has, 1 to 32 | required |
-| `register c3 c6` | the lowest and highest note, at least an octave apart | required |
+| `register c3 c6` | the lowest and highest note the loops are given, at least an octave apart. A loop then plays the note nearest to its own that the harmony allows, which may lie outside by six semitones at most | required |
 | `loop 22 41` | the length of a loop, in seconds | required |
 | `hold 2.5 6` | how long a note is held, in seconds | required |
 | `notes consonant` | `consonant`: the notes of the scale that never clash; `colour`: the two that bring tension | `consonant` |
@@ -1719,9 +1759,13 @@ Two section settings say what the generated side does there:
 **The loops follow the chords.** Where a section writes chords, on a
 `chords` track or else on its `strings`, a loop that comes round takes the
 note of the chord nearest to its own, so that it never holds a note against
-the bass. Only the parts on the `consonant` notes do this; a `colour` part
-keeps to the scale, tension being what it is for. Where a section writes no
-chord, the loops keep to the scale of the key.
+the bass. That note may lie outside the part's `register`, by six semitones
+at most: the register says which notes the loops are given, and the nearest
+note of the chord is taken wherever it is. A cello given the C at the bottom
+of `register c2 c4` plays the B flat below it on a chord of B flat. Only the
+parts on the `consonant` notes do this; a `colour` part keeps to the scale,
+tension being what it is for. Where a section writes no chord, the loops
+keep to the scale of the key.
 
 **A loop reads the chords it will be held over.** A note already sounding
 when the chord changes is not moved: it rings on over the new chord, as a
@@ -2219,6 +2263,16 @@ are not forgotten and so that a writer does not look for what is not there.
   another, so a whistle cannot be kept for one passage. And the four are
   not as loud as one another at the same `wind`: a colour changed wants
   its levels set again.
+- A cloud of grains is made of its own sound's last four seconds, and
+  of nothing else: not of a recording, nor of another sound of the
+  piece. Only the six synthesisers have one; the strings, the drums, a
+  generated part and a line on a recorded instrument do not. Its grains
+  are played as they were or an octave up, never slower nor backwards,
+  and about eight at once, which cannot be set. Grains of a held note
+  are that note many times over, and what they add up to rises and
+  falls a little as one gives way to the next: slowly with long grains,
+  as a flutter with short ones. It is laid beside the
+  sound: to hear the cloud alone, hold it and let the sound stop.
 - The `table` wave has three tables, and they are the engine's: a piece
   cannot draw its own, nor read one from a recording. A table has eight
   shapes of at most sixty-four harmonics. The place it is read at is
