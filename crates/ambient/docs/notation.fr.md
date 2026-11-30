@@ -1544,7 +1544,7 @@ donne cette valeur à toutes les boucles.
 | Ligne d'une partie | Sens | Si elle manque |
 | --- | --- | --- |
 | `loops 5` | le nombre de boucles de la partie, de 1 à 32 | obligatoire |
-| `register c3 c6` | la note la plus basse et la plus haute, à une octave d'écart au moins | obligatoire |
+| `register c3 c6` | la note la plus basse et la plus haute données aux boucles, à une octave d'écart au moins. Une boucle joue ensuite la note la plus proche de la sienne que l'harmonie permet, qui peut en sortir de six demi-tons au plus | obligatoire |
 | `loop 22 41` | la longueur d'une boucle, en secondes | obligatoire |
 | `hold 2.5 6` | la durée pendant laquelle une note est tenue, en secondes | obligatoire |
 | `notes consonant` | `consonant` : les notes de la gamme qui ne frottent jamais ; `colour` : les deux qui apportent de la tension | `consonant` |
@@ -1816,10 +1816,14 @@ endroit :
 **Les boucles suivent les accords.** Là où une section écrit des accords,
 sur une piste `chords` ou sinon sur ses `strings`, une boucle qui revient
 prend la note de l'accord la plus proche de la sienne : elle ne tient donc
-jamais une note contre la basse. Seules les parties sur les notes
-`consonant` le font ; une partie `colour` reste dans la gamme, la tension
-étant son rôle. Là où une section n'écrit aucun accord, les boucles restent
-dans la gamme de la tonalité.
+jamais une note contre la basse. Cette note peut sortir du `register` de la
+partie, de six demi-tons au plus : le registre dit quelles notes sont
+données aux boucles, et la note de l'accord la plus proche est prise où
+qu'elle soit. Un violoncelle qui a reçu le do du bas de `register c2 c4`
+joue le si bémol en dessous sur un accord de si bémol. Seules les parties
+sur les notes `consonant` le font ; une partie `colour` reste dans la gamme,
+la tension étant son rôle. Là où une section n'écrit aucun accord, les
+boucles restent dans la gamme de la tonalité.
 
 **Une boucle lit les accords sur lesquels elle sera tenue.** Une note qui
 sonne déjà quand l'accord change n'est pas déplacée : elle continue sur le

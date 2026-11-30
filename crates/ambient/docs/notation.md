@@ -1464,7 +1464,7 @@ given, the smaller first; one number alone means every loop gets that value.
 | Line of a part | Meaning | If left out |
 | --- | --- | --- |
 | `loops 5` | how many loops the part has, 1 to 32 | required |
-| `register c3 c6` | the lowest and highest note, at least an octave apart | required |
+| `register c3 c6` | the lowest and highest note the loops are given, at least an octave apart. A loop then plays the note nearest to its own that the harmony allows, which may lie outside by six semitones at most | required |
 | `loop 22 41` | the length of a loop, in seconds | required |
 | `hold 2.5 6` | how long a note is held, in seconds | required |
 | `notes consonant` | `consonant`: the notes of the scale that never clash; `colour`: the two that bring tension | `consonant` |
@@ -1719,9 +1719,13 @@ Two section settings say what the generated side does there:
 **The loops follow the chords.** Where a section writes chords, on a
 `chords` track or else on its `strings`, a loop that comes round takes the
 note of the chord nearest to its own, so that it never holds a note against
-the bass. Only the parts on the `consonant` notes do this; a `colour` part
-keeps to the scale, tension being what it is for. Where a section writes no
-chord, the loops keep to the scale of the key.
+the bass. That note may lie outside the part's `register`, by six semitones
+at most: the register says which notes the loops are given, and the nearest
+note of the chord is taken wherever it is. A cello given the C at the bottom
+of `register c2 c4` plays the B flat below it on a chord of B flat. Only the
+parts on the `consonant` notes do this; a `colour` part keeps to the scale,
+tension being what it is for. Where a section writes no chord, the loops
+keep to the scale of the key.
 
 **A loop reads the chords it will be held over.** A note already sounding
 when the chord changes is not moved: it rings on over the new chord, as a
