@@ -71,6 +71,12 @@ sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
 sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
 sequence: pulse down 3 varied 0.25 busy 0.8 pulse down 3 varied 0.25 busy 0.8
 bass: walk varied 0.2
+# Two strokes of the snare as the section ends: the drums say that they
+# are coming.
+snare: .... .... .... ....  .... .... .... ....
+snare: .... .... .... ....  .... .... .... ....
+snare: .... .... .... ....  .... .... .... ....
+snare: .... .... .... ....  .... .... .... ..ox
 
 # The theme, twice, over the rhythm box.
 [theme]
@@ -95,11 +101,36 @@ lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
 lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
 lead: g5:4 a5:4 ~bb5:4 a5:4 | g5:8 ~d5:8 |
 lead: e5:6 c#5:2 e5:4 ~a5:4! | a5:16 |
-kick:  x... .... x.x. ....
-snare: .... x... .... x...
-hat:   x.x. x.x. x.x. x.X.
+# The drums say where a phrase ends. Seven bars in eight are one bar: the
+# bass drum on the first beat and the third, with a stroke after it, the
+# snare on the second and the fourth, the hat in eighths. The fourth
+# bar, half way through a phrase, adds one soft stroke of the snare as it
+# ends. The eighth turns: the bass drum leaves out its extra stroke, the
+# hat stops for the last beat, and the snare fills that beat, a whisper
+# before it and three strokes on it, into the phrase that follows. Two to
+# a line.
+#
+# Chosen by ear on 2026-11-30 among three sketches of the theme, over the
+# one bar played sixteen times: « nebula-beat-turn.txt » under
+# « sketches/ », with « -plain », « -two » and « -grow » beside it. The
+# two strokes that end the section before this one, and the one that
+# begins the next, are of that sketch too.
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x... ....
+snare: .... x... .... x...  .... x... .... x...
+snare: .... x... .... x...  .... x... .... x..o
+snare: .... x... .... x...  .... x... .... x...
+snare: .... x... .... x...  .... x... ..o. x.ox
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. ....
 
-# The rhythm stops; the theme's last notes hang over the strings.
+# The rhythm stops; the theme's last notes hang over the strings. The
+# bass drum lands on the first beat, so that the last turn of the theme
+# arrives on something, and is not heard again.
 [drift]
 bars 8
 wind: 0.15 > 0.7 > 0.7
@@ -107,3 +138,7 @@ echo 6
 strings.tone: 2500 > 1500      # the strings darken as the piece comes to rest
 strings: as path
 lead: d5:16? -:16 | f5:16? -:16 | d5:16? -:16 | e5:24? -:8 |
+kick:  x... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....
