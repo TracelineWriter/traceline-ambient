@@ -183,16 +183,23 @@ What is left:
   comes round on a written chord takes, among its notes, one that will
   not come to stand a semitone from a chord it is held over. Found by
   measuring Solstice, where a cello took its note on one chord and held
-  it against the next. Heard by the author on excerpts of Solstice,
-  before and after, found better and kept for every piece. As the albums
-  play them, and Mirage with the default seed, it changes thirteen notes
-  of Solstice, six of Nebula III and eight of Mirage, and leaves Nebula
-  VI and VII and Shore untouched: Nebula III and Mirage are measured,
-  not yet heard. Left: a loop reads to the end of its section, so a note
-  held into the next may still rub, as a bell does, lightly, where the
-  lion's `camp` begins. And it knows the chords, not the melody: in the
-  finale's `answer` a cello still holds an F under the E of both voices,
-  which was heard and seemed fine.
+  it against the next. Read within a section at first: the author heard
+  excerpts of Solstice before and after, found it better and kept it for
+  every piece. Read on past a section's end on 2026-11-30, into every
+  section that may follow where the order offers a choice, since a bell
+  still rubbed, lightly, where the lion's `camp` begins. As the albums
+  play them, and Mirage with the default seed, it changes eighteen notes
+  of Solstice, eleven of Nebula III and nine of Mirage, and leaves
+  Nebula VI and VII and Shore untouched. Of those, five of Solstice, and
+  all of Nebula III and Mirage, are measured, not yet heard. In Solstice
+  the only loop still held half a second or more a semitone from its
+  chord is the horn of the storm, written to be. `check`, which plays the
+  stand-ins, now marks the lion: its second seed stands 6.2 dB above
+  itself where `camp` begins, against 5.7 before; rendered with the bank,
+  that stretch did not move.
+  Left: a loop knows the chords, not the melody: in the finale's `answer`
+  a cello still holds an F under the E of both voices, which was heard
+  and seemed fine.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album.

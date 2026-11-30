@@ -16,7 +16,7 @@ use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
 use crate::machines::Machines;
 use crate::outboard::PartPlayer;
-use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, Section};
+use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead};
 use crate::place::PlaceSound;
 use crate::reverb::{Reverb, Shimmer};
 use crate::rng::Rng;
@@ -163,30 +163,26 @@ fn note_for(conductor: &Conductor, chord: u16, rubbed: u16, voice: &LoopVoice) -
 /// A loop takes its note once and holds it, for seconds, while a section
 /// may change chord every bar: a note of the chord of the moment was heard
 /// to stand a semitone from the next one, a cello's F taken on D minor
-/// and held under A minor. So the steps the note lasts are read ahead,
-/// from `step`, the one being sounded: the next falls on the frame `next`,
-/// each lasts `step_frames`, and the note is let go on the frame `let_go`.
+/// and held under A minor. So the steps the note lasts are read ahead:
+/// `seconds` is how long it is still held when the next step is played,
+/// nothing or less if it is let go before.
 ///
-/// It reads no further than the end of the section: which section follows
-/// may be left to chance, and is not drawn before its time. Allocates
-/// nothing: this is asked on the audio path, once a note.
-fn rubbed_ahead(playing: &Section, step: usize, next: f64, step_frames: f64, let_go: f64) -> u16 {
+/// Where the note outlasts its section, every section that may follow is
+/// read: see [`Playhead::ahead`]. Allocates nothing: this is asked on the
+/// audio path, once a note.
+fn rubbed_ahead(written: &Written, seconds: f64) -> u16 {
     let mut rubbed = 0;
-    if step_frames <= 0.0 {
-        return rubbed;
-    }
-    let (mut step, mut at) = (step + 1, next);
-    while at < let_go && step < playing.steps {
-        rubbed |= rubbing(playing.chord_notes(step));
-        step += 1;
-        at += step_frames;
-    }
+    written
+        .playhead
+        .ahead(&written.piece, seconds, |section, step| {
+            rubbed |= rubbing(section.chord_notes(step));
+        });
     rubbed
 }
 
-/// The frame on which a loop lets go of a note it starts now.
-fn let_go(voice: &LoopVoice, frame: u64, sample_rate: f64) -> f64 {
-    frame as f64 + (voice.attack_seconds + voice.hold_seconds) * sample_rate
+/// How long a loop holds a note before it lets it go, in frames.
+fn held_frames(voice: &LoopVoice, sample_rate: f64) -> f64 {
+    (voice.attack_seconds + voice.hold_seconds) * sample_rate
 }
 
 /// Starts a loop's note on whatever plays its part: the voice itself, or
@@ -1131,14 +1127,10 @@ impl AmbientEngine {
                 voice.waiting = true;
             } else if plays {
                 let rubbed = self.written.as_ref().map_or(0, |written| {
-                    let (section, step) = written.playhead.sounding();
-                    rubbed_ahead(
-                        &written.piece.sections[section],
-                        step,
-                        written.next_step,
-                        written.step_frames,
-                        let_go(voice, self.frame, self.sample_rate),
-                    )
+                    // The next step falls on a frame to come, or on this
+                    // one, where it is played after the loops.
+                    let let_go = self.frame as f64 + held_frames(voice, self.sample_rate);
+                    rubbed_ahead(written, (let_go - written.next_step) / self.sample_rate)
                 });
                 let note = note_for(&self.conductor, self.chord, rubbed, voice);
                 // Only now, when a note starts, is the part's crowd counted.
@@ -1273,14 +1265,10 @@ impl AmbientEngine {
                         voice.waiting = false;
                         let gain = self.part_gain[voice.part];
                         if gain > 0.0 {
-                            let step_frames = seconds * self.sample_rate;
-                            let rubbed = rubbed_ahead(
-                                playing,
-                                step,
-                                written.next_step + step_frames,
-                                step_frames,
-                                let_go(voice, self.frame, self.sample_rate),
-                            );
+                            // The step just played is this one: the next
+                            // falls when it is over.
+                            let held = held_frames(voice, self.sample_rate);
+                            let rubbed = rubbed_ahead(written, held / self.sample_rate - seconds);
                             let note = note_for(&self.conductor, self.chord, rubbed, voice);
                             let crowd = among(&self.voices, &self.ringing, index, self.frame);
                             let voice = &mut self.voices[index];
@@ -2580,66 +2568,99 @@ mod tests {
         heard
     }
 
+    /// Plays a piece for `seconds` and fails if a loop holds a note against
+    /// a chord that comes after the one it started on: a semitone from one
+    /// of its notes, without being one of them. Returns how many times a
+    /// note was held over a change of chord, and the chords that were
+    /// played.
+    fn held_against_no_later_chord(text: &str, seed: u64, seconds: u64) -> (usize, Vec<u16>) {
+        let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+        let config = AmbientConfig {
+            seed,
+            sample_rate: RATE,
+            density: 1.0,
+            ..AmbientConfig::default()
+        };
+        let mut engine = AmbientEngine::with_piece(config, piece);
+        let frames = seconds * u64::from(RATE);
+        let heard = listen(&mut engine, frames);
+        let mut crossed = 0;
+        for note in &heard.sounded {
+            for (at, &(from, chord)) in heard.chords.iter().enumerate() {
+                let until = heard.chords.get(at + 1).map_or(frames, |next| next.0);
+                // The chords it is held on after the one it started on.
+                if from <= note.from || from >= note.held.min(until) {
+                    continue;
+                }
+                crossed += 1;
+                let class = note.note.rem_euclid(12);
+                let of_it = chord & (1 << class) != 0;
+                let beside = [class + 11, class + 1]
+                    .iter()
+                    .any(|other| chord & (1 << (other % 12)) != 0);
+                assert!(
+                    of_it || !beside,
+                    "seed {seed}: note {} started at {} is held against {chord:012b} from {from}",
+                    note.note,
+                    note.from,
+                );
+            }
+        }
+        (crossed, heard.chords.iter().map(|chord| chord.1).collect())
+    }
+
+    /// Loops whose notes outlast a bar, for pieces that change chord.
+    const HELD_LONG: &str = "format 1
+        tempo 120
+        key c major
+        [part pad]
+        loops 6
+        register c4 c6
+        loop 6 9
+        hold 2 3
+        attack 0.02 0.05
+        release 0.2 0.4
+        level 0.3";
+
     #[test]
     fn a_loop_does_not_take_a_note_it_would_hold_against_the_next_chord() {
-        // Two chords a bar each, and loops whose notes outlast a bar: from
-        // F major into C major an F comes to stand against the E, and
-        // from C major into F major an E against the F. Each chord has
-        // notes that stand against nothing in the other.
-        const PIECE: &str = "format 1
-            tempo 120
-            key c major
-            [part pad]
-            loops 6
-            register c4 c6
-            loop 6 9
-            hold 2 3
-            attack 0.02 0.05
-            release 0.2 0.4
-            level 0.3
-            [long]
-            bars 32
-            chords: [f3 a3 c4]:16 [c4 e4 g4]:16";
+        // Two chords a bar each: from F major into C major an F comes to
+        // stand against the E, and from C major into F major an E against
+        // the F. Each chord has notes that stand against nothing in the
+        // other.
+        let piece = format!("{HELD_LONG}\n[long]\nbars 32\nchords: [f3 a3 c4]:16 [c4 e4 g4]:16");
         for (text, seed) in [
-            (PIECE.to_string(), 9),
-            (PIECE.replace("loops 6", "loops 6\ngrid 4"), 4),
+            (piece.clone(), 9),
+            (piece.replace("loops 6", "loops 6\ngrid 4"), 4),
         ] {
-            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
-            let config = AmbientConfig {
-                seed,
-                sample_rate: RATE,
-                density: 1.0,
-                ..AmbientConfig::default()
-            };
-            let mut engine = AmbientEngine::with_piece(config, piece);
-            // Short of the section's end: what comes after it is not known
-            // to a note that starts in it.
-            let frames = 56 * u64::from(RATE);
-            let heard = listen(&mut engine, frames);
-            let mut crossed = 0;
-            for note in &heard.sounded {
-                for (at, &(from, chord)) in heard.chords.iter().enumerate() {
-                    let until = heard.chords.get(at + 1).map_or(frames, |next| next.0);
-                    // The chords it is held on after the one it started on.
-                    if from <= note.from || from >= note.held.min(until) {
-                        continue;
-                    }
-                    crossed += 1;
-                    let class = note.note.rem_euclid(12);
-                    let of_it = chord & (1 << class) != 0;
-                    let beside = [class + 11, class + 1]
-                        .iter()
-                        .any(|other| chord & (1 << (other % 12)) != 0);
-                    assert!(
-                        of_it || !beside,
-                        "seed {seed}: note {} started at {} is held against {chord:012b} from {from}",
-                        note.note,
-                        note.from,
-                    );
-                }
-            }
+            // Short of the section's end, where it starts again.
+            let (crossed, _) = held_against_no_later_chord(&text, seed, 56);
             // The piece does put notes across a change of chord.
             assert!(crossed > 10, "seed {seed}: {crossed}");
+        }
+    }
+
+    #[test]
+    fn a_loop_reads_on_into_the_sections_that_may_follow() {
+        // One chord a section, so that a note is only ever held over a
+        // change of chord where it is held into the next section. After
+        // F major comes C major or E minor, by chance: the A alone
+        // stands against nothing in either, the C being a semitone from
+        // the B of E minor.
+        let sections = "[a]\nbars 2\nchords: [f3 a3 c4]:32
+            [b]\nbars 2\nchords: [c4 e4 g4]:32
+            [c]\nbars 2\nchords: [e4 g4 b4]:32";
+        let piece =
+            format!("{HELD_LONG}\n{sections}").replace("key c major", "key c major\nplay a b|c");
+        for (text, seed) in [
+            (piece.clone(), 9),
+            (piece.replace("loops 6", "loops 6\ngrid 4"), 4),
+        ] {
+            let (crossed, chords) = held_against_no_later_chord(&text, seed, 56);
+            assert!(crossed > 10, "seed {seed}: {crossed}");
+            // Both of the sections that may follow did.
+            let (c_major, e_minor) = (1 | 1 << 4 | 1 << 7, 1 << 4 | 1 << 7 | 1 << 11);
+            assert!(chords.contains(&c_major) && chords.contains(&e_minor));
         }
     }
 

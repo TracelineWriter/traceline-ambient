@@ -1629,8 +1629,12 @@ sans en faire partie : sur fa majeur, avec do majeur une mesure plus loin,
 elle prend le la ou le do et non le fa, qui frotterait contre le mi. Ce qui
 compte est le temps où la note est tenue, pas celui qu'elle met à
 s'éteindre. Là où toutes les notes de l'accord frotteraient, la plus proche
-est prise quand même. Une boucle lit jusqu'à la fin de sa section, pas
-au-delà.
+est prise quand même.
+
+Une note qui dure plus que sa section est lue jusque dans la section qui
+suit. Là où l'ordre y offre un choix, comme dans `play a b|c`, la section
+n'est pas tirée avant son heure : la boucle lit chacune de celles qui
+peuvent suivre, et prend une note qui ne frotte contre aucune.
 
 **Une partie peut tomber sur le temps.** Les boucles ignorent le tempo, et
 une nappe lente doit l'ignorer. Mais une partie de notes courtes sonne
@@ -2106,10 +2110,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 **Mélange d'écrit et de généré**
 
 - Une boucle prend sa note quand elle commence, et la garde. Elle lit les
-  accords de sa propre section pour en choisir une qui dure, mais ni ceux
-  de la section qui suit, ni les notes des lignes écrites : une note tenue
-  jusque dans la section suivante, ou sous une mélodie, peut encore se
-  trouver à un demi-ton de ce qui s'y joue.
+  accords sur lesquels elle sera tenue pour en choisir une qui dure, mais
+  pas les notes des lignes écrites : une note tenue sous une mélodie peut
+  encore se trouver à un demi-ton d'elle. Et devant un choix de sections
+  elle les évite toutes : elle peut écarter une note que la section jouée
+  aurait laissée en paix.
 - Une grille retarde une note jusqu'à un pas ; elle ne la fait pas swinguer
   et ne peut pas demander une place dans la mesure, comme le deuxième temps.
 - L'harmonie d'un tel morceau ne peut ni dériver ni changer de tonalité

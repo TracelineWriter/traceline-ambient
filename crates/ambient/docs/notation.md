@@ -1543,8 +1543,12 @@ stand a semitone from a note of a later chord without being one of its
 notes: on F major, with C major a bar away, it takes the A or the C and not
 the F, which would rub against the E. What counts is the time the note is
 held, not the time it takes to die away. Where every note of the chord
-would rub, the nearest is taken all the same. A loop reads to the end of
-its section and no further.
+would rub, the nearest is taken all the same.
+
+A note that outlasts its section is read on into the section that follows.
+Where the order offers a choice there, as in `play a b|c`, the section is
+not drawn before its time: the loop reads each of those that may follow,
+and takes a note that rubs against none of them.
 
 **A part may land on the beat.** Loops know nothing of the tempo, and a
 slow pad should not. But a part of short notes sounds loose over a beat:
@@ -1991,10 +1995,10 @@ are not forgotten and so that a writer does not look for what is not there.
 **Mixing written and generated music**
 
 - A loop takes its note when it starts, and keeps it. It reads the chords
-  of its own section to choose one that lasts, but not those of the
-  section that follows, nor the notes of the written lines: a note held
-  into the next section, or under a melody, may still stand a semitone
-  from what is played there.
+  it will be held over to choose one that lasts, but not the notes of the
+  written lines: a note held under a melody may still stand a semitone
+  from it. And before a choice of sections it keeps clear of them all: it
+  may pass over a note that the section played would have left alone.
 - A grid delays a note to a step; it does not swing it, and it cannot ask
   for a place in the bar, such as the second beat.
 - The harmony of such a piece cannot drift or change key from one section
