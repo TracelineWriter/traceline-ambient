@@ -120,7 +120,7 @@ pub use atmosphere::{Atmosphere, Place};
 pub use engine::{AmbientConfig, AmbientEngine, Spatial, Style};
 pub use heard::Heard;
 pub use notation::PieceError;
-pub use piece::{DrumKit, Held, Lfo, Pass, Patch, Piece, Sounds, Vowel, Wave};
+pub use piece::{AddedNote, DrumKit, Held, Lfo, OffChord, Pass, Patch, Piece, Sounds, Vowel, Wave};
 #[cfg(feature = "playback")]
 pub use playback::{Load, PlaybackError, Player};
 pub use playlist::{Deck, Playlist, PlaylistRun};

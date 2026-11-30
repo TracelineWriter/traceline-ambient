@@ -24,6 +24,7 @@ use crate::rng::Rng;
 use crate::score::Score;
 use crate::soundfont::SoundBank;
 use crate::tuning::Tuning;
+use std::collections::BTreeMap;
 
 /// Steps in a bar.
 pub(crate) const BAR: usize = 16;
@@ -1188,6 +1189,13 @@ pub(crate) struct Track {
 pub(crate) struct Line {
     /// At least one.
     pub versions: Vec<Track>,
+    /// How many takes each written version is given: `1` for a line
+    /// played as it is written. A line with a motif played `varied` has
+    /// more, and its versions are then the written ones, each followed by
+    /// the takes the engine made of it: the written ones sit at the
+    /// multiples of this number. Nothing is played by it; it is how a
+    /// tool tells what was written from what was added.
+    pub takes: usize,
 }
 
 impl Line {
@@ -1306,6 +1314,140 @@ pub struct Held {
     pub starts: f64,
     /// A piece that plays that note and nothing else.
     pub piece: Piece,
+}
+
+/// A chord that starts over a bass note it does not have; see
+/// [`Piece::bass_off_chord`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct OffChord {
+    /// The section it is in.
+    pub section: String,
+    /// The bar the chord first starts in over that note, the first bar
+    /// being 1.
+    pub bar: usize,
+    /// The bass note, as the notation writes it.
+    pub bass: String,
+    /// The chord, as the notation writes it.
+    pub chord: String,
+    /// How many times in the section that chord starts over that note.
+    pub times: usize,
+}
+
+/// A note a take of a line adds, a semitone from a note another track
+/// plays with it; see [`Piece::added_by_takes`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct AddedNote {
+    /// The section it is in.
+    pub section: String,
+    /// The bar the two notes first meet in, the first bar being 1.
+    pub bar: usize,
+    /// The line whose take adds the note: `lead`, `bass`…
+    pub line: &'static str,
+    /// The note added, as the notation writes it.
+    pub note: String,
+    /// The track it meets, `strings`, `bass`…, and the note of that
+    /// track.
+    pub against: (&'static str, String),
+    /// Whether the note added is the upper of the two.
+    pub above: bool,
+    /// The longest the two sound together, in steps.
+    pub steps: usize,
+    /// The same in seconds, at the section's tempo.
+    pub seconds: f64,
+    /// In how many versions of the line the two meet, and how many
+    /// versions a pass picks among.
+    pub takes: (usize, usize),
+}
+
+/// The names of the twelve notes, each black key with the sharp or the
+/// flat the shipped pieces write it with.
+const NOTE_NAMES: [&str; 12] = [
+    "c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b",
+];
+
+/// A note as the notation writes it: `69` is `a4`.
+pub(crate) fn note_name(note: i32) -> String {
+    let class = NOTE_NAMES[note.rem_euclid(12) as usize];
+    format!("{class}{}", note.div_euclid(12) - 1)
+}
+
+/// A chord as the notation writes it: its notes between brackets.
+fn chord_name(notes: &[i32]) -> String {
+    let names: Vec<String> = notes.iter().map(|note| note_name(*note)).collect();
+    format!("[{}]", names.join(" "))
+}
+
+/// A note a take adds, sounding with a note of another track: the version
+/// of the line it is in, how many steps the two last together, and the
+/// step they start on.
+struct Meeting {
+    version: usize,
+    steps: usize,
+    start: usize,
+}
+
+/// What a track sounds for a while: a note, or the notes of a chord, from
+/// one step of its section to another.
+struct Sounded {
+    /// The track, as a piece names it.
+    track: &'static str,
+    start: usize,
+    /// The step it ends before.
+    end: usize,
+    notes: [i32; CHORD],
+    count: usize,
+}
+
+impl Sounded {
+    fn notes(&self) -> &[i32] {
+        &self.notes[..self.count]
+    }
+}
+
+/// What a track sounds through a section of `steps` steps: each of its
+/// marks, as often as the track comes round, as the playhead plays them.
+/// A note and a chord of the pad sound for their written length; the
+/// strings hold a chord until the next mark of their track. Drums and
+/// the ranks of an arpeggiator's motif are left out.
+fn sounded(track: &Track, steps: usize) -> Vec<Sounded> {
+    let mut found = Vec::new();
+    if track.length == 0 || track.marks.is_empty() {
+        return found;
+    }
+    for round in (0..steps).step_by(track.length) {
+        for (index, mark) in track.marks.iter().enumerate() {
+            let start = round + mark.at;
+            if start >= steps {
+                break;
+            }
+            let (name, notes, count, end) = match mark.what {
+                What::Note { layer, note, .. } => {
+                    let mut notes = [0; CHORD];
+                    notes[0] = note;
+                    (layer.name(), notes, 1, start + mark.steps)
+                }
+                What::Stack { notes, count } => ("pad", notes, count, start + mark.steps),
+                What::Chord { notes, count, .. } => {
+                    let next = track
+                        .marks
+                        .get(index + 1)
+                        .map_or(track.length + track.marks[0].at, |next| next.at);
+                    ("strings", notes, count, round + next)
+                }
+                What::Drum { .. } | What::Rank { .. } => continue,
+            };
+            if count > 0 {
+                found.push(Sounded {
+                    track: name,
+                    start,
+                    end: end.min(steps),
+                    notes,
+                    count,
+                });
+            }
+        }
+    }
+    found
 }
 
 /// A written piece of music. Build one with [`Piece::parse`].
@@ -1433,6 +1575,7 @@ impl Piece {
                         marks: vec![Mark { at: before, ..mark }],
                         length: steps,
                     }],
+                    takes: 1,
                 }],
                 curves: Vec::new(),
                 arp: None,
@@ -1454,6 +1597,187 @@ impl Piece {
                 starts: before as f64 * step,
                 piece,
             });
+        }
+        found
+    }
+
+    /// Where a chord starts over a bass note it does not have, and how
+    /// many chord starts with a bass under them were looked at. The
+    /// chords are the section's harmony, its `chords` track or else its
+    /// strings; the bass is every version of it the piece writes, the
+    /// takes of a varied bass left out. Only the step a chord starts on is
+    /// looked at, not where the bass walks after it.
+    ///
+    /// It is something to listen for and not a fault: a bass under a
+    /// chord that lacks it is how another chord is written, F under A
+    /// minor being F major seventh. It is also what a chord changed and a
+    /// bass forgotten look like.
+    pub fn bass_off_chord(&self) -> (Vec<OffChord>, usize) {
+        let mut found: Vec<OffChord> = Vec::new();
+        let mut starts = 0;
+        for section in &self.sections {
+            let Some(harmony) = &section.harmony else {
+                continue;
+            };
+            let chords = sounded(harmony, section.steps);
+            let written = section
+                .tracks
+                .iter()
+                .flat_map(|line| line.versions.iter().step_by(line.takes.max(1)));
+            for version in written {
+                let is_bass = |mark: &Mark| {
+                    matches!(
+                        mark.what,
+                        What::Note {
+                            layer: Layer::Bass,
+                            ..
+                        }
+                    )
+                };
+                if !version.marks.iter().any(is_bass) {
+                    continue;
+                }
+                let bass = sounded(version, section.steps);
+                for chord in &chords {
+                    let under = bass
+                        .iter()
+                        .find(|note| note.start <= chord.start && chord.start < note.end);
+                    let Some(under) = under else {
+                        continue;
+                    };
+                    starts += 1;
+                    let note = under.notes[0];
+                    if chord
+                        .notes()
+                        .iter()
+                        .any(|of| (of - note).rem_euclid(12) == 0)
+                    {
+                        continue;
+                    }
+                    let (bass, chord_written) = (note_name(note), chord_name(chord.notes()));
+                    let bar = chord.start / BAR + 1;
+                    let same = found.iter_mut().find(|off| {
+                        off.section == section.name
+                            && off.bass == bass
+                            && off.chord == chord_written
+                    });
+                    match same {
+                        Some(off) => {
+                            off.times += 1;
+                            off.bar = off.bar.min(bar);
+                        }
+                        None => found.push(OffChord {
+                            section: section.name.clone(),
+                            bar,
+                            bass,
+                            chord: chord_written,
+                            times: 1,
+                        }),
+                    }
+                }
+            }
+        }
+        (found, starts)
+    }
+
+    /// The notes the takes of a varied line add a semitone from a note
+    /// another track plays, where the two sound together for `least`
+    /// steps or more. A semitone is the upper note a minor second or a
+    /// minor ninth above the lower, whatever the octaves between them;
+    /// the same two the other way up are a major seventh, which is not
+    /// looked for.
+    ///
+    /// A take is the engine's: it slips passing notes of the piece's key
+    /// between the written ones, and no one wrote them. So only what a
+    /// take has and the version it is a take of has not is looked at, a
+    /// note the take only says twice being the written one; and it is
+    /// set against what the other tracks play as first written. The
+    /// arpeggiator, the loops and the band are not read: their notes are
+    /// worked out from the chords and the key.
+    ///
+    /// It is something to listen for. A take is one pass among several:
+    /// what it adds is not heard by playing the piece once.
+    pub fn added_by_takes(&self, least: usize) -> Vec<AddedNote> {
+        let least = least.max(1);
+        let mut found = Vec::new();
+        for section in &self.sections {
+            let first: Vec<Vec<Sounded>> = section
+                .tracks
+                .iter()
+                .map(|line| sounded(&line.versions[0], section.steps))
+                .collect();
+            let from = found.len();
+            for (index, line) in section.tracks.iter().enumerate() {
+                if line.takes < 2 {
+                    continue;
+                }
+                // For each pair, the note added and the note it meets on
+                // which track: every meeting long enough.
+                let mut met: BTreeMap<(i32, &'static str, i32), Vec<Meeting>> = BTreeMap::new();
+                let mut name = "";
+                for (number, take) in line.versions.iter().enumerate() {
+                    if number % line.takes == 0 {
+                        continue;
+                    }
+                    let written =
+                        sounded(&line.versions[number - number % line.takes], section.steps);
+                    for added in sounded(take, section.steps) {
+                        name = added.track;
+                        let is_written = written.iter().any(|note| {
+                            note.notes() == added.notes()
+                                && note.start < added.end
+                                && added.start < note.end
+                        });
+                        if is_written {
+                            continue;
+                        }
+                        let others = first
+                            .iter()
+                            .enumerate()
+                            .filter(|(other, _)| *other != index)
+                            .flat_map(|(_, sounds)| sounds);
+                        for other in others {
+                            let start = added.start.max(other.start);
+                            let end = added.end.min(other.end);
+                            if end < start + least {
+                                continue;
+                            }
+                            let note = added.notes[0];
+                            for of in other.notes() {
+                                let (low, high) = (note.min(*of), note.max(*of));
+                                if (high - low).rem_euclid(12) == 1 {
+                                    met.entry((note, other.track, *of)).or_default().push(
+                                        Meeting {
+                                            version: number,
+                                            steps: end - start,
+                                            start,
+                                        },
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                for ((note, track, of), meetings) in met {
+                    let steps = meetings.iter().map(|met| met.steps).max().unwrap_or(0);
+                    let start = meetings.iter().map(|met| met.start).min().unwrap_or(0);
+                    let mut versions: Vec<usize> = meetings.iter().map(|met| met.version).collect();
+                    versions.sort_unstable();
+                    versions.dedup();
+                    found.push(AddedNote {
+                        section: section.name.clone(),
+                        bar: start / BAR + 1,
+                        line: name,
+                        note: note_name(note),
+                        against: (track, note_name(of)),
+                        above: note > of,
+                        steps,
+                        seconds: steps as f64 * 15.0 / section.tempo,
+                        takes: (versions.len(), line.versions.len()),
+                    });
+                }
+            }
+            found[from..].sort_by_key(|added| added.bar);
         }
         found
     }
@@ -2770,5 +3094,115 @@ mod tests {
         .unwrap();
         assert!(!other.keeps_loops_of(&piece));
         assert!(piece.keeps_loops_of(&piece.clone()));
+    }
+
+    #[test]
+    fn a_chord_that_starts_over_a_bass_note_it_lacks_is_found() {
+        let read = |chords: &str, bass: &str| {
+            Piece::parse(&format!("[a]\nbars 4\n{chords}\nbass: {bass}"))
+                .unwrap()
+                .bass_off_chord()
+        };
+        let two = "strings: [a2 c3 e3]:32 [f2 a2 c3]:32";
+        // On the chord at each start: looked at, and nothing found.
+        assert_eq!(read(two, "a1:32 f1:32"), (Vec::new(), 2));
+        // Any note of the chord will do, in any octave.
+        assert_eq!(read(two, "e2:32 c2:32"), (Vec::new(), 2));
+        // Where the bass walks after the start is not looked at.
+        assert_eq!(read(two, "a1:8 b1:8 a1:16 f1:8 g1:24"), (Vec::new(), 2));
+        // A rest under the start of a chord: no bass to look at.
+        assert_eq!(read(two, "a1:32 -:8 f1:24"), (Vec::new(), 1));
+        // G under F, A and C.
+        let off = |bar, times| OffChord {
+            section: "a".to_string(),
+            bar,
+            bass: "g1".to_string(),
+            chord: "[f2 a2 c3]".to_string(),
+            times,
+        };
+        assert_eq!(read(two, "a1:32 g1:32"), (vec![off(3, 1)], 2));
+        // The same under a harmony nothing plays.
+        let silent = "chords: [a2 c3 e3]:32 [f2 a2 c3]:32";
+        assert_eq!(read(silent, "a1:32 g1:32"), (vec![off(3, 1)], 2));
+        // Tracks shorter than the section come round, as they are
+        // played: the same chord over the same note is said once, with
+        // how often and the first bar.
+        let round = "strings: [a2 c3 e3]:16 [f2 a2 c3]:16";
+        assert_eq!(read(round, "a1:16 g1:16"), (vec![off(2, 2)], 4));
+        assert_eq!(read(round, "a1:16 f1:16 a1:16 g1:16"), (vec![off(4, 1)], 4));
+        // A section that writes no chords is not looked at.
+        let bare = Piece::parse("[a]\nbars 1\nbass: g1:16").unwrap();
+        assert_eq!(bare.bass_off_chord(), (Vec::new(), 0));
+    }
+
+    #[test]
+    fn a_note_a_take_adds_a_semitone_from_another_is_found() {
+        let lead = |notes: &[(usize, usize, i32)]| Track {
+            marks: notes
+                .iter()
+                .map(|(at, steps, note)| Mark {
+                    at: *at,
+                    steps: *steps,
+                    velocity: 0.6,
+                    what: What::Note {
+                        layer: Layer::Lead,
+                        note: *note,
+                        slide: false,
+                    },
+                })
+                .collect(),
+            length: 16,
+        };
+        // An E and a G over a chord of C, and a second version that
+        // slips something between them.
+        let with = |second: &[(usize, usize, i32)], takes: usize| {
+            let text = "tempo 100\n[a]\nbars 1\nstrings: [c3 g3 c4 e4]:16\nlead: e5:12 g5:4";
+            let mut piece = Piece::parse(text).unwrap();
+            let line = &mut piece.sections[0].tracks[1];
+            line.versions.push(lead(second));
+            line.takes = takes;
+            piece
+        };
+        let passing = [(0, 6, 76), (6, 6, 77), (12, 4, 79)];
+        // An F: a minor ninth above the E of the strings, for six steps.
+        let found = with(&passing, 2).added_by_takes(4);
+        assert_eq!(
+            found,
+            [AddedNote {
+                section: "a".to_string(),
+                bar: 1,
+                line: "lead",
+                note: "f5".to_string(),
+                against: ("strings", "e4".to_string()),
+                above: true,
+                steps: 6,
+                seconds: 0.9,
+                takes: (1, 2),
+            }]
+        );
+        // Not when a longer meeting is asked for.
+        assert!(with(&passing, 2).added_by_takes(7).is_empty());
+        // A second version the piece wrote is not a take.
+        assert!(with(&passing, 1).added_by_takes(1).is_empty());
+        // A take that only says the E twice adds nothing.
+        let twice = [(0, 6, 76), (6, 6, 76), (12, 4, 79)];
+        assert!(with(&twice, 2).added_by_takes(1).is_empty());
+        // A B is a major seventh above the C of the strings, and an F
+        // sharp a tone above their E: neither is looked for.
+        for note in [71, 78] {
+            let other = [(0, 6, 76), (6, 6, note), (12, 4, 79)];
+            assert!(with(&other, 2).added_by_takes(1).is_empty(), "{note}");
+        }
+        // A note added under another is found as well: a B under the C.
+        let under = with(&[(0, 6, 76), (6, 6, 47), (12, 4, 79)], 2).added_by_takes(4);
+        assert_eq!(under.len(), 2, "{under:?}");
+        assert!(under
+            .iter()
+            .all(|added| { added.note == "b2" && !added.above && added.against.0 == "strings" }));
+        assert_eq!(
+            [&under[0].against.1, &under[1].against.1],
+            ["c3", "c4"],
+            "{under:?}"
+        );
     }
 }

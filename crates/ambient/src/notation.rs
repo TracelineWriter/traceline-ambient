@@ -2188,6 +2188,7 @@ fn finish(
         });
         let mut varied = track.earlier_varied;
         varied.push(track.varied);
+        let mut takes_each = 1;
         if let (true, Some(key)) = (varied.iter().any(|motifs| !motifs.is_empty()), key) {
             // Every version gives as many takes, varied or not, so that
             // each still has its even share of the passes.
@@ -2213,6 +2214,7 @@ fn finish(
                 }
             }
             versions = takes;
+            takes_each = TAKES;
         }
         for version in &versions {
             if version.length == 0 {
@@ -2228,7 +2230,10 @@ fn finish(
                 )));
             }
         }
-        let line = Line { versions };
+        let line = Line {
+            versions,
+            takes: takes_each,
+        };
         match track.kind {
             // The motif and its harmony belong to the arpeggiator, not to
             // the tracks that are played as written.
@@ -3429,6 +3434,16 @@ kick: as floor
     }
 
     #[test]
+    fn a_note_is_named_as_it_is_read() {
+        for midi in 12..=120 {
+            assert_eq!(note(&crate::piece::note_name(midi)), Ok(midi));
+        }
+        assert_eq!(crate::piece::note_name(69), "a4");
+        assert_eq!(crate::piece::note_name(58), "bb3");
+        assert_eq!(crate::piece::note_name(56), "g#3");
+    }
+
+    #[test]
     fn note_names_are_the_usual_ones() {
         assert_eq!(note("a4"), Ok(69));
         assert_eq!(note("c4"), Ok(60));
@@ -4452,6 +4467,7 @@ kick: as floor
         let lead = |line: &str| piece(line).unwrap().sections[0].tracks[1].clone();
         // As written: one version, as before.
         assert_eq!(lead("lead: theme theme").versions.len(), 1);
+        assert_eq!(lead("lead: theme theme").takes, 1);
         assert_eq!(
             lead("lead: theme varied 0 theme"),
             lead("lead: theme theme")
@@ -4459,6 +4475,7 @@ kick: as floor
         // Varied: the take as written first, then others.
         let line = lead("lead: theme theme varied 0.4");
         assert_eq!(line.versions.len(), TAKES);
+        assert_eq!(line.takes, TAKES);
         assert_eq!(line.versions[0], lead("lead: theme theme").versions[0]);
         let scale = [2, 4, 5, 7, 9, 10, 0];
         for (index, take) in line.versions.iter().enumerate().skip(1) {
@@ -4504,6 +4521,18 @@ kick: as floor
         // Beside an « or », every version has as many takes.
         let both = lead("lead: theme varied 0.5 theme\nor: a4:32");
         assert_eq!(both.versions.len(), 2 * TAKES);
+        // The written ones sit at the multiples of the number of takes.
+        assert_eq!(both.takes, TAKES);
+        assert_eq!(
+            both.versions[0],
+            lead("lead: theme theme\nor: a4:32").versions[0]
+        );
+        assert_eq!(
+            both.versions[TAKES],
+            lead("lead: theme theme\nor: a4:32").versions[1]
+        );
+        // An « or » alone makes versions and no take.
+        assert_eq!(lead("lead: theme theme\nor: a4:32").takes, 1);
         assert!(both.versions[TAKES..]
             .iter()
             .all(|take| take == &both.versions[TAKES]));
