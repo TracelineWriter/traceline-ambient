@@ -1019,7 +1019,6 @@ What is left, by what each would open:
 | Source | What it gives | What it opens |
 | --- | --- | --- |
 | Granular, a sound cut into grains played back as a cloud | frozen pads, textures that glitter | the most current ambient; it can take our own renders or the bank as its matter |
-| Wavetable, a shape that changes in time | pads that move without a filter | held sounds less still, the weakness that was measured |
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the
@@ -1148,6 +1147,29 @@ What is left, by what each would open:
   tone bends itself; the level of a held note falls only if its filter closes
   onto it; the band of a groove still plays the recording.
 
+- **A table of shapes.** Built, and heard once on its sketches
+  (2026-11-30), where the three tables were kept: `wave table`,
+  one cycle read from a row of eight shapes that are kin, at a place,
+  `scan`, that a curve or the slow oscillator moves, `lfo scan`. Any
+  synthesiser of a piece may be one, the pad for chords: it is what was
+  left of the weakness measured, held sounds too still, since the
+  harmonics now move with no filter. Three tables, `table`: `formant`,
+  a peak that climbs the harmonics; `drawbars`, an organ's stops pulled
+  out one by one; `fold`, a pure tone folded over on itself. A piece
+  without it renders as it did, to the bit, checked on twenty-two
+  renders. Measured: every shape is as loud as a sawtooth, and the mix
+  of two under it by less than a decibel; a high note is read from a
+  copy with fewer harmonics and nothing folds back; a note that slides
+  across the line between two copies does not jump. Three sketches,
+  `pieces/sketches/table-*.txt`, the same chords and the same line on
+  each table. Their line first came back by 3 to 8 dB by `check`, of
+  the echo and the room, and was put in the still room: 0.4 to 1.6.
+  Not yet heard in a piece: whether a pad that travels is the movement
+  that was missing. Left: the tables are
+  the engine's, a piece cannot draw one nor take one from a recording;
+  the place is one for all the oscillators of a sound, and neither a
+  note's strength nor its filter moves it.
+
 - **A held note that comes back.** Heard (2026-11-29) on the line of
   Veranda and on those of the widow and the lion in Solstice: a long
   note takes a little strength back before its end, as if it were
@@ -1239,7 +1261,7 @@ What is left, by what each would open:
   Solstice as a whole that it is much better than it was. Not heard
   side by side with the parts as they were.
 
-In this order: granular last, the largest piece of work.
+Granular is what is left, the largest piece of work.
 
 ## Marking a moment while listening, to say what is wrong with it
 

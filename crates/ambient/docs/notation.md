@@ -941,6 +941,7 @@ filter that opens when a note starts and closes as it dies.
 | `index` | For the `fm` wave, how far the note is bent, which is how bright it is. 0 is a pure tone, 1 a soft key, past 4 it clangs | 0 to 12 | 2 | 2 | 2 |
 | `bark` | For the `fm` wave, how much of that brightness is the strike's alone and falls away over `closing` seconds. 0 holds it, as an organ; 1 rings down to a pure tone | 0 to 1 | 0.7 | 0.7 | 0.7 |
 | `tine` | For the `fm` wave, how much of a tine is struck with the note: a ring high above it, gone twice as fast as the brightness falls. With it the sound is an electric piano | 0 to 1 | 0 | 0 | 0 |
+| `scan` | For the `table` wave, where in its table it is read: 0 is its first shape, 1 its last, and a place between two shapes is the two mixed | 0 to 1 | 0 | 0 | 0 |
 | `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
 | `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
 | `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
@@ -1019,6 +1020,7 @@ before anything is done to it. `wave` chooses it:
 | `triangle` | the odd harmonics, falling away fast | soft and round: a flute, a mellow bass |
 | `sine` | no harmonic at all | a pure tone: a whistle, a sub-bass, a bell with an `interval` |
 | `fm` | a pure tone whose pitch another pure tone bends, many times a cycle | struck things: an electric piano, bells, glass, a bass with metal in it |
+| `table` | one cycle read from a row of shapes that are kin, anywhere between two of them | held things that move: a pad whose colour travels, a voice that opens, an organ filling out |
 
 It is a choice and not a number, so no curve moves it. The settings that
 go with it are numbers, and curves do move them: `sequence.width:
@@ -1026,6 +1028,25 @@ go with it are numbers, and curves do move them: `sequence.width:
 
 - `width` and `pwm` are for a square wave. A width that sways is the sound
   of a pulse being swept, moving even on one held note.
+- `table` and `scan` are for the `table` wave. The other waves are one
+  shape each, and what moves in them is a filter; a table is a row of
+  eight shapes, each a little further than the last, and `scan` is the
+  place it is read at. Moving it moves the harmonics themselves, each
+  its own way, which no filter does: leave the filter open, with a high
+  `cutoff` and an `opening` of 0, to hear only that. `scan` is a
+  number, so a curve moves it, `pad.scan: 0 > 1` from one end of the
+  table to the other through a section, and so does the slow
+  oscillator, with `lfo scan`. `table` names the row, and is a choice:
+
+  | `table` | What its shapes are | What moving through it sounds like |
+  | --- | --- | --- |
+  | `formant` | a peak that climbs the harmonics, from the note to its twelfth. The default | a mouth that opens: it follows the note, so a chord opens as one voice |
+  | `drawbars` | an organ's stops pulled out one after another, from the note alone to ten of them | an organ filling out, octave and fifth by octave and fifth |
+  | `fold` | a pure tone folded over on itself, further and further | glassy and metallic: odd harmonics that rise and fall each at its own moment |
+
+  A high note is read from a copy of its shape with fewer harmonics, so
+  that none folds back into tones that belong to no note. Every shape
+  is as loud as a sawtooth, so the level does not move with the place.
 - `ratio`, `index`, `bark` and `tine` are for the `fm` wave. The other waves are
   full, and a filter takes harmonics away from them; this one starts
   pure, and bending it calls harmonics up. Which ones is the `ratio`:
@@ -1085,6 +1106,7 @@ sections do. `lfo` says what it moves:
 | `pitch` | the pitch | a semitone either side | slowly, a drift out of tune and back; fast, a wide vibrato |
 | `level` | the loudness | down to silence and back | a tremolo |
 | `width` | the width of a square wave | from one end to the other | what `pwm` does, at a pace of your choosing |
+| `scan` | where the `table` wave is read in its table | half the table either side of its `scan` | a colour that travels by itself: slowly, a pad that is never still; fast, a shimmer |
 
 `rate` is how fast it goes round and `depth` how far it moves. Both are
 numbers, so curves move them: `sequence.depth: 0 > 0.8` brings the
@@ -2183,6 +2205,11 @@ are not forgotten and so that a writer does not look for what is not there.
   another, so a whistle cannot be kept for one passage. And the four are
   not as loud as one another at the same `wind`: a colour changed wants
   its levels set again.
+- The `table` wave has three tables, and they are the engine's: a piece
+  cannot draw its own, nor read one from a recording. A table has eight
+  shapes of at most sixty-four harmonics. The place it is read at is
+  one for all the oscillators of a sound, and a note's strength or its
+  filter does not move it: only a curve and the slow oscillator do.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend

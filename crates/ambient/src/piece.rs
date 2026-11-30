@@ -172,15 +172,43 @@ pub enum Wave {
     /// note is struck, and they fall away as it rings: tines, bells,
     /// glass. See the `ratio`, `index` and `bark` of a patch.
     Fm,
+    /// One cycle read from a row of shapes that are kin, anywhere
+    /// between two of them: moving the place moves the harmonics
+    /// themselves, with no filter. See the `table` and `scan` of a patch.
+    Table,
 }
 
 impl Wave {
-    pub(crate) const NAMED: [(&'static str, Self); 5] = [
+    pub(crate) const NAMED: [(&'static str, Self); 6] = [
         ("saw", Self::Saw),
         ("square", Self::Square),
         ("triangle", Self::Triangle),
         ("sine", Self::Sine),
         ("fm", Self::Fm),
+        ("table", Self::Table),
+    ];
+}
+
+/// The row of shapes the `table` wave is read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Table {
+    /// A peak that climbs the harmonics, from the note to its twelfth:
+    /// a mouth that opens, tied to the note.
+    #[default]
+    Formant,
+    /// An organ whose stops are pulled out one after another, from the
+    /// note alone to all of them.
+    Drawbars,
+    /// A pure tone folded over on itself, further and further: odd
+    /// harmonics that rise and fall each at its own moment, glassy.
+    Fold,
+}
+
+impl Table {
+    pub(crate) const NAMED: [(&'static str, Self); 3] = [
+        ("formant", Self::Formant),
+        ("drawbars", Self::Drawbars),
+        ("fold", Self::Fold),
     ];
 }
 
@@ -263,15 +291,18 @@ pub enum Lfo {
     Level,
     /// The width of a square wave.
     Width,
+    /// Where the `table` wave is read in its table.
+    Scan,
 }
 
 impl Lfo {
-    pub(crate) const NAMED: [(&'static str, Self); 5] = [
+    pub(crate) const NAMED: [(&'static str, Self); 6] = [
         ("off", Self::Off),
         ("cutoff", Self::Cutoff),
         ("pitch", Self::Pitch),
         ("level", Self::Level),
         ("width", Self::Width),
+        ("scan", Self::Scan),
     ];
 }
 
@@ -354,6 +385,13 @@ pub struct Patch {
     /// gone twice as fast as the brightness falls. The body with it is an
     /// electric piano; without, nearer an organ.
     pub tine: f32,
+    /// For the `table` wave: the row of shapes it is read from.
+    pub table: Table,
+    /// For the `table` wave: where in its table it is read, from `0`,
+    /// its first shape, to `1`, its last. A place between two shapes is
+    /// the two mixed, so a curve or the slow oscillator moves it
+    /// without a step.
+    pub scan: f32,
     /// How far that width sways either side of where it is set, slowly:
     /// the moving, chorused sound of a pulse whose width is swept.
     pub pwm: f32,
@@ -597,6 +635,7 @@ pub(crate) enum Setting {
     Index,
     Bark,
     Tine,
+    Scan,
     Pwm,
     Interval,
     Noise,
@@ -620,7 +659,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 40] = [
+    pub(crate) const NAMED: [(&'static str, Self); 41] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -640,6 +679,7 @@ impl Setting {
         ("index", Self::Index),
         ("bark", Self::Bark),
         ("tine", Self::Tine),
+        ("scan", Self::Scan),
         ("width", Self::Width),
         ("pwm", Self::Pwm),
         ("interval", Self::Interval),
@@ -691,7 +731,7 @@ impl Setting {
             Self::Width => (0.05, 0.95),
             Self::Ratio => (0.25, 16.0),
             Self::Index => (0.0, 12.0),
-            Self::Bark | Self::Tine | Self::Still => (0.0, 1.0),
+            Self::Bark | Self::Tine | Self::Scan | Self::Still => (0.0, 1.0),
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
@@ -781,6 +821,7 @@ impl Sounds {
             Setting::Index => &mut patch.index,
             Setting::Bark => &mut patch.bark,
             Setting::Tine => &mut patch.tine,
+            Setting::Scan => &mut patch.scan,
             Setting::Pwm => &mut patch.pwm,
             Setting::Interval => &mut patch.interval,
             Setting::Noise => &mut patch.noise,
@@ -860,6 +901,8 @@ impl Default for Sounds {
             index: 2.0,
             bark: 0.7,
             tine: 0.0,
+            table: Table::Formant,
+            scan: 0.0,
             pwm: 0.0,
             interval: 0.0,
             noise: 0.0,
@@ -906,6 +949,8 @@ impl Default for Sounds {
             index: 2.0,
             bark: 0.7,
             tine: 0.0,
+            table: Table::Formant,
+            scan: 0.0,
             pwm: 0.0,
             interval: 0.0,
             noise: 0.0,
@@ -956,6 +1001,8 @@ impl Default for Sounds {
                 index: 2.0,
                 bark: 0.7,
                 tine: 0.0,
+                table: Table::Formant,
+                scan: 0.0,
                 pwm: 0.0,
                 interval: 0.0,
                 noise: 0.0,
@@ -1003,6 +1050,8 @@ impl Default for Sounds {
                 index: 2.0,
                 bark: 0.7,
                 tine: 0.0,
+                table: Table::Formant,
+                scan: 0.0,
                 pwm: 0.0,
                 interval: 0.0,
                 noise: 0.0,

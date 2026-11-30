@@ -22,11 +22,12 @@ use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
 use crate::piece::{
-    DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Vowel, Wave, WindProfile,
+    DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Table, Vowel, Wave, WindProfile,
 };
 use crate::rng::Rng;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
+use crate::wavetable::{waves, Waves};
 use std::f32::consts::{PI, TAU};
 
 // Levels, set by measurement rather than by ear.
@@ -114,8 +115,9 @@ impl Saw {
                 SQUARE_LEVEL * (value - (2.0 * width - 1.0))
             }
             Wave::Triangle => 4.0 * (t - 0.5).abs() - 1.0,
-            // Unbent, the `fm` wave is the pure tone it starts from.
-            Wave::Sine | Wave::Fm => SINE_LEVEL * (t * TAU).sin(),
+            // Unbent, the `fm` wave is the pure tone it starts from; and
+            // the `table` wave is read by [`Saw::read`], not here.
+            Wave::Sine | Wave::Fm | Wave::Table => SINE_LEVEL * (t * TAU).sin(),
         }
     }
 
@@ -134,16 +136,43 @@ impl Saw {
         SINE_LEVEL * value
     }
 
-    /// One frame in the patch's shape, whichever it is: `bend` is the
-    /// ratio and the index of the `fm` wave at this moment.
-    fn voiced(&mut self, step: f32, wave: Wave, width: f32, bend: (f32, f32)) -> f32 {
-        if wave == Wave::Fm {
-            self.bent(step, bend.0, bend.1)
-        } else {
-            self.shaped(step, wave, width)
+    /// One frame of the oscillator read from a table of shapes, at
+    /// `place` along it.
+    fn read(&mut self, step: f32, waves: &Waves, table: Table, place: f32) -> f32 {
+        let value = waves.read(table, place, step, self.phase);
+        self.phase += step;
+        if self.phase >= 1.0 {
+            self.phase -= 1.0;
+        }
+        value
+    }
+
+    /// One frame in the patch's shape, whichever it is, as `voicing`
+    /// says it is made at this moment.
+    fn voiced(&mut self, step: f32, wave: Wave, width: f32, voicing: &Voicing) -> f32 {
+        match wave {
+            Wave::Fm => self.bent(step, voicing.ratio, voicing.index),
+            Wave::Table => self.read(step, voicing.waves, voicing.table, voicing.place),
+            _ => self.shaped(step, wave, width),
         }
     }
 }
+
+/// What makes a wave at this moment, for the two that are not one fixed
+/// shape: the ratio and the index of the `fm` wave, and the table of the
+/// `table` wave with the place it is read at.
+struct Voicing {
+    ratio: f32,
+    index: f32,
+    waves: &'static Waves,
+    table: Table,
+    place: f32,
+}
+
+/// How far a slow oscillator at full depth moves the place a `table`
+/// wave is read at, either side: half the table, so that from its middle
+/// it goes from one end to the other.
+const LFO_SCAN: f32 = 0.5;
 
 /// The highest a partial of the `fm` wave may be, as a share of the
 /// sample rate: a little under half of it, where nothing is carried.
@@ -648,6 +677,8 @@ struct Mono {
     fm_room: f32,
     tine_room: f32,
     tine: Saw,
+    /// For the `table` wave: the tables it is read from.
+    waves: &'static Waves,
     patch: Patch,
     /// Where the piece puts each of the twelve notes.
     tuning: Tuning,
@@ -763,6 +794,7 @@ impl Mono {
                 phase: 0.61,
                 bender: 0.0,
             },
+            waves: waves(),
             patch,
             tuning: Tuning::EQUAL,
         }
@@ -952,7 +984,7 @@ impl Mono {
         // For the `fm` wave: how far the note is bent right now. All of
         // it at the strike, and what the patch's `bark` leaves of it as
         // the filter closes; more of it the harder the note was struck.
-        let bend_fm = if shape == Wave::Fm {
+        let (ratio, index) = if shape == Wave::Fm {
             let touch = FM_TOUCH + (1.0 - FM_TOUCH) * self.peak.min(1.0);
             let rung = 1.0 - self.patch.bark * (1.0 - self.open.min(1.0));
             (
@@ -962,6 +994,20 @@ impl Mono {
         } else {
             (1.0, 0.0)
         };
+        // For the `table` wave: where it is read right now, which the
+        // slow oscillator may move.
+        let place = if moved == Lfo::Scan {
+            self.patch.scan + LFO_SCAN * swing
+        } else {
+            self.patch.scan
+        };
+        let voicing = Voicing {
+            ratio,
+            index,
+            waves: self.waves,
+            table: self.patch.table,
+            place,
+        };
         let wave = if self.patch.interval != 0.0 {
             // The second oscillator stands an interval above the first,
             // or below it: a fifth, an octave. The detune, if there is
@@ -969,10 +1015,10 @@ impl Mono {
             // first one's.
             let apart = 1.0 + (self.spread * self.spread - 1.0) * high;
             TWO_AS_ONE
-                * (self.saw.voiced(step, shape, width, bend_fm)
+                * (self.saw.voiced(step, shape, width, &voicing)
                     + self
                         .second
-                        .voiced(step * self.above * apart, shape, width, bend_fm))
+                        .voiced(step * self.above * apart, shape, width, &voicing))
         } else if self.patch.detune > 0.0 && self.patch.voices >= 2.5 {
             // A wall of them, spread evenly from one end of the detune to
             // the other. Two beat against each other; seven no longer
@@ -990,9 +1036,9 @@ impl Mono {
                 let place = even * index as f32 - 1.0 + even * off;
                 let tuned = step * (1.0 + place * reach);
                 sum += match index {
-                    0 => self.saw.voiced(tuned, shape, width, bend_fm),
-                    1 => self.second.voiced(tuned, shape, width, bend_fm),
-                    more => self.more[more - 2].voiced(tuned, shape, width, bend_fm),
+                    0 => self.saw.voiced(tuned, shape, width, &voicing),
+                    1 => self.second.voiced(tuned, shape, width, &voicing),
+                    more => self.more[more - 2].voiced(tuned, shape, width, &voicing),
                 };
             }
             // As loud as one, as two are.
@@ -1007,10 +1053,10 @@ impl Mono {
             // brought closer, and beat no faster than they did there.
             let spread = 1.0 + (self.spread - 1.0) * high;
             TWO_AS_ONE
-                * (self.saw.voiced(step / spread, shape, width, bend_fm)
-                    + self.second.voiced(step * spread, shape, width, bend_fm))
+                * (self.saw.voiced(step / spread, shape, width, &voicing)
+                    + self.second.voiced(step * spread, shape, width, &voicing))
         } else {
-            self.saw.voiced(step, shape, width, bend_fm)
+            self.saw.voiced(step, shape, width, &voicing)
         };
         // The breath: noise, mixed in before the filter so that the
         // filter shapes it with the rest.
@@ -3138,6 +3184,61 @@ mod tests {
         }
         // Higher still, there is no room at all: the pure tone.
         assert_eq!(fm_room(9_000.0 / 48_000.0, 14.0), 0.0);
+    }
+
+    #[test]
+    fn a_table_wave_moves_its_harmonics_with_no_filter() {
+        // How strong the harmonic `n` of a note of 220 Hz is on the
+        // `table` wave, over a fifth of a second from `from` seconds in,
+        // behind a filter left wide open.
+        let strength = |scan: f32, lfo: Lfo, from: f32, n: u32| -> f32 {
+            let patch = Patch {
+                wave: Wave::Table,
+                table: Table::Drawbars,
+                scan,
+                lfo,
+                rate: 0.5,
+                depth: 1.0,
+                cutoff: 12_000.0,
+                detune: 0.0,
+                vibrato: 0.0,
+                attack: 0.002,
+                ..Sounds::default().lead
+            };
+            let mut mono = Mono::new(patch, RATE as f32);
+            mono.play(57, 0.9, 8.0, 0.0, false);
+            let skip = (from * RATE as f32) as usize;
+            let frames = 9_600;
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for frame in 0..skip + frames {
+                let value = mono.tick(1.0);
+                if frame >= skip {
+                    let turns = 220.0 * f64::from(n) * frame as f64 / RATE;
+                    let angle = TAU * turns.fract() as f32;
+                    real += value * angle.cos();
+                    imaginary += value * angle.sin();
+                }
+            }
+            2.0 * (real * real + imaginary * imaginary).sqrt() / frames as f32
+        };
+        // Where it is read is what it is: the note alone at one end of
+        // the organ, its octave with it at the other.
+        assert!(strength(0.0, Lfo::Off, 0.5, 2) < 0.002);
+        assert!(strength(1.0, Lfo::Off, 0.5, 2) > 0.05);
+        // The slow oscillator, once round in two seconds from the middle
+        // of the table: at its top the last stops are out, at its bottom
+        // they are in.
+        let (top, bottom) = (
+            strength(0.5, Lfo::Scan, 0.4, 16),
+            strength(0.5, Lfo::Scan, 1.4, 16),
+        );
+        assert!(top > 0.02, "{top}");
+        assert!(bottom < 0.1 * top, "{bottom} against {top}");
+        // Left alone, the place stays where it is set: those stops are
+        // in, at one moment as at the other.
+        for from in [0.4, 1.4] {
+            assert!(strength(0.5, Lfo::Off, from, 16) < 0.001);
+        }
     }
 
     #[test]

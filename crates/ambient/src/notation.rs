@@ -72,7 +72,7 @@ use crate::groove::{
 use crate::instrument::Instrument;
 use crate::piece::{
     Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
-    Setting, Sits, Slot, Sounds, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
+    Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2171,7 +2171,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .map(|(_, lfo)| *lfo)
             .ok_or_else(|| {
                 format!(
-                    "« {value} » is not something a slow oscillator moves: it moves cutoff, pitch, level or width, or is off"
+                    "« {value} » is not something a slow oscillator moves: it moves cutoff, pitch, level, width or scan, or is off"
                 )
             })?;
         return Ok(());
@@ -2213,7 +2213,29 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .map(|(_, wave)| *wave)
             .ok_or_else(|| {
                 format!(
-                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle, sine or fm"
+                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle, sine, fm or table"
+                )
+            })?;
+        return Ok(());
+    }
+    // Which table the `table` wave is read from is a choice as well.
+    if name == "table" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « table »")),
+        };
+        patch.table = Table::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, table)| *table)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not a table: the « table » wave is read from formant, drawbars or fold"
                 )
             })?;
         return Ok(());
@@ -5417,6 +5439,25 @@ kick: as floor
             (lead.width, lead.pwm, lead.interval, lead.noise),
             (0.2, 0.1, -12.0, 0.3)
         );
+        // The `table` wave names its table, and where it is read.
+        assert_eq!((plain.table, plain.scan), (Table::Formant, 0.0));
+        for (name, table) in Table::NAMED {
+            let lead = Piece::parse(&piece(&format!("wave table\ntable {name}\nscan 0.4")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(
+                (lead.wave, lead.table, lead.scan),
+                (Wave::Table, table, 0.4)
+            );
+        }
+        for (lines, said) in [
+            ("table organ", "is not a table"),
+            ("scan 2", "scan must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
         // The other two synthesisers have it too; the strings do not.
         let bass = "[sound bass]\nwave triangle\n[a]\nbars 1\nbass: a2:16";
         assert_eq!(Piece::parse(bass).unwrap().sounds.bass.wave, Wave::Triangle);
