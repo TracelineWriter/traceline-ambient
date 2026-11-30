@@ -198,6 +198,42 @@ What is left:
   the strings cannot be given an instrument; and the six instruments a
   loop makes for itself cannot play a line. More than five lines, each
   with its instrument, is the entry on the desk.
+
+  Built on 2026-11-30: a note said again on a recorded instrument is let
+  go at its own time. The player a bank is read by lets go of a key, not
+  of one note on it, and a lead holds each note until a little after the
+  next has started: of a note said twice running, the second was let go
+  with the first, as it began. On the bank's horns a short D after a long
+  one ended 26 dB under the same note moved to E, and is now within 2;
+  of a triplet after a held A, the last two notes were 31 dB under what
+  they are now. It was so wherever two notes of one instrument met on a
+  key: of two loops of a generated part, the one whose time was over
+  first ended both. A key that is held is now played on another channel
+  of that player, so nothing is cut short for it either. The engine's
+  own instruments keep a voice to each note and never did this, measured
+  on each one a line can name.
+
+  Rendered before and after with one seed, twelve minutes of each piece
+  that asks the bank and three of the others. With no bank the
+  seventy-eight files read as pieces are the same to the bit. With our
+  bank, or with a general one, thirteen of the fifteen that ask the bank
+  differ and every other is the same to the bit: the three parts of
+  Solstice and six sketches of them, the march, the chorale and the
+  ostinato among the epic sketches, and `piano.txt`; not Chapel. What
+  comes back is on bowed and blown instruments. In Solstice III the
+  viola says a D twice and the second, two and a half seconds long, was
+  let go 37 ms after it began; its horn says a C twice, further on than
+  the album goes. The march says eighty-three such notes on its horns
+  in twelve minutes and twenty-four on its trombones, the chorale two
+  hundred and fifty-one on its brass and its timpani. A plucked or
+  struck note rings on once let go, so little was lost there: what
+  changes is some 30 dB under the music for the piano, 57 for the harp
+  of Solstice II and 75 for the plucked strings of the ostinato. As its
+  playlist plays it, the album differs in four places: at 6:18 and
+  6:46, where of two cellos on a low C one is now held two or three
+  seconds longer; at 11:40, a harp note, by nothing that can be heard;
+  and at 17:32, the viola's D. Measured, not heard: Solstice was heard
+  and settled with those notes missing, and so was the march.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there.
@@ -306,6 +342,9 @@ heard only where a line says so:
 
 - A line's `strike`, apart from its level, under *A written line on an
   instrument* above.
+- A note said again on a recorded line, under the same entry: the
+  theme says its tonic twice, long and short, and on the horns of the
+  march the short one was let go as it began.
 - A line's `length`: how much of its written length a note sounds for.
   A sequence let a note go at three quarters of it and a bass at nine
   tenths, on an instrument too, so that in the chorale the trombones

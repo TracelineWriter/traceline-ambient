@@ -3830,6 +3830,66 @@ mod tests {
         assert!(as_struck < 0.02, "{as_struck}");
     }
 
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn with_a_bank_a_note_said_again_on_a_recorded_line_is_heard_like_any_other() {
+        let Some(bank) = bank() else {
+            eprintln!("no SoundFont on this machine: nothing checked");
+            return;
+        };
+        const BANK_RATE: u32 = 32_000;
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: BANK_RATE,
+            ..AmbientConfig::default()
+        };
+        // A lead alone on the bank's horns, with no room around it. A
+        // lead joins its notes: each is held until a little after the
+        // next has started. At 100 a step is 0.15 s; the notes come
+        // after a bar of silence, a piece fading in as it starts.
+        let render = |line: &str| -> Vec<f32> {
+            let text = format!(
+                "format 1\ntempo 100\n[sound lead]\ninstrument sampled horn\n\
+                 echo 0\nreverb 0\n[a]\nbars 3\nlead: -:16 {line}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{line}: {error}"));
+            let alone = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_bank(config, Some(piece), &bank);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 6 * BANK_RATE as usize * 2];
+            for block in out.chunks_mut(512) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud the line is from one step to another, counted from
+        // its first note.
+        let loud = |out: &[f32], from: f64, to: f64| -> f64 {
+            let frames = |step: f64| ((16.0 + step) * 0.15 * f64::from(BANK_RATE)) as usize * 2;
+            let heard = &out[frames(from)..frames(to)];
+            (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // A long note and a short one. The second half of the short one
+        // is as loud said again as on the next note of the scale: it was
+        // 8 dB under and then silent, let go with the note before it.
+        let moved = render("d4:6 e4:2 -:24");
+        let again = render("d4:6 d4:2 -:24");
+        let (other, same) = (loud(&moved, 7.0, 8.0), loud(&again, 7.0, 8.0));
+        assert!(other > 1e-3, "{other}");
+        assert!(same > 0.7 * other, "{same} {other}");
+        // Up to the second note the two are one line.
+        let until = (16.0 + 6.0) * 0.15 * f64::from(BANK_RATE);
+        assert_eq!(again[..until as usize * 2], moved[..until as usize * 2]);
+        // A held note and a triplet on it: three strokes, where the last
+        // two were 25 dB down.
+        let triplet = render("a4:12 a4:4/3 a4:4/3 a4:4/3 -:16");
+        let strokes = [12.0, 12.0 + 4.0 / 3.0, 12.0 + 8.0 / 3.0]
+            .map(|start| loud(&triplet, start + 0.5, start + 4.0 / 3.0));
+        for stroke in strokes {
+            assert!(stroke > 0.5 * strokes[0], "{strokes:?}");
+        }
+    }
+
     #[test]
     fn a_line_that_asks_the_bank_is_on_the_keyboard_whatever_plays_it() {
         let config = AmbientConfig {
