@@ -122,6 +122,6 @@ pub use heard::Heard;
 pub use notation::PieceError;
 pub use piece::{AddedNote, DrumKit, Held, Lfo, OffChord, Pass, Patch, Piece, Sounds, Vowel, Wave};
 #[cfg(feature = "playback")]
-pub use playback::{Load, PlaybackError, Player};
+pub use playback::{Load, PlaybackError, PlaybackPosition, Player, PositionReader, VolumeControl};
 pub use playlist::{Deck, Playlist, PlaylistRun};
 pub use soundfont::SoundBank;

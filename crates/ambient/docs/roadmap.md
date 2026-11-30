@@ -100,11 +100,15 @@ controls were checked on Linux with X11 and a clocked null output, and
 on macOS with a runtime-shader debug build driven by events posted inside
 the app. The Mac check opened a score, played, stopped, changed volume,
 kept playing after an invalid file, and closed cleanly. Callback readings
-were measured, not heard. Physical listening and Windows remain
-unchecked. Library callers can set the gain for the first sample with
-`Player::start_engine_with_volume`. The desktop player does not use it
-yet: it still starts at full gain before applying the window's volume.
-Keep the system output low at startup. See the player README for the
+were measured, not heard. Windows remains unchecked. The later marker
+journey and its recorded-audio listening result are described below.
+Library callers can set the gain for the first sample with
+`Player::start_engine_with_volume`. For ordinary Play and marker Replay,
+the desktop player shares the window's current gain through
+`Player::start_engine_with_shared_volume`, so a mute after preparation
+still reaches the first callback.
+The desktop marker entry below describes the project-owned macOS Quit
+protection and its reviewed native checks. See the player README for the
 checks and listening journey. On macOS,
 `crates/player/install-macos.sh` now builds a release app in the user's
 Applications folder, with runtime shaders and embedded sounds. Its
@@ -1169,11 +1173,47 @@ has to guess where. The player should let the listener mark the moment
 and say what is wrong there, and hand back something that can be pasted
 as it is.
 
-Built: `m` puts a marker without stopping the music, with a note or one
-added after it, and each is written to a file of notes with the time, the
-section and the bar. The rest of this list is not: the key for « good
-here », what is sounding, the output and the commit, the excerpt and the
-clipboard.
+Built in the command-line player: `m` puts a marker without stopping the
+music, with a note or one added after it, and each is written to a file of
+notes with the time, the section and the bar.
+
+The desktop player now has Mark and m without a pause, and Shift+M to
+mark, pause and focus a comment. Local notes retain precise piece frames,
+section and bar where available, seed, sample rate, placement, volume and
+engine, score and album fingerprints. Copy includes the comment, context
+and an excerpt command; Replay explicitly starts five seconds earlier,
+bounded by the beginning. Notes stay separate from scores; failed writes
+retain comments in memory with independent warnings across scores. Retry
+save handles recoverable writes; Save recovery writes only unsaved changes
+to a separate file when protected notes need recovery. Clipboard copying
+alone never authorizes closing. Normal window close awaits accepted saves;
+read warnings without edits do not block it. Window recovery also covers
+edits the worker could not accept. A failed retry leaves an unchanged backup
+credited. A project-owned macOS delegate routes Menu Quit, Command-Q and
+Dock Quit through the same note-safety decision. Failed saving keeps the
+window open with Cancel Quit, retry and recovery; cancellation returns to
+editing. Already saved or backed-up notes permit the original native
+request, preserving clean system exits. Only unsafe attempts are cancelled
+so normal events keep running before a fresh, approved termination.
+Native AppKit checks covered these routes, including the Quit Application
+Apple event at the player-side Dock boundary, without operating the Dock
+menu or attempting logout. The native cases also covered pending saves,
+repeated Quit, cancelled recovery, protected ledgers and worker disconnect.
+
+Changed versions warn without moving old markers. Reviewed native checks
+covered capture, notes, separate scores, copied excerpt commands, an
+engine-only version warning and early and late replay with positive and
+zero volume. Separate baseline and current callback recordings were
+identical to the bit. An event-only comparison found one startup Xrun in
+the baseline, before marking, and none in three current launches; it does
+not establish the cause or identify the earlier aggregate diagnostic.
+The author listened to the retained native marker journey and reported no
+unwanted click or interruption. This is a verdict on the callback
+recording, not in-room output or physical device-loss recovery.
+
+The rest of this list remains exploratory: the key for « good here »,
+what is sounding, output hardware identity, automatic excerpts and grouped
+clipboard copies.
 
 - **A key marks the moment** without stopping the music, and opens a line
   to type the comment on. A second key marks « good here », so that what
@@ -1207,8 +1247,8 @@ in its own order now ends with the `--from` that plays the passage
 again, from five seconds before it; one made after a move to a section,
 or while staying in one, has no time that would find it again.
 
-The command line is enough to begin with; the editor would read the same
-marks later.
+The desktop player keeps its own local notes and offers the same excerpt
+workflow. It does not edit scores or automatically export audio.
 
 ## A tool that is installed, and a crate that can leave
 
