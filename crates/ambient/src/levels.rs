@@ -67,9 +67,106 @@ impl Levels {
     }
 }
 
+/// The length of the stretches a held note is followed by, and how far
+/// one starts after the last, in seconds: long enough to hold many
+/// cycles of a low note, short enough that a note beating once a second
+/// is seen to.
+const HELD_STRETCH: f64 = 0.2;
+const HELD_STEP: f64 = 0.1;
+
+/// How far under its loudest a held note is taken to have died, in
+/// decibels: what it does below that is not what a listener follows.
+const HELD_FLOOR: f64 = 40.0;
+
+/// How far a held note comes back, in decibels: the most it falls and
+/// then rises again, on either side, between `from` and `to` seconds of
+/// `sound`, which is interleaved in stereo.
+///
+/// A note that only dies away comes back by nothing, and neither does
+/// one that swells and falls, as a bow leans into it: what is measured
+/// is a fall followed by a rise, the smaller of the two. That is what two
+/// tones nearly alike do when they are heard together, the oscillators
+/// of a detune or a note and its copy from a chorus, an echo or a room
+/// whose lengths move: they cancel and return, and the note is heard to
+/// be played again while it is held. The beating that gives a bright
+/// sound its body does not show here, each of its harmonics returning
+/// at its own moment.
+pub fn comes_back(sound: &[f32], sample_rate: u32, from: f64, to: f64) -> f64 {
+    let rate = f64::from(sample_rate);
+    let frames = sound.len() / 2;
+    let mut most = 0.0f64;
+    for side in 0..2 {
+        // The level of each stretch, in decibels.
+        let mut levels = Vec::new();
+        let mut at = from;
+        while at + HELD_STRETCH <= to {
+            let (start, end) = ((at * rate) as usize, ((at + HELD_STRETCH) * rate) as usize);
+            if end > frames {
+                break;
+            }
+            let power: f64 = sound[2 * start..2 * end]
+                .iter()
+                .skip(side)
+                .step_by(2)
+                .map(|sample| f64::from(*sample).powi(2))
+                .sum::<f64>()
+                / (end - start) as f64;
+            levels.push(10.0 * power.max(1e-12).log10());
+            at += HELD_STEP;
+        }
+        // What is left once the note has died is not followed.
+        let loudest = levels.iter().copied().fold(f64::MIN, f64::max);
+        if let Some(died) = levels
+            .iter()
+            .position(|level| *level < loudest - HELD_FLOOR)
+        {
+            levels.truncate(died);
+        }
+        // At each stretch, how far the note had fallen to get there and
+        // how far it rises after: the smaller is how far it came back.
+        let mut before = f64::MIN;
+        for (index, level) in levels.iter().enumerate() {
+            before = before.max(*level);
+            let after = levels[index..].iter().copied().fold(f64::MIN, f64::max);
+            most = most.max((before - level).min(after - level));
+        }
+    }
+    most
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_note_that_beats_comes_back_and_one_that_dies_or_swells_does_not() {
+        // Eight seconds of a tone shaped by `level`, the same both sides.
+        let held = |level: &dyn Fn(f64) -> f64| -> Vec<f32> {
+            let mut sound = Vec::with_capacity(8 * 48_000 * 2);
+            for frame in 0..8 * 48_000 {
+                let seconds = frame as f64 / 48_000.0;
+                let sample = level(seconds) * (seconds * 440.0 * std::f64::consts::TAU).sin();
+                sound.extend([sample as f32, sample as f32]);
+            }
+            sound
+        };
+        let back = |level: &dyn Fn(f64) -> f64| comes_back(&held(level), 48_000, 0.5, 7.5);
+        // Held level, or dying away: nothing comes back.
+        assert!(back(&|_| 0.2) < 0.05);
+        assert!(back(&|seconds| 0.3 * (-seconds).exp()) < 0.05);
+        // Swelling to its middle and falling, as a bowed note: nothing.
+        assert!(back(&|seconds| 0.1 + 0.1 * (seconds * std::f64::consts::PI / 8.0).sin()) < 0.05);
+        // Two tones a hertz apart, one half as loud as the other: the
+        // note goes from 1.5 to 0.5 of itself and back, nine and a half
+        // decibels, once a second.
+        let beating = back(&|seconds| 0.1 * (1.0 + 0.5 * (seconds * std::f64::consts::TAU).cos()));
+        assert!((8.0..10.0).contains(&beating), "{beating}");
+        // And the same while it dies away is still seen.
+        let dying = back(&|seconds| {
+            0.3 * (-0.5 * seconds).exp() * (1.0 + 0.5 * (seconds * std::f64::consts::TAU).cos())
+        });
+        assert!(dying > 5.0, "{dying}");
+    }
 
     /// A tone at `level` for `seconds`, heard by `meter`.
     fn tone(meter: &mut Meter, level: f32, seconds: usize) {

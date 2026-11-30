@@ -1274,6 +1274,9 @@ struct Mix {
     echo: [f32; SYNTHS],
     reverb: [f32; SYNTHS],
     chorus: [f32; SYNTHS],
+    /// How much of what each sends to the reverberation goes to the room
+    /// that holds still.
+    still: [f32; SYNTHS],
     /// The same for the strings and the drums, and the drums' drive.
     strings_echo: f32,
     strings_reverb: f32,
@@ -1305,6 +1308,7 @@ impl Mix {
             echo: synths.map(|patch| patch.echo),
             reverb: synths.map(|patch| patch.reverb),
             chorus: synths.map(|patch| patch.chorus),
+            still: synths.map(|patch| patch.still),
             strings_echo: sounds.strings_echo,
             strings_reverb: sounds.strings_reverb,
             drums_echo: sounds.drums_echo,
@@ -1327,6 +1331,7 @@ impl Mix {
     fn has_effects(&self) -> bool {
         let usual = Mix::of(&Sounds::default());
         self.chorus.iter().any(|chorus| *chorus > 0.0)
+            || self.still.iter().any(|still| *still > 0.0)
             || self.echo != usual.echo
             || self.reverb != usual.reverb
             || (self.strings_echo, self.strings_reverb)
@@ -1364,6 +1369,7 @@ impl Mix {
             step(&mut self.echo[index], goal.echo[index]);
             step(&mut self.reverb[index], goal.reverb[index]);
             step(&mut self.chorus[index], goal.chorus[index]);
+            step(&mut self.still[index], goal.still[index]);
         }
         step(&mut self.strings_echo, goal.strings_echo);
         step(&mut self.strings_reverb, goal.strings_reverb);
@@ -1834,6 +1840,8 @@ pub(crate) struct MachinesFrame {
     pub direct: (f32, f32),
     /// Into the reverberation.
     pub send: (f32, f32),
+    /// Into the room that holds still, for the sounds that ask for it.
+    pub still: (f32, f32),
 }
 
 pub(crate) struct Machines {
@@ -2323,6 +2331,8 @@ impl Machines {
         // otherwise. Then each synthesiser gives each as much as its
         // sound says; the bass and the pad, which are in the middle or
         // on both sides already, go to both sides of each.
+        // What the lines and the pad send to the room that holds still.
+        let (mut held, mut held_pad) = ((0.0f32, 0.0f32), (0.0f32, 0.0f32));
         let (fed, sent, pad, pad_sent, apart) = if self.effects {
             let dry = [sequence, bass, lead, sequence2, lead2];
             let near = [SEQUENCE_NEAR, 0.5, LEAD_FAR, SEQUENCE_FAR, SECOND_NEAR];
@@ -2344,8 +2354,21 @@ impl Machines {
                     fed.0 += into.0;
                     fed.1 += into.1;
                 }
-                sent.0 += near[index] * dry[index] * mix.reverb[index];
-                sent.1 += far[index] * dry[index] * mix.reverb[index];
+                if mix.still[index] > 0.0 {
+                    // Its share of the room, divided between the two.
+                    let room = (
+                        near[index] * dry[index] * mix.reverb[index],
+                        far[index] * dry[index] * mix.reverb[index],
+                    );
+                    let moving = 1.0 - mix.still[index];
+                    sent.0 += room.0 * moving;
+                    sent.1 += room.1 * moving;
+                    held.0 += room.0 * mix.still[index];
+                    held.1 += room.1 * mix.still[index];
+                } else {
+                    sent.0 += near[index] * dry[index] * mix.reverb[index];
+                    sent.1 += far[index] * dry[index] * mix.reverb[index];
+                }
                 if mix.chorus[index] > 1e-4 {
                     let (rate, depth) = self.drifts[index];
                     let copies = self.chorus[index].tick(dry[index], rate, depth);
@@ -2373,14 +2396,22 @@ impl Machines {
                 wet.0 += CHORUS_LEVEL * mix.chorus[5] * copies.0;
                 wet.1 += CHORUS_LEVEL * mix.chorus[5] * copies.1;
             }
+            let pad_room = (poly.0 * mix.reverb[5], poly.1 * mix.reverb[5]);
+            let pad_room = if mix.still[5] > 0.0 {
+                held_pad = (pad_room.0 * mix.still[5], pad_room.1 * mix.still[5]);
+                let moving = 1.0 - mix.still[5];
+                (pad_room.0 * moving, pad_room.1 * moving)
+            } else {
+                pad_room
+            };
             // The copies are spread wide, where the strings are.
             (
                 fed,
                 sent,
                 (pad.0 + wet.0, pad.1 + wet.1),
                 (
-                    strings.0 * mix.strings_reverb + poly.0 * mix.reverb[5] + wet.0,
-                    strings.1 * mix.strings_reverb + poly.1 * mix.reverb[5] + wet.1,
+                    strings.0 * mix.strings_reverb + pad_room.0 + wet.0,
+                    strings.1 * mix.strings_reverb + pad_room.1 + wet.1,
                 ),
                 apart,
             )
@@ -2479,6 +2510,10 @@ impl Machines {
                     + NOTES_SEND * (sent.1 + echo.1)
                     + WIND_SEND * wind[1]
                     + band::DRUMS_SEND * kit.1,
+            ),
+            still: (
+                PAD_SEND * held_pad.0 + NOTES_SEND * held.0,
+                PAD_SEND * held_pad.1 + NOTES_SEND * held.1,
             ),
         }
     }

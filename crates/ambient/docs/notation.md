@@ -923,6 +923,7 @@ filter that opens when a note starts and closes as it dies.
 | `chorus` | How much of a chorus it is given: copies of the sound that drift a little, either side of it | 0 to 1 | 0 | 0 | 0 |
 | `echo` | How much of it goes into the tape echo. 1 is what the sequence and the lead send; 0 keeps it out | 0 to 2 | 1 | 0 | 1 |
 | `reverb` | How much of it goes into the reverberation. 0 is close and dry; 2 is far away | 0 to 2 | 1 | 0 | 1 |
+| `still` | How much of what it sends to the reverberation goes to a room that holds still. The room's lengths move, so that a long tail does not ring like metal; a long dark note that dies in it falls and comes back, and is heard to be played again. For a line of long slow notes: listen to its tails | 0 to 1 | 0 | 0 | 0 |
 | `delay` | The time of an echo of its own, in steps. 0 is none: what it sends to the echo goes on the tape the piece shares | 0 to 16 | 0 | 0 | 0 |
 | `chorus_rate` | How fast its chorus drifts, in turns a second | 0.05 to 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
@@ -1015,7 +1016,12 @@ go with it are numbers, and curves do move them: `sequence.width:
   second tone struck with the note, bent by one fourteen times faster:
   its partials, thirteen and fifteen times the note, are a ring and not
   a pitch. It is heard past the filter, harder for a note struck harder,
-  and is gone before the body has mellowed.
+  and is gone before the body has mellowed. A line of single notes on
+  this wave wants `detune 0` and no `chorus`: a long note rings down to
+  a pure tone, and two pure tones a few cents apart, or one and its
+  chorused copy, cancel and come back, which is heard as the key pressed
+  again before the note ends. A chord hides it, each of its notes coming
+  back at another moment.
 - `interval` tunes the second oscillator a number of semitones away from
   the first, which stays on the note. An octave thickens a sound; a fifth
   makes it an organ; two sines a twelfth or more apart ring like metal.
@@ -1653,17 +1659,40 @@ Two section settings say what the generated side does there:
 | Setting | Meaning | If absent |
 | --- | --- | --- |
 | `parts body glint:0.4` | the parts that play in this section, by name; `all` and `none` are understood. A level after a colon, from 0 to 2, makes a part quieter or louder here: 1 is as the part says | all of them, as they say |
-| `chords: [a2 c3 e3]:32` | the chords the section is in. Nothing plays this track: it says where the harmony is | the section's `strings`, if it has any |
+| `chords: [a2 c3 e3]:32` | the chords the section is in, spelled note by note or written as degrees of the key. Nothing plays this track: it says where the harmony is | the section's `strings`, if it has any |
 | `drone 0.35` | the drone's level here, from 0 to 2, where 1 is as its layers say | 1 |
 
 **The loops follow the chords.** Where a section writes chords, on a
 `chords` track or else on its `strings`, a loop that comes round takes the
 note of the chord nearest to its own, so that it never holds a note against
 the bass. Only the parts on the `consonant` notes do this; a `colour` part
-keeps to the scale, tension being what it is for. A note already sounding
+keeps to the scale, tension being what it is for. Where a section writes no
+chord, the loops keep to the scale of the key.
+
+**A loop reads the chords it will be held over.** A note already sounding
 when the chord changes is not moved: it rings on over the new chord, as a
-held note does on a piano. Where a section writes no chord, the loops keep
-to the scale of the key.
+held note does on a piano. So a loop chooses with that in mind. Among the
+notes of the chord it starts on, it leaves out those that would come to
+stand a semitone from a note of a later chord without being one of its
+notes: on F major, with C major a bar away, it takes the A or the C and not
+the F, which would rub against the E. What counts is the time the note is
+held, not the time it takes to die away. Where every note of the chord
+would rub, the nearest is taken all the same.
+
+A note that outlasts its section is read on into the section that follows.
+Where the order offers a choice there, as in `play a b|c`, the section is
+not drawn before its time: the loop reads each of those that may follow,
+and takes a note that rubs against none of them.
+
+**A chord by its degree.** On the `chords` track a chord may also be
+written as a degree of the key, from 1, the tonic, to 7:
+`chords: 1:32 6:32 4:32 5:32`. It is then the four notes that stand on
+that degree, every other note of the scale: root, third, fifth and
+seventh. In D dorian, `2` is E, G, B and D. Such a line holds in whatever
+key the piece is put, and cannot leave it. It needs a `key` of seven
+notes. Degrees and chords spelled note by note may share a line. The
+strings and the pad are always spelled: they play what is written, and a
+degree does not say where its notes sit.
 
 **A part may land on the beat.** Loops know nothing of the tempo, and a
 slow pad should not. But a part of short notes sounds loose over a beat:
@@ -1861,6 +1890,45 @@ The section's own tracks play over the band: a written `lead`, `strings`,
 a drum grid in place of the band's `drums`. Where a section writes no
 chords, the loops of a piece that also has parts follow the band's.
 
+**The chords.** Left to itself the band draws its chords, as a groove
+does, and they pass under the sections: a section played again is not on
+the chords it had. A section may write them instead, as degrees of the key
+on its `chords` track:
+
+```piece
+format 1
+tempo 74
+key d dorian
+play join air
+
+[lofi]
+
+[join]
+bars 8
+band keys bass hats:0.8
+chords: 2:32 1:32 4:32 1:32
+
+# The same band on other chords, the last one left open.
+[air]
+bars 8
+band keys bass melody
+chords: 4:32 2:32 5:64
+```
+
+The band then plays each bar on the degree written there. The bass takes
+its root, the piano the notes the style places on it, and the melody is
+bent to it. What a degree does not say stays the band's, as in a groove:
+whether the chord has its ninth, whether the piano strikes it or walks
+through it, the drums, the notes of the melody. Where the chords are
+written, a phrase is one pass of their line: each time the line comes
+round, the melody keeps its motif or takes another, as often as `returns`
+says. `phrase`, `open`, `lasts` and `from` have no say there.
+
+The band changes chord at the bar line: a chord written for it lasts whole
+bars, or the piece is refused. And it follows degrees only. Under a chord
+spelled note by note, as during a rest or in a section that writes no
+chords, it plays chords of its own.
+
 **Swing.** A piece may say `swing 0.2` at the top: every second sixteenth
 then falls that share of a step late, on the written tracks and on the band
 alike. From 0, straight, to 0.5; lofi sits between 0.12 and 0.26. Without
@@ -2050,7 +2118,8 @@ are not forgotten and so that a writer does not look for what is not there.
 - Picks are even: a version or a section cannot be made rarer than another,
   and nothing prevents the same one coming twice running.
 - A version is picked for a whole pass of its section, not bar by bar.
-- No chord names: `Dm` must be spelled `[d3 a3 d4 f4]`.
+- No chord names: `Dm` must be spelled `[d3 a3 d4 f4]`, or written as its
+  degree on the `chords` track.
 - A passage that is not a motif cannot be transposed.
 - A note cannot be tied across the end of a section.
 - Bar lines are not checked in drum grids.
@@ -2060,7 +2129,13 @@ are not forgotten and so that a writer does not look for what is not there.
 - Two sequences and two leads at most, and one bass, one pad and one
   string machine. The pad cannot play a motif, and no note of it slides.
 - There is one reverberation, which the machines share: a machine says
-  how much of itself goes into it, not how long it lasts. An echo of a
+  how much of itself goes into it, not how long it lasts. A synthesiser
+  may send its share to a room that holds still, `still`; the strings,
+  the drums, the generated parts and the drone cannot. A still room
+  does not make a long note motionless: each repeat of the echo adds to
+  the note or takes from it as it arrives, and a room rings up for
+  seconds before it settles. Less `echo` on the line is what is left to
+  ask for. An echo of a
   machine's own repeats as the piece's does, with the same number of
   repeats and the same dulling. The strings have no chorus or drive of
   their own, and the three drums share their effects. A generated part
@@ -2125,8 +2200,11 @@ are not forgotten and so that a writer does not look for what is not there.
 
 **Mixing written and generated music**
 
-- A loop takes the chord's note when it starts, and keeps it: a long note
-  rings on over the next chord.
+- A loop takes its note when it starts, and keeps it. It reads the chords
+  it will be held over to choose one that lasts, but not the notes of the
+  written lines: a note held under a melody may still stand a semitone
+  from it. And before a choice of sections it keeps clear of them all: it
+  may pass over a note that the section played would have left alone.
 - A grid delays a note to a step; it does not swing it, and it cannot ask
   for a place in the bar, such as the second beat.
 - The harmony of such a piece cannot drift or change key from one section
@@ -2136,9 +2214,13 @@ are not forgotten and so that a writer does not look for what is not there.
   piece that has a drone must have a part, or it is refused.
 - A section sets the level of a part, not its register or its density, and
   that level cannot follow a curve: it changes with the section.
-- The band generates what it plays: a section cannot write the chords the
-  band should follow, nor notes for the electric piano. A written `chords`
-  track is followed by loops, not by the band.
+- The band follows a chord written as a degree, and no other: one spelled
+  note by note is followed by loops alone. So a section cannot give the
+  band a chord outside the key, other notes than the scale stacks on a
+  degree, or another note than the root for the bass; and a chord for the
+  band lasts whole bars. Written chords are the same each time their
+  section is played, a `chords` track having one version. Nothing writes
+  notes for the electric piano.
 - A section sets the level of a player, not what it plays: the keys cannot
   be told to strike rather than walk here, nor the drums to play half-time.
 - The band's rules, like the parts, are not reloaded while the piece plays.

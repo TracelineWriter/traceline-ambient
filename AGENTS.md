@@ -49,6 +49,8 @@ that something sounds right.
   `type(ambient): what changed`, in the imperative.
 - Do not credit an AI with a commit or a pull request: no co-author
   trailer naming one, no « Generated with » footer.
+- Never name another piece of software in a commit message or in a
+  comment in the code, except a dependency the code calls.
 - Markdown is hand-wrapped at 80 columns; table rows stay on one line.
 - Prefer current dependency versions. The engine itself has none, on
   purpose: a new dependency goes behind a feature, as `cpal` and
@@ -175,8 +177,9 @@ cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
 - Some tests need a general SoundFont, which is not in the repository,
   and pass by doing nothing without it. Name one with `AMBIENT_SOUNDFONT`,
   as in `AMBIENT_SOUNDFONT=target/ambient/bank-sources/MuseScore_General.sf2`.
-- `check` says whether a piece has a stretch standing far above the rest:
-  run it on a piece you changed.
+- `check` says whether a piece has a stretch standing far above the rest,
+  and whether a held note of one of its lines falls and comes back, as
+  two tones nearly alike do: run it on a piece you changed.
 - Pull requests run the engine tests and the desktop player's unit tests.
   The player also runs clippy; its native playback probe is run by hand.
   See `crates/player/README.md` for its gate and native window journey.

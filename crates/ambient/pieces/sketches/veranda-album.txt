@@ -46,7 +46,16 @@ chorus 0.35
 reverb 0.8
 
 # The same keys for the line, a little brighter and with more tine, so
-# that it stands in front of its own chords.
+# that it stands in front of its own chords. One oscillator and no
+# chorus: a long note of this wave rings down to a pure tone, and two
+# pure tones a few cents apart, or one and its chorused copy, cancel and
+# come back. On a note alone that is heard as the key pressed again
+# before the note ends. A chord hides it, each of its notes coming back
+# at another moment, so the chords keep their detune and their chorus.
+# For the same reason the line is sent sparingly to the echo and the
+# room, whose lengths move: measured on one note of six seconds, alone,
+# it came back by up to 4 dB as it died with them at 0.7 and 0.9, and
+# by half a decibel as they are here.
 [sound lead]
 wave fm
 ratio 1
@@ -62,10 +71,10 @@ attack 0.003
 release 0.5
 glide 0.05
 vibrato 0
-detune 2
-chorus 0.3
-echo 0.7
-reverb 0.9
+detune 0
+chorus 0
+echo 0.4
+reverb 0.3
 level 1.15
 
 [sound bass]

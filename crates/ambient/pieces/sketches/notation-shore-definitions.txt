@@ -1,0 +1,159 @@
+# Shore, written in a notation that does not exist yet: a sketch, to judge
+# by eye. Nothing reads this file. The piece that plays is
+# pieces/shore.txt; this says the same music, but for the two lines marked
+# « not in Shore today ».
+#
+# This is « definitions », one of three: notation-shore-lines,
+# notation-shore-outline, notation-shore-definitions. What they share and
+# what to compare is in notation-shore.md.
+#
+# Definitions has one form for everything that has a name: « let », the
+# name, what kind of thing it is, and its lines between braces. A « let »
+# stands at the start of a line and nowhere else, and a name may be used
+# above the place it is given: the piece opens on its order, as it does
+# today. It is the only one of the three where a figure takes a note, and
+# is then written once for every chord, and where a figure is said twice
+# with « *2 ».
+
+format 2
+title Shore
+tempo 72
+key a minor
+# Fifths and fourths at rest under the long notes, as in Cloister.
+tuning pythagorean
+# How it is played has a name, and is written once, below.
+feel hands
+play still stir walk walk|drift stir
+loop still
+
+# The small rhythm is played by hands: the snare and the bass behind the
+# beat, every written note a little loose and the hat the most.
+let hands = feel {
+    late snare 0.14
+    late bass 0.1
+    loose 0.06
+    loose hat 0.12
+}
+
+# The four chords the piece comes round on. Two sections are in them, and
+# neither writes them again.
+let round = chords { [a2 c3 e3]:32 [f2 a2 c3]:32 [d2 f2 a2]:32 [e2 g2 b2]:32 }
+
+# The bass has two figures, each a shape that waits for its note: a long
+# soft note and a silence in one bar, and the same held longer, with a
+# bar of silence after it.
+let tread(root) = notes { root:10? -:6 | }
+let held(root) = notes { root:14? -:2 | -:16 | }
+
+# Long notes in the middle of the keyboard.
+let body = part {
+    loops 5
+    register c3 c6
+    level 0.1
+    loop 22 41
+    hold 2.5 6
+    attack 0.6 1.3
+    release 1.5 2.6
+}
+
+# The glint on top.
+let shimmer = part {
+    loops 3
+    register c6 e7
+    level 0.12
+    shyness 0.15
+    loop 23 37
+    hold 0.8 2
+    attack 0.25 0.6
+    release 1.8 3
+}
+
+# Slow snippets of melody. Their notes wait for the beat, so that they
+# sit with the rhythm when there is one.
+let phrase = part {
+    loops 2
+    grid 4
+    figure phrase 3 4
+    contour wander
+    spacing 1.4 2.8
+    register c4 c6
+    level 0.11
+    shyness 0.2
+    loop 29 47
+    hold 0.9 1.8
+    attack 0.15 0.35
+    release 1.2 2
+}
+
+# The one thing with no name: a piece has one drone.
+drone {
+    layer -12 2 0.1
+    layer 0 3 0.12
+    layer 7 4 0.07
+    layer -24 1 0.085
+}
+
+# A real kit, played softly, behind the loops. The kit is a part like the
+# others, and so is the bass: a piece that wants a second bass gives a
+# second name, and a line for it in a section.
+let drums = part {
+    instrument drums
+    kit recorded
+    level 0.6
+}
+
+# A triangle: round, with no edge, to sit under loops rather than cut
+# through them. It has little above its own note, so its filter is left
+# wider open than a sawtooth's would be.
+let bass = part {
+    instrument bass
+    wave triangle
+    cutoff 420
+    sub 0.25
+    level 0.8
+}
+
+# The loops alone, over their drone.
+let still = section {
+    bars 16
+    wind 0.1
+}
+
+# A hat, barely there.
+let stir = section {
+    bars 16
+    wind 0.06
+    drums.hat: ..o...o...o...o.
+}
+
+# A soft beat and a bass. The drone gives way to the bass, the high glint
+# steps back, and the loops follow the four chords: nothing plays them,
+# they only say where the harmony is.
+let walk = section {
+    bars 16
+    parts body:0.8 phrase
+    drone 0.35
+    chords: round
+    # A drum is named with its kit: a second kit is a second name.
+    drums.kick:  x.........x.....
+    drums.snare: ....o.......o...
+    drums.hat:   ..o...o...o...oo
+    # Eight bars of bass: one figure, twice on each of four notes.
+    bass: tread(a1)*2 tread(f1)*2 tread(d2)*2 tread(e2)*2
+}
+
+# The beat thins out and only the bass and the phrases are left.
+let drift = section {
+    bars 16
+    parts phrase shimmer:0.6
+    chords: round
+    drums.hat: ......o.......o.
+    bass: held(a1) held(f1) held(d2) held(e2)
+    # Not in Shore today, to see how it reads. The hat grows looser as
+    # the beat thins: the feel is named again in the section, with what
+    # changes of it between braces, and a curve. And the drone comes up
+    # through the section, where Shore has « drone 0.6 » from its first
+    # bar.
+    feel hands { loose hat 0.12 > 0.2 }
+    drone 0.35 > 0.6
+}

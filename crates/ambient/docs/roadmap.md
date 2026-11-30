@@ -145,8 +145,22 @@ from one another, and backings written to be taken.
 
 What is left:
 
-- Chord names (`Dm7`, `F/A`) beside spelled chords, and degrees (`ii V I`)
-  where a piece names its key.
+- Chord names (`Dm7`, `F/A`) beside spelled chords.
+- **A chord by its degree, which the band follows.** Built on 2026-11-30:
+  a `chords` track takes a degree of the key, `2:32`, and the band of a
+  piece with sections plays its bars on it, where it drew chords of its
+  own. It came of reading the band against Band-in-a-Box, where the
+  writer says the harmony and a style plays it. Measured, not heard: 58
+  renders, of the shipped pieces, two sketches and the two styles, are
+  the same to the bit before and after, and no shipped piece writes a
+  degree. What is to hear is the sketch `attic-chords-degrees`, Attic on
+  the chords its band draws at seed 1; the two sketches beside it,
+  spelled chords and chord names, are not built. Left: a chord outside
+  the key, a chord shorter than a bar, a bass on another note than the
+  root, and chords that vary from one pass to the next, as drawn ones do
+  and written ones do not. Found on the way, at three seeds: a phrase the
+  band draws is at least its bars, not exactly, so Attic's `phrase 8`
+  does not keep its chords in step with its sections for long.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
@@ -187,6 +201,27 @@ What is left:
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there.
+- **A loop reads the chords ahead.** Built on 2026-11-29: a loop that
+  comes round on a written chord takes, among its notes, one that will
+  not come to stand a semitone from a chord it is held over. Found by
+  measuring Solstice, where a cello took its note on one chord and held
+  it against the next. Read within a section at first: the author heard
+  excerpts of Solstice before and after, found it better and kept it for
+  every piece. Read on past a section's end on 2026-11-30, into every
+  section that may follow where the order offers a choice, since a bell
+  still rubbed, lightly, where the lion's `camp` begins. As the albums
+  play them, and Mirage with the default seed, it changes eighteen notes
+  of Solstice, eleven of Nebula III and nine of Mirage, and leaves
+  Nebula VI and VII and Shore untouched. Heard by the author on
+  2026-11-30, on a reel for each of the five pieces that plays every
+  changed place as it was and then as it is, and accepted. In Solstice
+  the only loop still held half a second or more a semitone from its
+  chord is the horn of the storm, written to be. `check`, which plays the
+  stand-ins, now marks the lion: its second seed stands 6.2 dB above
+  itself where `camp` begins, against 5.7 before; rendered with the bank,
+  that stretch did not move. Left: a loop knows the chords, not the
+  melody: in the finale's `answer` a cello still holds an F under the E
+  of both voices, which was heard and seemed fine.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album. Built on
@@ -954,10 +989,107 @@ What is left, by what each would open:
   answer » had first been taken. The others are gone. The piece as a whole was
   then heard and found good, with the order of its sections and the one where
   the round is all but taken away under the song at half its pace. It is still
-  a sketch: it has a working title, and is not among the shipped pieces. Left:
-  the tine's ratio and its dying are the engine's; no tone bends itself; the
-  level of a held note falls only if its filter closes onto it; the band of a
-  groove still plays the recording.
+  a sketch: it has a working title, and is not among the shipped pieces. Heard
+  in it afterwards: long notes of the line that took a little strength back
+  before their end, as if the key were pressed again. Found by measure, on one
+  note of six seconds alone: such a note rings down to a pure tone, and a pure
+  tone cancels and comes back against a copy of itself that moves, which the
+  two oscillators of a detune, the chorus, the echo and above all the room
+  each made. The line now has one oscillator, no chorus, and little of the
+  echo and the room: it came back by up to 4 dB and comes back by half of one.
+  Heard since, on headphones: the notes no longer come back, and the piece as
+  a whole was found much better for it. A chord does not show it. What is not
+  settled is the room itself, whose moving lengths do this to any pure tone
+  that dies in it. Left: the tine's ratio and its dying are the engine's; no
+  tone bends itself; the level of a held note falls only if its filter closes
+  onto it; the band of a groove still plays the recording.
+
+- **A held note that comes back.** Heard (2026-11-29) on the line of
+  Veranda and on those of the widow and the lion in Solstice: a long
+  note takes a little strength back before its end, as if it were
+  played again. Measured on one note alone, held eight seconds. Without
+  a bank the lines of Solstice are two sawtooths 7 cents apart behind a
+  dark filter, and they beat: the note rises and falls by more than 3
+  dB about every second. The room, at 1.3, makes it move by nearly 2 dB
+  by itself; the `swell` of those lines is not the cause. With the bank
+  the recorded viola moves by one or two decibels, of its own vibrato
+  and the room. Nothing misbehaves: two tones nearly alike cancel and
+  return, and the detune is what gives a synthesiser its body. But
+  under a dark filter or on a pure tone the whole note beats, where on
+  a bright one each harmonic beats at its own pace and none is missed.
+
+  Tried in the engine, and taken out: a setting that stood the two
+  oscillators of a detune apart, one to a side. Measured, it ended the
+  beating in plain stereo with no echo and no room, from 3.3 dB to 0.2,
+  and changed nothing on headphones, 3.2 dB: a sound placed around the
+  head reaches both ears, and both oscillators with it. The room mixes
+  them again in either case. What ends it everywhere is in the sound:
+  no detune on a line that is dark or pure, which then does not move at
+  all, and a room kept low under it. Veranda's line was corrected so,
+  and heard; Solstice is as it was.
+
+  Built since, since the engine cannot prevent it: `check` finds it.
+  For each line of a piece that holds a note of two seconds or more, it
+  plays the longest alone with the piece's sounds, for loudspeakers and
+  for headphones, and says by how many decibels the note falls and
+  rises again. A note that dies or swells measures nothing; Veranda's
+  line measures 0.3 dB. Run on the shipped pieces (2026-11-29), it
+  marks eighteen lines in fifteen of them, above 2 dB: the six of
+  Solstice, at 6 to 7; and lines of Nebula, III, V, VI, VII, VIII and
+  the run, of Halo, Mirage, Swell, Distance and Shapes, up to 14 dB on
+  the square of Nebula VI and the triangle of Nebula VII, the waves
+  nearest a pure tone. No bass is marked. These pieces were approved by
+  ear with that beating in them, and a measure does not undo it: a mark
+  is something to listen for, and fails the command only when asked.
+  For an ear to say, piece by piece, where it is the body of the line
+  and where it is a note played twice.
+
+  The room, which the engine can do something about. Its lengths move,
+  so that a long tail does not ring like metal, and what it gives back
+  of a note drifts in and out of step with the note. Tried with its
+  lengths held still: the longest note of the widow, eight seconds,
+  came back by 4 to 6 dB through the room alone and comes back by less
+  than one. Built (2026-11-30): a second room, whose lengths do not
+  move, and `still`, a setting of a synthesiser's sound that says how
+  much of its share of the room goes there. It was first a line for
+  the whole piece, and was made each sound's so that a line can have
+  it and the rest keep the room they had. A piece without it renders
+  as it did, to the bit, checked on twenty-two renders, and the second
+  room is not run until a sound asks for it.
+
+  Proposed for Solstice, measured: three sketches of each of its three
+  parts, `pieces/sketches/solstice-N-*`. With one
+  oscillator to a line, `still`, the lion comes back by 1 to 1.6 dB
+  where it did by 6; the widow still by 4 to 6, and the finale by 3 to
+  6, of the room. With the room at 0.7 as well, `still-near`, the
+  widow by 2.5 to 3.8. With the lines as deep as they were, in the
+  still room, `still-room`: the lion under 1, the widow 1 to 1.5, the
+  finale 1.3 to 2.7 on a note of eleven seconds. For an ear to say:
+  which of them, and whether the tails of a still room ring. Left: the
+  strings, the drums, the generated parts and the drone are not sent
+  there.
+
+  What is left in the finale, 2.7 dB on loudspeakers, was looked into
+  and is not the engine's to take away. Tried and taken out: a second
+  tape echo, so that the repeats of a still line came back through the
+  still room. Measured, it changed nothing, 3.0 dB, and made the lion
+  worse. The echo is itself the cause of about a decibel: each repeat,
+  as it arrives, adds to the held note or takes from it. Without any
+  echo the note still moves by 1.6 to 2 dB on loudspeakers, a room of
+  seven seconds ringing up before it settles, and by under 1 on
+  headphones; its vibrato changes nothing. On a note of eleven seconds
+  sent that deep, two decibels is near what a room and an echo do by
+  being there, and the mark `check` puts at 2 dB is not a fault there.
+  Less echo on the lines was tried as well, at a quarter of what they
+  had: half a decibel less on the widow and the finale, nothing on the
+  lion, and lines that answer themselves less. The author kept the
+  sketches `still-room` as they are, with their echo, and had the three
+  shipped parts of Solstice put so (2026-11-30): one oscillator to each
+  of their two lines, and those lines in the still room. The parts
+  render as the sketches did, to the bit, and the sketches are gone;
+  what the parts were is in the history. `check` now gives their lines
+  0.1 to 1.5 dB, and 2.7 for the long note of the finale, where it gave
+  6 to 7. Not heard since against the parts as they were.
 
 In this order: granular last, the largest piece of work.
 
@@ -1048,9 +1180,11 @@ Nothing tells a piece that was found right by ear from what the engine
 now plays under its name. The engine changes under many pieces at once:
 the two repairs of the reverberation altered every shipped piece, the
 rule that shares a part's level among its loops every piece that has
-loops, and each is noted above as « measured, not yet heard ». The tests
-say that the engine does what it is meant to. None says that Nebula is
-still the Nebula that was approved.
+loops, and each is noted above as « measured, not yet heard ». The rule
+that has a loop read the chords ahead changed notes in Solstice, Nebula
+III and Mirage, and was heard in each. The tests say that the engine
+does what it is meant to. None says that Nebula is still the Nebula that
+was approved.
 
 A render is a pure function of the piece, the seed and the engine, so a
 change of sound can be seen without an ear, though not judged.

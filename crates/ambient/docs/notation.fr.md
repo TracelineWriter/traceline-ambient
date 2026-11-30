@@ -977,6 +977,7 @@ qu'elle s'éteint.
 | `chorus` | La part de chorus qu'il reçoit : des copies du son qui dérivent un peu, de chaque côté | 0 à 1 | 0 | 0 | 0 |
 | `echo` | La part qui va dans l'écho à bande. 1 est ce qu'envoient la séquence et le soliste ; 0 l'en tient à l'écart | 0 à 2 | 1 | 0 | 1 |
 | `reverb` | La part qui va dans la réverbération. 0 est proche et sec ; 2 est lointain | 0 à 2 | 1 | 0 | 1 |
+| `still` | La part de ce qu'il envoie à la réverbération qui va dans une salle immobile. Les longueurs de la salle bougent, pour qu'une longue queue ne sonne pas métallique ; une note longue et sombre qui s'y éteint retombe puis revient, et s'entend comme rejouée. Pour une ligne de notes longues et lentes : écoutez ses queues | 0 à 1 | 0 | 0 | 0 |
 | `delay` | La durée d'un écho à lui, en pas. 0 : aucun, ce qu'il envoie à l'écho va sur la bande que le morceau partage | 0 à 16 | 0 | 0 | 0 |
 | `chorus_rate` | La vitesse à laquelle son chorus dérive, en tours par seconde | 0.05 à 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
@@ -1074,7 +1075,13 @@ réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
   note, tordu par un autre quatorze fois plus rapide : ses partiels,
   treize et quinze fois la note, sont un tintement et non une hauteur.
   Elle s'entend après le filtre, plus fort pour une note frappée plus
-  fort, et elle est partie avant que le corps se soit adouci.
+  fort, et elle est partie avant que le corps se soit adouci. Une ligne
+  de notes seules sur cette onde veut `detune 0` et pas de `chorus` : une
+  note longue redescend jusqu'au son pur, et deux sons purs à quelques
+  cents d'écart, ou un son et sa copie passée au chorus, s'annulent puis
+  reviennent, ce qui s'entend comme la touche pressée une seconde fois
+  avant la fin de la note. Un accord le cache, chacune de ses notes
+  revenant à un autre moment.
 - `interval` accorde le second oscillateur à quelques demi-tons du premier,
   qui reste sur la note. Une octave épaissit un son ; une quinte en fait un
   orgue ; deux sinus à une douzième ou plus sonnent comme du métal. Avec un
@@ -1746,7 +1753,7 @@ endroit :
 | Réglage | Sens | S'il manque |
 | --- | --- | --- |
 | `parts body glint:0.4` | les parties qui jouent dans cette section, par leur nom ; `all` et `none` sont compris. Un niveau après deux-points, de 0 à 2, rend une partie plus faible ou plus forte ici : 1 est ce que dit la partie | toutes, telles qu'elles sont |
-| `chords: [a2 c3 e3]:32` | les accords de la section. Rien ne joue cette piste : elle dit où est l'harmonie | les `strings` de la section, si elle en a |
+| `chords: [a2 c3 e3]:32` | les accords de la section, épelés note par note ou écrits comme des degrés de la tonalité. Rien ne joue cette piste : elle dit où est l'harmonie | les `strings` de la section, si elle en a |
 | `drone 0.35` | le niveau du bourdon ici, de 0 à 2, où 1 est celui que disent ses couches | 1 |
 
 **Les boucles suivent les accords.** Là où une section écrit des accords,
@@ -1754,10 +1761,35 @@ sur une piste `chords` ou sinon sur ses `strings`, une boucle qui revient
 prend la note de l'accord la plus proche de la sienne : elle ne tient donc
 jamais une note contre la basse. Seules les parties sur les notes
 `consonant` le font ; une partie `colour` reste dans la gamme, la tension
-étant son rôle. Une note qui sonne déjà quand l'accord change n'est pas
-déplacée : elle continue sur le nouvel accord, comme une note tenue au
-piano. Là où une section n'écrit aucun accord, les boucles restent dans la
-gamme de la tonalité.
+étant son rôle. Là où une section n'écrit aucun accord, les boucles restent
+dans la gamme de la tonalité.
+
+**Une boucle lit les accords sur lesquels elle sera tenue.** Une note qui
+sonne déjà quand l'accord change n'est pas déplacée : elle continue sur le
+nouvel accord, comme une note tenue au piano. Une boucle choisit donc en le
+sachant. Parmi les notes de l'accord sur lequel elle commence, elle écarte
+celles qui se retrouveraient à un demi-ton d'une note d'un accord suivant
+sans en faire partie : sur fa majeur, avec do majeur une mesure plus loin,
+elle prend le la ou le do et non le fa, qui frotterait contre le mi. Ce qui
+compte est le temps où la note est tenue, pas celui qu'elle met à
+s'éteindre. Là où toutes les notes de l'accord frotteraient, la plus proche
+est prise quand même.
+
+Une note qui dure plus que sa section est lue jusque dans la section qui
+suit. Là où l'ordre y offre un choix, comme dans `play a b|c`, la section
+n'est pas tirée avant son heure : la boucle lit chacune de celles qui
+peuvent suivre, et prend une note qui ne frotte contre aucune.
+
+**Un accord par son degré.** Sur la piste `chords`, un accord peut aussi
+s'écrire comme un degré de la tonalité, de 1, la tonique, à 7 :
+`chords: 1:32 6:32 4:32 5:32`. Ce sont alors les quatre notes posées sur
+ce degré, une note de la gamme sur deux : fondamentale, tierce, quinte et
+septième. En ré dorien, `2` est mi, sol, si et ré. Une telle ligne vaut
+dans n'importe quelle tonalité où l'on met le morceau, et ne peut pas en
+sortir. Elle demande une tonalité (`key`) de sept notes. Des degrés et des
+accords épelés note par note peuvent partager une ligne. Les `strings` et
+le `pad` s'épellent toujours : ils jouent ce qui est écrit, et un degré ne
+dit pas où ses notes se placent.
 
 **Une partie peut tomber sur le temps.** Les boucles ignorent le tempo, et
 une nappe lente doit l'ignorer. Mais une partie de notes courtes sonne
@@ -1961,6 +1993,45 @@ Les pistes de la section jouent par-dessus le groupe : un `lead` écrit, des
 `strings`, une grille de batterie à la place des `drums` du groupe. Là où
 une section n'écrit pas d'accords, les boucles d'un morceau qui a aussi des
 parties suivent ceux du groupe.
+
+**Les accords.** Laissé à lui-même, le groupe tire ses accords, comme un
+groove, et ils passent sous les sections : une section rejouée n'est pas
+sur les accords qu'elle avait. Une section peut les écrire à la place,
+comme des degrés de la tonalité sur sa piste `chords` :
+
+```piece
+format 1
+tempo 74
+key d dorian
+play join air
+
+[lofi]
+
+[join]
+bars 8
+band keys bass hats:0.8
+chords: 2:32 1:32 4:32 1:32
+
+# The same band on other chords, the last one left open.
+[air]
+bars 8
+band keys bass melody
+chords: 4:32 2:32 5:64
+```
+
+Le groupe joue alors chaque mesure sur le degré qui y est écrit. La basse
+en prend la fondamentale, le piano les notes que le style y place, et la
+mélodie s'y plie. Ce qu'un degré ne dit pas reste au groupe, comme dans un
+groove : si l'accord a sa neuvième, si le piano le plaque ou le parcourt,
+la batterie, les notes de la mélodie. Là où les accords sont écrits, une
+phrase est un passage de leur ligne : chaque fois que la ligne revient, la
+mélodie garde son motif ou en prend un autre, aussi souvent que le dit
+`returns`. `phrase`, `open`, `lasts` et `from` n'y ont rien à dire.
+
+Le groupe change d'accord à la barre de mesure : un accord écrit pour lui
+dure des mesures entières, sinon le morceau est refusé. Et il ne suit que
+des degrés. Sous un accord épelé note par note, comme pendant un silence
+ou dans une section qui n'écrit pas d'accords, il joue les siens.
 
 **Le swing.** Un morceau peut dire `swing 0.2` en tête : chaque seconde
 double croche tombe alors en retard de cette part de pas, sur les pistes
@@ -2168,7 +2239,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   fois de suite.
 - Une version est choisie pour tout un passage de sa section, pas mesure par
   mesure.
-- Pas de noms d'accords : `Dm` doit s'écrire `[d3 a3 d4 f4]`.
+- Pas de noms d'accords : `Dm` doit s'écrire `[d3 a3 d4 f4]`, ou comme son
+  degré sur la piste `chords`.
 - Un passage qui n'est pas un motif ne peut pas être transposé.
 - Une note ne peut pas être liée par-dessus la fin d'une section.
 - Les barres de mesure ne sont pas vérifiées dans les grilles de batterie.
@@ -2180,6 +2252,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   motif, et aucune de ses notes ne glisse.
 - Il y a une seule réverbération, que les machines se partagent : une
   machine dit combien d'elle-même y va, pas combien de temps elle dure.
+  Un synthétiseur peut envoyer sa part dans une salle immobile,
+  `still` ; les cordes, la batterie, les parties générées et le bourdon
+  ne le peuvent pas. Une salle immobile ne rend pas une note longue
+  immobile : chaque répétition de l'écho s'ajoute à la note ou s'en
+  retranche en arrivant, et une salle met des secondes à s'établir.
+  Moins d'`echo` sur la ligne est ce qu'il reste à demander.
   L'écho propre à une machine se répète comme celui du morceau, avec le
   même nombre de répétitions et le même assourdissement. Les cordes n'ont
   ni chorus ni saturation à elles, et les trois fûts partagent leurs
@@ -2249,8 +2327,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 **Mélange d'écrit et de généré**
 
-- Une boucle prend la note de l'accord quand elle commence, et la garde :
-  une note longue continue sur l'accord suivant.
+- Une boucle prend sa note quand elle commence, et la garde. Elle lit les
+  accords sur lesquels elle sera tenue pour en choisir une qui dure, mais
+  pas les notes des lignes écrites : une note tenue sous une mélodie peut
+  encore se trouver à un demi-ton d'elle. Et devant un choix de sections
+  elle les évite toutes : elle peut écarter une note que la section jouée
+  aurait laissée en paix.
 - Une grille retarde une note jusqu'à un pas ; elle ne la fait pas swinguer
   et ne peut pas demander une place dans la mesure, comme le deuxième temps.
 - L'harmonie d'un tel morceau ne peut ni dériver ni changer de tonalité
@@ -2260,10 +2342,14 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   qui a un bourdon doit avoir une partie, sinon il est refusé.
 - Une section règle le niveau d'une partie, pas son registre ni sa densité,
   et ce niveau ne peut pas suivre une courbe : il change avec la section.
-- Le groupe génère ce qu'il joue : une section ne peut pas écrire les
-  accords que le groupe devrait suivre, ni des notes pour le piano
-  électrique. Une piste `chords` écrite est suivie par les boucles, pas par
-  le groupe.
+- Le groupe suit un accord écrit comme un degré, et aucun autre : un
+  accord épelé note par note n'est suivi que par les boucles. Une section
+  ne peut donc pas donner au groupe un accord hors de la tonalité, d'autres
+  notes que celles que la gamme pose sur un degré, ni une autre note que la
+  fondamentale pour la basse ; et un accord pour le groupe dure des mesures
+  entières. Des accords écrits sont les mêmes chaque fois que leur section
+  est jouée, une piste `chords` n'ayant qu'une version. Rien n'écrit de
+  notes pour le piano électrique.
 - Une section règle le niveau d'un musicien, pas ce qu'il joue : on ne peut
   pas demander au piano de plaquer plutôt que de parcourir ici, ni à la
   batterie de jouer à demi-temps.

@@ -160,6 +160,14 @@ layer 7 3 0.05
 # second lead has no block of its own, and so is the same horn. Without a
 # bank the line is the synthesiser this block sets, the bowed voice the
 # part was written on.
+# The two lines have one oscillator each, and their share of the room
+# goes to one that holds still. Two oscillators a few cents apart beat
+# behind a dark filter, and the lengths of the room move: either way a
+# long note fell and came back as it was held, as if played again.
+[sound lead2]
+detune 0
+still 1
+
 [sound lead]
 instrument sampled horn
 cutoff 1500
@@ -171,9 +179,10 @@ release 0.45
 vibrato 0.007
 vibrato_delay 0.9
 swell 0.5
-detune 7
+detune 0
 echo 0.5
 reverb 1.3
+still 1
 level 0.66
 
 # The strings are a choir, humming, and brighter than in the first part:

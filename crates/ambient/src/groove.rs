@@ -254,6 +254,12 @@ pub(crate) struct Groove {
     /// Whether a written piece says who plays: every player the section
     /// names then plays, however full the piece is.
     seated: bool,
+    /// The chord the piece writes for the bar about to be played, if it
+    /// writes one.
+    written: Option<WrittenChord>,
+    /// The written chord being played, by its degree and its place: none
+    /// while the band plays chords of its own.
+    led: Option<(usize, usize)>,
 }
 
 /// The players of the band, in the order their levels are kept.
@@ -301,6 +307,32 @@ fn emit(out: &mut Events<Event>, event: Event) {
     }
 }
 
+/// A chord a piece writes for the band, as the bar that begins finds it;
+/// see [`Groove::follow`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct WrittenChord {
+    /// The degree of the scale it is built on, `0` for the tonic.
+    pub degree: usize,
+    /// Its place among the chords of its line, `0` for the first.
+    pub place: usize,
+    /// Whether it begins on this step, rather than being held from an
+    /// earlier one.
+    pub begins: bool,
+}
+
+/// The notes a chord has before its ninth: root, third, fifth, seventh.
+pub(crate) const SEVENTH: usize = 4;
+
+/// The chord on a degree of the scale: every other note from it, root,
+/// third, fifth, seventh and ninth, counted from the tonic of the octave
+/// under middle C's. This is the one place that says what stands on a
+/// degree: the band builds its chords from it, and a piece that writes a
+/// chord as a degree gives its loops the first four of these notes to
+/// follow.
+pub(crate) fn stacked(harmony: &Harmony, degree: usize) -> [i32; SEVENTH + 1] {
+    std::array::from_fn(|k| harmony.note(48, degree + 2 * k))
+}
+
 /// `note` moved by octaves to within a tritone of `place`.
 fn nearest_octave(note: i32, place: i32) -> i32 {
     note + 12 * ((place - note) as f64 / 12.0).round() as i32
@@ -329,18 +361,33 @@ impl Groove {
             playing: Playing::default(),
             band: [1.0; PLAYERS],
             seated: false,
+            written: None,
+            led: None,
         }
     }
 
     /// Puts the groove under a written section: its tempo, its swing, the
     /// step of the bar about to be played, and how loud each player is
     /// there. From then on the section, not the fullness, says who plays.
-    pub(crate) fn follow(&mut self, tempo: f64, swing: f64, step: usize, band: [f32; PLAYERS]) {
+    ///
+    /// `written` is the chord the section writes on that step, if it
+    /// writes one for the band. The band takes it at the bar line, in
+    /// place of the next chord of its own phrase, and plays it its own
+    /// way; where there is none it goes on with chords of its own.
+    pub(crate) fn follow(
+        &mut self,
+        tempo: f64,
+        swing: f64,
+        step: usize,
+        band: [f32; PLAYERS],
+        written: Option<WrittenChord>,
+    ) {
         self.tempo = tempo;
         self.swing = swing;
         self.step = step % STEPS;
         self.band = band;
         self.seated = true;
+        self.written = written;
     }
 
     /// The swing the groove was cast at.
@@ -425,13 +472,32 @@ impl Groove {
         }
         let (degree, bars) = self.phrase[self.chord_index];
         self.bars_left = bars;
+        self.build(harmony, degree);
+    }
 
-        // A chord is every other note of the scale from its degree: root,
-        // third, fifth, seventh, ninth.
-        let stacked: [i32; 5] = std::array::from_fn(|k| harmony.note(48, degree + 2 * k));
+    /// Takes a chord the piece writes, in place of the next of a phrase.
+    fn take(&mut self, harmony: &Harmony, written: WrittenChord) {
+        // Where the chords are written, a phrase is one pass of their
+        // line. What is left of it to play again or to replace is the
+        // melody's motif, kept as often as a phrase returns.
+        if written.place == 0
+            && (self.motif.len == 0 || self.rng.unit() >= self.rules.phrase_returns)
+        {
+            self.next_motif();
+        }
+        self.led = Some((written.degree, written.place));
+        self.chord_index = written.place;
+        self.build(harmony, written.degree);
+    }
+
+    /// Builds the chord on a degree of the harmony as it stands now, and
+    /// picks how the keys play it.
+    fn build(&mut self, harmony: &Harmony, degree: usize) {
+        let stacked = stacked(harmony, degree);
         // A minor ninth grinds against the root: leave it out.
-        let ninth = (stacked[4] - stacked[0]) % 12 == 2 && self.rng.unit() < self.rules.ninths;
-        let count = if ninth { 5 } else { 4 };
+        let ninth =
+            (stacked[SEVENTH] - stacked[0]) % 12 == 2 && self.rng.unit() < self.rules.ninths;
+        let count = if ninth { SEVENTH + 1 } else { SEVENTH };
         let mut chord = Chord {
             tone_count: count,
             key_count: count,
@@ -559,13 +625,35 @@ impl Groove {
         out.clear();
         let step = self.step;
         if step == 0 {
-            if self.bars_left == 0 {
-                self.next_chord(harmony);
-                self.bar_in_chord = 0;
-            } else {
-                self.bar_in_chord += 1;
+            match self.written {
+                // The piece writes the chord of this bar: the band takes
+                // it where it begins, and holds it otherwise. A chord it
+                // is not on, after a file was saved while playing, is
+                // taken as one that begins.
+                Some(written) => {
+                    if written.begins || self.led != Some((written.degree, written.place)) {
+                        self.take(harmony, written);
+                        self.bar_in_chord = 0;
+                    } else {
+                        self.bar_in_chord += 1;
+                    }
+                }
+                None => {
+                    // Back from written chords to its own: on a phrase
+                    // begun afresh, not on what was left of an old one.
+                    if self.led.take().is_some() {
+                        self.bars_left = 0;
+                        self.chord_index = self.phrase_len;
+                    }
+                    if self.bars_left == 0 {
+                        self.next_chord(harmony);
+                        self.bar_in_chord = 0;
+                    } else {
+                        self.bar_in_chord += 1;
+                    }
+                    self.bars_left -= 1;
+                }
             }
-            self.bars_left -= 1;
             self.next_drum_bar();
             self.seat(fullness);
             self.singing = self.melody_turn();
@@ -785,7 +873,7 @@ mod tests {
             let mut events = Events::new();
             let mut heard = Vec::new();
             for step in 0..32 * STEPS {
-                groove.follow(90.0, 0.2, step, band);
+                groove.follow(90.0, 0.2, step, band, None);
                 groove.advance(&DORIAN, 0.0, &mut events);
                 heard.extend(events.iter().copied());
             }
@@ -829,6 +917,126 @@ mod tests {
             };
             assert!((a - 0.5 * b).abs() < 1e-6);
         }
+    }
+
+    /// One pass of a line of written chords, each with its degree and its
+    /// bars, handed to the band step by step as a section does. `each_bar`
+    /// is told, after the first step of every bar, which chord of the line
+    /// the bar is in and how long that chord has been held.
+    fn lead(
+        groove: &mut Groove,
+        line: &[(usize, usize)],
+        mut each_bar: impl FnMut(&Groove, usize, usize),
+    ) {
+        let mut events = Events::new();
+        let mut bar = 0;
+        for (place, &(degree, bars)) in line.iter().enumerate() {
+            for held in 0..bars {
+                for step in 0..STEPS {
+                    let written = WrittenChord {
+                        degree,
+                        place,
+                        begins: held == 0 && step == 0,
+                    };
+                    groove.follow(74.0, 0.2, bar * STEPS + step, [1.0; PLAYERS], Some(written));
+                    groove.advance(&DORIAN, 1.0, &mut events);
+                    if step == 0 {
+                        each_bar(groove, place, held);
+                    }
+                }
+                bar += 1;
+            }
+        }
+    }
+
+    #[test]
+    fn a_written_chord_is_taken_where_it_begins_and_held_to_its_end() {
+        // The sixth degree for four bars, then the fourth and the fifth
+        // for two each.
+        let line = [(5, 4), (3, 2), (4, 2)];
+        for seed in 0..12 {
+            let mut groove = Groove::new(Rng::new(seed), Rules::lofi());
+            for _ in 0..3 {
+                lead(&mut groove, &line, |groove, place, held| {
+                    let degree = line[place].0;
+                    let tones = &groove.chord.tones[..groove.chord.tone_count];
+                    // The chord is the one the band builds on that degree:
+                    // a seventh chord, and a ninth when it cares to.
+                    assert!(tones.len() >= SEVENTH, "seed {seed}");
+                    for (tone, note) in tones.iter().zip(stacked(&DORIAN, degree)) {
+                        assert_eq!(*tone, note.rem_euclid(12), "seed {seed}");
+                    }
+                    // In D dorian the ninth over the sixth degree is a
+                    // minor one, which the band never plays.
+                    assert!(degree != 5 || tones.len() == SEVENTH);
+                    assert_eq!(groove.chord.bass.rem_euclid(12), tones[0]);
+                    assert_eq!(groove.bar_in_chord, held, "seed {seed}");
+                });
+            }
+        }
+    }
+
+    #[test]
+    fn over_written_chords_the_melody_sings_on_every_other_one() {
+        let line = [(1, 2), (0, 2), (3, 2), (0, 2)];
+        let mut sung = [0; 4];
+        for seed in 0..8 {
+            let mut groove = Groove::new(Rng::new(seed), Rules::lofi());
+            for _ in 0..4 {
+                lead(&mut groove, &line, |groove, place, _| {
+                    if groove.singing > 0.0 {
+                        sung[place] += 1;
+                    }
+                });
+            }
+        }
+        assert!(sung[0] > 0 && sung[2] > 0, "{sung:?}");
+        assert_eq!((sung[1], sung[3]), (0, 0));
+    }
+
+    #[test]
+    fn a_pass_of_written_chords_keeps_its_motif_as_often_as_a_phrase_returns() {
+        // How many times the motif changed over sixteen passes of a line.
+        let changes = |returns: f64| {
+            let mut rules = Rules::lofi();
+            rules.phrase_returns = returns;
+            let mut groove = Groove::new(Rng::new(5), rules);
+            let mut motifs = Vec::new();
+            for _ in 0..16 {
+                lead(&mut groove, &[(1, 2), (4, 2)], |groove, place, held| {
+                    if (place, held) == (0, 0) {
+                        let motif = groove.motif;
+                        motifs.push((motif.steps, motif.moves, motif.len, motif.anchor));
+                    }
+                });
+            }
+            motifs.dedup();
+            motifs.len() - 1
+        };
+        // Always kept, the piece has one motif; never kept, one a pass,
+        // but for two that fall alike.
+        assert_eq!(changes(1.0), 0);
+        assert!(changes(0.0) >= 12, "{}", changes(0.0));
+        let sometimes = changes(0.4);
+        assert!((3..=13).contains(&sometimes), "{sometimes}");
+    }
+
+    #[test]
+    fn where_no_chord_is_written_the_band_draws_a_phrase_afresh() {
+        let mut groove = Groove::new(Rng::new(9), Rules::lofi());
+        lead(&mut groove, &[(5, 4), (3, 2)], |_, _, _| {});
+        // The first step of a bar the section leaves to the band.
+        let mut events = Events::new();
+        groove.follow(74.0, 0.2, 0, [1.0; PLAYERS], None);
+        groove.advance(&DORIAN, 1.0, &mut events);
+        assert_eq!(groove.led, None);
+        assert_eq!((groove.chord_index, groove.bar_in_chord), (0, 0));
+        let (degree, bars) = groove.phrase[0];
+        assert_eq!(groove.bars_left, bars - 1);
+        assert_eq!(
+            groove.chord.tones[0],
+            stacked(&DORIAN, degree)[0].rem_euclid(12)
+        );
     }
 
     #[test]
