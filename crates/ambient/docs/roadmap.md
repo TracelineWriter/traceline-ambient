@@ -892,8 +892,8 @@ What is left, by what each would open:
   as it did, to the bit, checked on twenty-two renders, and the second
   room is not run until a sound asks for it.
 
-  Proposed for Solstice, measured, not heard: three sketches of each
-  of its three parts, `pieces/sketches/solstice-N-*`. With one
+  Proposed for Solstice, measured: three sketches of each of its three
+  parts, `pieces/sketches/solstice-N-*`. With one
   oscillator to a line, `still`, the lion comes back by 1 to 1.6 dB
   where it did by 6; the widow still by 4 to 6, and the finale by 3 to
   6, of the room. With the room at 0.7 as well, `still-near`, the
@@ -918,7 +918,13 @@ What is left, by what each would open:
   Less echo on the lines was tried as well, at a quarter of what they
   had: half a decibel less on the widow and the finale, nothing on the
   lion, and lines that answer themselves less. The author kept the
-  sketches `still-room` as they are, with their echo.
+  sketches `still-room` as they are, with their echo, and had the three
+  shipped parts of Solstice put so (2026-11-30): one oscillator to each
+  of their two lines, and those lines in the still room. The parts
+  render as the sketches did, to the bit, and the sketches are gone;
+  what the parts were is in the history. `check` now gives their lines
+  0.1 to 1.5 dB, and 2.7 for the long note of the finale, where it gave
+  6 to 7. Not heard since against the parts as they were.
 
 In this order: granular last, the largest piece of work.
 
