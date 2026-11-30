@@ -1856,14 +1856,73 @@ impl Playhead {
             // versions picked afresh.
             self.step = 0;
         } else if self.step >= section.steps {
-            let next = if self.slot + 1 < piece.order.len() {
-                self.slot + 1
-            } else {
-                piece.loop_from
-            };
-            self.enter(piece, next);
+            self.enter(piece, self.slot_after(piece));
         }
     }
+
+    /// The place in the order that follows the one the playhead is in:
+    /// the next, or the loop point after the last.
+    fn slot_after(&self, piece: &Piece) -> usize {
+        if self.slot + 1 < piece.order.len() {
+            self.slot + 1
+        } else {
+            piece.loop_from
+        }
+    }
+
+    /// What may be played in the `seconds` that begin with the step about
+    /// to be played: `each` is given every step that starts in them, as
+    /// its section and its place in it.
+    ///
+    /// The section the playhead is in is read to its end. Past it, what
+    /// follows is not always known: where the order offers a choice, the
+    /// section is drawn only as its place is entered, and reading ahead
+    /// must not draw it sooner. So every section that may follow is read,
+    /// from its start: whoever asks hears of all that could be played,
+    /// and of more than will be. It reads no further than that: a section
+    /// is long beside anything that asks.
+    ///
+    /// Nothing is drawn and nothing moves: a piece plays the same whether
+    /// or not this is asked. Allocates nothing.
+    pub(crate) fn ahead<'a>(
+        &self,
+        piece: &'a Piece,
+        seconds: f64,
+        mut each: impl FnMut(&'a Section, usize),
+    ) {
+        // Before the first step no section has been picked for it.
+        if !self.begun {
+            return;
+        }
+        let coming = &piece.sections[self.section];
+        let left = read_on(coming, self.step, seconds, &mut each);
+        if self.stays {
+            read_on(coming, 0, left, &mut each);
+        } else {
+            for choice in &piece.order[self.slot_after(piece)].choices {
+                read_on(&piece.sections[*choice], 0, left, &mut each);
+            }
+        }
+    }
+}
+
+/// Gives `each` the steps of a section that start within `seconds`, from
+/// `step` on, and returns what is left of that time when the section is
+/// over: nothing, or less, where it is not.
+fn read_on<'a>(
+    section: &'a Section,
+    step: usize,
+    seconds: f64,
+    each: &mut impl FnMut(&'a Section, usize),
+) -> f64 {
+    let length = 15.0 / section.tempo;
+    let (mut step, mut left) = (step, seconds);
+    while left > 0.0 && step < section.steps {
+        each(section, step);
+        step += 1;
+        left -= length;
+    }
+    left
 }
 
 #[cfg(test)]
@@ -2430,6 +2489,61 @@ mod tests {
         // The seed decides, and decides the same way twice.
         assert_eq!(played, sections_played(&piece, 3, 31));
         assert_ne!(played, sections_played(&piece, 4, 31));
+    }
+
+    #[test]
+    fn what_is_to_come_is_read_past_the_end_of_a_section_without_drawing_it() {
+        let piece = Piece::parse(
+            "tempo 120
+             play a b|c
+             [a]
+             bars 1
+             [b]
+             bars 1
+             [c]
+             bars 1",
+        )
+        .unwrap();
+        // The steps that start in the time to come, by section and place.
+        let ahead = |playhead: &Playhead, seconds: f64| {
+            let mut read = Vec::new();
+            playhead.ahead(&piece, seconds, |section, step| {
+                read.push((section.name.as_str(), step));
+            });
+            read
+        };
+        let mut playhead = Playhead::seeded(3);
+        let mut events = Events::new();
+        // Before the first step no section is picked, and nothing is read.
+        assert!(ahead(&playhead, 1.0).is_empty());
+        // A step is an eighth of a second. Four steps into the section,
+        // half a second is its next four, and no time at all is nothing.
+        for _ in 0..4 {
+            playhead.advance(&piece, &mut events);
+        }
+        let within = [("a", 4), ("a", 5), ("a", 6), ("a", 7)];
+        assert_eq!(ahead(&playhead, 0.5), within);
+        assert!(ahead(&playhead, 0.0).is_empty());
+        // Two steps from its end, half a second goes past it: into both
+        // of the sections that may follow, neither being picked yet.
+        for _ in 4..14 {
+            playhead.advance(&piece, &mut events);
+        }
+        let past = [("a", 14), ("a", 15), ("b", 0), ("b", 1), ("c", 0), ("c", 1)];
+        assert_eq!(ahead(&playhead, 0.5), past);
+        // Told to stay, what follows the section is the section.
+        playhead.stay(true);
+        let again = [("a", 14), ("a", 15), ("a", 0), ("a", 1)];
+        assert_eq!(ahead(&playhead, 0.5), again);
+        playhead.stay(false);
+        // Its last step played, the section that follows is picked: that
+        // one alone is read, from its start.
+        for _ in 14..16 {
+            playhead.advance(&piece, &mut events);
+        }
+        let picked = piece.sections[playhead.section].name.as_str();
+        assert!(picked == "b" || picked == "c");
+        assert_eq!(ahead(&playhead, 0.25), [(picked, 0), (picked, 1)]);
     }
 
     #[test]

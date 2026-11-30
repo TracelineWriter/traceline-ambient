@@ -179,6 +179,27 @@ What is left:
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there.
+- **A loop reads the chords ahead.** Built on 2026-11-29: a loop that
+  comes round on a written chord takes, among its notes, one that will
+  not come to stand a semitone from a chord it is held over. Found by
+  measuring Solstice, where a cello took its note on one chord and held
+  it against the next. Read within a section at first: the author heard
+  excerpts of Solstice before and after, found it better and kept it for
+  every piece. Read on past a section's end on 2026-11-30, into every
+  section that may follow where the order offers a choice, since a bell
+  still rubbed, lightly, where the lion's `camp` begins. As the albums
+  play them, and Mirage with the default seed, it changes eighteen notes
+  of Solstice, eleven of Nebula III and nine of Mirage, and leaves
+  Nebula VI and VII and Shore untouched. Heard by the author on
+  2026-11-30, on a reel for each of the five pieces that plays every
+  changed place as it was and then as it is, and accepted. In Solstice
+  the only loop still held half a second or more a semitone from its
+  chord is the horn of the storm, written to be. `check`, which plays the
+  stand-ins, now marks the lion: its second seed stands 6.2 dB above
+  itself where `camp` begins, against 5.7 before; rendered with the bank,
+  that stretch did not move. Left: a loop knows the chords, not the
+  melody: in the finale's `answer` a cello still holds an F under the E
+  of both voices, which was heard and seemed fine.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album.
@@ -1015,9 +1036,11 @@ Nothing tells a piece that was found right by ear from what the engine
 now plays under its name. The engine changes under many pieces at once:
 the two repairs of the reverberation altered every shipped piece, the
 rule that shares a part's level among its loops every piece that has
-loops, and each is noted above as « measured, not yet heard ». The tests
-say that the engine does what it is meant to. None says that Nebula is
-still the Nebula that was approved.
+loops, and each is noted above as « measured, not yet heard ». The rule
+that has a loop read the chords ahead changed notes in Solstice, Nebula
+III and Mirage, and was heard in each. The tests say that the engine
+does what it is meant to. None says that Nebula is still the Nebula that
+was approved.
 
 A render is a pure function of the piece, the seed and the engine, so a
 change of sound can be seen without an ear, though not judged.

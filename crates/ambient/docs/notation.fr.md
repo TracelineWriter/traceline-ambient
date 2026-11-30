@@ -1624,10 +1624,24 @@ sur une piste `chords` ou sinon sur ses `strings`, une boucle qui revient
 prend la note de l'accord la plus proche de la sienne : elle ne tient donc
 jamais une note contre la basse. Seules les parties sur les notes
 `consonant` le font ; une partie `colour` reste dans la gamme, la tension
-étant son rôle. Une note qui sonne déjà quand l'accord change n'est pas
-déplacée : elle continue sur le nouvel accord, comme une note tenue au
-piano. Là où une section n'écrit aucun accord, les boucles restent dans la
-gamme de la tonalité.
+étant son rôle. Là où une section n'écrit aucun accord, les boucles restent
+dans la gamme de la tonalité.
+
+**Une boucle lit les accords sur lesquels elle sera tenue.** Une note qui
+sonne déjà quand l'accord change n'est pas déplacée : elle continue sur le
+nouvel accord, comme une note tenue au piano. Une boucle choisit donc en le
+sachant. Parmi les notes de l'accord sur lequel elle commence, elle écarte
+celles qui se retrouveraient à un demi-ton d'une note d'un accord suivant
+sans en faire partie : sur fa majeur, avec do majeur une mesure plus loin,
+elle prend le la ou le do et non le fa, qui frotterait contre le mi. Ce qui
+compte est le temps où la note est tenue, pas celui qu'elle met à
+s'éteindre. Là où toutes les notes de l'accord frotteraient, la plus proche
+est prise quand même.
+
+Une note qui dure plus que sa section est lue jusque dans la section qui
+suit. Là où l'ordre y offre un choix, comme dans `play a b|c`, la section
+n'est pas tirée avant son heure : la boucle lit chacune de celles qui
+peuvent suivre, et prend une note qui ne frotte contre aucune.
 
 **Une partie peut tomber sur le temps.** Les boucles ignorent le tempo, et
 une nappe lente doit l'ignorer. Mais une partie de notes courtes sonne
@@ -2108,8 +2122,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 **Mélange d'écrit et de généré**
 
-- Une boucle prend la note de l'accord quand elle commence, et la garde :
-  une note longue continue sur l'accord suivant.
+- Une boucle prend sa note quand elle commence, et la garde. Elle lit les
+  accords sur lesquels elle sera tenue pour en choisir une qui dure, mais
+  pas les notes des lignes écrites : une note tenue sous une mélodie peut
+  encore se trouver à un demi-ton d'elle. Et devant un choix de sections
+  elle les évite toutes : elle peut écarter une note que la section jouée
+  aurait laissée en paix.
 - Une grille retarde une note jusqu'à un pas ; elle ne la fait pas swinguer
   et ne peut pas demander une place dans la mesure, comme le deuxième temps.
 - L'harmonie d'un tel morceau ne peut ni dériver ni changer de tonalité
