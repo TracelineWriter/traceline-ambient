@@ -2865,10 +2865,10 @@ mod tests {
 
     /// Diagnosis, not a check: where, in the three parts of Solstice, a
     /// note a loop plays stands a semitone from the chord its section is
-    /// on or from a note a written line plays over it, and where the drone
-    /// does. Each part is played once through with the seed the album
-    /// gives it, at the renderer's own rate, so that a time printed here
-    /// is a time to go to in the player.
+    /// on or from a note a written line plays over it, and where a note of
+    /// the drone does. Each part is played once through with the seed the
+    /// album gives it, at the renderer's own rate, so that a time printed
+    /// here is a time to go to in the player.
     ///
     /// It says where to listen and nothing of how it sounds: a section may
     /// be written for that very clash, as the storm is. Run with
@@ -3043,27 +3043,43 @@ mod tests {
             print(&mut rows);
             println!("    in all: {held:.1} s; {shorter} stretches under {WORTH_A_LINE} s are not listed");
 
-            let tonic = engine.conductor.root();
-            println!("  the drone, on {}, against the chord", class(tonic));
+            // The drone is held where its layers put it, which need not be
+            // the tonic: the finale's is on the fifth alone.
+            let root = score::drone_root(engine.conductor.root());
+            let layers = &piece.score.as_ref().expect("parts").drone;
+            let mut drone: Vec<i32> = layers
+                .iter()
+                .map(|layer| (root + layer.interval).rem_euclid(12))
+                .collect();
+            drone.sort_unstable();
+            drone.dedup();
+            let on: Vec<&str> = drone.iter().map(|note| class(*note)).collect();
+            println!("  the drone, on {}, against the chord", on.join(" "));
             let mut rows = Vec::new();
             for (at, &(from, chord)) in chords.iter().enumerate() {
-                let near = beside(chord, tonic);
                 let section = section_at(from);
                 let span = spans(at);
-                if near.is_empty() || section.drone <= 0.0 || span.1 <= span.0 {
+                if section.drone <= 0.0 || span.1 <= span.0 {
                     continue;
                 }
-                rows.push((
-                    from,
-                    format!(
-                        "{:<11} against {:<5} of [{}]: {:.1} s, the drone at {}",
-                        section.name,
-                        near.join(" "),
-                        spelled(chord),
-                        together(span, span),
-                        section.drone,
-                    ),
-                ));
+                for &note in &drone {
+                    let near = beside(chord, note);
+                    if near.is_empty() {
+                        continue;
+                    }
+                    rows.push((
+                        from,
+                        format!(
+                            "{:<11} {:<2} against {:<5} of [{}]: {:.1} s, the drone at {}",
+                            section.name,
+                            class(note),
+                            near.join(" "),
+                            spelled(chord),
+                            together(span, span),
+                            section.drone,
+                        ),
+                    ));
+                }
             }
             print(&mut rows);
         }
