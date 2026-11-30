@@ -120,8 +120,9 @@ cargo run -p traceline-player
    as you type. **Play** resumes a paused stream without restarting it.
 6. Choose **Copy** to copy the marker, comment, context and a command for
    a 15-second excerpt in a fresh folder under `target/ambient`. The command
-   uses a POSIX shell. **Replay** explicitly starts five seconds before
-   that marker, bounded by the beginning. It uses the current Volume.
+   uses a POSIX shell, and the whole copy can be pasted into one: only the
+   command acts. **Replay** explicitly starts five seconds before that
+   marker, bounded by the beginning. It uses the current Volume.
 7. Choose **Stop** to fade out. **Play** then starts from the beginning.
 
 The window sets Volume before the first sample, for both Play and Replay. At 0%
@@ -152,6 +153,32 @@ score and companion album. Changing a source version shows a warning
 without moving old markers. Replay uses the loaded score, so a changed
 version does not promise the old sound. Neither opening a score nor
 selecting a comment starts playback.
+
+A copied marker is made to be pasted whole, into a message or into a
+shell, and a shell runs every line it is given. The title and the section
+names come from the score, which may be someone else's. So each line that
+is only there to be read is written `: 'text'`, which a shell runs without
+doing anything, and the command comes last:
+
+```text
+: 'Nebula VII'
+: '01:42.250 · theme · bar 5'
+: 'm: the slide'\''s last note is held back'
+: 'frames=4908000 rate=48000 seed=1 placement=stereo volume=35%'
+: 'engine=…'
+: 'sources=…'
+
+mkdir -p target/ambient && … --piece '/scores/nebula-7.txt' …
+```
+
+A quote in the text is written `'\''`. A control character becomes a
+space, because a terminal acts on it as it is pasted, before the shell
+reads any quote. A score whose path holds one gets a line that says so in
+place of the command. A marker without a comment has an empty line there.
+**Copy unsaved** and **Save recovery…** write each marker the same way.
+One case is known not to hold: an old bash started without a UTF-8
+locale, seen with bash 3.2, takes accented letters for editing keys, so
+no text with accents can be pasted safely there, a marker included.
 
 Notes stay local, separate from score files, in the application's data folder
 (`~/Library/Application Support/Traceline Ambient` on macOS,
@@ -216,7 +243,9 @@ The unit tests use shipped scores. They check failed-open preservation,
 replacement without autoplay, elapsed-time formatting, precise marker
 context, local note retention, score separation, album changes, copied
 context and recovery after write failure. They also preserve an unreadable
-notes file rather than silently replacing it.
+notes file rather than silently replacing it. On Unix, they give `sh` a
+copied marker whose title, section and comment hold shell syntax and
+control characters, and check that only its command ran.
 The ignored playback probe requires a usable default output:
 
 ```sh
@@ -246,7 +275,8 @@ For the marker journey, play Nebula VII and press m without interrupting
 playback. Press Shift+M and type a comment containing m, including an
 accented character or pasted text. Check that no extra marker appears,
 then resume explicitly. Edit, copy, close and reopen; check that comments
-survive and that Chapel has separate notes. Change a copy of the companion
+survive and that Chapel has separate notes. Paste a copy whole into a
+terminal: only the excerpt command should run. Change a copy of the companion
 album and reopen it: old times stay put with a version warning. In an
 isolated data folder, deny writes and verify that the comment stays
 visible with Retry save, including after opening another score. Restore

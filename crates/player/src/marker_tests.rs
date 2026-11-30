@@ -294,3 +294,114 @@ fn recovery_saves_only_changed_notes_without_overwriting() {
     drop(ledger);
     assert_eq!(fs::read(&recovery).unwrap(), saved);
 }
+
+/// What a shell makes of a line of a mark that is only there to be read:
+/// the text it hands to `:`, which does nothing with it. `None` for any
+/// other line, and so for one a shell would act on.
+fn read_as_text(line: &str) -> Option<String> {
+    let mut rest = line.strip_prefix(": ")?;
+    let mut text = String::new();
+    loop {
+        rest = rest.strip_prefix('\'')?;
+        let end = rest.find('\'')?;
+        text.push_str(&rest[..end]);
+        rest = &rest[end + 1..];
+        if rest.is_empty() {
+            return Some(text);
+        }
+        rest = rest.strip_prefix("\\'")?;
+        text.push('\'');
+    }
+}
+
+#[test]
+fn a_copied_mark_pasted_whole_into_a_shell_runs_only_its_command() {
+    // What a piece from somewhere else, a typed note or a notes file changed
+    // by hand could hold. A terminal acts on a control character as it is
+    // pasted, before any quote is read: the escape here ends a paste.
+    let hostile = "it's $(touch x) `touch y`; touch z \"q\" !!\r\ntouch w\u{1b}[201~";
+    let readable = "it's $(touch x) `touch y`; touch z \"q\" !!  touch w [201~";
+    let marker = Marker {
+        id: 1,
+        frames: 12345,
+        rate: 48000,
+        section: Some(hostile.into()),
+        step: Some(16),
+        seed: 1,
+        spatial: hostile.into(),
+        volume: 35,
+        title: hostile.into(),
+        identity: Identity {
+            engine: hostile.into(),
+            sources: vec![hostile.into()],
+        },
+        note: hostile.into(),
+    };
+    let copied = marker.copied(Path::new("/scores/it's $(touch v).txt"));
+    assert!(copied.chars().all(|c| c == '\n' || !c.is_control()));
+    let lines: Vec<&str> = copied.lines().collect();
+    let (command, context) = lines.split_last().unwrap();
+    assert!(command.starts_with("mkdir -p target/ambient && "));
+    assert!(command.contains(r"--piece '/scores/it'\''s $(touch v).txt' --seed 1 "));
+    let read: Vec<String> = context
+        .iter()
+        .filter(|line| !line.is_empty())
+        .map(|line| read_as_text(line).unwrap_or_else(|| panic!("a shell would run: {line}")))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            readable.to_owned(),
+            format!("00:00.257 · {readable} · bar 2"),
+            readable.to_owned(),
+            format!("frames=12345 rate=48000 seed=1 placement={readable} volume=35%"),
+            format!("engine={readable}"),
+            format!("sources={readable}"),
+        ]
+    );
+    #[cfg(unix)]
+    {
+        use std::{
+            io::Write,
+            process::{Command, Stdio},
+        };
+        // The same mark given whole to a shell in which `cargo` only writes
+        // down what it was asked: nothing else may be left behind.
+        let scratch = Scratch::new();
+        let mut shell = Command::new("sh")
+            .current_dir(&scratch.0)
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = shell.stdin.take().unwrap();
+        input
+            .write_all(b"cargo() { printf '%s\\n' \"$@\" > asked; }\n")
+            .unwrap();
+        input.write_all(copied.as_bytes()).unwrap();
+        drop(input);
+        assert!(shell.wait().unwrap().success());
+        let mut left: Vec<String> = fs::read_dir(&scratch.0)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["asked", "target"]);
+        let asked = fs::read_to_string(scratch.0.join("asked")).unwrap();
+        assert!(asked.contains("--piece\n/scores/it's $(touch v).txt\n--seed\n1\n"));
+    }
+}
+
+#[test]
+fn a_score_path_a_terminal_would_act_on_gets_no_command() {
+    let marker = capture(&score("nebula-7.txt"));
+    let copied = marker.copied(Path::new("/scores/a\u{1b}[201~\ntouch x\n.txt"));
+    assert!(copied.chars().all(|c| c == '\n' || !c.is_control()));
+    assert!(
+        copied
+            .lines()
+            .all(|line| line.is_empty() || read_as_text(line).is_some())
+    );
+    let last = read_as_text(copied.lines().last().unwrap()).unwrap();
+    assert!(last.starts_with("No command: "));
+    assert!(last.ends_with("/scores/a [201~ touch x .txt"));
+}

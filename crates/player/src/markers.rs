@@ -104,27 +104,66 @@ impl Marker {
         label
     }
 
+    /// The mark as it goes to the clipboard and into a recovery file: what
+    /// there is to read, then the command that renders the passage. It is
+    /// made to be pasted whole into a shell, which runs every line it is
+    /// given, and the title, the sections and the path come from a score
+    /// that may be someone else's: only the command may do anything.
     pub fn copied(&self, path: &Path) -> String {
-        let start = self.replay_seconds();
-        let quoted = format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
+        let path = path.to_string_lossy();
+        // A path cannot lose a character and still name its file.
+        let command = if path.contains(char::is_control) {
+            aside(&format!(
+                "No command: the path of the score holds a control character, which a terminal would act on as it is pasted. The path, with a space for each: {path}"
+            ))
+        } else {
+            format!(
+                "mkdir -p target/ambient && excerpt=$(mktemp -d target/ambient/marker-XXXXXX) && cargo run -p traceline-ambient --release --example render -- --piece {} --seed {} --rate {} --from {:.9} --minutes 0.25 --out \"$excerpt/excerpt.wav\"",
+                quoted(&path),
+                self.seed,
+                self.rate,
+                self.replay_seconds()
+            )
+        };
+        let note = if self.note.is_empty() {
+            String::new()
+        } else {
+            aside(&self.note)
+        };
         format!(
-            "{}\n{}\n{}\nframes={} rate={} seed={} placement={} volume={}%\nengine={}\nsources={}\n\nmkdir -p target/ambient && excerpt=$(mktemp -d target/ambient/marker-XXXXXX) && cargo run -p traceline-ambient --release --example render -- --piece {} --seed {} --rate {} --from {:.9} --minutes 0.25 --out \"$excerpt/excerpt.wav\"\n",
-            self.title,
-            self.label(),
-            self.note,
-            self.frames,
-            self.rate,
-            self.seed,
-            self.spatial,
-            self.volume,
-            self.identity.engine,
-            self.identity.sources.join(","),
-            quoted,
-            self.seed,
-            self.rate,
-            start
+            "{}\n{}\n{}\n{}\n{}\n{}\n\n{}\n",
+            aside(&self.title),
+            aside(&self.label()),
+            note,
+            aside(&format!(
+                "frames={} rate={} seed={} placement={} volume={}%",
+                self.frames, self.rate, self.seed, self.spatial, self.volume
+            )),
+            aside(&format!("engine={}", self.identity.engine)),
+            aside(&format!("sources={}", self.identity.sources.join(","))),
+            command
         )
     }
+}
+
+/// A line of a mark that is only there to be read. A shell runs `:`, which
+/// does nothing, with the text as its one word. A comment would not do: an
+/// interactive shell does not always take `#` for one.
+fn aside(text: &str) -> String {
+    format!(": {}", quoted(text))
+}
+
+/// The text as one word that a shell reads without acting on it: nothing is
+/// expanded between single quotes, and a quote among them is written
+/// `'\''`. A control character becomes a space first, because a terminal
+/// acts on it as it is pasted, before the shell reads any quote: a newline
+/// ends the line, and an escape can end the paste.
+fn quoted(text: &str) -> String {
+    let plain: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    format!("'{}'", plain.replace('\'', "'\\''"))
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

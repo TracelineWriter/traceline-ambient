@@ -1288,6 +1288,21 @@ The author listened to the retained native marker journey and reported no
 unwanted click or interruption. This is a verdict on the callback
 recording, not in-room output or physical device-loss recovery.
 
+A copy can be pasted whole into a shell, which runs every line it is
+given: each line that is only there to be read is written `: 'text'`,
+which runs without doing anything, and the command comes last. A control
+character in a field becomes a space, and a score whose path holds one
+gets no command. Before this, a title, a section name or a comment was
+run as a line of its own: a marker whose fields held `$(touch x)` and the
+like, pasted into zsh 5.9, bash 3.2 and bash 5.3, left those files
+behind. The same marker copied now left nothing but the folder the
+command makes, with and without bracketed paste, in a UTF-8 locale. A
+script made these pastes on a pseudo-terminal; none was made by hand in
+a terminal window. A unit test gives the same marker to `sh`. One case is
+known not to hold: bash 3.2 started without a UTF-8 locale takes accented
+letters for editing keys, and a title made of them still had a line run.
+No mark that can be read prevents that.
+
 The rest of this list remains exploratory: the key for « good here »,
 what is sounding, output hardware identity, automatic excerpts and grouped
 clipboard copies.
