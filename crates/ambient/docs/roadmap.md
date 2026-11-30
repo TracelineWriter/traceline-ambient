@@ -312,6 +312,22 @@ What is left:
   that stretch did not move. Left: a loop knows the chords, not the
   melody: in the finale's `answer` a cello still holds an F under the E
   of both voices, which was heard and seemed fine.
+- **A loop's note may leave its part's register.** The register says
+  which notes the loops are given; on a written chord the nearest note of
+  the chord is taken wherever it is, six semitones outside at most.
+  Measured on 2026-11-30 in the eight pieces that have parts and written
+  chords, with the seeds the playlists give them and Mirage with the
+  default one: 30 of the 668 notes their loops play, all on a written
+  chord, by five semitones at most. Among them the B flat and the A
+  under the lowest string of Solstice's cellos, and the E of the men
+  that the finale ends on, a third above their register. Two ways of
+  keeping a loop inside were tried outside the repository, the nearest
+  note inside and the same note an octave nearer: each changes those 30
+  notes and no other. The author heard the cellos of the storm the three
+  ways and kept them as they are. Three other excerpts were made, of the
+  finale's women and men and of the chime of Nebula III: nothing was
+  said of them. The notation said that a register is the lowest and
+  highest note: it now says what the engine does.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album. Built on
