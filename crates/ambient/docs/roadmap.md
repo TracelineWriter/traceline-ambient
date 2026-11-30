@@ -100,17 +100,16 @@ controls were checked on Linux with X11 and a clocked null output, and
 on macOS with a runtime-shader debug build driven by events posted inside
 the app. The Mac check opened a score, played, stopped, changed volume,
 kept playing after an invalid file, and closed cleanly. Callback readings
-were measured, not heard. Physical listening and Windows remain
-unchecked. Library callers can set the gain for the first sample with
+were measured, not heard. Windows remains unchecked. The later marker
+journey and its recorded-audio listening result are described below.
+Library callers can set the gain for the first sample with
 `Player::start_engine_with_volume`. For ordinary Play and marker Replay,
 the desktop player shares the window's current gain through
 `Player::start_engine_with_shared_volume`, so a mute after preparation
 still reaches the first callback.
 The desktop marker entry below describes the project-owned macOS Quit
-protection. Its native build and final Mac journey remain unverified.
-The marker change's final reviewed native journey and listening check
-remain to be run. See the player README for the checks and listening
-journey. On macOS,
+protection and its reviewed native checks. See the player README for the
+checks and listening journey. On macOS,
 `crates/player/install-macos.sh` now builds a release app in the user's
 Applications folder, with runtime shaders and embedded sounds. Its
 installed window was checked outside the source folder, without playing
@@ -985,13 +984,21 @@ window open with Cancel Quit, retry and recovery; cancellation returns to
 editing. Already saved or backed-up notes permit the original native
 request, preserving clean system exits. Only unsafe attempts are cancelled
 so normal events keep running before a fresh, approved termination.
-Portable gate checks cover the decision, not the still-unverified AppKit
-lifecycle.
-Changed versions warn without moving old markers. Focused unit and
-null-output development checks exercised capture, notes and replay; the
-committed change still
-needs its independent review and final native and listening proof. No
-listening verdict is claimed here.
+Native AppKit checks covered these routes, including the Quit Application
+Apple event at the player-side Dock boundary, without operating the Dock
+menu or attempting logout. The native cases also covered pending saves,
+repeated Quit, cancelled recovery, protected ledgers and worker disconnect.
+
+Changed versions warn without moving old markers. Reviewed native checks
+covered capture, notes, separate scores, copied excerpt commands, an
+engine-only version warning and early and late replay with positive and
+zero volume. Separate baseline and current callback recordings were
+identical to the bit. An event-only comparison found one startup Xrun in
+the baseline, before marking, and none in three current launches; it does
+not establish the cause or identify the earlier aggregate diagnostic.
+The author listened to the retained native marker journey and reported no
+unwanted click or interruption. This is a verdict on the callback
+recording, not in-room output or physical device-loss recovery.
 
 The rest of this list remains exploratory: the key for « good here »,
 what is sounding, output hardware identity, automatic excerpts and grouped

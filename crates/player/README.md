@@ -159,8 +159,10 @@ saving or recovery of the current notes completes the pending Quit; a
 newer edit requires a new save or recovery. When the current notes are
 already saved or backed up, the original native request proceeds, including
 logout, restart and shutdown. Only unsafe requests are cancelled to keep
-normal events running, then retried after approval. Native verification of
-this bridge is still pending.
+normal events running, then retried after approval. Native checks exercised
+Menu Quit, Command-Q, window close and the standard Quit Application Apple
+event. That incoming event covers the player-side Dock route; no literal
+Dock menu gesture was tested.
 Force Quit, process kills and power loss cannot run this protection.
 Unreadable or externally changed files are never silently overwritten. The
 `TRACELINE_PLAYER_DATA` environment variable selects an isolated data folder for
@@ -179,8 +181,11 @@ check opened Nebula VII without autoplay, played, stopped, restarted,
 changed volume by click, key and drag, kept playing after an invalid
 file, and closed cleanly. Events were posted inside the app; selecting a
 file by hand in the system dialog and its appearance were not checked.
-Mac resizing, output-error recovery and physical listening remain
-unchecked. Windows is unverified. A source backend is not a tested port.
+The later marker journey covered Mac resizing and recovery from an
+injected output-open failure. Physical device-loss recovery and hand
+selection in the system picker remain unchecked. The listening result is
+recorded below. Windows is unverified. A source backend is not a tested
+port.
 
 ## Check
 
@@ -233,15 +238,18 @@ check the reopened notes. With a damaged or externally changed notes file,
 check changed notes in Copy unsaved and save a recovery file instead of a
 dead retry. Replace the clipboard, close, and verify that the recovery file
 still exists. Opening damaged notes without editing must not block close.
-Exercise window close separately from Menu Quit, Command-Q and Dock Quit
-on macOS. With failed saves, cancel Quit and continue typing; then retry
-Quit and complete saving or recovery. Verify the note after process exit.
+Exercise window close separately from Menu Quit, Command-Q and the incoming
+Quit Application Apple event on macOS. The last checks the player-side Dock
+Quit route without operating the Dock menu. With failed saves, cancel Quit
+and continue typing; then retry Quit and complete saving or recovery.
+Verify the note after process exit.
 Repeat Quit and close requests while saving is pending. A native delegate
 probe should permit the original clean request without queuing a deferred
 Quit. Leave the app running after that query, then edit and query again:
 the earlier clean permission must not survive. No system logout or restart
-is needed for this check. These native checks remain unverified; the
-portable gate tests are not AppKit proof.
+is needed for this check. Native AppKit journeys and real-file cases
+covered these checks, with controlled chooser responses and worker
+scheduling faults. The portable gate tests alone are not AppKit proof.
 
 Replay one marker before five seconds and one after: check the clamped start and
 the piece-relative clock after replay. At 0%, check both the ordinary start and
@@ -252,5 +260,7 @@ positive Volume, choose 0%, and verify that resuming emits no old-gain tail.
 Check the prepared replay frame exactly, and verify that paused position stays
 fixed over several buffers. With Volume low, listen for interruptions while
 marking, typing, copying and resizing. A null-output probe exercises production
-controls but is not listening proof. The current marker change still awaits its
-reviewed final native journey and listening check.
+controls but is not listening proof. The reviewed native marker journey
+covered these controls and the muted first buffers. The author heard no
+unwanted click or interruption in its retained callback recording. This was
+not an in-room recording or a physical device-loss check.
