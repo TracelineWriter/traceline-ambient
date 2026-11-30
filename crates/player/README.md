@@ -2,7 +2,25 @@
 
 An old-school desktop window for playing local Traceline Ambient scores.
 The charcoal panel, green display and square controls have no animation or
-flicker. This is a player, not an editor.
+flicker. This is a player, not a score editor.
+
+## Score filenames
+
+Use `.tlambient` for new standalone scores, such as `my-piece.tlambient`.
+They are plain UTF-8 text with the same `format 1` notation. **Open…**
+accepts `.tlambient`, existing `.txt` scores and other suffixes without a
+filter. Opening does not convert or rename a file. Keep existing names:
+renaming or moving a score separates it from its saved listening notes.
+
+The player does not create or save scores. A future score-creation or
+Save As feature should suggest `.tlambient` for new scores and preserve
+existing filenames; **Save recovery…** saves notes, not music, as `.txt`.
+Playlists, companion albums, styles and bank recipes also stay `.txt`.
+
+To edit a score, use your text editor's **Open** or **Open With**. Optional
+[plain-text mapping](../ambient/docs/notation.md#the-file) applies only to
+`.tlambient`; the suffix adds no highlighting or double-click playback.
+No file associations or icons are installed.
 
 ## Install on macOS
 
@@ -37,6 +55,11 @@ refuses to replace an unrelated application or a symbolic link at that
 name. It uses no sudo, adds no dependencies and installs nothing
 system-wide. To uninstall, move this app to the Trash. This is a local
 build, not a signed and notarized distribution for other Macs.
+
+The macOS build also compiles the project's small AppKit Quit delegate
+with Xcode's clang. It defers application termination through the same
+note-safety decision as window close and forwards other delegate messages
+to GPUI. No GPUI source or system delegate outside this app is changed.
 
 ## Run from source
 
@@ -89,13 +112,25 @@ cargo run -p traceline-player
    The engine's built-in sounds need no SoundFont bank.
 3. Click or drag the segmented **Volume** control. It starts at 50% and
    changes in 5% steps; the engine smooths changes.
-4. Choose **Stop** to fade out. **Play** then starts from the beginning.
+4. Choose **Mark** or press **m** while playing to capture the current
+   moment without pausing or moving focus. Press **Shift+M** to mark,
+   pause and type a comment immediately.
+5. Choose **Note** beside a marker to edit its comment. The letter **m**
+   stays text there. Enter, Tab or Escape finishes editing; comments save
+   as you type. **Play** resumes a paused stream without restarting it.
+6. Choose **Copy** to copy the marker, comment, context and a command for
+   a 15-second excerpt in a fresh folder under `target/ambient`. The command
+   uses a POSIX shell, and the whole copy can be pasted into one: only the
+   command acts. **Replay** explicitly starts five seconds before that
+   marker, bounded by the beginning. It uses the current Volume.
+7. Choose **Stop** to fade out. **Play** then starts from the beginning.
 
-Keep the system output low before pressing Play. The existing audio
-player starts its stream at full gain, then applies the window's volume
-with a short glide. A score with an immediate attack can therefore begin
-above the displayed volume, even at 0%. The window's Volume control is
-not a startup mute.
+The window sets Volume before the first sample, for both Play and Replay. At 0%
+playback starts silent, including a mute requested between device startup and
+its first callback. Paused playback resumes from silence toward the current
+Volume, without moving the piece position. Later volume changes still glide.
+Replay prepares the engine on the playback worker, not in the window or audio
+callback; the display says **Preparing replay…** until it is ready.
 
 Opening a valid replacement fades out the old score and leaves the new
 one ready. A cancelled picker, unreadable file or parser error leaves the
@@ -106,12 +141,97 @@ not the window thread or the audio callback. The display follows audio
 frames, not a window timer. A generated score has no section to show.
 
 Use **Tab** or **Shift+Tab** to move the outlined focus between Open,
-Play, Stop and Volume; **Enter** or **Space** activates the focused button.
+Play, Stop, Mark, Volume and each marker's Note, Copy and Replay buttons;
+**Enter** or **Space** activates the focused button.
 At Volume, **Left/Down** and **Right/Up** adjust it; **Home/End** choose 0%
 and 100%. **Ctrl+O** (or **Cmd+O**) opens a score.
 
-This prototype does not edit, reload on save, play playlists, seek,
-or export. The macOS install command above packages the player separately.
+Markers appear chronologically under the controls. They retain the piece's
+unrounded audio-frame position, section and bar where available, seed,
+sample rate, stereo placement, Volume and fingerprints of the engine,
+score and companion album. Changing a source version shows a warning
+without moving old markers. Replay uses the loaded score, so a changed
+version does not promise the old sound. Neither opening a score nor
+selecting a comment starts playback.
+
+A copied marker is made to be pasted whole, into a message or into a
+shell, and a shell runs every line it is given. The title and the section
+names come from the score, which may be someone else's. So each line that
+is only there to be read is written `: 'text'`, which a shell runs without
+doing anything, and the command comes last:
+
+```text
+: 'Nebula VII'
+: '01:42.250 · theme · bar 5'
+: 'm: the slideʼs last note is held back'
+: 'frames=4908000 rate=48000 seed=1 placement=stereo volume=35%'
+: 'engine=…'
+: 'sources=…'
+
+mkdir -p target/ambient && … --piece '/scores/nebula-7.txt' …
+```
+
+These lines are read and never used, so they are not the text to the
+letter. Shells do not agree on how a quote is written between quotes, nor
+on what a backslash does there; PowerShell takes the curled single quotes
+for straight ones, and csh puts an earlier line in place of `!!` even
+between quotes. So a quote becomes `ʼ`, a backslash `∖` and an
+exclamation mark `ǃ`, which mean nothing to any of them. A control
+character becomes a space, because a terminal acts on it as it is pasted,
+before the shell reads any quote.
+
+The path of the score has to stay exact. It is written between single
+quotes, or between double quotes when it holds a single one. A path that
+neither can hold unchanged gets a line that says so in place of the
+command: one that holds a control character, an exclamation mark or a
+backslash, and so every path on Windows, where `cmd.exe` knows none of
+these quotes. A marker without a comment has an empty line there. **Copy
+unsaved** and **Save recovery…** write each marker the same way.
+
+Pasting was checked in zsh, bash and tcsh; only the first two can run the
+command, which needs a POSIX shell. For fish and PowerShell the lines
+follow the quoting rules their documentation gives, and neither was run.
+Nothing is claimed for `cmd.exe`, which has no quotes of this kind. One
+case is known not to hold: an old bash started without a UTF-8 locale,
+seen with bash 3.2, takes accented letters for editing keys, so no text
+with accents can be pasted safely there, a marker included.
+
+Notes stay local, separate from score files, in the application's data folder
+(`~/Library/Application Support/Traceline Ambient` on macOS,
+`$XDG_DATA_HOME/traceline-ambient` or `~/.local/share/traceline-ambient` on
+Linux, `%LOCALAPPDATA%/Traceline Ambient` on Windows). The opened score filename
+and its containing folder separate notes, including links with different
+companion albums. A write error leaves the comment in memory. Warnings remain
+visible even after opening another score. **Retry save** retries only unsaved
+notes whose files can safely be replaced. Otherwise, **Copy unsaved** copies
+only changed notes, but the clipboard is not a saved backup. **Save recovery…**
+writes those changes and their context to a new file you choose, without
+replacing an existing file. Restore or merge the protected notes file before
+reopening. Closing the window waits for accepted saves. If any fail, retry or
+save a recovery file before closing again. A failed retry keeps an existing
+recovery credited until its notes change. If the worker stops before
+accepting an edit, the window retains its full context and can save the
+recovery file without the worker. Read warnings alone do not block close
+or offer an empty copy. On macOS, Menu Quit, Command-Q and Dock Quit use
+the same safety decision. Failed saving leaves the window open with
+**Cancel Quit**, **Retry save** when possible and **Save recovery…**.
+Cancel Quit returns to editing without stopping the worker. Successful
+saving or recovery of the current notes completes the pending Quit; a
+newer edit requires a new save or recovery. When the current notes are
+already saved or backed up, the original native request proceeds, including
+logout, restart and shutdown. Only unsafe requests are cancelled to keep
+normal events running, then retried after approval. Native checks exercised
+Menu Quit, Command-Q, window close and the standard Quit Application Apple
+event. That incoming event covers the player-side Dock route; no literal
+Dock menu gesture was tested.
+Force Quit, process kills and power loss cannot run this protection.
+Unreadable or externally changed files are never silently overwritten. The
+`TRACELINE_PLAYER_DATA` environment variable selects an isolated data folder for
+checks or recovery. Nothing is uploaded automatically.
+
+This prototype does not edit scores, reload on save, play playlists,
+show a timeline or export audio automatically. The macOS install command
+above packages the player separately.
 Running the unbundled app on macOS can leave
 `traceline-player.plist` in `~/Library/Preferences`; the app does not save
 scores there. The system title bar follows the Mac's appearance, so it
@@ -122,8 +242,11 @@ check opened Nebula VII without autoplay, played, stopped, restarted,
 changed volume by click, key and drag, kept playing after an invalid
 file, and closed cleanly. Events were posted inside the app; selecting a
 file by hand in the system dialog and its appearance were not checked.
-Mac resizing, output-error recovery and physical listening remain
-unchecked. Windows is unverified. A source backend is not a tested port.
+The later marker journey covered Mac resizing and recovery from an
+injected output-open failure. Physical device-loss recovery and hand
+selection in the system picker remain unchecked. The listening result is
+recorded below. Windows is unverified. A source backend is not a tested
+port.
 
 ## Check
 
@@ -132,12 +255,18 @@ cargo test -p traceline-player
 cargo clippy -p traceline-player --all-targets --no-deps -- -D warnings
 ```
 
-The unit tests use shipped scores. They pin failed-open preservation,
-successful replacement without autoplay, and elapsed-time formatting.
+The unit tests use shipped scores. They check failed-open preservation,
+replacement without autoplay, elapsed-time formatting, precise marker
+context, local note retention, score separation, album changes, copied
+context and recovery after write failure. They also preserve an unreadable
+notes file rather than silently replacing it. On Unix, they give `sh` a
+copied marker whose title, section and comment hold shell syntax and
+control characters, and check that only its command ran, with the path
+it was given.
 The ignored playback probe requires a usable default output:
 
 ```sh
-cargo test -p traceline-player real_output_controls -- --ignored --nocapture
+cargo test -p traceline-player real_output_ -- --ignored --nocapture
 ```
 
 For a native window check, open Nebula VII, play, cancel the picker, open
@@ -158,3 +287,45 @@ device glitch count and worst callback load. Compare an idle window with
 resizing and volume changes. These readings do not establish that the
 sound is right: listen for interruptions too. An isolated null output can
 check timing and controls but proves nothing about physical speakers.
+
+For the marker journey, play Nebula VII and press m without interrupting
+playback. Press Shift+M and type a comment containing m, including an
+accented character or pasted text. Check that no extra marker appears,
+then resume explicitly. Edit, copy, close and reopen; check that comments
+survive and that Chapel has separate notes. Paste a copy whole into a
+terminal: only the excerpt command should run. Change a copy of the companion
+album and reopen it: old times stay put with a version warning. In an
+isolated data folder, deny writes and verify that the comment stays
+visible with Retry save, including after opening another score. Restore
+writes and retry before quitting. Immediately Copy and reopen Note after
+editing: both must use the latest text. Close with work still queued and
+check the reopened notes. With a damaged or externally changed notes file,
+check changed notes in Copy unsaved and save a recovery file instead of a
+dead retry. Replace the clipboard, close, and verify that the recovery file
+still exists. Opening damaged notes without editing must not block close.
+Exercise window close separately from Menu Quit, Command-Q and the incoming
+Quit Application Apple event on macOS. The last checks the player-side Dock
+Quit route without operating the Dock menu. With failed saves, cancel Quit
+and continue typing; then retry Quit and complete saving or recovery.
+Verify the note after process exit.
+Repeat Quit and close requests while saving is pending. A native delegate
+probe should permit the original clean request without queuing a deferred
+Quit. Leave the app running after that query, then edit and query again:
+the earlier clean permission must not survive. No system logout or restart
+is needed for this check. Native AppKit journeys and real-file cases
+covered these checks, with controlled chooser responses and worker
+scheduling faults. The portable gate tests alone are not AppKit proof.
+
+Replay one marker before five seconds and one after: check the clamped start and
+the piece-relative clock after replay. At 0%, check both the ordinary start and
+replay for silence from the first sample, recording output from the first
+callback rather than only checking displayed Volume. Request mute during
+preparation and between the gain handoff and first callback too. Pause at a
+positive Volume, choose 0%, and verify that resuming emits no old-gain tail.
+Check the prepared replay frame exactly, and verify that paused position stays
+fixed over several buffers. With Volume low, listen for interruptions while
+marking, typing, copying and resizing. A null-output probe exercises production
+controls but is not listening proof. The reviewed native marker journey
+covered these controls and the muted first buffers. The author heard no
+unwanted click or interruption in its retained callback recording. This was
+not an in-room recording or a physical device-loss check.

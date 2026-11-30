@@ -86,9 +86,9 @@ pub(crate) enum Instrument {
     /// A struck bar, tine or bowl, made from its modes: see the `modal`
     /// module.
     Struck(Struck),
-    /// A sampled instrument, read from a SoundFont: its General MIDI
-    /// program, counted from 0. See the `soundfont` module.
-    Sampled(u8),
+    /// A sampled instrument, read from a SoundFont: its number, which is
+    /// its General MIDI program and its bank. See the `soundfont` module.
+    Sampled(u16),
 }
 
 /// An instrument a loop voice does not make itself: the engine hands its
@@ -101,8 +101,8 @@ pub(crate) enum Outboard {
     /// The pad synthesiser.
     Polysynth,
     Struck(Struck),
-    /// A sampled instrument, by its General MIDI program.
-    Sampled(u8),
+    /// A sampled instrument, by its number.
+    Sampled(u16),
 }
 
 const NO_OVERTONES: [Overtone; 3] = [(0.0, 0.0); 3];

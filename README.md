@@ -52,6 +52,20 @@ own.
   each with its modes, its shading and a place made of rain, air, fire,
   drips or birdsong.
 
+## Score filenames
+
+Use `.tlambient` for new standalone scores, for example
+`my-piece.tlambient`. The file is still plain UTF-8 text using `format 1`;
+no conversion is needed. Existing `.txt` scores keep their names and work
+as before. The desktop player's Open dialog and the command-line tools
+read scores regardless of their suffix.
+
+Open a `.tlambient` file with your text editor's **Open** or **Open With**.
+The suffix alone does not add highlighting or double-click playback. See
+[the notation guide](crates/ambient/docs/notation.md#the-file) for optional
+plain-text editor mapping. Playlists, companion albums, styles, bank
+recipes and listening-note recovery files remain `.txt`.
+
 ## Desktop player
 
 A standalone [GPUI player](crates/player/README.md) opens local scores,
@@ -192,7 +206,7 @@ The crate is not published on crates.io yet.
 | --- | --- |
 | `play` | plays a piece or a playlist, with the mood under your fingers |
 | `render` | writes a piece or a whole playlist to a WAV file |
-| `check` | says whether some stretch of a piece stands far above the rest |
+| `check` | says whether some stretch of a piece stands far above the rest, whether a held note comes back, and where to listen in its harmony |
 | `analyze` | measures WAV files side by side |
 | `bank` | builds a bank of sampled instruments from its recipe |
 

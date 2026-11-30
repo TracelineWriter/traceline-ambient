@@ -1,12 +1,15 @@
-use std::path::Path;
-use traceline_ambient::{Piece, Player};
+use crate::markers::{CaptureContext, Identity, Ledger, SaveWarning};
+use std::path::{Path, PathBuf};
+use traceline_ambient::{Piece, Player, PositionReader};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     Empty,
     Ready,
     Starting,
+    Preparing,
     Playing,
+    Paused,
     Stopping,
     Stopped,
 }
@@ -17,7 +20,9 @@ impl State {
             Self::Empty => "No score loaded",
             Self::Ready => "Ready",
             Self::Starting => "Starting…",
+            Self::Preparing => "Preparing replay…",
             Self::Playing => "Playing",
+            Self::Paused => "Paused",
             Self::Stopping => "Stopping…",
             Self::Stopped => "Stopped",
         }
@@ -27,6 +32,7 @@ impl State {
 #[derive(Clone, Debug)]
 pub struct Display {
     pub title: String,
+    pub revision: u64,
     pub state: State,
     pub seconds: u64,
     pub section: Option<String>,
@@ -36,12 +42,18 @@ pub struct Display {
     pub worst_load: f32,
     pub callbacks: u64,
     pub late: u64,
+    pub path: Option<PathBuf>,
+    pub ledger: std::sync::Arc<Ledger>,
+    pub save_warnings: std::sync::Arc<Vec<SaveWarning>>,
+    pub position: Option<PositionReader>,
+    pub context: Option<CaptureContext>,
 }
 
 impl Default for Display {
     fn default() -> Self {
         Self {
             title: "Open a text score to begin".into(),
+            revision: 0,
             state: State::Empty,
             seconds: 0,
             section: None,
@@ -51,11 +63,25 @@ impl Default for Display {
             worst_load: 0.0,
             callbacks: 0,
             late: 0,
+            path: None,
+            ledger: std::sync::Arc::new(Ledger::default()),
+            save_warnings: std::sync::Arc::new(Vec::new()),
+            position: None,
+            context: None,
         }
     }
 }
 
 impl Display {
+    pub fn refresh_if_current(&mut self, reading: Self, pending_revision: u64) -> bool {
+        // A queued reading cannot end replay preparation or undo a newer control request.
+        if reading.revision < pending_revision {
+            return false;
+        }
+        self.refresh_playback(reading);
+        true
+    }
+
     pub fn refresh_playback(&mut self, reading: Self) {
         // A delayed worker reading must not undo volume keys already pressed in the window.
         let requested_volume = self.volume;
@@ -68,19 +94,54 @@ pub struct Score {
     pub piece: Piece,
     pub title: String,
     pub sections: Vec<String>,
+    pub path: PathBuf,
+    pub identity: Identity,
 }
 
 impl Score {
+    pub fn context(&self) -> CaptureContext {
+        CaptureContext {
+            title: self.title.clone(),
+            sections: self.sections.clone(),
+            identity: self.identity.clone(),
+        }
+    }
+
     pub fn read(path: &Path) -> Result<Self, String> {
-        let piece = Piece::open(path).map_err(|error| {
+        let absolute = if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .map_err(|error| error.to_string())?
+                .join(path)
+        };
+        // Resolve the directory, not the score link: its adjacent album belongs to the opened filename.
+        let parent = absolute
+            .parent()
+            .ok_or("The score needs a containing folder.")?
+            .canonicalize()
+            .map_err(|error| {
+                format!("Could not read score folder: {error}. Choose a readable score.")
+            })?;
+        let path = parent.join(absolute.file_name().ok_or("Choose a score file.")?);
+        // Keep the parser's line-numbered error ahead of a fingerprint failure.
+        let identity = Identity::read(&path);
+        let piece = Piece::open(&path).map_err(|error| {
             format!("{error}. Choose a readable score and keep its album file beside it.")
         })?;
-        Ok(Self::from_piece(
+        let identity = identity?;
+        if identity != Identity::read(&path)? {
+            return Err("The score or album changed while loading. Open it again to capture its current version.".into());
+        }
+        let mut score = Self::from_piece(
             piece,
             path.file_stem()
                 .and_then(|name| name.to_str())
                 .unwrap_or("Untitled"),
-        ))
+        );
+        score.path = path;
+        score.identity = identity;
+        Ok(score)
     }
 
     fn from_piece(piece: Piece, fallback: &str) -> Self {
@@ -99,6 +160,11 @@ impl Score {
             piece,
             title,
             sections,
+            path: PathBuf::new(),
+            identity: Identity {
+                engine: env!("TRACELINE_ENGINE_ID").into(),
+                sources: Vec::new(),
+            },
         }
     }
 }
@@ -121,6 +187,9 @@ impl Session {
         match result {
             Ok(score) => {
                 self.display.title = score.title.clone();
+                self.display.path = Some(score.path.clone());
+                self.display.context = Some(score.context());
+                self.display.position = None;
                 self.display.state = State::Ready;
                 self.display.seconds = 0;
                 self.display.section = None;
@@ -140,7 +209,7 @@ impl Session {
     }
 
     pub fn observe(&mut self, player: &Player) {
-        self.display.seconds = player.frames_played() / u64::from(player.sample_rate());
+        self.display.seconds = player.piece_frames() / u64::from(player.sample_rate());
         self.display.section = player
             .place()
             .and_then(|(index, _)| self.score.as_ref()?.sections.get(index).cloned());
@@ -166,6 +235,34 @@ mod tests {
                 .join("../ambient/pieces")
                 .join(name),
         )
+    }
+
+    #[test]
+    fn score_filenames_accept_tlambient_txt_and_unrestricted_paths() {
+        // Approved naming convention: suffixes must not change a score's title or sections.
+        struct Copies(PathBuf);
+        impl Drop for Copies {
+            fn drop(&mut self) {
+                std::fs::remove_dir_all(&self.0).unwrap();
+            }
+        }
+        let directory =
+            std::env::temp_dir().join(format!("traceline-score-suffixes-{}", std::process::id()));
+        std::fs::create_dir(&directory).unwrap();
+        let copies = Copies(directory);
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces/attic.txt");
+        for filename in ["attic.txt", "attic.tlambient", "attic.tla", "attic"] {
+            let path = copies.0.join(filename);
+            std::fs::copy(&source, &path).unwrap();
+            let score = Score::read(&path).unwrap();
+            assert_eq!(score.title, "Attic", "{filename}");
+            assert_eq!(
+                score.sections,
+                ["alone", "join", "full", "air"],
+                "{filename}"
+            );
+            assert_eq!(score.path.file_name(), path.file_name());
+        }
     }
 
     #[test]

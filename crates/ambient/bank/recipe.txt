@@ -19,12 +19,28 @@
 #                  most of the weight of a detailed instrument
 #   keys LOW HIGH  the notes kept, as in a0 c7
 #
-# The selection below was settled by ear, each recorded instrument heard
-# alone against the engine's own. Left out on purpose: the celesta and the
-# glockenspiel, where the engine's own was preferred, and the music box,
-# where neither was wanted. A piece that names one of them is played by
-# its stand-in. The vibraphone was not judged: it stays because a shipped
-# piece names it.
+# A bank says how a recording is played as much as it holds it. A take may
+# say otherwise, and so make another instrument of the same recordings,
+# which then weigh nothing more:
+#   attack S       the time a note takes to rise, in seconds
+#   release S      the time it takes to die away once let go
+#   past L         where in its recording a note starts: where the recording
+#                  has first risen to that much of the level it holds, from
+#                  0 to 1. Strings recorded as they swell into a note speak
+#                  at once when their notes start past the swell
+#
+# A SoundFont can hold several instruments under one number, each in a
+# bank of its own, the first being General MIDI's. One in another bank is
+# written with the bank after a dot, as in 48.1. An instrument made here
+# has a name and lives in bank 1, under the number of what it is made
+# from: a general bank is never asked for it under the number of another.
+#
+# The first selection below was settled by ear, each recorded instrument
+# heard alone against the engine's own. Left out on purpose: the celesta
+# and the glockenspiel, where the engine's own was preferred, and the
+# music box, where neither was wanted. A piece that names one of them is
+# played by its stand-in. The vibraphone was not judged: it stays because
+# a shipped piece names it.
 #
 # The piano is the general bank's. A detailed one is the matter of a
 # second bank, laid over this one: see detailed.txt beside this file.
@@ -65,3 +81,20 @@ take bassoon
 take clarinet
 take flute
 take pan-flute
+
+# Taken on 2026-11-30 for music that marches, the sketches
+# pieces/sketches/epic-*.txt. None was judged against the engine's own:
+# they are here so that those sketches play on our bank.
+take trumpet
+take trombone
+take tuba
+take timpani
+take tremolo-strings
+
+# The string section made to speak on a short note: its notes start where
+# the recording has risen to half its level, rise in a fiftieth of a
+# second and die away in three tenths. Chosen by ear on 2026-11-30, among
+# the three that sketches/short-strings.txt beside this file still makes.
+# It was heard against the two others and the section, not against the
+# engine's own.
+take string-section as short-strings past 0.5 attack 0.02 release 0.3

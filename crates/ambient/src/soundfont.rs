@@ -14,14 +14,23 @@
 //! Instruments are named as General MIDI numbers them, which is how every
 //! general bank is laid out: a number from 0 to 127, and for the common
 //! ones a name.
+//!
+//! A SoundFont can hold several instruments under one of those numbers,
+//! each in a *bank* of its own, the first being General MIDI's. One in
+//! another bank is written with the bank after a dot, `48.1`. That is
+//! where an instrument of our own making lives, one that no general bank
+//! has: in the bank [`OURS`], under the number of the General MIDI
+//! instrument it is made from. A general bank is then never asked for it
+//! under the number of another: it lacks it, and the stand-in plays.
 
 use crate::instrument::Instrument;
 use crate::piano::Table;
 use crate::piece::Played;
 use std::sync::Arc;
 
-/// The program of the piano, which a measured one is played in place of.
-const PIANO: u8 = 0;
+/// The number of the piano, which a measured one is played in place of:
+/// the piano of a SoundFont's first bank, which a piece names `piano`.
+const PIANO: u16 = 0;
 
 /// How hard an instrument is played for a part's level, as a MIDI
 /// velocity: a part at the usual `0.1` is played mezzo-piano.
@@ -32,9 +41,29 @@ pub(crate) fn velocity(level: f32) -> i32 {
     (STRIKE * level).clamp(16.0, 120.0) as i32
 }
 
-/// The instruments a piece can ask for by name, with their General MIDI
-/// program, counted from 0. Any other program can be asked for by number.
-pub(crate) const PROGRAMS: [(&str, u8); 34] = [
+/// How many instruments one bank of a SoundFont numbers. An instrument is
+/// known here by a single number: this many times its bank, plus its
+/// General MIDI program, counted from 0.
+const PER_BANK: u16 = 128;
+
+/// The bank of a SoundFont that instruments of our own making are written
+/// in. A general bank may have a variation of its own there: this is one
+/// number, to be changed here and the bank built again.
+const OURS: u16 = 1;
+
+/// The bank and the program a SoundFont holds an instrument at.
+pub(crate) fn place(number: u16) -> (u16, u16) {
+    (number / PER_BANK, number % PER_BANK)
+}
+
+/// The number of the instrument a SoundFont holds at a bank and a program.
+pub(crate) const fn number(bank: u16, program: u16) -> u16 {
+    PER_BANK * bank + program
+}
+
+/// The instruments a piece can ask for by name, with their number. Any
+/// other can be asked for by number.
+pub(crate) const PROGRAMS: [(&str, u16); 39] = [
     ("piano", 0),
     ("electric-piano", 4),
     ("harpsichord", 6),
@@ -53,11 +82,17 @@ pub(crate) const PROGRAMS: [(&str, u8); 34] = [
     ("viola", 41),
     ("cello", 42),
     ("contrabass", 43),
+    ("tremolo-strings", 44),
     ("pizzicato", 45),
     ("harp", 46),
+    ("timpani", 47),
     ("string-section", 48),
+    // Ours: the string section, made to speak on a short note.
+    ("short-strings", number(OURS, 48)),
     ("choir", 52),
     ("trumpet", 56),
+    ("trombone", 57),
+    ("tuba", 58),
     ("muted-trumpet", 59),
     ("horn", 60),
     ("oboe", 68),
@@ -71,22 +106,35 @@ pub(crate) const PROGRAMS: [(&str, u8); 34] = [
     ("crystal", 98),
 ];
 
-/// The program a piece names, by its name or by its number.
-pub(crate) fn program(name: &str) -> Option<u8> {
-    PROGRAMS
+/// The instrument a piece names, by its name or by its number: a General
+/// MIDI program from 0 to 127 and, when it is not in the first bank of a
+/// SoundFont, its bank after a dot, from 1 to 127.
+pub(crate) fn program(name: &str) -> Option<u16> {
+    let known = PROGRAMS
         .iter()
         .find(|(known, _)| *known == name)
-        .map(|(_, program)| *program)
-        .or_else(|| name.parse().ok().filter(|program| *program < 128))
+        .map(|(_, number)| *number);
+    known.or_else(|| {
+        let (program, bank) = name.split_once('.').unwrap_or((name, "0"));
+        let under = |text: &str| text.parse().ok().filter(|number| *number < PER_BANK);
+        Some(number(under(bank)?, under(program)?))
+    })
 }
 
-/// The name of a program, as a piece would write it: its name if it has
-/// one, its number otherwise.
-pub(crate) fn program_name(program: u8) -> String {
+/// The name of an instrument, as a piece would write it: its name if it
+/// has one, its number otherwise.
+pub(crate) fn program_name(number: u16) -> String {
+    let (bank, program) = place(number);
     PROGRAMS
         .iter()
-        .find(|(_, known)| *known == program)
-        .map_or_else(|| program.to_string(), |(name, _)| (*name).to_string())
+        .find(|(_, known)| *known == number)
+        .map_or_else(
+            || match bank {
+                0 => program.to_string(),
+                _ => format!("{program}.{bank}"),
+            },
+            |(name, _)| (*name).to_string(),
+        )
 }
 
 /// What plays a part, once it is known whether there is a bank: the
@@ -135,9 +183,10 @@ pub(crate) fn line_played_by(
 
 /// The engine's own instrument nearest to a sampled one, for when there
 /// is no bank to play it from. General MIDI groups its programs in
-/// families of eight, which is most of what this needs to know.
-pub(crate) fn fallback(program: u8) -> Instrument {
-    match program {
+/// families of eight, which is most of what this needs to know; one in
+/// another bank is of the family of its program.
+pub(crate) fn fallback(number: u16) -> Instrument {
+    match place(number).1 {
         // Pianos and electric pianos.
         0..=7 => Instrument::Keys,
         // Struck metal, wood and glass.
@@ -170,8 +219,8 @@ pub(crate) fn fallback(program: u8) -> Instrument {
 /// struck or plucked note is mostly its dying away, and is given more so
 /// that its part keeps its place. Measured on a general bank.
 #[cfg(feature = "soundfont")]
-pub(crate) fn family_level(program: u8) -> f32 {
-    match program {
+pub(crate) fn family_level(number: u16) -> f32 {
+    match place(number).1 {
         // Pianos.
         0..=7 => 2.0,
         // Struck metal and wood, guitars, basses, pizzicato and harp.
@@ -287,10 +336,12 @@ impl SoundBank {
     /// first instead, usually a piano, without a word: better the
     /// stand-in. This is the one place that decides it.
     #[cfg(feature = "soundfont")]
-    fn font(&self, program: u8) -> Option<&std::sync::Arc<rustysynth::SoundFont>> {
+    fn font(&self, number: u16) -> Option<&std::sync::Arc<rustysynth::SoundFont>> {
+        let (bank, program) = place(number);
         self.fonts.iter().rev().find(|font| {
             font.get_presets().iter().any(|preset| {
-                preset.get_bank_number() == 0 && preset.get_patch_number() == i32::from(program)
+                preset.get_bank_number() == i32::from(bank)
+                    && preset.get_patch_number() == i32::from(program)
             })
         })
     }
@@ -304,19 +355,19 @@ impl SoundBank {
     /// The measured piano, if the bank holds one and that instrument is
     /// the piano. It is played before any piano of the files: it was
     /// handed over to be heard.
-    pub(crate) fn measured(&self, program: u8) -> Option<&Arc<Table>> {
+    pub(crate) fn measured(&self, program: u16) -> Option<&Arc<Table>> {
         self.piano.as_ref().filter(|_| program == PIANO)
     }
 
     /// Whether the bank plays that instrument at that sample rate, from
     /// its measured piano or from its files. This is the one place that
     /// decides it.
-    pub(crate) fn plays(&self, program: u8, sample_rate: f64) -> bool {
+    pub(crate) fn plays(&self, program: u16, sample_rate: f64) -> bool {
         self.measured(program).is_some() || (self.plays_at(sample_rate) && self.has(program))
     }
 
     /// Whether the bank holds that instrument, in any of its files.
-    pub(crate) fn has(&self, program: u8) -> bool {
+    pub(crate) fn has(&self, program: u16) -> bool {
         #[cfg(feature = "soundfont")]
         {
             self.font(program).is_some()
@@ -355,6 +406,24 @@ mod sampled {
     /// so do instruments within one.
     const LEVEL: f32 = 2.0;
 
+    /// One note being held.
+    #[derive(Clone, Copy)]
+    struct Held {
+        /// Its key; `-1` is a free place.
+        key: i32,
+        /// The channel of the player it is on: see [`Sampled::play`].
+        channel: i32,
+        /// The frames left before it is let go.
+        left: i64,
+    }
+
+    /// The channels of the player a note may be on: all but the one a
+    /// bank keeps for its drums.
+    fn channels() -> impl Iterator<Item = i32> {
+        (0..Synthesizer::CHANNEL_COUNT as i32)
+            .filter(|channel| *channel != Synthesizer::PERCUSSION_CHANNEL as i32)
+    }
+
     /// One part played on a sampled instrument.
     pub(crate) struct Sampled {
         synth: Synthesizer,
@@ -362,9 +431,7 @@ mod sampled {
         right: [f32; BLOCK],
         at: usize,
         level: f32,
-        /// The notes being held: the key, and the frames left before it
-        /// is let go. A key of `-1` is a free place.
-        held: [(i32, i64); NOTES],
+        held: [Held; NOTES],
     }
 
     impl Sampled {
@@ -372,7 +439,7 @@ mod sampled {
         /// at that sample rate.
         pub(crate) fn new(
             bank: &SoundBank,
-            program: u8,
+            program: u16,
             vibrato_cents: f32,
             sample_rate: f64,
         ) -> Option<Self> {
@@ -380,52 +447,107 @@ mod sampled {
             // The engine has a reverberation of its own.
             settings.enable_reverb_and_chorus = false;
             let mut synth = Synthesizer::new(bank.font(program)?, &settings).ok()?;
-            synth.process_midi_message(0, 0xC0, i32::from(program), 0);
+            let (variation, patch) = super::place(program);
             // The modulation wheel is the vibrato a bank gives its
             // instruments.
             let wheel = (4.0 * vibrato_cents).clamp(0.0, 127.0) as i32;
-            synth.process_midi_message(0, 0xB0, 1, wheel);
+            // Every channel is set alike: a note is on the first that
+            // does not hold its key already.
+            for channel in channels() {
+                // A synthesiser starts in the first bank of its file: it
+                // is told of another, and of nothing when there is none
+                // to tell.
+                if variation != 0 {
+                    synth.process_midi_message(channel, 0xB0, 0, i32::from(variation));
+                }
+                synth.process_midi_message(channel, 0xC0, i32::from(patch), 0);
+                synth.process_midi_message(channel, 0xB0, 1, wheel);
+            }
             Some(Self {
                 synth,
                 left: [0.0; BLOCK],
                 right: [0.0; BLOCK],
                 at: BLOCK,
                 level: LEVEL * super::family_level(program),
-                held: [(-1, 0); NOTES],
+                held: [Held {
+                    key: -1,
+                    channel: 0,
+                    left: 0,
+                }; NOTES],
             })
         }
 
         /// Starts a note, held for `hold` seconds.
+        ///
+        /// A note said again while its key is still held is a note of its
+        /// own: each of the two is let go when its own time is over. The
+        /// player lets go of a key, not of one note on it, so the first
+        /// of two notes on a key let go of both. A lead joins its notes,
+        /// each held until a little after the next has started: of a note
+        /// said twice on the bank's horns, the second was silent when it
+        /// had hardly begun. And two loops of a part that met on a note
+        /// both ended when the time of one was over. The player has
+        /// channels, each of which lets go of its own keys: a key that is
+        /// held on one is played on the next.
         pub(crate) fn play(&mut self, note: i32, level: f32, hold: f64, sample_rate: f64) {
             let key = note.clamp(0, 127);
-            // The place of the note that has the least left to live.
+            // A free place, or that of the note that has the least left
+            // to live.
             let place = self
                 .held
                 .iter()
-                .position(|(held, _)| *held < 0)
+                .position(|held| held.key < 0)
                 .unwrap_or_else(|| {
                     (0..NOTES)
-                        .min_by_key(|index| self.held[*index].1)
+                        .min_by_key(|index| self.held[*index].left)
                         .unwrap_or(0)
                 });
-            if self.held[place].0 >= 0 {
-                self.synth.note_off(0, self.held[place].0);
+            self.let_go(place);
+            let taken = |channel: &i32| {
+                self.held
+                    .iter()
+                    .any(|held| held.key == key && held.channel == *channel)
+            };
+            let channel = match channels().find(|channel| !taken(channel)) {
+                Some(channel) => channel,
+                // The key is held on every channel: of its notes, the
+                // one nearest its end gives way.
+                None => {
+                    let nearest = (0..NOTES)
+                        .filter(|index| self.held[*index].key == key)
+                        .min_by_key(|index| self.held[*index].left)
+                        .unwrap_or(place);
+                    self.let_go(nearest);
+                    self.held[nearest].channel
+                }
+            };
+            self.synth.note_on(channel, key, super::velocity(level));
+            self.held[place] = Held {
+                key,
+                channel,
+                left: (hold * sample_rate) as i64,
+            };
+        }
+
+        /// Lets go the note held in a place, if there is one.
+        fn let_go(&mut self, place: usize) {
+            let held = &mut self.held[place];
+            if held.key >= 0 {
+                self.synth.note_off(held.channel, held.key);
+                held.key = -1;
             }
-            self.synth.note_on(0, key, super::velocity(level));
-            self.held[place] = (key, (hold * sample_rate) as i64);
         }
 
         /// Renders the next block, and lets go the notes whose hold is
         /// over. To be called once every [`BLOCK`] frames.
         pub(crate) fn control(&mut self) {
-            for (key, left) in &mut self.held {
-                if *key < 0 {
+            for place in 0..NOTES {
+                if self.held[place].key < 0 {
                     continue;
                 }
-                *left -= BLOCK as i64;
-                if *left <= 0 {
-                    self.synth.note_off(0, *key);
-                    *key = -1;
+                self.held[place].left -= BLOCK as i64;
+                if self.held[place].left <= 0 {
+                    self.let_go(place);
                 }
             }
             self.synth.render(&mut self.left, &mut self.right);
@@ -454,7 +576,7 @@ mod tests {
     fn every_named_instrument_has_a_program_and_a_stand_in() {
         for (index, (name, number)) in PROGRAMS.into_iter().enumerate() {
             assert_eq!(program(name), Some(number), "{name}");
-            assert!(number < 128, "{name}");
+            assert_eq!(program_name(number), name);
             // Two names for one program would be one name too many.
             for (other, same) in &PROGRAMS[index + 1..] {
                 assert_ne!(number, *same, "{name} and {other}");
@@ -469,6 +591,25 @@ mod tests {
         assert_eq!(program("101"), Some(101));
         assert_eq!(program("128"), None);
         assert_eq!(program("kazoo"), None);
+    }
+
+    #[test]
+    fn an_instrument_in_another_bank_is_numbered_with_its_bank_after_a_dot() {
+        assert_eq!(program("48.2"), Some(2 * 128 + 48));
+        assert_eq!(place(2 * 128 + 48), (2, 48));
+        assert_eq!(program_name(2 * 128 + 48), "48.2");
+        // The first bank needs no saying, and is not said back.
+        assert_eq!(program("48.0"), Some(48));
+        assert_eq!((place(48), program_name(105)), ((0, 48), "105".to_string()));
+        for wrong in ["48.", ".1", "48.128", "128.1", "48.1.1", "cello.1"] {
+            assert_eq!(program(wrong), None, "{wrong}");
+        }
+        // One of our own making is in our bank, under the number of the
+        // instrument it is made from, and of its family.
+        let short = program("short-strings").expect("ours");
+        assert_eq!(place(short), (OURS, 48));
+        assert_eq!(fallback(short), fallback(48));
+        assert_eq!(program(&format!("48.{OURS}")), Some(short));
     }
 
     #[test]
@@ -508,6 +649,75 @@ mod tests {
         );
         assert_eq!(program_name(42), "cello");
         assert_eq!(program_name(105), "105");
+    }
+
+    /// A second and a half of what a part plays on the bank made for
+    /// tests, at 32 kHz. A note is the frame it starts on, its key, and
+    /// the seconds it is held for. Played as the engine plays one: a block
+    /// is rendered, and the notes that start within it are told after.
+    #[cfg(feature = "soundfont")]
+    fn played(notes: &[(usize, i32, f64)]) -> Vec<f32> {
+        const RATE: f64 = 32_000.0;
+        let bank = SoundBank::read(&crate::bank::held_note()).expect("a SoundFont");
+        let mut part = Sampled::new(&bank, 60, 0.0, RATE).expect("the bank's one instrument");
+        let mut out = Vec::new();
+        for frame in 0..48_000 {
+            if frame % sampled::BLOCK == 0 {
+                part.control();
+            }
+            for (_, key, hold) in notes.iter().filter(|(at, ..)| *at == frame) {
+                part.play(*key, 0.1, *hold, RATE);
+            }
+            out.push(part.tick().0);
+        }
+        out
+    }
+
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn a_note_said_again_is_not_let_go_with_the_one_before_it() {
+        // How loud a stretch is, between two times in seconds.
+        let loud = |out: &[f32], from: f64, to: f64| -> f64 {
+            let heard = &out[(from * 32_000.0) as usize..(to * 32_000.0) as usize];
+            (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // A long note and a short one, joined as a lead joins its notes:
+        // the first is held until a little after the second has started,
+        // at nine tenths of a second.
+        const SECOND: usize = 28_800;
+        let moved = played(&[(0, 60, 0.918), (SECOND, 62, 0.306)]);
+        let again = played(&[(0, 60, 0.918), (SECOND, 60, 0.306)]);
+        // Once the first is let go, the second sounds as it does on
+        // another key: the end of the first is not the end of both.
+        let (other, same) = (loud(&moved, 1.0, 1.15), loud(&again, 1.0, 1.15));
+        assert!(other > 1e-3, "{other}");
+        assert!(same > 0.7 * other, "{same} {other}");
+        // And it is let go when its own time is over.
+        assert!(loud(&again, 1.3, 1.45) < 0.01 * other);
+        // Whichever block the second note starts in, and so whether the
+        // first runs out just before it or just after.
+        for late in 0..sampled::BLOCK {
+            let again = played(&[(late, 60, 0.9), (late + SECOND, 60, 0.3)]);
+            let same = loud(&again, 1.0, 1.15);
+            assert!(same > 0.7 * other, "{late}: {same} {other}");
+        }
+        // A key taken again long before its note is over, as two loops of
+        // a part take one: the second is held for as long as it asks.
+        let lapped = played(&[(0, 60, 0.6), (9_600, 60, 0.9)]);
+        assert!(loud(&lapped, 0.8, 1.1) > 0.7 * other);
+        assert!(loud(&lapped, 1.3, 1.45) < 0.01 * other);
+        // And so is the first, when it is the longer of the two.
+        let within = played(&[(0, 60, 1.2), (9_600, 60, 0.3)]);
+        assert!(loud(&within, 0.8, 1.1) > 0.7 * other);
+        assert!(loud(&within, 1.3, 1.45) < 0.01 * other);
+        // More notes on one key than the player has channels: fifteen
+        // short ones and a long one. The long one takes the channel of a
+        // short one, which gives way, and is not let go with the others.
+        let mut crowd: Vec<(usize, i32, f64)> = (0..15).map(|at| (at, 60, 0.3)).collect();
+        crowd.push((15, 60, 0.9));
+        let crowd = played(&crowd);
+        assert!(loud(&crowd, 0.5, 0.8) > 0.7 * other);
+        assert!(loud(&crowd, 1.0, 1.15) < 0.01 * other);
     }
 
     #[test]

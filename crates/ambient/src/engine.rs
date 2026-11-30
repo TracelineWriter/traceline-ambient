@@ -8,13 +8,13 @@
 
 use crate::atmosphere::Atmosphere;
 use crate::band::Band;
-use crate::conductor::{nearest_in_chord, Conductor, Notes};
+use crate::conductor::{nearest_to_hold, rubbing, Conductor, Notes};
 use crate::dsp::{Filter, Pink};
 use crate::events::Events;
 use crate::groove::{self, Groove, Rules};
 use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
-use crate::machines::Machines;
+use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead};
 use crate::place::PlaceSound;
@@ -145,14 +145,44 @@ struct Lofi {
 
 /// The note a loop plays now. On a written chord, the consonant voices
 /// take the chord's notes, so that a loop never holds a note against the
-/// bass; the colour voices keep to the scale, tension being what they are
-/// for. Where no chord is written, the conductor's harmony decides alone.
-fn note_for(conductor: &Conductor, chord: u16, voice: &LoopVoice) -> i32 {
+/// bass, and among them one that will not rub against the chords it is
+/// held over, `rubbed` being the notes that would; the colour voices keep
+/// to the scale, tension being what they are for. Where no chord is
+/// written, the conductor's harmony decides alone.
+fn note_for(conductor: &Conductor, chord: u16, rubbed: u16, voice: &LoopVoice) -> i32 {
     if chord != 0 && voice.notes == Notes::Consonant {
-        nearest_in_chord(voice.target, chord)
+        nearest_to_hold(voice.target, chord, rubbed)
     } else {
         conductor.note_for(voice.target, voice.notes)
     }
+}
+
+/// The notes that would rub against a chord to come while a loop holds the
+/// note it starts now: what [`note_for`] keeps a consonant voice from.
+///
+/// A loop takes its note once and holds it, for seconds, while a section
+/// may change chord every bar: a note of the chord of the moment was heard
+/// to stand a semitone from the next one, a cello's F taken on D minor
+/// and held under A minor. So the steps the note lasts are read ahead:
+/// `seconds` is how long it is still held when the next step is played,
+/// nothing or less if it is let go before.
+///
+/// Where the note outlasts its section, every section that may follow is
+/// read: see [`Playhead::ahead`]. Allocates nothing: this is asked on the
+/// audio path, once a note.
+fn rubbed_ahead(written: &Written, seconds: f64) -> u16 {
+    let mut rubbed = 0;
+    written
+        .playhead
+        .ahead(&written.piece, seconds, |section, step| {
+            rubbed |= rubbing(section.chord_notes(step));
+        });
+    rubbed
+}
+
+/// How long a loop holds a note before it lets it go, in frames.
+fn held_frames(voice: &LoopVoice, sample_rate: f64) -> f64 {
+    (voice.attack_seconds + voice.hold_seconds) * sample_rate
 }
 
 /// Starts a loop's note on whatever plays its part: the voice itself, or
@@ -230,9 +260,14 @@ struct LinePlayer {
     /// strength, and how long it is held, in seconds.
     next: Option<(u32, i32, f32, f64)>,
     /// What the line's sound block says of it that an instrument can
-    /// take: its level, its share of the reverberation, and the times a
-    /// note takes to rise and to die away.
+    /// take: its level, how hard it is struck if that is set apart, its
+    /// share of the reverberation, and the times a note takes to rise
+    /// and to die away.
     level: f32,
+    strike: f32,
+    /// How much of what the instrument sounds is let through, on its way
+    /// to what [`LinePlayer::asked`] says.
+    gain: f32,
     reverb: f32,
     /// How much of that share goes to the room that holds still.
     still: f32,
@@ -247,10 +282,35 @@ struct LinePlayer {
 impl LinePlayer {
     fn set(&mut self, patch: &Patch) {
         self.level = patch.level;
+        self.strike = patch.strike;
         self.reverb = patch.reverb;
         self.still = patch.still;
         self.attack = f64::from(patch.attack);
         self.release = f64::from(patch.release);
+    }
+
+    /// How hard the line is played. An instrument has no level of its
+    /// own: a note struck harder is louder, and brighter with it. So
+    /// unless the piece sets the strike apart, the line's level is how
+    /// hard it is struck, and nothing else.
+    fn struck(&self) -> f32 {
+        if self.strike > 0.0 {
+            self.strike
+        } else {
+            self.level
+        }
+    }
+
+    /// How much of what the instrument sounds is to be let through: the
+    /// line's level once its strike is set apart, so that it is a place
+    /// in the mix as a synthesiser's is; all of it until then, the level
+    /// having been spent on the strike.
+    fn asked(&self) -> f32 {
+        if self.strike > 0.0 {
+            self.level
+        } else {
+            1.0
+        }
     }
 }
 
@@ -380,6 +440,10 @@ pub struct AmbientEngine {
     written: Option<Written>,
     #[cfg(test)]
     probe: [f64; 5],
+    /// The note each loop started last, for the tests that ask what a
+    /// loop played.
+    #[cfg(test)]
+    played: Vec<i32>,
     /// The low end held back from the reverberation, per side, and the
     /// coefficient of the filter that finds it.
     send_low: [f32; 2],
@@ -423,6 +487,9 @@ pub struct AmbientEngine {
     /// Whether any of those is still on its way to where it should be.
     heard_moving: bool,
     heard_glide: f32,
+    /// How far a line's level moves each frame towards where it is asked
+    /// to be.
+    line_glide: f32,
     /// The frames left of the way in of a piece gone straight to, and
     /// how many that way is.
     arriving: u32,
@@ -610,6 +677,8 @@ impl AmbientEngine {
                         ),
                         next: None,
                         level: 1.0,
+                        strike: 0.0,
+                        gain: 1.0,
                         reverb: 1.0,
                         still: 0.0,
                         attack: 0.0,
@@ -618,6 +687,8 @@ impl AmbientEngine {
                         heard: 1.0,
                     };
                     line.set(patch);
+                    // It starts where it is asked to be: nothing fades in.
+                    line.gain = line.asked();
                     line.player.set_tuning(Played::tuning(patch.played, tuning));
                     Some(line)
                 }),
@@ -676,6 +747,8 @@ impl AmbientEngine {
             frame: 0,
             conductor,
             ringing: vec![0; voices.len()],
+            #[cfg(test)]
+            played: vec![0; voices.len()],
             voices,
             drone,
             drone_gain,
@@ -735,6 +808,7 @@ impl AmbientEngine {
             heard_parts: vec![1.0; score.parts.len()],
             heard_moving: false,
             heard_glide: (1.0 - (-1.0 / (HEARD_SECONDS * sample_rate)).exp()) as f32,
+            line_glide: (1.0 - (-1.0 / (f64::from(MIX_GLIDE_SECONDS) * sample_rate)).exp()) as f32,
             arriving: 0,
             arrive_frames: (ARRIVE_SECONDS * sample_rate) as u32,
             fade_in_frames: FADE_IN_SECONDS * sample_rate,
@@ -873,9 +947,11 @@ impl AmbientEngine {
     /// place among [`Piece::sections`], and the step of it, sixteen to a
     /// bar. `None` for a piece with no sections.
     pub fn place(&self) -> Option<(usize, usize)> {
-        self.written
-            .as_ref()
-            .map(|written| written.playhead.sounding())
+        self.written.as_ref().map(|written| {
+            // A section may be counted finer than it is told here.
+            let (section, step) = written.playhead.sounding();
+            (section, step / written.piece.sections[section].fine)
+        })
     }
 
     /// Goes to a section of a written piece, by its place among
@@ -1087,6 +1163,7 @@ impl AmbientEngine {
             self.glide_heard();
         }
         let [heard_drone, heard_band, heard_place] = self.heard_rest;
+        let line_glide = self.line_glide;
 
         for (now, target) in self.shading.iter_mut().zip(self.shading_target) {
             *now += (target - *now) * SHADING_GLIDE;
@@ -1109,11 +1186,21 @@ impl AmbientEngine {
                 // Its note waits for the grid: see where steps are played.
                 voice.waiting = true;
             } else if plays {
-                let note = note_for(&self.conductor, self.chord, voice);
+                let rubbed = self.written.as_ref().map_or(0, |written| {
+                    // The next step falls on a frame to come, or on this
+                    // one, where it is played after the loops.
+                    let let_go = self.frame as f64 + held_frames(voice, self.sample_rate);
+                    rubbed_ahead(written, (let_go - written.next_step) / self.sample_rate)
+                });
+                let note = note_for(&self.conductor, self.chord, rubbed, voice);
                 // Only now, when a note starts, is the part's crowd counted.
                 let crowd = among(&self.voices, &self.ringing, index, self.frame);
                 let voice = &mut self.voices[index];
                 self.ringing[index] = rings_until(voice, self.frame, self.sample_rate);
+                #[cfg(test)]
+                {
+                    self.played[index] = note;
+                }
                 sound(
                     voice,
                     note,
@@ -1218,14 +1305,24 @@ impl AmbientEngine {
                 let playing = &written.piece.sections[section];
                 self.chord = playing.chord_notes(step);
                 // The band plays the same step, with the players the
-                // section asks for.
+                // section asks for. It counts sixteenths: where the
+                // section is counted finer, it plays on those only.
+                let fine = playing.fine;
                 if let Some(lofi) = self.lofi.as_mut().filter(|lofi| lofi.driven) {
-                    lofi.groove.follow(playing.tempo, swing, step, playing.band);
-                    let harmony = self.conductor.harmony();
-                    let fullness = self.conductor.fullness();
-                    lofi.groove.advance(&harmony, fullness, &mut lofi.events);
-                    for event in lofi.events.iter() {
-                        lofi.band.play(event);
+                    if step.is_multiple_of(fine) {
+                        lofi.groove.follow(
+                            playing.tempo,
+                            swing,
+                            step / fine,
+                            playing.band,
+                            playing.written_at(step),
+                        );
+                        let harmony = self.conductor.harmony();
+                        let fullness = self.conductor.fullness();
+                        lofi.groove.advance(&harmony, fullness, &mut lofi.events);
+                        for event in lofi.events.iter() {
+                            lofi.band.play(event);
+                        }
                     }
                     // Where the section writes no chord, the loops follow
                     // the band's.
@@ -1235,14 +1332,22 @@ impl AmbientEngine {
                 }
                 for index in 0..self.voices.len() {
                     let voice = &mut self.voices[index];
-                    if voice.waiting && step.is_multiple_of(voice.grid) {
+                    if voice.waiting && step.is_multiple_of(voice.grid * fine) {
                         voice.waiting = false;
                         let gain = self.part_gain[voice.part];
                         if gain > 0.0 {
-                            let note = note_for(&self.conductor, self.chord, voice);
+                            // The step just played is this one: the next
+                            // falls when it is over.
+                            let held = held_frames(voice, self.sample_rate);
+                            let rubbed = rubbed_ahead(written, held / self.sample_rate - seconds);
+                            let note = note_for(&self.conductor, self.chord, rubbed, voice);
                             let crowd = among(&self.voices, &self.ringing, index, self.frame);
                             let voice = &mut self.voices[index];
                             self.ringing[index] = rings_until(voice, self.frame, self.sample_rate);
+                            #[cfg(test)]
+                            {
+                                self.played[index] = note;
+                            }
                             sound(
                                 voice,
                                 note,
@@ -1266,7 +1371,7 @@ impl AmbientEngine {
                     Some((0, note, velocity, seconds)) => {
                         line.player.play(
                             note,
-                            LINE_LEVEL * velocity * line.level,
+                            LINE_LEVEL * velocity * line.struck(),
                             seconds,
                             line.attack,
                             line.release,
@@ -1279,7 +1384,12 @@ impl AmbientEngine {
                     None => {}
                 }
                 let (l, r) = line.player.tick();
-                let (l, r) = (line.heard * l, line.heard * r);
+                // A level glides, as a machine's does in the mix. Where
+                // no strike is set apart it stays at one, and the line
+                // is what it was, to the bit.
+                line.gain += (line.asked() - line.gain) * line_glide;
+                let through = line.heard * line.gain;
+                let (l, r) = (through * l, through * r);
                 band = (band.0 + l, band.1 + r);
                 if line.still > 0.0 {
                     let moving = line.reverb * (1.0 - line.still);
@@ -1826,6 +1936,71 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn the_band_follows_the_chords_a_section_writes_as_degrees() {
+        // Two chords of two bars each, which at 120 are four seconds: the
+        // sixth degree of D dorian, then the fourth.
+        const GRID: &str = "format 1
+            tempo 120
+            key d dorian
+            [lofi]
+            [only]
+            bars 4
+            chords: 6:32 4:32";
+        let config = AmbientConfig {
+            seed: 2,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let set = |classes: &[i32]| classes.iter().fold(0u16, |set, class| set | 1 << class);
+        let (sixth, fourth, ninth) = (set(&[11, 2, 5, 9]), set(&[7, 11, 2, 5]), set(&[9]));
+        let mut engine = AmbientEngine::with_piece(config, Piece::parse(GRID).unwrap());
+        let mut second = vec![0.0; RATE as usize * 2];
+        // The chord the band is on, a second into each chord, twice round.
+        let mut heard = Vec::new();
+        for at in 0..16 {
+            engine.render(&mut second);
+            if at % 4 == 0 {
+                heard.push(engine.lofi.as_ref().unwrap().groove.chord_notes());
+            }
+        }
+        // B, D, F and A, to which the scale gives no ninth the band would
+        // play; then G, B, D and F, with their ninth or without.
+        assert_eq!((heard[0], heard[2]), (sixth, sixth));
+        for chord in [heard[1], heard[3]] {
+            assert!(chord == fourth || chord == fourth | ninth, "{chord:#b}");
+        }
+
+        // It is another piece than the same band left to draw its chords,
+        // and the same one whatever the size of the blocks.
+        let render = |text: &str, frames: usize| {
+            let mut engine = AmbientEngine::with_piece(config, Piece::parse(text).unwrap());
+            let mut out = vec![0.0; 8 * RATE as usize * 2];
+            for block in out.chunks_mut(frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let led = render(GRID, 512);
+        assert_ne!(led, render(&GRID.replace("chords: 6:32 4:32", ""), 512));
+        assert_eq!(led, render(GRID, 37));
+
+        // A degree changed in a file saved while it plays is taken at the
+        // next bar line: here a second into the first chord, which the
+        // band is on the tonic of two seconds later.
+        let mut engine = AmbientEngine::with_piece(config, Piece::parse(GRID).unwrap());
+        engine.render(&mut second);
+        let mut saved = Piece::parse(&GRID.replace("6:32", "1:32")).unwrap();
+        assert!(engine.replace_piece(&mut saved));
+        engine.render(&mut second);
+        engine.render(&mut second);
+        let (tonic, chord) = (
+            set(&[2, 5, 9, 0]),
+            engine.lofi.as_ref().unwrap().groove.chord_notes(),
+        );
+        assert!(chord == tonic || chord == tonic | set(&[4]), "{chord:#b}");
     }
 
     #[test]
@@ -2542,6 +2717,417 @@ mod tests {
         }
     }
 
+    /// A note a loop sounded, in frames: when it started, when it was let
+    /// go, and when it had died away.
+    struct Sounded {
+        part: usize,
+        colour: bool,
+        note: i32,
+        from: u64,
+        held: u64,
+        over: u64,
+    }
+
+    /// A note of a written line, in frames.
+    struct Said {
+        layer: Layer,
+        note: i32,
+        from: u64,
+        until: u64,
+    }
+
+    /// What a written piece was found to play: the notes of its loops and
+    /// of its lines, and the frames where its chord and its section
+    /// changed.
+    struct Listened {
+        sounded: Vec<Sounded>,
+        said: Vec<Said>,
+        chords: Vec<(u64, u16)>,
+        sections: Vec<(u64, usize)>,
+    }
+
+    /// Plays a written piece for `frames`, a frame at a time, and notes
+    /// what it plays as it does.
+    fn listen(engine: &mut AmbientEngine, frames: u64) -> Listened {
+        let rate = engine.sample_rate;
+        let mut heard = Listened {
+            sounded: Vec::new(),
+            said: Vec::new(),
+            chords: vec![(0, 0)],
+            sections: Vec::new(),
+        };
+        let mut ringing = engine.ringing.clone();
+        let mut next_step = engine.written.as_ref().expect("written").next_step;
+        for _ in 0..frames {
+            let frame = engine.frame;
+            engine.next_frame();
+            let written = engine.written.as_ref().expect("written");
+            if written.next_step != next_step {
+                next_step = written.next_step;
+                let (section, _) = written.playhead.sounding();
+                if heard.sections.last().map(|last| last.1) != Some(section) {
+                    heard.sections.push((frame, section));
+                }
+                if heard.chords.last().map(|last| last.1) != Some(engine.chord) {
+                    heard.chords.push((frame, engine.chord));
+                }
+                for event in written.events.iter() {
+                    if let Event::Note {
+                        layer,
+                        note,
+                        seconds,
+                        late,
+                        ..
+                    } = *event
+                    {
+                        let from = frame + (late.max(0.0) * rate) as u64;
+                        let until = from + (seconds * rate) as u64;
+                        heard.said.push(Said {
+                            layer,
+                            note,
+                            from,
+                            until,
+                        });
+                    }
+                }
+            }
+            for (index, voice) in engine.voices.iter().enumerate() {
+                let over = engine.ringing[index];
+                if over == ringing[index] {
+                    continue;
+                }
+                ringing[index] = over;
+                heard.sounded.push(Sounded {
+                    part: voice.part,
+                    colour: voice.notes == Notes::Colour,
+                    note: engine.played[index],
+                    from: frame,
+                    held: over - (voice.release_seconds * rate) as u64,
+                    over,
+                });
+            }
+        }
+        heard
+    }
+
+    /// Plays a piece for `seconds` and fails if a loop holds a note against
+    /// a chord that comes after the one it started on: a semitone from one
+    /// of its notes, without being one of them. Returns how many times a
+    /// note was held over a change of chord, and the chords that were
+    /// played.
+    fn held_against_no_later_chord(text: &str, seed: u64, seconds: u64) -> (usize, Vec<u16>) {
+        let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+        let config = AmbientConfig {
+            seed,
+            sample_rate: RATE,
+            density: 1.0,
+            ..AmbientConfig::default()
+        };
+        let mut engine = AmbientEngine::with_piece(config, piece);
+        let frames = seconds * u64::from(RATE);
+        let heard = listen(&mut engine, frames);
+        let mut crossed = 0;
+        for note in &heard.sounded {
+            for (at, &(from, chord)) in heard.chords.iter().enumerate() {
+                let until = heard.chords.get(at + 1).map_or(frames, |next| next.0);
+                // The chords it is held on after the one it started on.
+                if from <= note.from || from >= note.held.min(until) {
+                    continue;
+                }
+                crossed += 1;
+                let class = note.note.rem_euclid(12);
+                let of_it = chord & (1 << class) != 0;
+                let beside = [class + 11, class + 1]
+                    .iter()
+                    .any(|other| chord & (1 << (other % 12)) != 0);
+                assert!(
+                    of_it || !beside,
+                    "seed {seed}: note {} started at {} is held against {chord:012b} from {from}",
+                    note.note,
+                    note.from,
+                );
+            }
+        }
+        (crossed, heard.chords.iter().map(|chord| chord.1).collect())
+    }
+
+    /// Loops whose notes outlast a bar, for pieces that change chord.
+    const HELD_LONG: &str = "format 1
+        tempo 120
+        key c major
+        [part pad]
+        loops 6
+        register c4 c6
+        loop 6 9
+        hold 2 3
+        attack 0.02 0.05
+        release 0.2 0.4
+        level 0.3";
+
+    #[test]
+    fn a_loop_does_not_take_a_note_it_would_hold_against_the_next_chord() {
+        // Two chords a bar each: from F major into C major an F comes to
+        // stand against the E, and from C major into F major an E against
+        // the F. Each chord has notes that stand against nothing in the
+        // other.
+        let piece = format!("{HELD_LONG}\n[long]\nbars 32\nchords: [f3 a3 c4]:16 [c4 e4 g4]:16");
+        for (text, seed) in [
+            (piece.clone(), 9),
+            (piece.replace("loops 6", "loops 6\ngrid 4"), 4),
+        ] {
+            // Short of the section's end, where it starts again.
+            let (crossed, _) = held_against_no_later_chord(&text, seed, 56);
+            // The piece does put notes across a change of chord.
+            assert!(crossed > 10, "seed {seed}: {crossed}");
+        }
+    }
+
+    #[test]
+    fn a_loop_reads_on_into_the_sections_that_may_follow() {
+        // One chord a section, so that a note is only ever held over a
+        // change of chord where it is held into the next section. After
+        // F major comes C major or E minor, by chance: the A alone
+        // stands against nothing in either, the C being a semitone from
+        // the B of E minor.
+        let sections = "[a]\nbars 2\nchords: [f3 a3 c4]:32
+            [b]\nbars 2\nchords: [c4 e4 g4]:32
+            [c]\nbars 2\nchords: [e4 g4 b4]:32";
+        let piece =
+            format!("{HELD_LONG}\n{sections}").replace("key c major", "key c major\nplay a b|c");
+        for (text, seed) in [
+            (piece.clone(), 9),
+            (piece.replace("loops 6", "loops 6\ngrid 4"), 4),
+        ] {
+            let (crossed, chords) = held_against_no_later_chord(&text, seed, 56);
+            assert!(crossed > 10, "seed {seed}: {crossed}");
+            // Both of the sections that may follow did.
+            let (c_major, e_minor) = (1 | 1 << 4 | 1 << 7, 1 << 4 | 1 << 7 | 1 << 11);
+            assert!(chords.contains(&c_major) && chords.contains(&e_minor));
+        }
+    }
+
+    /// Diagnosis, not a check: where, in the three parts of Solstice, a
+    /// note a loop plays stands a semitone from the chord its section is
+    /// on or from a note a written line plays over it, and where a note of
+    /// the drone does. Each part is played once through with the seed the
+    /// album gives it, at the renderer's own rate, so that a time printed
+    /// here is a time to go to in the player.
+    ///
+    /// It says where to listen and nothing of how it sounds: a section may
+    /// be written for that very clash, as the storm is. Run with
+    /// `--release --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measure, printed"]
+    fn where_a_generated_note_stands_a_semitone_from_the_chord_or_a_line() {
+        const NAMES: [&str; 12] = [
+            "c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb", "b",
+        ];
+        // The shortest stretch that gets a line of its own, in seconds.
+        const WORTH_A_LINE: f64 = 0.5;
+        let class = |note: i32| NAMES[note.rem_euclid(12) as usize];
+        let name = |note: i32| format!("{}{}", class(note), note.div_euclid(12) - 1);
+        let has = |chord: u16, note: i32| chord & (1 << note.rem_euclid(12)) != 0;
+        // The notes of a chord a semitone from a note that is not in it.
+        let beside = |chord: u16, note: i32| -> Vec<&str> {
+            let near = [note + 11, note + 1].into_iter();
+            let near = near.filter(|other| has(chord, *other)).map(class);
+            if has(chord, note) {
+                Vec::new()
+            } else {
+                near.collect()
+            }
+        };
+        let spelled = |chord: u16| -> String {
+            let notes = (0..12).filter(|note| has(chord, *note)).map(class);
+            notes.collect::<Vec<_>>().join(" ")
+        };
+
+        for (file, text, seed) in [
+            (
+                "solstice-1.txt",
+                include_str!("../pieces/solstice-1.txt"),
+                1,
+            ),
+            (
+                "solstice-2.txt",
+                include_str!("../pieces/solstice-2.txt"),
+                2,
+            ),
+            (
+                "solstice-3.txt",
+                include_str!("../pieces/solstice-3.txt"),
+                3,
+            ),
+        ] {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{file}: {error}"));
+            let seconds = piece.pass_seconds(1).expect("a piece with sections");
+            let config = AmbientConfig {
+                seed,
+                ..AmbientConfig::default()
+            };
+            let rate = f64::from(config.sample_rate);
+            let frames = (seconds * rate) as u64;
+            let mut engine = AmbientEngine::with_piece(config, piece);
+
+            let Listened {
+                sounded,
+                said,
+                chords,
+                sections,
+            } = listen(&mut engine, frames);
+
+            let piece = &engine.written.as_ref().expect("written").piece;
+            let parts = &piece.score.as_ref().expect("parts").parts;
+            let clock = |frame: u64| {
+                let seconds = frame as f64 / rate;
+                format!("{}:{:04.1}", (seconds / 60.0) as u32, seconds % 60.0)
+            };
+            let section_at = |frame: u64| {
+                let found = sections.iter().rev().find(|(from, _)| *from <= frame);
+                &piece.sections[found.map_or(0, |found| found.1)]
+            };
+            let together = |a: (u64, u64), b: (u64, u64)| {
+                a.1.min(b.1).saturating_sub(a.0.max(b.0)) as f64 / rate
+            };
+            let spans = |at: usize| {
+                let until = chords.get(at + 1).map_or(frames, |next| next.0);
+                (chords[at].0, until.min(frames))
+            };
+            let print = |rows: &mut Vec<(u64, String)>| {
+                rows.sort_by_key(|row| row.0);
+                for (at, row) in rows.iter() {
+                    println!("    {:>7}  {row}", clock(*at));
+                }
+                if rows.is_empty() {
+                    println!("    nothing");
+                }
+            };
+
+            let held: f64 = sounded
+                .iter()
+                .map(|note| together((note.from, note.held), (0, frames)))
+                .sum();
+            println!(
+                "\n{file}, seed {seed}: {} played, {} notes from the loops, held {held:.0} s in all",
+                clock(frames),
+                sounded.len(),
+            );
+
+            println!("  a loop against the chord: outside it, a semitone from one of its notes");
+            let mut rows = Vec::new();
+            let (mut held, mut dying, mut shorter) = (0.0, 0.0, 0);
+            for note in &sounded {
+                for (at, &(from, chord)) in chords.iter().enumerate() {
+                    let near = beside(chord, note.note);
+                    let span = spans(at);
+                    let here = together((note.from, note.held), span);
+                    let after = together((note.held, note.over), span);
+                    if near.is_empty() || here + after == 0.0 {
+                        continue;
+                    }
+                    held += here;
+                    dying += after;
+                    if here < WORTH_A_LINE {
+                        shorter += 1;
+                        continue;
+                    }
+                    let start = note.from.max(from);
+                    let how = match (from > note.from, note.colour) {
+                        (true, _) => "held over the change of chord",
+                        (false, true) => "from its start, a colour",
+                        (false, false) => "from its start",
+                    };
+                    rows.push((
+                        start,
+                        format!(
+                            "{:<11} {:<7} {:<4} against {:<5} of [{}]: held {here:.1} s, dying {after:.1} s, {how}",
+                            section_at(start).name,
+                            parts[note.part].name,
+                            name(note.note),
+                            near.join(" "),
+                            spelled(chord),
+                        ),
+                    ));
+                }
+            }
+            print(&mut rows);
+            println!("    in all: held {held:.1} s, dying {dying:.1} s; {shorter} stretches under {WORTH_A_LINE} s held are not listed");
+
+            println!("  a loop against a written line: a semitone apart, whatever the octave");
+            let mut rows = Vec::new();
+            let (mut held, mut shorter) = (0.0, 0);
+            for note in &sounded {
+                for line in &said {
+                    let apart = (note.note - line.note).rem_euclid(12);
+                    let here =
+                        together((note.from, note.held), (line.from, line.until.min(frames)));
+                    if !matches!(apart, 1 | 11) || here == 0.0 {
+                        continue;
+                    }
+                    held += here;
+                    if here < WORTH_A_LINE {
+                        shorter += 1;
+                        continue;
+                    }
+                    let start = note.from.max(line.from);
+                    rows.push((
+                        start,
+                        format!(
+                            "{:<11} {:<7} {:<4} against {} {:<4}: together {here:.1} s",
+                            section_at(start).name,
+                            parts[note.part].name,
+                            name(note.note),
+                            line.layer.name(),
+                            name(line.note),
+                        ),
+                    ));
+                }
+            }
+            print(&mut rows);
+            println!("    in all: {held:.1} s; {shorter} stretches under {WORTH_A_LINE} s are not listed");
+
+            // The drone is held where its layers put it, which need not be
+            // the tonic: the finale's is on the fifth alone.
+            let root = score::drone_root(engine.conductor.root());
+            let layers = &piece.score.as_ref().expect("parts").drone;
+            let mut drone: Vec<i32> = layers
+                .iter()
+                .map(|layer| (root + layer.interval).rem_euclid(12))
+                .collect();
+            drone.sort_unstable();
+            drone.dedup();
+            let on: Vec<&str> = drone.iter().map(|note| class(*note)).collect();
+            println!("  the drone, on {}, against the chord", on.join(" "));
+            let mut rows = Vec::new();
+            for (at, &(from, chord)) in chords.iter().enumerate() {
+                let section = section_at(from);
+                let span = spans(at);
+                if section.drone <= 0.0 || span.1 <= span.0 {
+                    continue;
+                }
+                for &note in &drone {
+                    let near = beside(chord, note);
+                    if near.is_empty() {
+                        continue;
+                    }
+                    rows.push((
+                        from,
+                        format!(
+                            "{:<11} {:<2} against {:<5} of [{}]: {:.1} s, the drone at {}",
+                            section.name,
+                            class(note),
+                            near.join(" "),
+                            spelled(chord),
+                            together(span, span),
+                            section.drone,
+                        ),
+                    ));
+                }
+            }
+            print(&mut rows);
+        }
+    }
+
     #[test]
     fn a_piece_replaced_while_playing_carries_on_from_the_same_place() {
         let config = AmbientConfig {
@@ -2996,6 +3582,225 @@ mod tests {
         );
     }
 
+    /// How far two renders are from one another, as a share of the
+    /// loudest sample of the first.
+    fn apart(a: &[f32], b: impl Iterator<Item = f32>) -> f32 {
+        let peak = a.iter().fold(0.0f32, |peak, v| peak.max(v.abs()));
+        let most = a
+            .iter()
+            .zip(b)
+            .fold(0.0f32, |most, (a, b)| most.max((a - b).abs()));
+        most / peak
+    }
+
+    #[test]
+    fn a_line_s_strike_is_set_apart_from_its_level() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let piece = lines("");
+        let lead = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+        // The lead alone, on the vibraphone: struck harder it is brighter,
+        // which is what tells a strike from a level. The second lead
+        // starts from the first: it is given its own synthesiser back,
+        // and its own level.
+        let alone = |settings: &str| -> Vec<f32> {
+            let blocks = format!(
+                "[sound lead]\ninstrument vibes\n{settings}\n[sound lead2]\ninstrument synthesiser\nlevel 1"
+            );
+            let mut engine = AmbientEngine::with_piece(config, lines(&blocks));
+            engine.set_heard(lead);
+            seconds_of(engine, 8)
+        };
+        let plain = alone("level 1");
+        // No strike, or a strike of nothing, sets nothing apart.
+        assert_eq!(alone("level 1\nstrike 0"), plain);
+        // Struck as hard as its level struck it, it is the same line.
+        assert_eq!(alone("level 1\nstrike 1"), plain);
+        // Once the strike is said, the level is a place in the mix: half
+        // the level is the same sound at half, sample for sample. Asked
+        // quietly, where the engine's last, soft stage bends nothing.
+        let quiet = alone("level 0.4\nstrike 1");
+        let halved = alone("level 0.2\nstrike 1");
+        let as_struck = apart(&quiet, halved.iter().map(|v| 2.0 * v));
+        // Without it, half the level is a softer strike: another sound.
+        let softer = alone("level 0.2");
+        let as_level = apart(&alone("level 0.4"), softer.iter().map(|v| 2.0 * v));
+        assert!(as_struck < 0.02, "{as_struck}");
+        assert!(as_level > 0.1, "{as_level}");
+        // And the strike moves the sound without the level: struck half
+        // as hard at a level of one, it is what half the level alone was.
+        assert_eq!(alone("level 1\nstrike 0.5"), alone("level 0.5"));
+    }
+
+    #[test]
+    fn a_note_shorter_than_a_step_sounds_where_and_as_long_as_it_is_written() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One sequence alone, struck and let go at once, and what the
+        // engine says of its place as it plays. At 60 a step is a
+        // quarter of a second. The notes come after half a bar of
+        // silence: a piece fades in as it starts.
+        let render = |line: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 60\n[sound sequence]\nattack 0.001\nrelease 0.01\n\
+                 echo 0\nreverb 0\nlength 1\n[a]\nbars 1\nsequence: -:8 {line}"
+            );
+            let piece = Piece::parse(&text).expect("the piece is read");
+            let alone = Heard::only(Some(&piece), &["sequence"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 4 * RATE as usize * 2];
+            let mut places = Vec::new();
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+                places.push(engine.place().expect("a written piece").1);
+            }
+            (out, places)
+        };
+        // Where a sound starts and stops: the frames that are not silent.
+        let sounding = |out: &[f32]| -> (usize, usize) {
+            let heard = |frame: &&[f32]| frame[0].abs() + frame[1].abs() > 1e-4;
+            let frames: Vec<&[f32]> = out.chunks(2).collect();
+            let first = frames.iter().position(heard).expect("a sound");
+            let last = frames.iter().rposition(heard).expect("a sound");
+            (first, last)
+        };
+        let step = RATE as usize / 4;
+        let near = |frames: usize, wanted: usize| frames.abs_diff(wanted) < step / 10;
+        // The same note of half a step, on the step and half a step
+        // after it: it starts an eighth of a second later, and lasts as
+        // long.
+        let (on, places) = render("a3:1/2 -:1/2 -:7", 64);
+        let (after, _) = render("-:1/2 a3:1/2 -:7", 64);
+        let (on, after) = (sounding(&on), sounding(&after));
+        assert!(near(after.0 - on.0, step / 2), "{on:?} {after:?}");
+        assert!(near(after.1 - after.0, on.1 - on.0), "{on:?} {after:?}");
+        // And it is half the note of a whole step.
+        let (whole, plain) = render("a3 -:7", 64);
+        let whole = sounding(&whole);
+        assert!(
+            near(on.0, 8 * step) && near(whole.0, on.0),
+            "{on:?} {whole:?}"
+        );
+        assert!(near(whole.1 - on.1, step / 2), "{on:?} {whole:?}");
+        // The engine says where it is in sixteenths, sixteen to the bar,
+        // however fine the section is counted: as for the plain one.
+        assert_eq!(places.iter().max(), Some(&15));
+        assert_eq!(places, plain);
+        // Three notes to a beat, each a third of four steps: three
+        // sounds a third of a second apart, however the blocks are cut.
+        let thirds = "a3:2/3 -:2/3 a3:2/3 -:2/3 a3:2/3 -:2/3 -:4";
+        let (triplet, _) = render(thirds, 64);
+        assert_eq!(render(thirds, 500).0, triplet);
+        // From the first to the end of the third: two thirds of a beat,
+        // and a note of two thirds of a step.
+        let (first, last) = sounding(&triplet);
+        let note = (on.1 - on.0) + step / 6;
+        assert!(
+            near(last - first, 2 * 4 * step / 3 + note),
+            "{first} {last}"
+        );
+    }
+
+    #[test]
+    fn a_line_on_an_instrument_holds_its_notes_as_long_as_its_length_says() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One note of a bar, four seconds, on a string machine of the
+        // sequence's own that is let go at once; and nothing else heard,
+        // the bed of air least of all.
+        let render = |length: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 60\n[sound sequence]\ninstrument ensemble\n\
+                 attack 0.02\nrelease 0.02\nreverb 0\n{length}\n\
+                 [a]\nbars 2\nsequence: a3:16 -:16"
+            );
+            let piece = Piece::parse(&text).expect("the piece is read");
+            let alone = Heard::only(Some(&piece), &["sequence"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 4 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud the last quarter of the note is, against its middle.
+        let tail = |out: &[f32]| -> f64 {
+            let loudness = |from: f64, to: f64| -> f64 {
+                let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize * 2;
+                let heard = &out[frames(from)..frames(to)];
+                (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64)
+                    .sqrt()
+            };
+            loudness(3.3, 3.9) / loudness(1.0, 2.5)
+        };
+        // A sequence lets a note go at three quarters of its length, on
+        // an instrument too: the last quarter is all but silent.
+        let detached = render("", 512);
+        assert!(tail(&detached) < 0.1, "{}", tail(&detached));
+        // Said as it is by itself, it is the same line, to the bit.
+        assert_eq!(render("length 0.75", 512), detached);
+        // Told to hold, it holds to the end.
+        let held = render("length 1", 512);
+        assert!(tail(&held) > 0.5, "{}", tail(&held));
+        // Whatever the size of the blocks it is asked for.
+        assert_eq!(held, render("length 1", 64));
+        assert_eq!(held, render("length 1", 477));
+    }
+
+    #[test]
+    fn a_held_note_grows_with_its_level_once_its_strike_is_set_apart() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One note of sixteen seconds on a string machine of the line's
+        // own, and a level that rises through it.
+        let text = |strike: &str| {
+            format!(
+                "format 1\ntempo 60\n[sound lead]\ninstrument ensemble\n{strike}\n\
+                 [a]\nbars 4\nlead: a3:64\nlead.level: 0.2 > 1.6"
+            )
+        };
+        let render = |strike: &str, block_frames: usize| {
+            let piece = Piece::parse(&text(strike)).expect("the piece is read");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 16 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let loudness = |out: &[f32], from: usize, to: usize| -> f64 {
+            let heard = &out[from * RATE as usize * 2..to * RATE as usize * 2];
+            (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // A level is how hard a note is struck: once the note is held,
+        // nothing of it moves.
+        let struck = render("", 512);
+        let (early, late) = (loudness(&struck, 2, 6), loudness(&struck, 10, 14));
+        assert!(late < 1.3 * early, "{early} {late}");
+        // With the strike apart, the level is the mix's, and the note
+        // grows as it rises.
+        let grown = render("strike 1", 512);
+        let (early, late) = (loudness(&grown, 2, 6), loudness(&grown, 10, 14));
+        assert!(late > 2.0 * early, "{early} {late}");
+        // Whatever the size of the blocks it is asked for.
+        assert_eq!(grown, render("strike 1", 64));
+        assert_eq!(grown, render("strike 1", 477));
+    }
+
     #[cfg(feature = "soundfont")]
     #[test]
     fn with_a_bank_a_line_is_played_from_it_whatever_the_block_size() {
@@ -3044,6 +3849,104 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn with_a_bank_a_recorded_line_has_a_level_once_its_strike_is_set_apart() {
+        let Some(bank) = bank() else {
+            eprintln!("no SoundFont on this machine: nothing checked");
+            return;
+        };
+        const BANK_RATE: u32 = 32_000;
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: BANK_RATE,
+            ..AmbientConfig::default()
+        };
+        let piece = lines("");
+        let lead = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+        let alone = |settings: &str| -> Vec<f32> {
+            let blocks = format!(
+                "[sound lead]\ninstrument sampled cello\n{settings}\n[sound lead2]\ninstrument synthesiser\nlevel 1"
+            );
+            let mut engine = AmbientEngine::with_bank(config, Some(lines(&blocks)), &bank);
+            engine.set_heard(lead);
+            let mut out = vec![0.0; 8 * BANK_RATE as usize * 2];
+            for block in out.chunks_mut(512) {
+                engine.render(block);
+            }
+            out
+        };
+        // Struck as hard as its level struck it, it is the same line.
+        assert_eq!(alone("level 1\nstrike 1"), alone("level 1"));
+        // A recorded note is as loud as it is struck, and no harder than
+        // the engine strikes: turned up without a strike, a line comes
+        // to a stop. With one, twice the level is twice the sound.
+        let quiet = alone("level 0.2\nstrike 1");
+        let doubled = alone("level 0.4\nstrike 1");
+        let as_struck = apart(&doubled, quiet.iter().map(|v| 2.0 * v));
+        assert!(as_struck < 0.02, "{as_struck}");
+    }
+
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn with_a_bank_a_note_said_again_on_a_recorded_line_is_heard_like_any_other() {
+        let Some(bank) = bank() else {
+            eprintln!("no SoundFont on this machine: nothing checked");
+            return;
+        };
+        const BANK_RATE: u32 = 32_000;
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: BANK_RATE,
+            ..AmbientConfig::default()
+        };
+        // A lead alone on the bank's horns, with no room around it. A
+        // lead joins its notes: each is held until a little after the
+        // next has started. At 100 a step is 0.15 s; the notes come
+        // after a bar of silence, a piece fading in as it starts.
+        let render = |line: &str| -> Vec<f32> {
+            let text = format!(
+                "format 1\ntempo 100\n[sound lead]\ninstrument sampled horn\n\
+                 echo 0\nreverb 0\n[a]\nbars 3\nlead: -:16 {line}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{line}: {error}"));
+            let alone = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_bank(config, Some(piece), &bank);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 6 * BANK_RATE as usize * 2];
+            for block in out.chunks_mut(512) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud the line is from one step to another, counted from
+        // its first note.
+        let loud = |out: &[f32], from: f64, to: f64| -> f64 {
+            let frames = |step: f64| ((16.0 + step) * 0.15 * f64::from(BANK_RATE)) as usize * 2;
+            let heard = &out[frames(from)..frames(to)];
+            (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // A long note and a short one. The second half of the short one
+        // is as loud said again as on the next note of the scale: it was
+        // 8 dB under and then silent, let go with the note before it.
+        let moved = render("d4:6 e4:2 -:24");
+        let again = render("d4:6 d4:2 -:24");
+        let (other, same) = (loud(&moved, 7.0, 8.0), loud(&again, 7.0, 8.0));
+        assert!(other > 1e-3, "{other}");
+        assert!(same > 0.7 * other, "{same} {other}");
+        // Up to the second note the two are one line.
+        let until = (16.0 + 6.0) * 0.15 * f64::from(BANK_RATE);
+        assert_eq!(again[..until as usize * 2], moved[..until as usize * 2]);
+        // A held note and a triplet on it: three strokes, where the last
+        // two were 25 dB down.
+        let triplet = render("a4:12 a4:4/3 a4:4/3 a4:4/3 -:16");
+        let strokes = [12.0, 12.0 + 4.0 / 3.0, 12.0 + 8.0 / 3.0]
+            .map(|start| loud(&triplet, start + 0.5, start + 4.0 / 3.0));
+        for stroke in strokes {
+            assert!(stroke > 0.5 * strokes[0], "{strokes:?}");
+        }
     }
 
     #[test]

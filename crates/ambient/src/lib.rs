@@ -49,6 +49,7 @@
 //! | `band`, `sample` | the lofi instruments: recorded electric piano and drums, a bass |
 //! | `wear` | what a recording is heard through: a tape's wobble, dulled top, squeeze and hiss, a record's crackle |
 //! | `machines` | a written piece's instruments: string ensemble and phaser, synthesisers, rhythm box, wind, tape echo |
+//! | `wavetable` | the `table` wave of those synthesisers: the rows of shapes, and how one is read between two |
 //! | `piano` | the measured piano: a grand played from a table of its partials, which `tools/piano-model` writes |
 //! | `place` | rain, air, fire, drips and birdsong, from noise |
 //! | `reverb` | the space |
@@ -119,14 +120,17 @@ mod spatial;
 mod tuning;
 mod variation;
 mod voice;
+mod wavetable;
 mod wear;
 
 pub use atmosphere::{Atmosphere, Place};
 pub use engine::{AmbientConfig, AmbientEngine, Spatial, Style};
 pub use heard::Heard;
 pub use notation::PieceError;
-pub use piece::{DrumKit, Held, Lfo, Pass, Patch, Piece, Sounds, Vowel, Wave};
+pub use piece::{
+    AddedNote, DrumKit, Held, Lfo, OffChord, Pass, Patch, Piece, Sounds, Table, Vowel, Wave,
+};
 #[cfg(feature = "playback")]
-pub use playback::{Load, PlaybackError, Player};
+pub use playback::{Load, PlaybackError, PlaybackPosition, Player, PositionReader, VolumeControl};
 pub use playlist::{Deck, Playlist, PlaylistRun};
 pub use soundfont::SoundBank;

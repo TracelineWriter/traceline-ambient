@@ -564,6 +564,28 @@ pub(crate) fn nearest_in_chord(target: f32, chord: u16) -> i32 {
     centre
 }
 
+/// The notes that rub against a chord: those a semitone from one of its
+/// notes that are not notes of it. Both are sets of pitch classes, bit `n`
+/// for `n` semitones above C.
+pub(crate) fn rubbing(chord: u16) -> u16 {
+    const ALL: u16 = 0x0FFF;
+    let above = (chord << 1 | chord >> 11) & ALL;
+    let below = (chord >> 1 | chord << 11) & ALL;
+    (above | below) & !chord
+}
+
+/// The note of a chord nearest to `target` that can be held while other
+/// chords pass: `rubbed` is the set of notes that would rub against one of
+/// them. A note taken on F major and held into C major is then an A or a
+/// C, and not the F that would stand against the E.
+///
+/// Where every note of the chord would rub, the nearest is taken as if
+/// nothing followed: a loop is not silenced for what comes after it.
+pub(crate) fn nearest_to_hold(target: f32, chord: u16, rubbed: u16) -> i32 {
+    let lasting = chord & !rubbed;
+    nearest_in_chord(target, if lasting == 0 { chord } else { lasting })
+}
+
 fn held_intensity(intensity: f32) -> f64 {
     if intensity.is_finite() {
         f64::from(intensity.clamp(0.0, 1.0))
@@ -762,6 +784,29 @@ mod tests {
         }
         // No chord to speak of: the note is left where it was.
         assert_eq!(nearest_in_chord(61.2, 0), 61);
+    }
+
+    #[test]
+    fn a_note_to_be_held_is_one_the_chords_to_come_leave_alone() {
+        let chord = |notes: &[i32]| notes.iter().fold(0u16, |set, note| set | 1 << note);
+        let (f_major, c_major) = (chord(&[5, 9, 0]), chord(&[0, 4, 7]));
+        // What rubs against C major: the notes beside C, E and G, the F
+        // among them. A note of the chord rubs against nothing in it.
+        assert_eq!(rubbing(c_major), chord(&[11, 1, 3, 5, 6, 8]));
+        assert_eq!(rubbing(c_major) & c_major, 0);
+        assert_eq!(rubbing(0), 0);
+        // With nothing to come, the nearest note of the chord, as ever.
+        assert_eq!(nearest_to_hold(65.0, f_major, 0), 65);
+        // Held into C major the F would stand against the E: the A is
+        // taken, the nearest note of F major that C major leaves alone.
+        assert_eq!(nearest_to_hold(65.0, f_major, rubbing(c_major)), 69);
+        // And a note of both chords is as good as any.
+        assert_eq!(nearest_to_hold(61.0, f_major, rubbing(c_major)), 60);
+        // Where every note of the chord would rub, as an A with its fifth
+        // before B flat major, the nearest is taken all the same.
+        let (a_fifth, b_flat) = (chord(&[9, 4]), chord(&[10, 2, 5]));
+        assert_eq!(a_fifth & !rubbing(b_flat), 0);
+        assert_eq!(nearest_to_hold(63.0, a_fifth, rubbing(b_flat)), 64);
     }
 
     #[test]

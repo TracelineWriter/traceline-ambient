@@ -95,6 +95,33 @@ Il joue deux mesures d'un accord de do majeur aux cordes, indéfiniment.
 
 ## Le fichier
 
+Nommez les nouveaux morceaux autonomes `mon-morceau.tlambient`. Ils restent
+du texte UTF-8 avec `format 1` ; l'extension ne change ni la notation ni la
+musique. Les morceaux `.txt` s'ouvrent toujours, et le dialogue Open du
+lecteur de bureau comme les outils en ligne de commande acceptent toute
+extension. Gardez les noms fournis et les références aux albums inchangés.
+Renommer ou déplacer un morceau le sépare de ses notes d'écoute existantes
+dans le lecteur de bureau. Les playlists, albums compagnons, styles,
+recettes de banques et fichiers de récupération des notes gardent `.txt`.
+
+Utilisez **Ouvrir** ou **Ouvrir avec** dans votre éditeur de texte pour
+modifier un fichier `.tlambient`. L'extension n'apporte ni coloration
+syntaxique ni lecture par double-clic. Vous pouvez associer uniquement
+`*.tlambient` au texte brut dans les réglages du projet de votre éditeur.
+Par exemple, ajoutez cette entrée au réglage `files.associations` d'un
+espace de travail VS Code (pas aux réglages globaux pour `.tla`, également
+utilisé par TLA+) :
+
+```json
+"files.associations": {
+  "*.tlambient": "plaintext"
+}
+```
+
+Le lecteur de bureau ne crée ni n'enregistre de morceaux. Une future
+fonction de création ou Enregistrer sous devrait proposer `.tlambient`
+pour les nouveaux morceaux et conserver les noms existants.
+
 Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 
 | Ligne | Sens |
@@ -142,8 +169,7 @@ compte seize pas et un temps en compte quatre. La musique est à quatre
 temps.
 
 Une durée s'écrit après un deux-points : `a4:4` dure quatre pas, soit une
-noire. Sans deux-points, une note dure un pas. Les durées sont des nombres
-entiers de pas, au moins 1.
+noire. Sans deux-points, une note dure un pas.
 
 | Écrit | Dure |
 | --- | --- |
@@ -155,6 +181,32 @@ entiers de pas, au moins 1.
 | `a4:32` | Deux mesures |
 
 Un silence s'écrit `-`, avec une durée comme une note : `-:4` est un soupir.
+
+**Plus court qu'un pas, et trois par temps.** Une durée peut être une part
+de pas, écrite comme une fraction : `a4:1/2` dure un demi-pas, soit une
+triple croche, et `a4:4/3` le tiers de quatre pas, si bien que trois
+d'entre elles remplissent un temps : un triolet. Un pas se coupe en 2, 3,
+4, 6 ou 12.
+
+| Écrit | Dure |
+| --- | --- |
+| `a4:1/2` | Une triple croche : deux par pas |
+| `a4:1/4` | Une quadruple croche |
+| `a4:3/2` | Une double croche pointée |
+| `a4:4/3` | Une croche de triolet : trois par temps |
+| `a4:2/3` | Une double croche de triolet : six par temps |
+| `a4:8/3` | Une noire de triolet : trois par demi-mesure |
+
+```text
+sequence2: a2:1/2 a2:1/2 a2:1/2 a2:1/2 a2:2! a2:12 | a2:4/3 a2:4/3 a2:4/3 a2:12 |
+```
+
+Un silence peut être une part de pas lui aussi, `-:1/2`, et une mesure doit
+toujours faire seize pas. Le pas reste ce qu'il est, une double croche :
+un `echo`, un `swing`, une grille de batterie et tout ce qui se compte en
+pas ne changent pas parce qu'une ligne écrit plus court. Une suite de notes
+courtes sur une même hauteur, un roulement, s'écrit une fois comme motif et
+se joue `faster` : voir [Les motifs](#les-motifs).
 
 La barre de mesure `|` est facultative et elle est vérifiée : tout ce qui est
 écrit avant elle sur la piste doit remplir des mesures entières, sinon le
@@ -713,10 +765,11 @@ son nom changent la façon dont il est joué, dans l'ordre où ils sont écrits 
 | `mirror` | le renversent autour de sa première note : ce qui montait d'une quarte descend d'une quarte |
 | `reversed` | le jouent à l'envers, la dernière note d'abord, avec les durées dans cet ordre. Les glissés sont abandonnés |
 | `slower` | doublent chaque durée |
-| `faster` | divisent chaque durée par deux ; refusé si l'une est impaire, puisqu'un demi-pas n'existe pas |
+| `faster` | divisent chaque durée par deux : une double croche devient une triple croche, un demi-pas. Refusé seulement là où la moitié d'une note serait plus fine que ce en quoi un pas se coupe, soit 2, 3, 4, 6 ou 12 |
 | `first 2`, `last 2` | n'en gardent que ce nombre de notes, depuis le début ou depuis la fin |
 | `varied 0.3` | le jouent un peu différemment chaque fois que la section revient ; voir plus bas |
 | `busy 0.8` | après `varied` : s'écarter en ajoutant des notes (vers 1) ou en en retirant (vers 0) |
+| `in major` | le jouent dans une autre gamme, sur la tonique du morceau : ses degrés restent, les notes sont celles de cette gamme ; voir plus bas |
 
 **Varié.** Un motif suivi de `varied` et d'un nombre n'est pas joué deux
 fois de la même façon. Le nombre, de `0` à `1`, dit de combien il peut
@@ -795,9 +848,58 @@ claire. C'est aussi ce qui fait de `pulse down 2` la même figure sur un
 autre accord de la tonalité, sans avoir à la réécrire.
 
 Un morceau qui emploie des degrés, ou qui déplace un motif par `up`, `down`
-ou `mirror`, **doit nommer sa tonalité**, par une ligne `key` placée avant
-que le motif soit joué. Un motif écrit en notes peut être ralenti, pressé,
-renversé dans le temps ou raccourci sans elle.
+ou `mirror`, ou le joue dans une autre gamme par `in`, **doit nommer sa
+tonalité**, par une ligne `key` placée avant que le motif soit joué. Un
+motif écrit en notes peut être ralenti, pressé, renversé dans le temps ou
+raccourci sans elle.
+
+**Dans une autre gamme.** Une figure déplacée par degrés reste dans la
+tonalité, et certains accords n'y sont pas. L'accord sur le cinquième degré
+d'une tonalité mineure est le cas ordinaire : il est majeur, et sa tierce
+est la sensible, que le mineur naturel n'a pas. `in` et le nom d'une gamme
+jouent le motif dans cette gamme, sur la tonique du morceau, pour cet
+endroit seulement :
+
+```text
+key d minor
+
+[motif pulse]
+1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |
+
+[turn]
+bars 2
+strings: [d3 a3 d4 f4]:16 [a2 e3 a3 c#4]:16
+sequence: pulse pulse down 3 in harmonic-minor
+```
+
+La seconde mesure est la pulsation sur la, avec un do dièse, là où
+`down 3` seul jouerait un do naturel contre l'accord. Les degrés sont les
+mêmes et la tonique est la même ; seule change la gamme dans laquelle on
+les compte, si bien que `in` peut se placer n'importe où parmi les mots. Le
+même mot retourne une figure de l'autre côté : `theme in major` dans un
+morceau mineur est le thème avec ses tierces haussées, et
+`theme in phrygian` l'assombrit. Les gammes sont celles que nomme une ligne
+`key`. Celle qu'on demande doit avoir autant de notes que celle de la
+tonalité, puisque le cinquième degré de cinq notes n'est pas une quinte :
+un motif d'une tonalité de sept notes ne se joue pas `in pentatonic`. Un
+motif joué `varied` s'écarte à l'intérieur de la gamme où il est joué.
+
+**Un roulement.** Des notes plus courtes qu'un pas sont fastidieuses à
+écrire une à une, et `faster` coupe une double croche en deux. Un roulement
+de timbales est alors un motif de doubles croches sur une seule note, joué
+`faster` : ici une demi-mesure de doubles croches fait un temps de triples
+croches, deux fois.
+
+```text
+key d minor
+
+[motif roll]
+5,,? 5,,? 5,,? 5,,? 5,, 5,, 5,, 5,,
+
+[turn]
+bars 1
+sequence2: a2:4 a2:4 roll faster roll faster |
+```
 
 Une note du clavier étrangère à la gamme est gardée comme le degré juste en
 dessous, haussé. Elle garde son dièse en se déplaçant, ce qui est rarement
@@ -894,6 +996,8 @@ qu'elle s'éteint.
 | `index` | Pour l'onde `fm`, de combien la note est tordue, donc sa brillance. 0 est un son pur, 1 une touche douce, au-delà de 4 ça claque | 0 à 12 | 2 | 2 | 2 |
 | `bark` | Pour l'onde `fm`, la part de cette brillance qui n'appartient qu'à la frappe et retombe en `closing` secondes. 0 la tient, comme un orgue ; 1 redescend jusqu'au son pur | 0 à 1 | 0.7 | 0.7 | 0.7 |
 | `tine` | Pour l'onde `fm`, la part de lame frappée avec la note : un tintement très au-dessus d'elle, parti deux fois plus vite que la brillance ne retombe. Avec elle le son est un piano électrique | 0 à 1 | 0 | 0 | 0 |
+| `scan` | Pour l'onde `table`, l'endroit de sa table où elle est lue : 0 est sa première forme, 1 sa dernière, et un endroit entre deux formes est le mélange des deux | 0 à 1 | 0 | 0 | 0 |
+| `travel` | Pour l'onde `table`, de combien une note emmène l'endroit le long de sa table en s'ouvrant, sur `rising` secondes, et le ramène en se refermant, sur `closing`. 1 est toute la table plus loin, -1 toute la table en arrière | -1 à 1 | 0 | 0 | 0 |
 | `interval` | Le nombre de demi-tons dont le second oscillateur est accordé au-dessus du premier : 12 une octave, 7 une quinte, -12 une octave en dessous. Toute valeur autre que 0 fait entrer le second | -24 à 24 | 0 | 0 | 0 |
 | `noise` | La part de bruit mélangée avant le filtre : le souffle dans un son | 0 à 1 | 0 | 0 | 0 |
 | `rate` | Le nombre de tours par seconde de l'oscillateur lent, une fois que `lfo` a dit ce qu'il fait bouger. 0.05 fait un tour toutes les vingt secondes ; 5 est un trémolo | 0.005 à 20 | 0.25 | 0.25 | 0.25 |
@@ -908,6 +1012,18 @@ qu'elle s'éteint.
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
+| `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
+| `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
+
+`length` est l'articulation d'une ligne. Sauf indication contraire, une
+séquence est détachée, chaque note lâchée aux trois quarts de sa durée, une
+basse un peu moins, et un soliste chante : ses notes sont liées. On peut
+dire autrement à chacun : `length 1` sur une séquence lie ses notes comme
+celles d'un soliste, ce que veut une ligne de notes longues confiée à un
+instrument, et `length 0.3` sur un soliste coupe court chaque note. C'est
+pareil sur un synthétiseur et sur un instrument, et une courbe le déplace :
+`sequence.length: 0.3 > 1` va du court au lié le long d'une section, chaque
+note prenant ce que dit la courbe au moment où elle part.
 
 Le `sub` de la basse est ce qui donne sa profondeur à un morceau : sous une
 note de basse écrite `a1`, 55 Hz, il sonne à 27,5 Hz. Il se ressent au casque
@@ -963,6 +1079,7 @@ qu'il sonne avant tout traitement. `wave` la choisit :
 | `triangle` | les harmoniques impairs, qui s'effacent vite | doux et rond : une flûte, une basse moelleuse |
 | `sine` | aucun harmonique | un son pur : un sifflement, une sous-basse, une cloche avec un `interval` |
 | `fm` | un son pur dont un autre son pur tord la hauteur, plusieurs fois par cycle | ce qui est frappé : un piano électrique, des cloches, du verre, une basse avec du métal dedans |
+| `table` | un cycle lu dans une rangée de formes parentes, n'importe où entre deux d'entre elles | ce qui est tenu et qui bouge : une nappe dont la couleur voyage, une voix qui s'ouvre, un orgue qui s'étoffe |
 
 C'est un choix et non un nombre : aucune courbe ne le déplace. Les
 réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
@@ -970,6 +1087,32 @@ réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
 
 - `width` et `pwm` concernent l'onde carrée. Une largeur qui se balance est
   le son d'un carré qu'on balaie, qui bouge même sur une note tenue.
+- `table`, `scan` et `travel` concernent l'onde `table`. Les autres ondes ont chacune
+  une seule forme, et ce qui y bouge est un filtre ; une table est une
+  rangée de huit formes, chacune un peu plus loin que la précédente, et
+  `scan` est l'endroit où elle est lue. Le déplacer déplace les
+  harmoniques eux-mêmes, chacun à sa façon, ce qu'aucun filtre ne fait :
+  laissez le filtre ouvert, avec un `cutoff` haut et un `opening` de 0,
+  pour n'entendre que cela. `scan` est un nombre, donc une courbe le
+  déplace, `pad.scan: 0 > 1` d'un bout de la table à l'autre au fil d'une
+  section, et l'oscillateur lent aussi, avec `lfo scan`. Tous deux le
+  déplacent pour toutes les notes à la fois ; `travel` est propre à
+  chaque note : il emmène l'endroit plus loin quand la note s'ouvre et
+  le ramène quand elle se referme, à l'allure de `rising` et de
+  `closing`, si bien qu'un accord du pad s'ouvre et se referme quoi que
+  fasse l'oscillateur lent en dessous. `table` nomme la rangée, et
+  c'est un choix :
+
+  | `table` | Ce que sont ses formes | Ce qu'on entend en la parcourant |
+  | --- | --- | --- |
+  | `formant` | un pic qui monte dans les harmoniques, de la note à son douzième. Par défaut | une bouche qui s'ouvre : il suit la note, donc un accord s'ouvre comme une seule voix |
+  | `drawbars` | les tirettes d'un orgue tirées l'une après l'autre, de la note seule à dix d'entre elles | un orgue qui s'étoffe, octave et quinte après octave et quinte |
+  | `fold` | un son pur replié sur lui-même, de plus en plus loin | vitreux et métallique : des harmoniques impairs qui montent et retombent chacun à son moment |
+
+  Une note aiguë est lue dans une copie de sa forme qui a moins
+  d'harmoniques, pour qu'aucun ne se replie en sons qui n'appartiennent
+  à aucune note. Chaque forme est aussi forte qu'une dent de scie, donc
+  le niveau ne bouge pas avec l'endroit.
 - `ratio`, `index`, `bark` et `tine` concernent l'onde `fm`. Les autres ondes sont
   pleines, et un filtre leur retire des harmoniques ; celle-ci part pure,
   et la tordre fait apparaître des harmoniques. Lesquels, c'est le
@@ -1032,6 +1175,7 @@ et les sections. `lfo` dit ce qu'il fait bouger :
 | `pitch` | la hauteur | un demi-ton de part et d'autre | lentement, une dérive hors du ton et retour ; vite, un large vibrato |
 | `level` | le volume | jusqu'au silence et retour | un trémolo |
 | `width` | la largeur d'une onde carrée | d'un bout à l'autre | ce que fait `pwm`, à l'allure de votre choix |
+| `scan` | l'endroit où l'onde `table` est lue dans sa table | la moitié de la table de part et d'autre de son `scan` | une couleur qui voyage toute seule : lentement, une nappe jamais immobile ; vite, un scintillement |
 
 `rate` est sa vitesse et `depth` l'ampleur de son mouvement. Ce sont des
 nombres, donc des courbes les déplacent : `sequence.depth: 0 > 0.8` fait
@@ -1207,6 +1351,8 @@ prendre :
   `lead.level: 0.6 > 1.2`. Une note marquée `!` ou `?` est jouée plus fort
   ou plus doucement, ce qui sur un instrument enregistré ou frappé est plus
   brillant ou plus sourd, et pas seulement plus fort.
+- `strike` dit avec quelle force la ligne est jouée, à part de son niveau :
+  voir plus bas.
 - `reverb` est sa part de réverbération.
 - `vibrato` et `vibrato_rate` la font trembler ; sur un instrument
   échantillonné le vibrato est celui de la banque, plus profond à mesure que
@@ -1214,6 +1360,43 @@ prendre :
   `vibrato 0` pour n'en avoir aucun.
 - `attack` et `release` sont les temps que met une note de l'`ensemble` à
   monter et à s'éteindre. Une note enregistrée a les siens.
+
+**Avec quelle force, et à quel niveau.** Un instrument n'a pas de niveau à
+lui : une note est aussi forte qu'elle est jouée fort, et plus brillante
+avec cela. Le `level` d'une ligne sur un instrument est donc la force avec
+laquelle elle est jouée, et rien d'autre. Une ligne ne peut pas être rendue
+plus forte que sa note la plus forte, et une note tenue ne suit pas une
+courbe : elle a été frappée une fois.
+
+`strike` sépare les deux. Avec lui, `strike` est la force avec laquelle la
+ligne est jouée et `level` son niveau, sa place dans le mixage, comme celui
+d'un synthétiseur :
+
+```text
+[sound lead]
+instrument sampled cello
+strike 0.7
+level 1.6
+```
+
+Ce violoncelle est joué doucement, sombre et proche, et se tient bien en
+avant. Un `strike` de 1 est la force que donne à la ligne un `level` de 1 :
+`strike 1` à côté de `level 1` ne change donc rien. Sur un instrument de la
+banque, une note de force ordinaire est jouée aussi fort que possible à
+partir d'un `strike` de 1.25, et une note accentuée à partir de 0.83 :
+au-delà il n'en sort rien de plus.
+
+Les deux sont des nombres, et les courbes les déplacent.
+`lead.strike: 0.6 > 1.2` joue chaque note plus fort que la précédente.
+`lead.level: 0.4 > 1.6` monte la ligne à mesure, une note tenue avec elle :
+c'est ainsi qu'on fait croître une note enregistrée. Changé pendant la
+lecture, un niveau glisse vers sa nouvelle valeur, comme celui d'un
+synthétiseur.
+
+Sans `strike`, ou avec `strike 0`, une ligne est jouée comme elle l'a
+toujours été. Et là où la ligne retombe sur son synthétiseur, faute de
+banque, le `strike` ne sert pas : le niveau d'un synthétiseur est déjà sa
+place dans le mixage.
 
 Dans un morceau qui nomme un accordage (`tuning`), une ligne qui demande son
 instrument à la banque reste sur les pas égaux du clavier, comme la banque,
@@ -1444,9 +1627,20 @@ au moment de jouer, par `--soundfont FICHIER.sf2` sur les exemples.
 cargo run -p traceline-ambient --release --features playback,soundfont --example play -- --piece crates/ambient/pieces/chapel.txt --soundfont chemin/vers/une-banque.sf2
 ```
 
-Les noms compris sont `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `pizzicato`, `harp`, `string-section`, `choir`, `trumpet`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Tout autre instrument d'une banque générale
+Les noms compris sont `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `tremolo-strings`, `pizzicato`, `harp`, `timpani`, `string-section`, `short-strings`, `choir`, `trumpet`, `trombone`, `tuba`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Tout autre instrument d'une banque générale
 se demande par son numéro General MIDI, de 0 à 127 : `instrument sampled
 105`.
+
+Une SoundFont peut tenir plusieurs instruments sous l'un de ces numéros,
+chacun dans une *banque* à lui, la première étant celle de General MIDI.
+Celui d'une autre banque s'écrit avec la banque après un point, de 1 à
+127 : `instrument sampled 48.2`.
+
+`short-strings` n'est dans aucune banque générale. La nôtre le fabrique
+avec les enregistrements de son ensemble de cordes, joués de façon qu'une
+note courte parle, et le range dans sa banque 1 sous le numéro de
+l'ensemble, soit `48.1`. Une banque générale ne l'a pas, et le remplaçant
+joue.
 
 Un morceau qui nomme des instruments échantillonnés **se joue quand même
 sans banque**. La bascule est automatique, partie par partie, dans quatre
@@ -1616,7 +1810,7 @@ endroit :
 | Réglage | Sens | S'il manque |
 | --- | --- | --- |
 | `parts body glint:0.4` | les parties qui jouent dans cette section, par leur nom ; `all` et `none` sont compris. Un niveau après deux-points, de 0 à 2, rend une partie plus faible ou plus forte ici : 1 est ce que dit la partie | toutes, telles qu'elles sont |
-| `chords: [a2 c3 e3]:32` | les accords de la section. Rien ne joue cette piste : elle dit où est l'harmonie | les `strings` de la section, si elle en a |
+| `chords: [a2 c3 e3]:32` | les accords de la section, épelés note par note ou écrits comme des degrés de la tonalité. Rien ne joue cette piste : elle dit où est l'harmonie | les `strings` de la section, si elle en a |
 | `drone 0.35` | le niveau du bourdon ici, de 0 à 2, où 1 est celui que disent ses couches | 1 |
 
 **Les boucles suivent les accords.** Là où une section écrit des accords,
@@ -1624,10 +1818,35 @@ sur une piste `chords` ou sinon sur ses `strings`, une boucle qui revient
 prend la note de l'accord la plus proche de la sienne : elle ne tient donc
 jamais une note contre la basse. Seules les parties sur les notes
 `consonant` le font ; une partie `colour` reste dans la gamme, la tension
-étant son rôle. Une note qui sonne déjà quand l'accord change n'est pas
-déplacée : elle continue sur le nouvel accord, comme une note tenue au
-piano. Là où une section n'écrit aucun accord, les boucles restent dans la
-gamme de la tonalité.
+étant son rôle. Là où une section n'écrit aucun accord, les boucles restent
+dans la gamme de la tonalité.
+
+**Une boucle lit les accords sur lesquels elle sera tenue.** Une note qui
+sonne déjà quand l'accord change n'est pas déplacée : elle continue sur le
+nouvel accord, comme une note tenue au piano. Une boucle choisit donc en le
+sachant. Parmi les notes de l'accord sur lequel elle commence, elle écarte
+celles qui se retrouveraient à un demi-ton d'une note d'un accord suivant
+sans en faire partie : sur fa majeur, avec do majeur une mesure plus loin,
+elle prend le la ou le do et non le fa, qui frotterait contre le mi. Ce qui
+compte est le temps où la note est tenue, pas celui qu'elle met à
+s'éteindre. Là où toutes les notes de l'accord frotteraient, la plus proche
+est prise quand même.
+
+Une note qui dure plus que sa section est lue jusque dans la section qui
+suit. Là où l'ordre y offre un choix, comme dans `play a b|c`, la section
+n'est pas tirée avant son heure : la boucle lit chacune de celles qui
+peuvent suivre, et prend une note qui ne frotte contre aucune.
+
+**Un accord par son degré.** Sur la piste `chords`, un accord peut aussi
+s'écrire comme un degré de la tonalité, de 1, la tonique, à 7 :
+`chords: 1:32 6:32 4:32 5:32`. Ce sont alors les quatre notes posées sur
+ce degré, une note de la gamme sur deux : fondamentale, tierce, quinte et
+septième. En ré dorien, `2` est mi, sol, si et ré. Une telle ligne vaut
+dans n'importe quelle tonalité où l'on met le morceau, et ne peut pas en
+sortir. Elle demande une tonalité (`key`) de sept notes. Des degrés et des
+accords épelés note par note peuvent partager une ligne. Les `strings` et
+le `pad` s'épellent toujours : ils jouent ce qui est écrit, et un degré ne
+dit pas où ses notes se placent.
 
 **Une partie peut tomber sur le temps.** Les boucles ignorent le tempo, et
 une nappe lente doit l'ignorer. Mais une partie de notes courtes sonne
@@ -1715,12 +1934,20 @@ il est joué, infléchie par l'atmosphère et l'intensité.
 
 | Ligne | Sens |
 | --- | --- |
-| `phrase 16` | le nombre de mesures d'une phrase d'accords, de 1 à 64 |
+| `phrase 16` | le nombre de mesures d'une phrase d'accords, de 1 à 64, qu'elle peut dépasser ; `phrase 16 cut` l'y tient |
 | `returns 0.4` | la chance qu'une phrase terminée soit rejouée plutôt que remplacée |
 | `ninths 0.6` | la chance qu'un accord garde sa neuvième, là où la gamme lui en donne une majeure |
 | `open 1:3 6:2` | les degrés sur lesquels une phrase peut s'ouvrir, chacun avec son poids |
 | `lasts 2:6 1:1.2` | le nombre de mesures que peut durer un accord, de 1 à 16, chaque durée avec son poids |
 | `from 2 to 5:4 1:0.5` | depuis un accord sur un degré, les degrés où le suivant peut se construire, chacun avec son poids. Une ligne pour chacun des sept degrés |
+
+Une phrase fait au moins ses mesures. Le groupe tire des accords, chacun
+avec sa durée, jusqu'à remplir la phrase, et joue le dernier jusqu'au bout :
+là où un accord dure une, deux ou quatre mesures, comme dans le style
+livré, une phrase déborde d'une à trois mesures quatre ou cinq fois sur dix.
+`cut`, après les mesures, coupe ce dernier accord là où la phrase finit :
+`phrase 8 cut` fait huit mesures et pas davantage. À écrire là où les
+phrases doivent s'ouvrir avec des sections d'autant de mesures.
 
 `[lofi keys]` est le piano électrique. Il joue chaque accord de l'une de
 deux façons, choisie pour l'accord : il le plaque en entier sur quelques pas
@@ -1832,6 +2059,45 @@ Les pistes de la section jouent par-dessus le groupe : un `lead` écrit, des
 une section n'écrit pas d'accords, les boucles d'un morceau qui a aussi des
 parties suivent ceux du groupe.
 
+**Les accords.** Laissé à lui-même, le groupe tire ses accords, comme un
+groove, et ils passent sous les sections : une section rejouée n'est pas
+sur les accords qu'elle avait. Une section peut les écrire à la place,
+comme des degrés de la tonalité sur sa piste `chords` :
+
+```piece
+format 1
+tempo 74
+key d dorian
+play join air
+
+[lofi]
+
+[join]
+bars 8
+band keys bass hats:0.8
+chords: 2:32 1:32 4:32 1:32
+
+# The same band on other chords, the last one left open.
+[air]
+bars 8
+band keys bass melody
+chords: 4:32 2:32 5:64
+```
+
+Le groupe joue alors chaque mesure sur le degré qui y est écrit. La basse
+en prend la fondamentale, le piano les notes que le style y place, et la
+mélodie s'y plie. Ce qu'un degré ne dit pas reste au groupe, comme dans un
+groove : si l'accord a sa neuvième, si le piano le plaque ou le parcourt,
+la batterie, les notes de la mélodie. Là où les accords sont écrits, une
+phrase est un passage de leur ligne : chaque fois que la ligne revient, la
+mélodie garde son motif ou en prend un autre, aussi souvent que le dit
+`returns`. `phrase`, `open`, `lasts` et `from` n'y ont rien à dire.
+
+Le groupe change d'accord à la barre de mesure : un accord écrit pour lui
+dure des mesures entières, sinon le morceau est refusé. Et il ne suit que
+des degrés. Sous un accord épelé note par note, comme pendant un silence
+ou dans une section qui n'écrit pas d'accords, il joue les siens.
+
 **Le swing.** Un morceau peut dire `swing 0.2` en tête : chaque seconde
 double croche tombe alors en retard de cette part de pas, sur les pistes
 écrites comme sur le groupe. De 0, droit, à 0,5 ; le lofi se tient entre
@@ -1875,6 +2141,12 @@ une note reste en deçà du pas suivant. Ce qui est lâche est tiré de la
 graine : un rendu est deux fois le même, et rendre une piste lâche ne
 change rien aux autres.
 
+Là où une ligne écrit des notes plus courtes qu'un pas, ce qui tombe entre
+deux doubles croches swingue pour sa part : moitié moins en retard que la
+deuxième double croche si c'est à mi-chemin. Et une note plus courte
+qu'une double croche n'est jamais en retard d'autant qu'elle dure, quoi
+que demandent `late` et `loose` : la note d'après la ferait taire.
+
 **Inégal.** `loose` est une main dans le temps ; `uneven` est la même main
 dans la force. `uneven 0.15` laisse chaque note du morceau être frappée
 jusqu'à cette part plus fort ou plus doucement qu'elle n'est écrite, au
@@ -1911,7 +2183,7 @@ Quelques choix du moteur, utiles à connaître quand on écrit :
   comme un musicien appuie une note.
 - **La séquence et la basse sont détachées.** Une note de séquence sonne
   pendant les trois quarts de sa durée écrite, une note de basse pendant les
-  neuf dixièmes.
+  neuf dixièmes, sauf si son bloc de son lui donne une autre `length`.
 - **Les cordes enflent.** Un accord met environ une seconde et demie à
   monter, et un peu plus à s'effacer sous le suivant. Un accord très court
   s'entend à peine.
@@ -1944,7 +2216,7 @@ au hasard, par exemple l'endroit où le phaser commence son balayage.
 | Mesures dans une section | 4096 |
 | Tempo | 20 à 300 battements par minute |
 | Forces d'une note | 3 : `?` douce, normale, `!` accentuée |
-| Note la plus courte | 1 pas, une double croche |
+| Note la plus courte | un douzième de pas ; un pas est une double croche |
 | Événements qui commencent sur le même pas, toutes pistes confondues | 32 ; au-delà ils sont ignorés sans message |
 
 ## Erreurs
@@ -1954,6 +2226,7 @@ raison. Les messages sont en anglais, par exemple :
 
 ```text
 line 12: the bar before this | has 12 steps, not 16
+line 9: the bar before this | has 15 1/2 steps, not 16
 line 7: « h5 » is not a note: write a letter, an optional # or b, and an octave, as in f#3
 line 4: the lead track of « theme » is 80 steps long, but the section has only 64 (4 bars)
 ```
@@ -1978,8 +2251,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 **Temps et rythme**
 
-- Pas de triolets, et rien de plus court qu'une double croche : les durées
-  sont des pas entiers.
+- Une grille de batterie est un caractère par pas : une caisse claire ne
+  roule pas, et un charleston ne joue pas trois par temps. Seule une ligne
+  de notes écrit plus court qu'un pas.
+- Un motif joué `varied` est en pas entiers : une variation déplace et
+  coupe les notes au pas, et n'a rien à dire d'une part de pas.
+- Un pas se coupe en 2, 3, 4, 6 ou 12 et en rien d'autre : pas de cinq par
+  temps.
 - Quatre temps seulement : aucune autre mesure.
 - Le swing est le même pour tout le morceau, et `late`, `loose` et
   `uneven` aussi : une section ne peut pas se poser autrement qu'une
@@ -2014,7 +2292,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Un motif ne peut pas être fait d'autres motifs, et une partie générée ne
   peut pas en jouer un.
 - Un motif ne se déplace que par degrés, pas par demi-tons, et il ne peut
-  pas être joué plus fort ou plus doux qu'il n'est écrit.
+  pas être joué plus fort ou plus doux qu'il n'est écrit. `in` change sa
+  gamme et non sa tonique : un motif ne se joue pas dans une autre tonalité
+  le temps d'un passage.
 - Un motif ne se renverse qu'autour de sa première note : on ne peut pas
   donner à `mirror` une autre note autour de laquelle tourner.
 - Un choix dans la ligne `play` se fait entre des sections entières : on ne
@@ -2024,7 +2304,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   fois de suite.
 - Une version est choisie pour tout un passage de sa section, pas mesure par
   mesure.
-- Pas de noms d'accords : `Dm` doit s'écrire `[d3 a3 d4 f4]`.
+- Pas de noms d'accords : `Dm` doit s'écrire `[d3 a3 d4 f4]`, ou comme son
+  degré sur la piste `chords`.
 - Un passage qui n'est pas un motif ne peut pas être transposé.
 - Une note ne peut pas être liée par-dessus la fin d'une section.
 - Les barres de mesure ne sont pas vérifiées dans les grilles de batterie.
@@ -2065,6 +2346,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   pour un seul passage. Et les quatre n'ont pas le même niveau pour un
   même `wind` : une couleur changée demande de régler à nouveau ses
   niveaux.
+- L'onde `table` a trois tables, et ce sont celles du moteur : un morceau
+  ne peut pas dessiner la sienne, ni en lire une dans un enregistrement.
+  Une table a huit formes d'au plus soixante-quatre harmoniques.
+  L'endroit où elle est lue est le même pour tous les oscillateurs
+  d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
+  `travel`, mais la force de sa frappe ne le déplace pas.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un
@@ -2075,6 +2362,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.
 - Les trois sons de la boîte à rythmes existent en trois factures, `box`,
   `deep` et `dry`, et ne s'accordent ni ne se changent un par un.
+- `length` est pour une ligne de notes seules. La nappe tient un accord
+  pendant toute sa durée écrite, et les cordes jusqu'au suivant : ni l'une
+  ni les autres ne se détachent, et la batterie ne se coupe pas.
 - Une ligne à qui l'on donne un instrument s'en tient à ce qu'un instrument
   peut prendre : elle n'a ni écho à bande ni glissé, elle n'est pas placée
   au casque comme l'est son synthétiseur, et son instrument ne peut pas
@@ -2108,8 +2398,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 **Mélange d'écrit et de généré**
 
-- Une boucle prend la note de l'accord quand elle commence, et la garde :
-  une note longue continue sur l'accord suivant.
+- Une boucle prend sa note quand elle commence, et la garde. Elle lit les
+  accords sur lesquels elle sera tenue pour en choisir une qui dure, mais
+  pas les notes des lignes écrites : une note tenue sous une mélodie peut
+  encore se trouver à un demi-ton d'elle. Et devant un choix de sections
+  elle les évite toutes : elle peut écarter une note que la section jouée
+  aurait laissée en paix.
 - Une grille retarde une note jusqu'à un pas ; elle ne la fait pas swinguer
   et ne peut pas demander une place dans la mesure, comme le deuxième temps.
 - L'harmonie d'un tel morceau ne peut ni dériver ni changer de tonalité
@@ -2119,10 +2413,16 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   qui a un bourdon doit avoir une partie, sinon il est refusé.
 - Une section règle le niveau d'une partie, pas son registre ni sa densité,
   et ce niveau ne peut pas suivre une courbe : il change avec la section.
-- Le groupe génère ce qu'il joue : une section ne peut pas écrire les
-  accords que le groupe devrait suivre, ni des notes pour le piano
-  électrique. Une piste `chords` écrite est suivie par les boucles, pas par
-  le groupe.
+- Le groupe suit un accord écrit comme un degré, et aucun autre : un
+  accord épelé note par note n'est suivi que par les boucles. Une section
+  ne peut donc pas donner au groupe un accord hors de la tonalité, d'autres
+  notes que celles que la gamme pose sur un degré, ni une autre note que la
+  fondamentale pour la basse ; et un accord pour le groupe dure des mesures
+  entières. Des accords écrits sont les mêmes chaque fois que leur section
+  est jouée, une piste `chords` n'ayant qu'une version : pour des accords
+  qui changent d'un passage à l'autre, écrivez une seconde section, `like`
+  la première, avec d'autres accords, et laissez la ligne `play` choisir
+  entre les deux. Rien n'écrit de notes pour le piano électrique.
 - Une section règle le niveau d'un musicien, pas ce qu'il joue : on ne peut
   pas demander au piano de plaquer plutôt que de parcourir ici, ni à la
   batterie de jouer à demi-temps.
@@ -2153,6 +2453,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   SF2 ; le SF3 compressé n'est pas lu.
 - Une partie n'a qu'un réglage de son pour son instrument échantillonné et
   pour son remplaçant : `brightness 0.7` s'applique à celui qui joue.
+- Le `level` d'une partie sur un instrument enregistré ou frappé est la
+  force avec laquelle elle est jouée, et rien d'autre : seule une ligne
+  écrite met son `strike` à part.
 - Une note échantillonnée tombe sur l'une des douze notes du clavier, et
   part à une milliseconde près de son instant, pas sur sa trame exacte.
 - Un instrument ne se fabrique pas dans le fichier : une partie règle la

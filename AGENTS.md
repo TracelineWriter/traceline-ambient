@@ -49,6 +49,8 @@ that something sounds right.
   `type(ambient): what changed`, in the imperative.
 - Do not credit an AI with a commit or a pull request: no co-author
   trailer naming one, no « Generated with » footer.
+- Never name another piece of software in a commit message or in a
+  comment in the code, except a dependency the code calls.
 - Markdown is hand-wrapped at 80 columns; table rows stay on one line.
 - Prefer current dependency versions. The engine itself has none, on
   purpose: a new dependency goes behind a feature, as `cpal` and
@@ -101,7 +103,7 @@ into `target/ambient/bank-sources/`, and builds the bank. A source already
 there is not fetched again, and the builder refuses a file that is not the
 one the recipe means.
 
-The general bank, a download of 216 MB for a bank of 130 MB:
+The general bank, a download of 216 MB for a bank of 132 MB:
 
 ```bash
 crates/ambient/bank/fetch.sh
@@ -176,8 +178,10 @@ cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
   and pass by doing nothing without it. Name one with `AMBIENT_SOUNDFONT`,
   as in `AMBIENT_SOUNDFONT=target/ambient/bank-sources/MuseScore_General.sf2`.
 - `check` says whether a piece has a stretch standing far above the rest,
-  and whether a held note of one of its lines falls and comes back, as
-  two tones nearly alike do: run it on a piece you changed.
+  whether a held note of one of its lines falls and comes back, as two
+  tones nearly alike do, and where to listen in its harmony: a chord
+  that starts over a bass note it lacks, a note a take adds a semitone
+  from another. Run it on a piece you changed.
 - Pull requests run the engine tests and the desktop player's unit tests.
   The player also runs clippy; its native playback probe is run by hand.
   See `crates/player/README.md` for its gate and native window journey.

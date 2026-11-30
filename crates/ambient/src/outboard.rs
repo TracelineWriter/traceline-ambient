@@ -184,7 +184,7 @@ impl PartPlayer {
     /// the bank refuse all the same, the string machine stands in rather
     /// than leave the part silent.
     fn sampled(
-        program: u8,
+        program: u16,
         vibrato: Option<(f32, f64)>,
         bank: Option<&SoundBank>,
         sample_rate: f64,

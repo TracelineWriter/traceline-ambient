@@ -136,7 +136,11 @@ bass: g1:60? -:4 a1:60? -:4
 lead: d5:32 ~bb5:28 -:4 | a5:60 -:4 |
 
 # The return: the first theme as the first part played it, over its own
-# pulse and its own rhythm, and climbing higher the second time.
+# pulse and its own rhythm, and climbing higher the second time. Its
+# chords are walked as the first part walks them, the album's « walk »
+# under the album's « path »: the one place in this part where the bass
+# is a line and the strings follow it. The bass is as written, where
+# the first part varies it.
 [return]
 bars 16
 tempo 104
@@ -149,17 +153,14 @@ sequence.cutoff: 900 > 650 > 650 > 1100 > 650
 lead.voices: 5 > 5
 lead.detune: 14 > 14
 lead.cutoff: 1300 > 1700 > 2300 > 1700
-strings: as round
+strings: as path
 # The pulse is « varied », as the first part plays it under its theme: a
 # note of the chord slips in now and then, and none moves in time.
 sequence: pulse varied 0.25 busy 0.8 pulse varied 0.25 busy 0.8
 sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
 sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
 sequence: pulse-a varied 0.25 busy 0.8 pulse-a varied 0.25 busy 0.8
-bass: d2:6 d2:2 d2:4 a2:4 | d2:6 d2:2 d2:4 d3:4 |
-bass: bb1:6 bb1:2 bb1:4 f2:4 | bb1:6 bb1:2 bb1:4 bb2:4 |
-bass: g1:6 g1:2 g1:4 d2:4 | g1:6 g1:2 g1:4 g2:4 |
-bass: a1:6 a1:2 a1:4 e2:4 | a1:6 a1:2 a1:4 a2:4 |
+bass: walk
 lead: theme answer fall close
 lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
 lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
@@ -170,12 +171,15 @@ snare: .... x... .... x...
 hat:   x.x. x.x. x.x. x.X.
 
 # What is left when everything stops: the theme read backwards, over the
-# strings and the wind.
+# strings and the wind. The strings keep the walk of the return, the
+# album's « path », with no bass under them: their lowest note is the
+# line the bass had. The last chord is A with its fifth, E, at the top,
+# where the album's shape has the C sharp.
 [fade]
 bars 8
 echo 6
 wind: 0.1 > 0.6 > 0.7
 strings.tone: 2500 > 1500
-strings: as round
+strings: as path
 lead: theme reversed -:32
 lead: answer reversed -:32

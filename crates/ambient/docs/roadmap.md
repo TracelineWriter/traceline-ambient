@@ -100,11 +100,15 @@ controls were checked on Linux with X11 and a clocked null output, and
 on macOS with a runtime-shader debug build driven by events posted inside
 the app. The Mac check opened a score, played, stopped, changed volume,
 kept playing after an invalid file, and closed cleanly. Callback readings
-were measured, not heard. Physical listening and Windows remain
-unchecked. Library callers can set the gain for the first sample with
-`Player::start_engine_with_volume`. The desktop player does not use it
-yet: it still starts at full gain before applying the window's volume.
-Keep the system output low at startup. See the player README for the
+were measured, not heard. Windows remains unchecked. The later marker
+journey and its recorded-audio listening result are described below.
+Library callers can set the gain for the first sample with
+`Player::start_engine_with_volume`. For ordinary Play and marker Replay,
+the desktop player shares the window's current gain through
+`Player::start_engine_with_shared_volume`, so a mute after preparation
+still reaches the first callback.
+The desktop marker entry below describes the project-owned macOS Quit
+protection and its reviewed native checks. See the player README for the
 checks and listening journey. On macOS,
 `crates/player/install-macos.sh` now builds a release app in the user's
 Applications folder, with runtime shaders and embedded sounds. Its
@@ -145,8 +149,54 @@ from one another, and backings written to be taken.
 
 What is left:
 
-- Chord names (`Dm7`, `F/A`) beside spelled chords, and degrees (`ii V I`)
-  where a piece names its key.
+- Chord names (`Dm7`, `F/A`) beside spelled chords.
+- **A chord by its degree, which the band follows.** Built on 2026-11-30:
+  a `chords` track takes a degree of the key, `2:32`, and the band of a
+  piece with sections plays its bars on it, where it drew chords of its
+  own. It came of reading the band against Band-in-a-Box, where the
+  writer says the harmony and a style plays it. Heard: the author
+  listened on 2026-11-30 to the sketch `attic-chords-degrees`, Attic on
+  the chords its band draws at seed 1, and, asked whether sections that
+  open on their own chords are worth a harmony that comes round the same
+  every 104 seconds, found it convincing. Measured: 58 renders, of the
+  shipped pieces, two sketches and the two styles, are the same to the
+  bit before and after, and no shipped piece writes a degree. The two
+  sketches beside it, spelled chords and chord names, are not built.
+  Whether Attic itself takes a grid is not said. Left: a chord outside
+  the key, a chord shorter than a bar, and a bass on another note than
+  the root. Chords that change from one pass to the next need nothing
+  built: a second section, `like` the first with other chords, and a
+  choice in the `play` line. Two sketches of Attic do it, proposed on
+  2026-11-30: `attic-chords-vary-whole`, where the second section has
+  another progression, and `attic-chords-vary-endings`, where it has the
+  same four bars and another close. Heard: the author listened that day
+  to an excerpt holding both, then to *endings* as it plays, and kept
+  *endings*. Measured: at three seeds, the band is on the degree written
+  for the section played on each of their first 113 bars. No shipped
+  piece is written this way. Found on the way, at three seeds: a phrase the
+  band draws is at least its bars, not exactly, so Attic's `phrase 8`
+  does not keep its chords in step with its sections for long.
+- **A phrase of chords that is its bars and no more.** Built on
+  2026-11-30. The band plays the last chord of a phrase to its end: of
+  10 000 phrases of eight bars, 39 in 100 run over, by one to three bars.
+  Under Attic's sections of eight bars, one section in eleven opens on a
+  phrase at seed 2 and four at seed 3. `cut`, after the bars, cuts that
+  chord where the phrase ends: `phrase 8 cut`. Heard: of two ways to keep
+  a phrase to its bars, cutting its last chord or holding the one before
+  it, the author kept *cut* on 2026-11-30, from a reel of bars 5 to 12 of
+  Attic as it ships and of each way, at seed 24. The other is not built
+  any more. Attic writes the word since that day, on the author's word
+  after the reel, whose first two takes are Attic before and after at
+  seed 24. Measured: with the word, every one of the first eleven
+  sections opens on a phrase at seeds 1 to 3. Of 58 renders one changes,
+  Attic at seed 2. At its default seed Attic is what it was, to the bit,
+  until bar 73, 3:53; the tavern of the adventure playlist changes at
+  1:18, and the evening playlist at 30:23, soon after Attic begins
+  there. `check` does not mark Attic: 5.4 dB, against 4.7 before. Heard
+  too, the same day, before it was committed: bars 69 to 78 of Attic at
+  its default seed, as it was and then as it is. Not heard: Attic
+  further on, and in the two playlists. Left: the lofi style, whose
+  phrases run over one time in two, does not write the word.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
@@ -172,16 +222,134 @@ What is left:
   one horn stand at the same spot, where of the two synthesisers the
   second stood 5 dB to the left. And a level moves a recorded line twice
   as far as it moves a synthesiser: set 4 dB lower an oboe fell by 8, and
-  a choir set 4 dB higher rose by 8. The pad and the strings cannot be
-  given an instrument; and the six instruments a loop makes for itself
-  cannot play a line. More than five lines, each with its instrument, is
-  the entry on the desk.
+  a choir set 4 dB higher rose by 8. It is how hard the line is played
+  and nothing else, so a line was no louder than its hardest note. Built
+  on 2026-11-30, for that: `strike`, a setting of the line, says how hard
+  it is played apart from its level, which is then its place in the mix,
+  glides as a synthesiser's does, and makes a held note grow under a
+  curve. A piece without it renders as it did, to the bit, checked on
+  ninety-seven renders. Measured, not heard. Left: a generated part still
+  has one level for both, which is why the choirs of Solstice are set as
+  they are; and no strike is harder than the engine strikes. The pad and
+  the strings cannot be given an instrument; and the six instruments a
+  loop makes for itself cannot play a line. More than five lines, each
+  with its instrument, is the entry on the desk.
+
+  Built on 2026-11-30: a note said again on a recorded instrument is let
+  go at its own time. The player a bank is read by lets go of a key, not
+  of one note on it, and a lead holds each note until a little after the
+  next has started: of a note said twice running, the second was let go
+  with the first, as it began. On the bank's horns a short D after a long
+  one ended 26 dB under the same note moved to E, and is now within 2;
+  of a triplet after a held A, the last two notes were 31 dB under what
+  they are now. It was so wherever two notes of one instrument met on a
+  key: of two loops of a generated part, the one whose time was over
+  first ended both. A key that is held is now played on another channel
+  of that player, so nothing is cut short for it either. The engine's
+  own instruments keep a voice to each note and never did this, measured
+  on each one a line can name.
+
+  Rendered before and after with one seed, twelve minutes of each piece
+  that asks the bank and three of the others. With no bank the
+  seventy-eight files read as pieces are the same to the bit. With our
+  bank, or with a general one, thirteen of the fifteen that ask the bank
+  differ and every other is the same to the bit: the three parts of
+  Solstice and six sketches of them, the march, the chorale and the
+  ostinato among the epic sketches, and `piano.txt`; not Chapel. What
+  comes back is on bowed and blown instruments. In Solstice III the
+  viola says a D twice and the second, two and a half seconds long, was
+  let go 37 ms after it began; its horn says a C twice, further on than
+  the album goes. The march says eighty-three such notes on its horns
+  in twelve minutes and twenty-four on its trombones, the chorale two
+  hundred and fifty-one on its brass and its timpani. A plucked or
+  struck note rings on once let go, so little was lost there: what
+  changes is some 30 dB under the music for the piano, 57 for the harp
+  of Solstice II and 75 for the plucked strings of the ostinato. As its
+  playlist plays it, the album differs in four places: at 6:18 and
+  6:46, where of two cellos on a low C one is now held two or three
+  seconds longer; at 11:40, a harp note, by nothing that can be heard;
+  and at 17:32, the viola's D. Measured, not heard: Solstice was heard
+  and settled with those notes missing, and so was the march.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
-  be silenced, not carried there.
+  be silenced, not carried there. Measured on 2026-11-30 in the three
+  parts of Solstice: where a note of the drone stands a semitone from
+  the written chord. Two of those places were heard by the author, each
+  with the drone and without it. In the storm of the first part the A is
+  held twice for 32 s under the chord of B flat, at its loudest: it does
+  not rub, and stays. By measure that chord hardly sounds: it is written
+  on a silent track, and only the flame plays its B flat, 20 dB under
+  the drone. In the finale the drone is on E, and in `close` it stood
+  under the F of the chord and of the widow: the end grated a little and
+  was better without it. Of four versions of the ending the author kept
+  the one where the drone steps out of `close` and comes back on the E
+  of `alone`, over the drone held through, out of `alone` instead, and
+  out of both. It changes the last half minute of the album and nothing
+  before. Not listened to for this: the short stretches of the first
+  part, where by measure the drone is 7 to 16 dB under the rest, and the
+  three chords with an F in the finale's `meeting` and in its `answer`,
+  3.6 s each, where it is 5 and 12 to 15 dB under. The measure took the
+  drone for the tonic at first, and so missed that the finale's is on E:
+  it now reads the notes the drone's layers hold.
+- **A loop reads the chords ahead.** Built on 2026-11-29: a loop that
+  comes round on a written chord takes, among its notes, one that will
+  not come to stand a semitone from a chord it is held over. Found by
+  measuring Solstice, where a cello took its note on one chord and held
+  it against the next. Read within a section at first: the author heard
+  excerpts of Solstice before and after, found it better and kept it for
+  every piece. Read on past a section's end on 2026-11-30, into every
+  section that may follow where the order offers a choice, since a bell
+  still rubbed, lightly, where the lion's `camp` begins. As the albums
+  play them, and Mirage with the default seed, it changes eighteen notes
+  of Solstice, eleven of Nebula III and nine of Mirage, and leaves
+  Nebula VI and VII and Shore untouched. Heard by the author on
+  2026-11-30, on a reel for each of the five pieces that plays every
+  changed place as it was and then as it is, and accepted. In Solstice
+  the only loop still held half a second or more a semitone from its
+  chord is the horn of the storm, written to be. `check`, which plays the
+  stand-ins, now marks the lion: its second seed stands 6.2 dB above
+  itself where `camp` begins, against 5.7 before; rendered with the bank,
+  that stretch did not move. Left: a loop knows the chords, not the
+  melody: in the finale's `answer` a cello still holds an F under the E
+  of both voices, which was heard and seemed fine.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
-  the sequence sits on F in Mirage, on C and on A in the album.
+  the sequence sits on F in Mirage, on C and on A in the album. Built on
+  2026-11-30: `in`, a word after a motif, plays it in another scale on
+  the piece's own tonic, `pulse down 3 in harmonic-minor` being the
+  figure on the dominant of a minor key. Checked on the two sketches
+  that wrote that figure out: taken by the word, each renders as it did,
+  to the bit. Not tried on the three pieces, which still write theirs
+  out. Left: the scale changes and not the tonic, so a motif is not
+  played in another key for a passage; and the scale asked for has as
+  many notes as the key's.
+- **What a take adds, read and not heard.** Built on 2026-11-30: `check`
+  reads the harmony of what is written, without rendering it. It says
+  where a chord starts over a bass note it does not have, and what the
+  takes of a varied line add a semitone from a note another track plays
+  with it. Run on every shipped piece: the bass is on the chord at each
+  of the 255 places a chord starts over it, and still at each of 479
+  when the takes of a varied bass are counted, which the tool does not
+  read. Four notes are added for a beat or more: two in Mirage, where
+  the line as written holds the same two notes, one in Nebula V and one
+  in Nebula VI. The counts are measured. The two Nebula takes are
+  written out to be heard, in
+  `pieces/sketches/check-harmony-horizon.txt` and `-joy.txt`, and
+  `check-harmony.md` beside them has the counts, with three other things
+  `check` could say and why they were left.
+
+  Heard on 2026-11-30, Nebula VI. The take draws a G natural from the
+  key the piece names, A minor, in a section that is in A major. It was
+  set beside the same take with its G made sharp, in two renders alike
+  to the sample until that note, the notes a take adds at the strength
+  a take gives them. The author kept the G natural. So nothing here
+  asks for a section to have a key of its own.
+
+  Heard the same day, Nebula V. The F a take slips in over the E of the
+  strings' chord was set beside the same take without it, in two
+  renders alike to the sample until the F. The author heard a passing
+  note and no fault. So nothing asks for a rule in how a take is made,
+  and both marks stay what `check` says they are: places to listen.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without
@@ -214,6 +382,112 @@ What is left:
   little late. A line of notes says what is played and stays readable
   because it carries three signs only; how it is played is said beside
   it, as « laid back » is at the top of a score.
+
+## Music that marches and rises
+
+Found on 2026-11-29, by writing four sketches with what existed,
+`pieces/sketches/epic-*.txt`: one theme as a march, as a chorale of brass
+and on the engine's own machines, and one figure on every instrument that
+could carry it. None of the four has been heard: each says at its top
+what it ran into, and its levels are set by measure.
+
+Built since, on 2026-11-30, and used by the sketches. Measured, and
+heard only where a line says so:
+
+- A line's `strike`, apart from its level, under *A written line on an
+  instrument* above.
+- A note said again on a recorded line, under the same entry: the
+  theme says its tonic twice, long and short, and on the horns of the
+  march the short one was let go as it began.
+- A line's `length`: how much of its written length a note sounds for.
+  A sequence let a note go at three quarters of it and a bass at nine
+  tenths, on an instrument too, so that in the chorale the trombones
+  breathed after every note; only the two leads held one for all of it.
+  It is now a setting of any line of single notes, whose default is what
+  each did, and a curve moves it. A piece without it renders as it did,
+  to the bit, checked on ninety-seven renders. Left: the pad, the strings
+  and the drums have none.
+- A motif played `in` another scale, under *A format a musician composes
+  in* above: the figure on the dominant of the march and of the wall is
+  no longer written out.
+- **The bank's string section made to speak on a short note.** Three
+  instruments were made to choose from: `bank/sketches/short-strings.txt`
+  makes them and `pieces/sketches/epic-short-strings.txt` plays them one
+  after the other, against the section as the bank has it. **The author
+  kept the second on 2026-11-30, by ear**: its notes start where the
+  recording has risen to half the level it holds. What was read from
+  the file, which an earlier entry here had wrong: the bank gives its
+  section a rise of 300 ms and lets a note die away in 1.3 s; it means
+  the rise to shorten with the strength of a note, down to 30 ms, by a
+  modulator, and the player the engine uses reads no modulator, so the
+  rise is 300 ms at every strength. And the recordings swell by
+  themselves: they start 11 to 33 dB under the level they hold, and have
+  risen to half of it after 35 to 155 ms. A shorter rise alone is
+  therefore not enough. Measured on sixteenth notes at 96 to the minute,
+  on four notes: the bank's section is 14 to 18 dB under the same note
+  held; with a rise of 20 ms and 300 ms to die away, 8 to 9 dB under,
+  and at half its level after 18 to 57 ms.
+  So a take of the recipe says three things, each in place of what the
+  bank says: `attack`, `release`, and `past`, where in its recording a
+  note starts, by how far the recording has risen. Starting past half
+  its level, a note is 5 to 8 dB under the same note held and at half
+  after 16 to 19 ms; past seven tenths, 4 to 6 dB under, after 14 to
+  17 ms. « Past half » is `short-strings` in the recipe. The figure of
+  the march is theirs, in place of the solo cello: **the author kept
+  them there too on 2026-11-30, by ear**, the two heard in the same
+  march. Their level is a measure's, where the cello stood, and takes
+  all a level can give.
+- **A place for an instrument of our own making.** A sampled instrument's
+  number now says its bank in the SoundFont as well as its General MIDI
+  program, written `48.1`, and ours live in bank 1 under the number of
+  what they are made from. A general bank lacks `short-strings` and the
+  stand-in plays: it is never asked for it under the number of another.
+  Every piece and sketch there was renders as it did, to the bit, checked
+  on ninety-seven renders.
+- **The brass and the timpani in our bank**: the trumpet, the trombone,
+  the tuba, the timpani and the tremolo strings, taken whole, under
+  those names. The sketches name them and play on our bank as they did
+  on the general one, to the bit, and the eleven other pieces that name
+  a recorded instrument render from the bank built now as from the one
+  built before. None was judged against the engine's own, as the first
+  twenty were.
+- **A note shorter than a step, and three to a beat.** Nothing was
+  shorter than a sixteenth, so timpani could not roll and there were no
+  triplets. The author chose how it is written on 2026-11-30, among
+  three wordings of one passage: a length may be a part of a step,
+  `a2:1/2` or `a2:4/3`, rather than a line or a section counted another
+  way. The step stays a sixteenth for everything else a piece counts in
+  steps, an echo, a swing, a drum grid. `faster` now halves a sixteenth,
+  so a roll is a motif of sixteenths played `faster`, and the timpani of
+  the march roll once, at the end of its middle: **the author kept that
+  roll on 2026-11-30, by ear**, against the four eighth notes that were
+  there. A section with such a note is counted finer by the engine and
+  one without is counted as it was: a hundred renders are what they
+  were, to the bit. Measured, and not heard beyond that roll: in a test
+  a note of half a step starts where it is written and ends half a step
+  before the same note of a whole one, and three to a beat fall a third
+  of a beat apart; in the march the roll alone stands a decibel under
+  the four eighth notes it took the place of. The march was turned down
+  as a whole by a little over a decibel, its level from 0.7 to 0.6: on
+  one seed in five its last chord reached the limiter.
+
+What is left, in the order proposed:
+
+- **Of notes shorter than a step**: a drum grid is still a character a
+  step, so a snare cannot roll; a motif played `varied` must be in whole
+  steps; a step is cut in 2, 3, 4, 6 or 12, with no five to a beat; and
+  a note shorter than a sixteenth is never as late as it is long,
+  whatever `late` and `loose` ask, because a line holds one note that
+  waits and the next would silence it.
+- **Of the short strings**: they have all a level can give in the march
+  and no more to give if they are wanted louder; and a general bank that
+  keeps a variation of its own in its bank 1 under the section's number
+  would be played for ours. The bank has no recording of a tremolo
+  either: its « Strings Tremolo » is the same section with its level and
+  brightness wavered eleven to fourteen times a second.
+- Beyond these: chords on a recorded instrument, more than five lines,
+  drums other than the three of one kit, and a room shorter than the one
+  there is. The first two are the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 
@@ -336,13 +610,24 @@ What exists:
   runs the tool. The sources are never committed.
 - Two cuts: `loudest N` leaves out the recordings made for harder
   strengths, `keys LOW HIGH` those for notes outside a range.
+- Three ways of playing a recording otherwise than its bank says,
+  `attack`, `release` and `past`, built on 2026-11-30 and told under
+  *Music that marches and rises* above. An instrument made that way is a
+  second one of the same recordings, kept under a number of its own, and
+  the bank holds a recording once however many instruments play it: the
+  short strings add nothing to its weight.
 - **The selection, settled by ear (2026-11-29).** Twenty-four instruments
   were each heard alone, recorded against the engine's own. Twenty are
   taken from the general bank: every bowed and blown one, the choir, the
   harp, the guitar, the pianos, the marimba and the tubular bells. The
   engine's own was preferred for the celesta and the glockenspiel, and
   neither was wanted for the music box. The vibraphone was not judged and
-  stays because Chapel names it.
+  stays because Chapel names it. Taken since without being judged, on
+  2026-11-30, for the sketches of music that marches: the trumpet, the
+  trombone, the tuba, the timpani and the tremolo strings. The short
+  strings made of the string section were chosen by ear the same day,
+  among three of their kind and not against the engine's own. The bank
+  is 132 MB with them, from 130.
 - **A second bank laid over the first.** The piano kept in our bank is the
   general bank's. The engine takes any number of banks, each laid over
   those before it: an instrument is played from the last that holds it.
@@ -414,6 +699,78 @@ Its motifs and its sounds are in `nebula-album.txt`. What was written as
 its second part, the first theme alone turned every way, is kept outside
 it as `nebula-run.txt`.
 
+The first part walks the album's four chords. Its bass is a line where
+the album's keeps to the root, and its strings hold the notes two chords
+share where the album moves one shape from root to root. Chosen by ear
+on 2026-11-30, on the theme, among three sketches and over the chords as
+the album has them: `pieces/sketches/nebula-round-walk.txt`, with
+`-plain`, `-held` and `-colour` beside it. Two things in the part were
+not in the sketches, and are not heard: the same strings under its
+sections without a rhythm, and the bass played `varied`, as the ground
+it replaces was. Measured over four and a half minutes with seed 1: the
+lead, the sequence, the drums and the wind are the same to the bit, and
+only the strings and the bass differ. Read from the bass rendered alone:
+of four times round, one plays the line as written, one adds a grace
+note and a turn, one ties the A that leads to B flat into the note
+before, and one ends on E where C sharp is written.
+
+The return of the last part takes the same walk, asked for by the author
+on 2026-11-30 after that choice and not heard in its place. Its bass is
+as written, as on the sketch; the lead of five oscillators over it and
+the held chords before it are not on the sketch. Both parts take `walk`
+and `path` from the album. Measured over five and a half minutes of VIII
+with seed 1: all of it is the same to the bit up to the first return,
+and the lead, the sequence, the drums and the wind to the end. In the
+return the strings are 0.9 dB lower and the whole 0.1. After it the
+strings and the bass of the sections that were not touched are no longer
+the same to the bit: they are within 0.2 dB of what they were, with the
+same notes, since an oscillator is not started again with a note and is
+where the notes before left it. The seven other parts and the four
+sketches render as they did, to the bit.
+
+The fade that follows the return, on the same four chords, takes the
+same strings with no bass under them, as the first part's sections
+without a rhythm do: asked for by the author on 2026-11-30, and not
+heard. It is the last thing the album plays, and its last chord is A
+with E at the top of the strings where C sharp was. Measured the same
+way: the part is the same to the bit up to the first fade, and the lead,
+the sequence, the bass, the drums and the wind to the end; in the fade
+the strings are 0.7 to 0.9 dB lower and the whole 0.3; after it the
+strings of the sections that were not touched are within 0.4 dB of what
+they were.
+
+The run, which is outside the album, has the same fade and takes the
+same strings, asked for by the author on 2026-11-30. There nothing leads
+to them. The run and the chase before the fade have the album's shape,
+and no bass in the piece plays the line the strings follow: the fade is
+its one walked section. Heard by the author the same day, on an excerpt
+that plays the eight bars before the fade and the fade, as it was and
+then as it is, and kept. Measured over four minutes
+and eighteen seconds with seed 1: the piece is the same to the bit up to
+the first fade, and the lead, the sequence, the bass, the drums and the
+wind to the end. In the fade the strings are 0.8 to 1.0 dB lower and the
+whole 0.3 to 0.5. After it the strings of the sections that were not
+touched, rendered alone, stay 0.5 to 1.1 dB under what they were, eight
+bars after eight bars, and the whole within 0.13 dB. The notes are the
+same. Why the strings settle lower is not established: their
+oscillators are where the notes before left them, and a note two chords
+share is one voice dying under another on the same pitch, which add up
+or cancel by where each stands.
+
+The drums of the first part say where a phrase ends. Under the theme
+they were one bar played sixteen times. Seven bars in eight are still
+that bar; the fourth adds a soft stroke of the snare as it ends, and the
+eighth turns into the phrase that follows. Two strokes of the snare end
+the section before the theme, and one of the bass drum begins the one
+after it, where the rhythm stops. Chosen by ear on 2026-11-30 among
+three sketches of the theme and over the beat as it was:
+`pieces/sketches/nebula-beat-turn.txt`, with `-plain`, `-two` and
+`-grow` beside it. In the sketch nothing is `varied`; in the part the
+lead, the sequence and the bass are, as they were, and the drums leave
+them alone. Measured over four and a half minutes with seed 1: without
+its drums the part renders as it did, to the bit, and over the theme
+the whole is as loud as it was, to a hundredth of a decibel.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -440,6 +797,29 @@ What is left:
   and rendered, not yet judged by ear: A changes the chords under the far
   air, B answers its rests. The original and its two passages stay as they
   are until a sketch is chosen.
+- **The other parts still carry one chord shape about.** II, IV, VII,
+  the run, and VIII before its return take the album's `round`: root,
+  fifth, octave and third, moved whole from chord to chord, over a bass
+  on the root. VIII goes from that shape to the walk where its return
+  begins, after two held chords in the shape, and the run where its fade
+  begins. Whether each takes the walk or a way of its own is for an ear:
+  the sketches `nebula-round-held.txt` and `-colour` are kept for it.
+- **The other parts still repeat one bar of drums.** II, IV, V, VI, VIII
+  and the run play a grid of one bar for as long as a section lasts, and
+  nothing in it says where a phrase ends or that a section is about to.
+  VIII says of its return that it has the first part's rhythm, and has
+  the bar the first part had. The sketches `nebula-beat-two.txt` and
+  `-grow` are kept: one changes the inside of the bar, the other the
+  sixteen bars as a whole, and either may be laid over the turn.
+- **The strings of a passage depend on what was played before it.**
+  Found on 2026-11-30, by measure: after a section of the run was given
+  other chords, the strings of the sections that follow, whose notes did
+  not change, were 0.5 to 1.1 dB lower for the hundred seconds rendered
+  after it. The whole piece moved by a tenth of a decibel. It was not
+  heard: the excerpt the fade was heard on stops where the fade does.
+  Not understood beyond what is said of the run above.
+  It means that a render of the strings cannot be compared to the bit,
+  or to the decibel, across a change made earlier in the piece.
 - **Generated parts that quote a motif**: loops that play fragments of a
   theme rather than notes of the scale. The loops of the clearing and of
   the long line know nothing of the album they are in. Solstice does it
@@ -710,7 +1090,6 @@ What is left, by what each would open:
 | Source | What it gives | What it opens |
 | --- | --- | --- |
 | Granular, a sound cut into grains played back as a cloud | frozen pads, textures that glitter | the most current ambient; it can take our own renders or the bank as its matter |
-| Wavetable, a shape that changes in time | pads that move without a filter | held sounds less still, the weakness that was measured |
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the
@@ -839,6 +1218,59 @@ What is left, by what each would open:
   tone bends itself; the level of a held note falls only if its filter closes
   onto it; the band of a groove still plays the recording.
 
+- **A table of shapes.** Built, and heard once on its sketches
+  (2026-11-30), where the three tables were kept: `wave table`,
+  one cycle read from a row of eight shapes that are kin, at a place,
+  `scan`, that a curve or the slow oscillator moves, `lfo scan`. Any
+  synthesiser of a piece may be one, the pad for chords: it is what was
+  left of the weakness measured, held sounds too still, since the
+  harmonics now move with no filter. Three tables, `table`: `formant`,
+  a peak that climbs the harmonics; `drawbars`, an organ's stops pulled
+  out one by one; `fold`, a pure tone folded over on itself. A piece
+  without it renders as it did, to the bit, checked on twenty-two
+  renders. Measured: every shape is as loud as a sawtooth, and the mix
+  of two under it by less than a decibel; a high note is read from a
+  copy with fewer harmonics and nothing folds back; a note that slides
+  across the line between two copies does not jump. Three sketches,
+  `pieces/sketches/table-*.txt`, the same chords and the same line on
+  each table. Their line first came back by 3 to 8 dB by `check`, of
+  the echo and the room, and was put in the still room: 0.4 to 1.6.
+  Heard since in two pieces, each against itself as it was in one file
+  at one level, and kept (2026-11-30): the pad of Halo on `formant`,
+  where the slow oscillator and the curve that moved its filter now
+  move the place, up to 0.6 and no further, the top of that table
+  being brighter than the filter ever let through; and the pad of
+  Distance on `drawbars`, still one oscillator a note. They are the
+  only two shipped pieces with a pad. The chords of both albums are on
+  the string machine, which has one shape and no table.
+
+  Measured on those two, pad alone, against what they were: the levels
+  are the same to 0.3 dB; the colour of a held chord of Halo travels
+  1.3 octaves where it did 0.85, and of Distance 0.66 where it did
+  0.5. In the whole of Distance nothing measures, its pad being 15 dB
+  under the rest; and on the organ that pad lost 22 dB above 2 kHz.
+  The slow oscillator turns without regard for the chords, so a chord
+  was caught wherever the sweep happened to be. Built for that
+  (2026-11-30): `travel`, a setting of a sound, by which each
+  note carries the place as it opens and brings it back as it closes,
+  over `rising` and `closing`. A piece without it renders as it did,
+  to the bit, checked on twenty-four renders. Proposed as two sketches
+  of each piece. In the first the pad had it: measured, a chord of Halo is brightest
+  within its first second and falls from there, chord after chord,
+  and travels 1.1 octaves; the pad of Distance, its filter at 4500 Hz,
+  has 10 of its 22 dB back above 2 kHz. The second was the same with
+  the line made one oscillator in the still room: by `check` its longest
+  note comes back by 2.2 dB on loudspeakers and 1.4 on headphones in
+  Halo, where it did by 7.3 and 10.6, and by 0.1 in Distance, where it
+  did by 3.4 and 3.8. Heard, each piece as it was and then as each
+  sketch in one file at one level, and the second kept for both: the
+  two shipped pieces are put so, render as those sketches did, to the
+  bit, and the sketches are gone.
+
+  Left: the tables are the engine's, a piece cannot draw one nor take
+  one from a recording; the place is one for all the oscillators of a
+  note, and how hard a note is struck does not move it.
+
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
   trial, and heard in a piece. `tools/piano-model` measures the
   piano of the detailed bank note by note, finds the laws under what it
@@ -963,9 +1395,13 @@ What is left, by what each would open:
   render as the sketches did, to the bit, and the sketches are gone;
   what the parts were is in the history. `check` now gives their lines
   0.1 to 1.5 dB, and 2.7 for the long note of the finale, where it gave
-  6 to 7. Not heard since against the parts as they were.
+  6 to 7. Heard since (2026-11-30), on headphones: part one from where
+  the widow sings, on its synthesisers and then with the bank, its
+  lines on the recorded viola, and found good. The author then said of
+  Solstice as a whole that it is much better than it was. Not heard
+  side by side with the parts as they were.
 
-In this order: granular last, the largest piece of work.
+Granular is what is left, the largest piece of work.
 
 ## Marking a moment while listening, to say what is wrong with it
 
@@ -976,11 +1412,72 @@ has to guess where. The player should let the listener mark the moment
 and say what is wrong there, and hand back something that can be pasted
 as it is.
 
-Built: `m` puts a marker without stopping the music, with a note or one
-added after it, and each is written to a file of notes with the time, the
-section and the bar. The rest of this list is not: the key for « good
-here », what is sounding, the output and the commit, the excerpt and the
-clipboard.
+Built in the command-line player: `m` puts a marker without stopping the
+music, with a note or one added after it, and each is written to a file of
+notes with the time, the section and the bar.
+
+The desktop player now has Mark and m without a pause, and Shift+M to
+mark, pause and focus a comment. Local notes retain precise piece frames,
+section and bar where available, seed, sample rate, placement, volume and
+engine, score and album fingerprints. Copy includes the comment, context
+and an excerpt command; Replay explicitly starts five seconds earlier,
+bounded by the beginning. Notes stay separate from scores; failed writes
+retain comments in memory with independent warnings across scores. Retry
+save handles recoverable writes; Save recovery writes only unsaved changes
+to a separate file when protected notes need recovery. Clipboard copying
+alone never authorizes closing. Normal window close awaits accepted saves;
+read warnings without edits do not block it. Window recovery also covers
+edits the worker could not accept. A failed retry leaves an unchanged backup
+credited. A project-owned macOS delegate routes Menu Quit, Command-Q and
+Dock Quit through the same note-safety decision. Failed saving keeps the
+window open with Cancel Quit, retry and recovery; cancellation returns to
+editing. Already saved or backed-up notes permit the original native
+request, preserving clean system exits. Only unsafe attempts are cancelled
+so normal events keep running before a fresh, approved termination.
+Native AppKit checks covered these routes, including the Quit Application
+Apple event at the player-side Dock boundary, without operating the Dock
+menu or attempting logout. The native cases also covered pending saves,
+repeated Quit, cancelled recovery, protected ledgers and worker disconnect.
+
+Changed versions warn without moving old markers. Reviewed native checks
+covered capture, notes, separate scores, copied excerpt commands, an
+engine-only version warning and early and late replay with positive and
+zero volume. Separate baseline and current callback recordings were
+identical to the bit. An event-only comparison found one startup Xrun in
+the baseline, before marking, and none in three current launches; it does
+not establish the cause or identify the earlier aggregate diagnostic.
+The author listened to the retained native marker journey and reported no
+unwanted click or interruption. This is a verdict on the callback
+recording, not in-room output or physical device-loss recovery.
+
+A copy can be pasted whole into a shell, which runs every line it is
+given: each line that is only there to be read is written `: 'text'`,
+which runs without doing anything, and the command comes last. Between
+those quotes a control character becomes a space, and a quote, a
+backslash or an exclamation mark a character that looks like it, since
+shells do not read them alike. The path of the score stays exact, between
+single or double quotes, and a path that neither can hold unchanged gets
+no command: that is every path on Windows.
+
+Before this, a title, a section name or a comment was run as a line of
+its own: a marker whose fields held `$(touch x)` and the like, pasted
+into zsh 5.9, bash 3.2 and bash 5.3, left those files behind. The same
+marker copied now left nothing but the folder the command makes, with and
+without bracketed paste, in a UTF-8 locale. In tcsh 6.21, a section named
+`!!` brought back the line before it and had a title run, until the
+exclamation mark was taken out; tcsh cannot run the command. A script
+made these pastes on a pseudo-terminal; none was made by hand in a
+terminal window. A unit test gives the same marker to `sh`. For fish and
+PowerShell the lines follow the quoting rules of their documentation;
+neither was run. Nothing was run on Windows, and nothing is claimed for
+`cmd.exe`, which has no quotes of this kind. One case is known not to
+hold: bash 3.2 started without a UTF-8 locale takes accented letters for
+editing keys, and a title made of them still had a line run. No mark that
+can be read prevents that.
+
+The rest of this list remains exploratory: the key for « good here »,
+what is sounding, output hardware identity, automatic excerpts and grouped
+clipboard copies.
 
 - **A key marks the moment** without stopping the music, and opens a line
   to type the comment on. A second key marks « good here », so that what
@@ -1014,8 +1511,8 @@ in its own order now ends with the `--from` that plays the passage
 again, from five seconds before it; one made after a move to a section,
 or while staying in one, has no time that would find it again.
 
-The command line is enough to begin with; the editor would read the same
-marks later.
+The desktop player keeps its own local notes and offers the same excerpt
+workflow. It does not edit scores or automatically export audio.
 
 ## A tool that is installed, and a crate that can leave
 
@@ -1054,9 +1551,11 @@ Nothing tells a piece that was found right by ear from what the engine
 now plays under its name. The engine changes under many pieces at once:
 the two repairs of the reverberation altered every shipped piece, the
 rule that shares a part's level among its loops every piece that has
-loops, and each is noted above as « measured, not yet heard ». The tests
-say that the engine does what it is meant to. None says that Nebula is
-still the Nebula that was approved.
+loops, and each is noted above as « measured, not yet heard ». The rule
+that has a loop read the chords ahead changed notes in Solstice, Nebula
+III and Mirage, and was heard in each. The tests say that the engine
+does what it is meant to. None says that Nebula is still the Nebula that
+was approved.
 
 A render is a pure function of the piece, the seed and the engine, so a
 change of sound can be seen without an ear, though not judged.
