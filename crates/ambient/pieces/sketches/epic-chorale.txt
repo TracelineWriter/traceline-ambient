@@ -30,15 +30,14 @@
 # hard. From the horns alone to the last chord the piece rises by 13 dB,
 # and over three seeds no peak reaches the engine's limiter.
 #
-# It wants a general bank, for the trombones, the tuba and the timpani
-# that ours does not take, and plays without one: each line then falls on
-# its synthesiser, and the bells on a singing bowl.
+# It wants our bank, and plays without one: each line then falls on its
+# synthesiser, and the bells on a singing bowl.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
 #       --example play -- \
 #       --piece crates/ambient/pieces/sketches/epic-chorale.txt \
-#       --soundfont target/ambient/bank-sources/MuseScore_General.sf2
+#       --soundfont target/ambient/traceline-ambient.sf2
 #
 # Add « --from full » to start at the loudest statement.
 
@@ -90,11 +89,11 @@ instrument sampled horn
 strike 0.9
 level 1
 
-# The third voice: the trombones, number 57 of a general bank. A sequence
-# lets a note go at three quarters of its length: « length 1 » joins its
-# notes, as the leads' are. Without a bank, the sequence set to hold them.
+# The third voice: the trombones. A sequence lets a note go at three
+# quarters of its length: « length 1 » joins its notes, as the leads'
+# are. Without a bank, the sequence set to hold them.
 [sound sequence]
-instrument sampled 57
+instrument sampled trombone
 length 1
 cutoff 900
 opening 1.6
@@ -107,9 +106,9 @@ reverb 1.3
 strike 0.9
 level 0.5
 
-# The timpani, number 47 of a general bank. Without one, a low thump.
+# The timpani. Without a bank, a low thump.
 [sound sequence2]
-instrument sampled 47
+instrument sampled timpani
 wave triangle
 cutoff 160
 opening 5
@@ -121,10 +120,9 @@ reverb 1
 strike 0.8
 level 1
 
-# The bottom voice: the tuba, number 58 of a general bank, its notes
-# joined as the others' are.
+# The bottom voice: the tuba, its notes joined as the others' are.
 [sound bass]
-instrument sampled 58
+instrument sampled tuba
 length 1
 wave saw
 cutoff 300

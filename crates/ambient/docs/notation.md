@@ -1413,9 +1413,19 @@ FILE.sf2` on the examples.
 cargo run -p traceline-ambient --release --features playback,soundfont --example play -- --piece crates/ambient/pieces/chapel.txt --soundfont path/to/a-bank.sf2
 ```
 
-The names understood are `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `pizzicato`, `harp`, `string-section`, `choir`, `trumpet`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Any other instrument of a general bank is
+The names understood are `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `tremolo-strings`, `pizzicato`, `harp`, `timpani`, `string-section`, `short-strings`, `choir`, `trumpet`, `trombone`, `tuba`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Any other instrument of a general bank is
 asked for by its General MIDI number, from 0 to 127: `instrument sampled
 105`.
+
+A SoundFont can hold several instruments under one of those numbers, each
+in a *bank* of its own, the first being General MIDI's. One in another bank
+is written with the bank after a dot, from 1 to 127: `instrument sampled
+48.2`.
+
+`short-strings` is in no general bank. Our own makes it of the recordings
+of its string section, played so that a short note speaks, and keeps it in
+its bank 1 under the section's number, as `48.1`. A general bank lacks it,
+and the stand-in plays.
 
 A piece that names sampled instruments **still plays without a bank**. The
 switch is automatic, part by part, in four cases: no bank was given, the

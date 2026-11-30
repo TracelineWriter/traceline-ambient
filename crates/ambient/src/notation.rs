@@ -4869,6 +4869,10 @@ kick: as floor
             ("sampled cello", 42),
             ("sampled 73", 73),
             ("sampled  harp", 46),
+            // One in another bank of a SoundFont, and one of our own
+            // making, which lives there.
+            ("sampled 48.2", 2 * 128 + 48),
+            ("sampled short-strings", 128 + 48),
         ] {
             let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {written}"));
             let score = Piece::parse(&text)
@@ -4877,7 +4881,7 @@ kick: as floor
                 .expect("a score");
             assert_eq!(score.parts[0].instrument, Instrument::Sampled(program));
         }
-        for wrong in ["sampled kazoo", "sampled 128", "sampled"] {
+        for wrong in ["sampled kazoo", "sampled 128", "sampled 48.128", "sampled"] {
             let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {wrong}"));
             let error = error(&text);
             assert!(

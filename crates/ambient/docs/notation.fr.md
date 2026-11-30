@@ -1488,9 +1488,20 @@ au moment de jouer, par `--soundfont FICHIER.sf2` sur les exemples.
 cargo run -p traceline-ambient --release --features playback,soundfont --example play -- --piece crates/ambient/pieces/chapel.txt --soundfont chemin/vers/une-banque.sf2
 ```
 
-Les noms compris sont `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `pizzicato`, `harp`, `string-section`, `choir`, `trumpet`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Tout autre instrument d'une banque générale
+Les noms compris sont `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `tremolo-strings`, `pizzicato`, `harp`, `timpani`, `string-section`, `short-strings`, `choir`, `trumpet`, `trombone`, `tuba`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Tout autre instrument d'une banque générale
 se demande par son numéro General MIDI, de 0 à 127 : `instrument sampled
 105`.
+
+Une SoundFont peut tenir plusieurs instruments sous l'un de ces numéros,
+chacun dans une *banque* à lui, la première étant celle de General MIDI.
+Celui d'une autre banque s'écrit avec la banque après un point, de 1 à
+127 : `instrument sampled 48.2`.
+
+`short-strings` n'est dans aucune banque générale. La nôtre le fabrique
+avec les enregistrements de son ensemble de cordes, joués de façon qu'une
+note courte parle, et le range dans sa banque 1 sous le numéro de
+l'ensemble, soit `48.1`. Une banque générale ne l'a pas, et le remplaçant
+joue.
 
 Un morceau qui nomme des instruments échantillonnés **se joue quand même
 sans banque**. La bascule est automatique, partie par partie, dans quatre

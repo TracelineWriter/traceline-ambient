@@ -7,6 +7,11 @@
 //! the chosen instruments of each, cuts them down, and writes them into
 //! one file.
 //!
+//! A bank says how a recording is played as much as it holds it: how long
+//! a note takes to rise, to die away, and where in the recording it
+//! starts. A take may say those otherwise, and so make a second
+//! instrument of the same recordings, which the file then holds once.
+//!
 //! What goes into that file is written down in a *recipe*, a text file
 //! kept with the code: where each source is fetched from, how to know it
 //! is the right file, its licence and credits, and which instruments are
@@ -31,6 +36,15 @@ const SAMPLE: u16 = 53;
 /// The notes and the strengths a zone answers to, lowest in the low byte.
 const KEY_RANGE: u16 = 43;
 const VELOCITY_RANGE: u16 = 44;
+/// The time a note takes to rise to its level, and the time it takes to
+/// die away once let go.
+const ATTACK: u16 = 34;
+const RELEASE: u16 = 38;
+/// How far into its recording a note starts, in samples: one entry counts
+/// them, the other counts [`COARSE`] of them at a time.
+const START: u16 = 0;
+const START_COARSE: u16 = 4;
+const COARSE: u32 = 32_768;
 
 /// Silent samples the format wants after each recording.
 const PADDING: usize = 46;
@@ -68,6 +82,26 @@ impl Zone {
         if let Some(entry) = self.entries.iter_mut().find(|(entry, _)| *entry == what) {
             entry.1 = amount;
         }
+    }
+
+    /// Makes the zone say something of its own, whether it did or not.
+    /// What a zone points at stays its last entry, as the format wants.
+    fn say(&mut self, what: u16, amount: u16) {
+        match self.entries.iter_mut().find(|(entry, _)| *entry == what) {
+            Some(entry) => entry.1 = amount,
+            None => {
+                let last = self.entries.len().saturating_sub(1);
+                self.entries.insert(last, (what, amount));
+            }
+        }
+    }
+
+    /// Leaves the zone with nothing to say of that, nor any modulator
+    /// that would move it.
+    fn silence(&mut self, what: u16) {
+        self.entries.retain(|(entry, _)| *entry != what);
+        self.modulators
+            .retain(|modulator| u16_at(modulator, 2) != what);
     }
 }
 
@@ -121,6 +155,56 @@ pub struct Cut {
     /// The lowest and highest note kept, as MIDI notes: recordings that
     /// serve only notes outside are left out.
     pub keys: Option<(u8, u8)>,
+}
+
+/// How a take has every note of an instrument played, in place of what
+/// its bank says. A bank says how a recording is played as much as it
+/// holds the recording, and the same strings are slow or quick by a few
+/// numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Shape {
+    /// The time a note takes to rise to its level, in seconds.
+    pub attack: Option<f32>,
+    /// The time it takes to die away once let go, in seconds.
+    pub release: Option<f32>,
+    /// Where in its recording a note starts: where the recording has
+    /// first risen to this much of the level it holds, from 0 to 1. A
+    /// section recorded as it swells into a note speaks at once when its
+    /// notes start past the swell.
+    pub past: Option<f32>,
+}
+
+/// A time in seconds as the format writes one: in « timecents », 1200 to
+/// the doubling, 0 for a second.
+fn timecents(seconds: f32) -> i16 {
+    (1200.0 * seconds.log2()).round() as i16
+}
+
+/// How far into a recording its sound has first risen to `level` of what
+/// it is once held, in samples. What it is once held is its loop: a
+/// recording without one is a note struck or plucked, which is at its
+/// loudest as it starts, and nothing of it is passed over. Nor is
+/// anything past where the loop starts.
+fn risen(recording: &Recording, level: f32) -> u32 {
+    let samples = recording.data.len() / 2;
+    let (from, to) = (recording.looped.0 as usize, recording.looped.1 as usize);
+    // A fiftieth of a second: long enough to hold a period of a low note.
+    let window = (recording.rate / 50) as usize;
+    if window == 0 || to > samples || from + window > to {
+        return 0;
+    }
+    let power = |from: usize, to: usize| {
+        let sum: f64 = recording.data[2 * from..2 * to]
+            .chunks_exact(2)
+            .map(|bytes| f64::from(i16::from_le_bytes([bytes[0], bytes[1]])).powi(2))
+            .sum();
+        sum / (to - from) as f64
+    };
+    let wanted = f64::from(level).powi(2) * power(from, to);
+    (0..from)
+        .step_by((window / 4).max(1))
+        .find(|start| power(*start, start + window) >= wanted)
+        .unwrap_or(from) as u32
 }
 
 fn u16_at(bytes: &[u8], at: usize) -> u16 {
@@ -341,17 +425,19 @@ impl<'a> Bank<'a> {
         self.recordings.iter().map(|r| r.data.len()).sum()
     }
 
-    /// A bank of one instrument: the one this bank has at `program`, in
-    /// its main bank, with everything it needs and nothing else, cut down
-    /// as asked and numbered `as_program`. `None` if the bank has no such
-    /// instrument.
-    pub fn take(&self, program: u8, as_program: u8, cut: Cut) -> Option<Bank<'a>> {
+    /// A bank of one instrument: the one this bank has under the number
+    /// `program`, with everything it needs and nothing else, cut down as
+    /// asked and numbered `as_program`. `None` if the bank has no such
+    /// instrument. A number says the bank of the SoundFont as well as
+    /// the program: see the `soundfont` module.
+    pub fn take(&self, program: u16, as_program: u16, cut: Cut) -> Option<Bank<'a>> {
+        let place = crate::soundfont::place(program);
         let mut preset = self
             .presets
             .iter()
-            .find(|preset| preset.bank == 0 && preset.program == u16::from(program))?
+            .find(|preset| (preset.bank, preset.program) == place)?
             .clone();
-        preset.program = u16::from(as_program);
+        (preset.bank, preset.program) = crate::soundfont::place(as_program);
 
         // The instruments the preset points at, renumbered as met.
         let mut instruments: Vec<Instrument> = Vec::new();
@@ -423,8 +509,69 @@ impl<'a> Bank<'a> {
         })
     }
 
-    /// Adds another bank's instruments to this one. Fails if the two have
-    /// an instrument at the same program, or if together they outgrow
+    /// Has every note of the bank's instruments played as asked, in place
+    /// of what the bank says. It is meant for a bank of one instrument,
+    /// as [`Bank::take`] returns.
+    ///
+    /// A time is said twice in a SoundFont: by the instrument, and by the
+    /// preset, which adds to it. The preset is left with nothing to say,
+    /// and each zone that plays a recording says the time itself, over
+    /// whatever the instrument says for all of them. A modulator that
+    /// would move the time, by the strength of a note for one, goes too:
+    /// the time asked for is the time at every strength.
+    pub fn shape(&mut self, shape: Shape) {
+        for (what, time) in [(ATTACK, shape.attack), (RELEASE, shape.release)] {
+            let Some(time) = time else {
+                continue;
+            };
+            for zone in self.presets.iter_mut().flat_map(|preset| &mut preset.zones) {
+                zone.silence(what);
+            }
+            let instruments = self.instruments.iter_mut();
+            for zone in instruments.flat_map(|instrument| &mut instrument.zones) {
+                zone.modulators
+                    .retain(|modulator| u16_at(modulator, 2) != what);
+                if zone.get(SAMPLE).is_some() {
+                    zone.say(what, timecents(time) as u16);
+                }
+            }
+        }
+        let Some(level) = shape.past else {
+            return;
+        };
+        // Each recording has its own way of rising: where a note starts
+        // is said zone by zone, by the recording the zone plays.
+        let recordings = &self.recordings;
+        let instruments = self.instruments.iter_mut();
+        for zone in instruments.flat_map(|instrument| &mut instrument.zones) {
+            let recording = zone
+                .get(SAMPLE)
+                .and_then(|place| recordings.get(place as usize));
+            if let Some(recording) = recording {
+                let start = risen(recording, level);
+                zone.say(START, (start % COARSE) as u16);
+                zone.say(START_COARSE, (start / COARSE) as u16);
+            }
+        }
+    }
+
+    /// Names the bank's instruments, as a bank of one is named once it is
+    /// no longer the instrument its source called so. A name of the
+    /// format is twenty letters at most.
+    pub fn name(&mut self, name: &str) {
+        let mut letters = [0; 20];
+        for (letter, byte) in letters.iter_mut().zip(name.bytes().filter(u8::is_ascii)) {
+            *letter = byte;
+        }
+        for preset in &mut self.presets {
+            preset.name = letters;
+        }
+    }
+
+    /// Adds another bank's instruments to this one. A recording this one
+    /// already holds is not held twice: two instruments made of the same
+    /// recordings weigh what one does. Fails if the two have an
+    /// instrument under the same number, or if together they outgrow
     /// what the format can number.
     pub fn add(&mut self, other: Bank<'a>) -> Result<(), String> {
         for preset in &other.presets {
@@ -434,16 +581,34 @@ impl<'a> Bank<'a> {
                 .any(|mine| (mine.bank, mine.program) == (preset.bank, preset.program))
             {
                 return Err(format!(
-                    "two instruments are numbered {}: number one of them otherwise with « as »",
-                    preset.program
+                    "two instruments are taken as {}: number one of them otherwise with « as »",
+                    crate::soundfont::program_name(crate::soundfont::number(
+                        preset.bank,
+                        preset.program
+                    ))
                 ));
             }
         }
+        // Where each of the other's recordings goes: the place of the
+        // same one if it is here already, a new place otherwise. The same
+        // one is the same samples of the same file, said the same way.
+        let mut places = Vec::with_capacity(other.recordings.len());
+        let mut new = 0;
+        for recording in &other.recordings {
+            let held = self.recordings.iter().position(|mine| {
+                std::ptr::eq(mine.data, recording.data)
+                    && (mine.name, mine.looped, mine.rate)
+                        == (recording.name, recording.looped, recording.rate)
+                    && (mine.pitch, mine.correction, mine.kind)
+                        == (recording.pitch, recording.correction, recording.kind)
+            });
+            places.push(held.unwrap_or_else(|| {
+                new += 1;
+                self.recordings.len() + new - 1
+            }));
+        }
         let instruments = self.instruments.len();
-        let recordings = self.recordings.len();
-        if instruments + other.instruments.len() > 60_000
-            || recordings + other.recordings.len() > 60_000
-        {
+        if instruments + other.instruments.len() > 60_000 || self.recordings.len() + new > 60_000 {
             return Err("the bank outgrows what a SoundFont can number".into());
         }
         for mut preset in other.presets {
@@ -460,15 +625,25 @@ impl<'a> Bank<'a> {
             for zone in &mut instrument.zones {
                 for entry in &mut zone.entries {
                     if entry.0 == SAMPLE {
-                        entry.1 += recordings as u16;
+                        // A zone pointing at no recording of its bank is
+                        // left pointing at none.
+                        entry.1 = places
+                            .get(entry.1 as usize)
+                            .map_or(u16::MAX, |place| *place as u16);
                     }
                 }
             }
             self.instruments.push(instrument);
         }
-        for mut recording in other.recordings {
-            recording.link += recordings as u16;
-            self.recordings.push(recording);
+        for (mut recording, place) in other.recordings.into_iter().zip(&places) {
+            if *place >= self.recordings.len() {
+                // The other side of a pair came with it, and is placed
+                // as it is.
+                recording.link = places
+                    .get(recording.link as usize)
+                    .map_or(0, |place| *place as u16);
+                self.recordings.push(recording);
+            }
         }
         Ok(())
     }
@@ -698,17 +873,18 @@ fn trim(instrument: &mut Instrument, cut: Cut) {
 }
 
 /// One instrument a recipe takes from a source.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Take {
-    pub program: u8,
-    pub as_program: u8,
+    pub program: u16,
+    pub as_program: u16,
     pub cut: Cut,
+    pub shape: Shape,
     /// The line of the recipe that asks for it.
     pub line: usize,
 }
 
 /// One source of a recipe: a SoundFont fetched from somewhere.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Source {
     pub name: String,
     /// The file, as a path under the folder the sources are kept in.
@@ -726,7 +902,7 @@ pub struct Source {
 }
 
 /// What goes into a bank: its name, and its sources.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Recipe {
     pub name: String,
     pub sources: Vec<Source>,
@@ -859,11 +1035,11 @@ fn key(name: &str) -> Option<u8> {
 /// One « take » line: an instrument, and how it is taken.
 fn take(value: &str, line: usize) -> Result<Take, String> {
     let wrong = || {
-        "a take names an instrument and how it is taken, as in « take piano as 0 loudest 80 keys a0 c7 »".to_string()
+        "a take names an instrument and how it is taken, as in « take piano as 0 loudest 80 keys a0 c7 », and how its notes are played, with attack, release and past".to_string()
     };
     let program = |name: &str| {
         crate::soundfont::program(name).ok_or_else(|| {
-            format!("« {name} » is not an instrument: write a name such as cello, or a General MIDI number from 0 to 127")
+            format!("« {name} » is not an instrument: write a name such as cello, or a General MIDI number from 0 to 127, with its bank after a dot when it is not in the first, as in 48.1")
         })
     };
     let mut words = value.split_whitespace();
@@ -872,6 +1048,7 @@ fn take(value: &str, line: usize) -> Result<Take, String> {
         program: taken,
         as_program: taken,
         cut: Cut::default(),
+        shape: Shape::default(),
         line,
     };
     while let Some(word) = words.next() {
@@ -891,6 +1068,27 @@ fn take(value: &str, line: usize) -> Result<Take, String> {
                     "« keys » is followed by the lowest and the highest note kept, as in a0 c7",
                 )?;
                 take.cut.keys = Some((low, high));
+            }
+            "attack" | "release" => {
+                let seconds: f32 = words
+                    .next()
+                    .and_then(|word| word.parse().ok())
+                    .filter(|seconds| (0.001..=10.0).contains(seconds))
+                    .ok_or_else(|| {
+                        format!("« {word} » is followed by a time in seconds, from 0.001 to 10, as in « {word} 0.05 »")
+                    })?;
+                match word {
+                    "attack" => take.shape.attack = Some(seconds),
+                    _ => take.shape.release = Some(seconds),
+                }
+            }
+            "past" => {
+                let level: f32 = words
+                    .next()
+                    .and_then(|word| word.parse().ok())
+                    .filter(|level| (0.0..=1.0).contains(level))
+                    .ok_or("« past » is followed by how far a recording has risen where a note starts, from 0 to 1, as in « past 0.5 » for half the level it holds")?;
+                take.shape.past = Some(level);
             }
             _ => return Err(wrong()),
         }
@@ -1022,26 +1220,54 @@ pub fn build(recipe: &Recipe, folder: &Path) -> Result<Built, String> {
     for (source, bytes) in recipe.sources.iter().zip(&files) {
         let read = Bank::read(bytes).map_err(|error| format!("{}: {error}", source.file))?;
         for take in &source.takes {
-            let taken = read
+            let mut taken = read
                 .take(take.program, take.as_program, take.cut)
                 .ok_or_else(|| {
+                    let (bank, program) = crate::soundfont::place(take.program);
+                    let wherever = match bank {
+                        0 => String::new(),
+                        _ => format!(" in its bank {bank}"),
+                    };
                     format!(
-                        "line {}: source « {} » has no instrument numbered {}",
-                        take.line, source.name, take.program
+                        "line {}: source « {} » has no instrument numbered {program}{wherever}",
+                        take.line, source.name
                     )
                 })?;
-            report.push(format!(
-                "{} from {}: {}, {:.1} MB",
+            taken.shape(take.shape);
+            let mut said = format!(
+                "{} from {}: {}",
                 crate::soundfont::program_name(take.as_program),
                 source.name,
                 taken
                     .programs()
                     .first()
                     .map_or(String::new(), |(_, _, name)| name.clone()),
-                taken.weight() as f64 / 1e6
-            ));
+            );
+            for (what, time) in [
+                ("attack", take.shape.attack),
+                ("release", take.shape.release),
+            ] {
+                if let Some(time) = time {
+                    said.push_str(&format!(", {what} {:.0} ms", 1000.0 * time));
+                }
+            }
+            if let Some(level) = take.shape.past {
+                said.push_str(&format!(", past {level} of its level"));
+            }
+            // Played otherwise, it is no longer what its source names.
+            if take.shape != Shape::default() {
+                taken.name(&crate::soundfont::program_name(take.as_program));
+            }
+            // What it adds to the bank: nothing for the recordings another
+            // instrument brought already.
+            let before = bank.weight();
             bank.add(taken)
                 .map_err(|error| format!("line {}: {error}", take.line))?;
+            said.push_str(&format!(
+                ", {:.1} MB",
+                (bank.weight() - before) as f64 / 1e6
+            ));
+            report.push(said);
         }
     }
     let mut notices = format!(
@@ -1284,6 +1510,165 @@ mod tests {
         let twice = ours.add(bank.take(0, 0, Cut::default()).unwrap());
         assert!(twice.unwrap_err().contains("number one of them otherwise"));
         assert!(ours.add(bank.take(0, 1, Cut::default()).unwrap()).is_ok());
+        // Under another number it is a third instrument, made of the
+        // recordings the bank holds already: it weighs nothing more.
+        assert_eq!((ours.instruments.len(), ours.recordings.len()), (3, 7));
+        assert_eq!(ours.instruments[2].zones, ours.instruments[1].zones);
+        // So does one in another bank of the file, and the bell with it:
+        // the two sides of its pair are found again, each at its place.
+        let mut again = bank.take(14, crate::soundfont::number(1, 14), Cut::default());
+        ours.add(again.take().unwrap()).unwrap();
+        assert_eq!(ours.programs()[3], (14, 1, "Bell".to_string()));
+        assert_eq!(ours.recordings.len(), 7);
+        assert_eq!(ours.instruments[3].zones[0].get(SAMPLE), Some(0));
+        assert_eq!((ours.recordings[0].link, ours.recordings[1].link), (1, 0));
+        let file = ours.write("Ours", "").unwrap();
+        assert_eq!(Bank::read(&file).unwrap(), ours);
+        // The same instrument is found by the number it was given.
+        assert!(ours
+            .take(crate::soundfont::number(1, 14), 14, Cut::default())
+            .is_some());
+        assert!(ours
+            .take(crate::soundfont::number(2, 14), 14, Cut::default())
+            .is_none());
+    }
+
+    /// A recording that swells: silent, then faint, then at the level it
+    /// holds from `loud` on, which is where its loop is.
+    fn swelling(loud: usize) -> Vec<u8> {
+        (0..loud + 2000)
+            .flat_map(|at| {
+                let level: i16 = match at {
+                    at if at < 500 => 0,
+                    at if at < loud => 1000,
+                    _ => 10_000,
+                };
+                // A square wave, so that its power is its level squared.
+                (if at % 2 == 0 { level } else { -level }).to_le_bytes()
+            })
+            .collect()
+    }
+
+    fn swell(data: &[u8], loud: usize) -> Recording<'_> {
+        Recording {
+            name: named("swell"),
+            data,
+            looped: (loud as u32 + 1000, loud as u32 + 2000),
+            // A window of a hundred samples, tried every twenty-five.
+            rate: 5000,
+            pitch: 60,
+            correction: 0,
+            link: 0,
+            kind: 1,
+        }
+    }
+
+    #[test]
+    fn a_recording_is_passed_over_as_far_as_it_has_risen() {
+        let data = swelling(1000);
+        let recording = swell(&data, 1000);
+        // All of its level: the first window that is wholly at it.
+        assert_eq!(risen(&recording, 1.0), 1000);
+        // Half of it: a quarter of a window at its level is enough.
+        assert_eq!(risen(&recording, 0.5), 925);
+        // A twenty-fifth: the faint part will do.
+        assert_eq!(risen(&recording, 0.04), 425);
+        // Nothing asked, nothing passed over.
+        assert_eq!(risen(&recording, 0.0), 0);
+        // A recording that never rises that far is passed over to its
+        // loop and no further.
+        let mut faint = swell(&data, 1000);
+        faint.looped = (600, 900);
+        assert_eq!(risen(&faint, 5.0), 600);
+        // One without a loop is a note struck: it starts as it starts.
+        let mut struck = swell(&data, 1000);
+        struck.looped = (0, 0);
+        assert_eq!(risen(&struck, 1.0), 0);
+        // And one whose loop lies outside it is left alone, not read.
+        let mut broken = swell(&data, 1000);
+        broken.looped = (2000, 9000);
+        assert_eq!(risen(&broken, 1.0), 0);
+    }
+
+    #[test]
+    fn a_take_has_its_notes_played_otherwise_than_the_bank_says() {
+        // Far enough in that the start does not fit one entry.
+        let data = swelling(40_000);
+        let zone = |entries: Vec<Entry>, modulators: Vec<[u8; 10]>| Zone {
+            entries,
+            modulators,
+        };
+        // A modulator: what moves it, what it moves, and by how much.
+        let moves = |what: u16| {
+            let mut bytes = [0; 10];
+            bytes[..2].copy_from_slice(&2u16.to_le_bytes());
+            bytes[2..4].copy_from_slice(&what.to_le_bytes());
+            bytes
+        };
+        let bank = Bank {
+            presets: vec![Preset {
+                name: named("Strings"),
+                program: 48,
+                bank: 0,
+                reserved: [0; 3],
+                zones: vec![
+                    // What the preset adds for all its zones: a longer
+                    // release, and a rise that shortens with strength.
+                    zone(
+                        vec![(16, 100), (RELEASE, 454)],
+                        vec![moves(ATTACK), moves(8)],
+                    ),
+                    zone(vec![(ATTACK, 900), (INSTRUMENT, 0)], Vec::new()),
+                ],
+            }],
+            instruments: vec![Instrument {
+                name: named("strings"),
+                zones: vec![
+                    zone(vec![(ATTACK, 0xF7DC), (RELEASE, 0)], vec![moves(RELEASE)]),
+                    zone(vec![range(KEY_RANGE, 0, 59), (SAMPLE, 0)], Vec::new()),
+                    zone(
+                        vec![range(KEY_RANGE, 60, 127), (ATTACK, 50), (SAMPLE, 0)],
+                        Vec::new(),
+                    ),
+                ],
+            }],
+            recordings: vec![swell(&data, 40_000)],
+        };
+        let mut short = bank.take(48, 48, Cut::default()).unwrap();
+        // Nothing asked, nothing changed.
+        short.shape(Shape::default());
+        assert_eq!(short, bank);
+        short.shape(Shape {
+            attack: Some(0.5),
+            release: Some(0.25),
+            past: Some(1.0),
+        });
+        // The preset has nothing more to say of either time, by itself
+        // or by a modulator; what it says of other things stays.
+        let preset = &short.presets[0];
+        assert_eq!(preset.zones[0].entries, vec![(16, 100)]);
+        assert_eq!(preset.zones[0].modulators, vec![moves(8)]);
+        assert_eq!(preset.zones[1].entries, vec![(INSTRUMENT, 0)]);
+        // The instrument's own settings stay but for its modulator, and
+        // each zone that plays a recording says the times itself: half a
+        // second is 1200 under a second, a quarter 2400.
+        let zones = &short.instruments[0].zones;
+        assert_eq!(zones[0].entries, bank.instruments[0].zones[0].entries);
+        assert!(zones[0].modulators.is_empty());
+        for zone in &zones[1..] {
+            assert_eq!(zone.get(ATTACK), Some(-1200i16 as u16));
+            assert_eq!(zone.get(RELEASE), Some(-2400i16 as u16));
+            // The note starts where the recording is at its level: one
+            // time what a single entry can count, and the rest.
+            assert_eq!(zone.get(START_COARSE), Some(1));
+            assert_eq!(zone.get(START), Some(40_000 - 32_768));
+            // What a zone points at is still its last entry.
+            assert_eq!(zone.entries.last(), Some(&(SAMPLE, 0)));
+        }
+        assert_eq!(zones[2].entries[0], range(KEY_RANGE, 60, 127));
+        // Shaped, it is still a SoundFont, the same read back.
+        let file = short.write("Short", "").unwrap();
+        assert_eq!(Bank::read(&file).unwrap(), short);
     }
 
     /// A second bank laid over the first: what it holds is played from
@@ -1302,7 +1687,7 @@ mod tests {
         let (under, over) = (read(&general), read(&detailed));
         let both = under.clone().improved_by(over.clone());
 
-        let play = |bank: &SoundBank, program: u8| {
+        let play = |bank: &SoundBank, program: u16| {
             let mut part = Sampled::new(bank, program, 0.0, RATE)?;
             part.play(48, 0.1, 1.0, RATE);
             let mut out = Vec::new();
@@ -1331,6 +1716,31 @@ mod tests {
         // Laid the other way round, the first given is at the bottom.
         let reversed = over.improved_by(under.clone());
         assert_eq!(play(&reversed, 0).unwrap(), play(&under, 0).unwrap());
+
+        // An instrument of our own making: the piano again, slow to
+        // rise, in another bank of the file under the piano's number.
+        let ours = crate::soundfont::number(1, 0);
+        let mut slow = general.take(0, ours, Cut::default()).unwrap();
+        slow.shape(Shape {
+            attack: Some(0.5),
+            ..Shape::default()
+        });
+        let mut made = general.take(0, 0, Cut::default()).unwrap();
+        made.add(slow).unwrap();
+        let made = read(&made);
+        // It is played from where it is, and is not the piano.
+        let risen = play(&made, ours).expect("ours");
+        assert!(heard(&risen));
+        assert_eq!(play(&made, 0).unwrap(), play(&under, 0).unwrap());
+        assert_ne!(risen, play(&made, 0).unwrap());
+        // A bank that lacks it is not asked for the piano in its place:
+        // it has none, and the stand-in plays.
+        assert!(made.has(ours) && !under.has(ours));
+        assert!(play(&under, ours).is_none());
+        let asked = crate::instrument::Instrument::Sampled(ours);
+        let played = |bank| crate::soundfont::played_by(asked, None, Some(bank), RATE);
+        assert_eq!(played(&made), asked);
+        assert_eq!(played(&under), crate::instrument::Instrument::Keys);
     }
 
     #[test]
@@ -1380,7 +1790,8 @@ mod tests {
         credit Somebody, 2020
         credit Somebody else
         take piano loudest 60 keys c1 c7   # the soft piano
-        take tubular-bells as glockenspiel";
+        take tubular-bells as glockenspiel
+        take piano as 0.3 past 0.5 attack 0.02 release 0.3";
 
     #[test]
     fn a_recipe_reads_as_it_is_written_and_says_what_is_wrong() {
@@ -1403,8 +1814,35 @@ mod tests {
             (source.takes[1].program, source.takes[1].as_program),
             (14, 9)
         );
+        assert_eq!(source.takes[1].shape, Shape::default());
+        // One made otherwise than the bank says, in another bank of ours.
+        assert_eq!(
+            (source.takes[2].program, source.takes[2].as_program),
+            (0, crate::soundfont::number(3, 0))
+        );
+        assert_eq!(
+            source.takes[2].shape,
+            Shape {
+                attack: Some(0.02),
+                release: Some(0.3),
+                past: Some(0.5),
+            }
+        );
         for (from, to, said) in [
             ("take piano", "take kazoo", "is not an instrument"),
+            ("as 0.3", "as 0.128", "with its bank after a dot"),
+            (
+                "attack 0.02",
+                "attack 20",
+                "« attack » is followed by a time",
+            ),
+            (
+                "release 0.3",
+                "release soon",
+                "« release » is followed by a time",
+            ),
+            ("past 0.5", "past 2", "« past » is followed by"),
+            ("past 0.5", "skip 0.5", "attack, release and past"),
             ("loudest 60", "loudest 200", "from 1 to 127"),
             ("keys c1 c7", "keys c7 c1", "the lowest and the highest"),
             ("size 1234", "size big", "is not a size"),
@@ -1435,20 +1873,37 @@ mod tests {
             .replace("SHA", &sha256(&source));
         let built = build(&Recipe::parse(&text).unwrap(), &folder).expect("a bank");
         let bank = Bank::read(&built.file).expect("a SoundFont");
-        // The piano, soft, and the bells under another number.
+        // The piano, soft, the bells under another number, and the piano
+        // again in another bank of the file.
         assert_eq!(
             bank.programs(),
-            vec![(0, 0, "Piano".to_string()), (9, 0, "Bell".to_string())]
+            vec![
+                (0, 0, "Piano".to_string()),
+                (9, 0, "Bell".to_string()),
+                // Played otherwise, it bears the name it was taken as.
+                (0, 3, "0.3".to_string())
+            ]
         );
-        assert_eq!(bank.recordings.len(), 3 + 2);
-        assert_eq!(built.report.len(), 2);
+        // The second piano is whole: it brings only the two recordings
+        // the soft one left out.
+        assert_eq!(bank.recordings.len(), 3 + 2 + 2);
+        assert_eq!(built.report.len(), 3);
+        // The report says how it is played, and what it adds.
+        let said = &built.report[2];
+        assert!(
+            said.starts_with("0.3 from small: Piano, attack 20 ms, release 300 ms, past 0.5"),
+            "{said}"
+        );
+        assert!(said.ends_with(", 0.0 MB"), "{said}");
+        let zone = &bank.instruments[2].zones[1];
+        assert_eq!(zone.get(ATTACK), Some(timecents(0.02) as u16));
         for said in [
             "Test bank",
             "licence: MIT",
             "Somebody, 2020",
             "Somebody else",
             "https://example.org/small.sf2",
-            "piano, glockenspiel",
+            "piano, glockenspiel, 0.3",
         ] {
             assert!(built.notices.contains(said), "{said}:\n{}", built.notices);
         }

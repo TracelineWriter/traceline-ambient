@@ -1,7 +1,9 @@
 # A sketch, to judge by ear: who can play the figure. Music of this kind
 # is carried by low strings playing short notes, bowed and bounced, and a
 # general bank has no such recording. This plays « the drive » of
-# epic-album.txt on what there is, one after the other, each twice:
+# epic-album.txt on what it has, one after the other, each twice. What
+# was made since of its string section, so that it speaks on a short
+# note, is another sketch: epic-short-strings.txt.
 #
 #   section    the string section of the bank, « Strings Fast »
 #   cello      its solo cello
@@ -24,14 +26,14 @@
 # short is 9 dB under the cello's and 22 under the pizzicato's: it needs
 # all a level can give, 2, and the piece turned up as a whole.
 #
-# It needs a general bank: without one every line falls on its
-# synthesiser and there is nothing to compare.
+# It needs our bank: without one every line falls on its synthesiser and
+# there is nothing to compare.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
 #       --example play -- \
 #       --piece crates/ambient/pieces/sketches/epic-ostinato.txt \
-#       --soundfont target/ambient/bank-sources/MuseScore_General.sf2
+#       --soundfont target/ambient/traceline-ambient.sf2
 #
 # Type « loop cello » to stay on one, « from layered » to go to one.
 
@@ -70,10 +72,13 @@ reverb 0.6
 strike 1
 level 0.16
 
-# The tremolo strings, number 44 of a general bank: the bow shaken on a
-# held note, the other way strings have of being restless.
+# The tremolo strings: the bow shaken on a held note, the other way
+# strings have of being restless. Read from the bank on 2026-11-30: it
+# has no such recording either, and makes its tremolo of the string
+# section, by wavering its level and its brightness eleven to fourteen
+# times a second.
 [sound lead2]
-instrument sampled 44
+instrument sampled tremolo-strings
 vibrato 0
 reverb 0.6
 strike 1

@@ -14,13 +14,41 @@
 //! Instruments are named as General MIDI numbers them, which is how every
 //! general bank is laid out: a number from 0 to 127, and for the common
 //! ones a name.
+//!
+//! A SoundFont can hold several instruments under one of those numbers,
+//! each in a *bank* of its own, the first being General MIDI's. One in
+//! another bank is written with the bank after a dot, `48.1`. That is
+//! where an instrument of our own making lives, one that no general bank
+//! has: in the bank [`OURS`], under the number of the General MIDI
+//! instrument it is made from. A general bank is then never asked for it
+//! under the number of another: it lacks it, and the stand-in plays.
 
 use crate::instrument::Instrument;
 use crate::piece::Played;
 
-/// The instruments a piece can ask for by name, with their General MIDI
-/// program, counted from 0. Any other program can be asked for by number.
-pub(crate) const PROGRAMS: [(&str, u8); 34] = [
+/// How many instruments one bank of a SoundFont numbers. An instrument is
+/// known here by a single number: this many times its bank, plus its
+/// General MIDI program, counted from 0.
+const PER_BANK: u16 = 128;
+
+/// The bank of a SoundFont that instruments of our own making are written
+/// in. A general bank may have a variation of its own there: this is one
+/// number, to be changed here and the bank built again.
+const OURS: u16 = 1;
+
+/// The bank and the program a SoundFont holds an instrument at.
+pub(crate) fn place(number: u16) -> (u16, u16) {
+    (number / PER_BANK, number % PER_BANK)
+}
+
+/// The number of the instrument a SoundFont holds at a bank and a program.
+pub(crate) const fn number(bank: u16, program: u16) -> u16 {
+    PER_BANK * bank + program
+}
+
+/// The instruments a piece can ask for by name, with their number. Any
+/// other can be asked for by number.
+pub(crate) const PROGRAMS: [(&str, u16); 39] = [
     ("piano", 0),
     ("electric-piano", 4),
     ("harpsichord", 6),
@@ -39,11 +67,17 @@ pub(crate) const PROGRAMS: [(&str, u8); 34] = [
     ("viola", 41),
     ("cello", 42),
     ("contrabass", 43),
+    ("tremolo-strings", 44),
     ("pizzicato", 45),
     ("harp", 46),
+    ("timpani", 47),
     ("string-section", 48),
+    // Ours: the string section, made to speak on a short note.
+    ("short-strings", number(OURS, 48)),
     ("choir", 52),
     ("trumpet", 56),
+    ("trombone", 57),
+    ("tuba", 58),
     ("muted-trumpet", 59),
     ("horn", 60),
     ("oboe", 68),
@@ -57,22 +91,35 @@ pub(crate) const PROGRAMS: [(&str, u8); 34] = [
     ("crystal", 98),
 ];
 
-/// The program a piece names, by its name or by its number.
-pub(crate) fn program(name: &str) -> Option<u8> {
-    PROGRAMS
+/// The instrument a piece names, by its name or by its number: a General
+/// MIDI program from 0 to 127 and, when it is not in the first bank of a
+/// SoundFont, its bank after a dot, from 1 to 127.
+pub(crate) fn program(name: &str) -> Option<u16> {
+    let known = PROGRAMS
         .iter()
         .find(|(known, _)| *known == name)
-        .map(|(_, program)| *program)
-        .or_else(|| name.parse().ok().filter(|program| *program < 128))
+        .map(|(_, number)| *number);
+    known.or_else(|| {
+        let (program, bank) = name.split_once('.').unwrap_or((name, "0"));
+        let under = |text: &str| text.parse().ok().filter(|number| *number < PER_BANK);
+        Some(number(under(bank)?, under(program)?))
+    })
 }
 
-/// The name of a program, as a piece would write it: its name if it has
-/// one, its number otherwise.
-pub(crate) fn program_name(program: u8) -> String {
+/// The name of an instrument, as a piece would write it: its name if it
+/// has one, its number otherwise.
+pub(crate) fn program_name(number: u16) -> String {
+    let (bank, program) = place(number);
     PROGRAMS
         .iter()
-        .find(|(_, known)| *known == program)
-        .map_or_else(|| program.to_string(), |(name, _)| (*name).to_string())
+        .find(|(_, known)| *known == number)
+        .map_or_else(
+            || match bank {
+                0 => program.to_string(),
+                _ => format!("{program}.{bank}"),
+            },
+            |(name, _)| (*name).to_string(),
+        )
 }
 
 /// What plays a part, once it is known whether there is a bank: the
@@ -121,9 +168,10 @@ pub(crate) fn line_played_by(
 
 /// The engine's own instrument nearest to a sampled one, for when there
 /// is no bank to play it from. General MIDI groups its programs in
-/// families of eight, which is most of what this needs to know.
-pub(crate) fn fallback(program: u8) -> Instrument {
-    match program {
+/// families of eight, which is most of what this needs to know; one in
+/// another bank is of the family of its program.
+pub(crate) fn fallback(number: u16) -> Instrument {
+    match place(number).1 {
         // Pianos and electric pianos.
         0..=7 => Instrument::Keys,
         // Struck metal, wood and glass.
@@ -156,8 +204,8 @@ pub(crate) fn fallback(program: u8) -> Instrument {
 /// struck or plucked note is mostly its dying away, and is given more so
 /// that its part keeps its place. Measured on a general bank.
 #[cfg(feature = "soundfont")]
-pub(crate) fn family_level(program: u8) -> f32 {
-    match program {
+pub(crate) fn family_level(number: u16) -> f32 {
+    match place(number).1 {
         // Pianos.
         0..=7 => 2.0,
         // Struck metal and wood, guitars, basses, pizzicato and harp.
@@ -240,10 +288,12 @@ impl SoundBank {
     /// first instead, usually a piano, without a word: better the
     /// stand-in. This is the one place that decides it.
     #[cfg(feature = "soundfont")]
-    fn font(&self, program: u8) -> Option<&std::sync::Arc<rustysynth::SoundFont>> {
+    fn font(&self, number: u16) -> Option<&std::sync::Arc<rustysynth::SoundFont>> {
+        let (bank, program) = place(number);
         self.fonts.iter().rev().find(|font| {
             font.get_presets().iter().any(|preset| {
-                preset.get_bank_number() == 0 && preset.get_patch_number() == i32::from(program)
+                preset.get_bank_number() == i32::from(bank)
+                    && preset.get_patch_number() == i32::from(program)
             })
         })
     }
@@ -254,7 +304,7 @@ impl SoundBank {
     }
 
     /// Whether the bank holds that instrument, in any of its files.
-    pub(crate) fn has(&self, program: u8) -> bool {
+    pub(crate) fn has(&self, program: u16) -> bool {
         #[cfg(feature = "soundfont")]
         {
             self.font(program).is_some()
@@ -314,7 +364,7 @@ mod sampled {
         /// at that sample rate.
         pub(crate) fn new(
             bank: &SoundBank,
-            program: u8,
+            program: u16,
             vibrato_cents: f32,
             sample_rate: f64,
         ) -> Option<Self> {
@@ -322,7 +372,13 @@ mod sampled {
             // The engine has a reverberation of its own.
             settings.enable_reverb_and_chorus = false;
             let mut synth = Synthesizer::new(bank.font(program)?, &settings).ok()?;
-            synth.process_midi_message(0, 0xC0, i32::from(program), 0);
+            // A synthesiser starts in the first bank of its file: it is
+            // told of another, and of nothing when there is none to tell.
+            let (variation, patch) = super::place(program);
+            if variation != 0 {
+                synth.process_midi_message(0, 0xB0, 0, i32::from(variation));
+            }
+            synth.process_midi_message(0, 0xC0, i32::from(patch), 0);
             // The modulation wheel is the vibrato a bank gives its
             // instruments.
             let wheel = (4.0 * vibrato_cents).clamp(0.0, 127.0) as i32;
@@ -397,7 +453,7 @@ mod tests {
     fn every_named_instrument_has_a_program_and_a_stand_in() {
         for (index, (name, number)) in PROGRAMS.into_iter().enumerate() {
             assert_eq!(program(name), Some(number), "{name}");
-            assert!(number < 128, "{name}");
+            assert_eq!(program_name(number), name);
             // Two names for one program would be one name too many.
             for (other, same) in &PROGRAMS[index + 1..] {
                 assert_ne!(number, *same, "{name} and {other}");
@@ -412,6 +468,25 @@ mod tests {
         assert_eq!(program("101"), Some(101));
         assert_eq!(program("128"), None);
         assert_eq!(program("kazoo"), None);
+    }
+
+    #[test]
+    fn an_instrument_in_another_bank_is_numbered_with_its_bank_after_a_dot() {
+        assert_eq!(program("48.2"), Some(2 * 128 + 48));
+        assert_eq!(place(2 * 128 + 48), (2, 48));
+        assert_eq!(program_name(2 * 128 + 48), "48.2");
+        // The first bank needs no saying, and is not said back.
+        assert_eq!(program("48.0"), Some(48));
+        assert_eq!((place(48), program_name(105)), ((0, 48), "105".to_string()));
+        for wrong in ["48.", ".1", "48.128", "128.1", "48.1.1", "cello.1"] {
+            assert_eq!(program(wrong), None, "{wrong}");
+        }
+        // One of our own making is in our bank, under the number of the
+        // instrument it is made from, and of its family.
+        let short = program("short-strings").expect("ours");
+        assert_eq!(place(short), (OURS, 48));
+        assert_eq!(fallback(short), fallback(48));
+        assert_eq!(program(&format!("48.{OURS}")), Some(short));
     }
 
     #[test]
