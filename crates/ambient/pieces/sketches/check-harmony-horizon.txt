@@ -11,6 +11,8 @@
 # [take] is the same bars as that take plays them, note for note: the F is
 # in its third bar, and the take says some other notes twice.
 #
+# Heard on 2026-11-30: the author heard the F as a passing note.
+#
 # One thing is not the take's. A take strikes the notes it adds at eight
 # tenths of the strength of a plain note, which the notation has no sign
 # for. They are written soft here, « ? », a little softer than a take

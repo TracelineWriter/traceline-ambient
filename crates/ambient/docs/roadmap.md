@@ -202,9 +202,13 @@ What is left:
   set beside the same take with its G made sharp, in two renders alike
   to the sample until that note, the notes a take adds at the strength
   a take gives them. The author kept the G natural. So nothing here
-  asks for a section to have a key of its own, and the mark `check`
-  puts on that bar stays a place to listen. Left: an ear on the F of
-  Nebula V.
+  asks for a section to have a key of its own.
+
+  Heard the same day, Nebula V. The F a take slips in over the E of the
+  strings' chord was set beside the same take without it, in two
+  renders alike to the sample until the F. The author heard a passing
+  note and no fault. So nothing asks for a rule in how a take is made,
+  and both marks stay what `check` says they are: places to listen.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without

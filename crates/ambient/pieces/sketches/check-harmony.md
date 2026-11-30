@@ -8,8 +8,8 @@ each thing it could say would mark. Nothing reads it.
 
 Built since, the same day: the bass under a chord and what a take adds
 are in `examples/check.rs`, which gives the counts below. The three other
-things were left. One of the two questions put to an ear was answered
-too: see the end.
+things were left. The two questions put to an ear were answered too: see
+the end.
 
 What is counted was counted on 2026-11-30 in the pieces of `pieces/`, at
 commit `ecda723`, by a measurement that reads each piece with the engine's
@@ -267,4 +267,8 @@ with the notes a take adds at the strength a take gives them and not the
 softer one the sketch has to write.
 
 So the notation lacks nothing for this, and what `check` says of that bar
-is a place to listen and no more. The first question is still open.
+is a place to listen and no more.
+
+The first was heard the same day, the same way: the take, and the same
+take without its F, alike to the sample until the F. The author heard a
+passing note. Nothing asks for a rule in how a take is made.
