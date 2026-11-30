@@ -902,6 +902,7 @@ qu'elle s'éteint.
 | `chorus` | La part de chorus qu'il reçoit : des copies du son qui dérivent un peu, de chaque côté | 0 à 1 | 0 | 0 | 0 |
 | `echo` | La part qui va dans l'écho à bande. 1 est ce qu'envoient la séquence et le soliste ; 0 l'en tient à l'écart | 0 à 2 | 1 | 0 | 1 |
 | `reverb` | La part qui va dans la réverbération. 0 est proche et sec ; 2 est lointain | 0 à 2 | 1 | 0 | 1 |
+| `still` | La part de ce qu'il envoie à la réverbération qui va dans une salle immobile. Les longueurs de la salle bougent, pour qu'une longue queue ne sonne pas métallique ; une note longue et sombre qui s'y éteint retombe puis revient, et s'entend comme rejouée. Pour une ligne de notes longues et lentes : écoutez ses queues | 0 à 1 | 0 | 0 | 0 |
 | `delay` | La durée d'un écho à lui, en pas. 0 : aucun, ce qu'il envoie à l'écho va sur la bande que le morceau partage | 0 à 16 | 0 | 0 | 0 |
 | `chorus_rate` | La vitesse à laquelle son chorus dérive, en tours par seconde | 0.05 à 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
@@ -2035,6 +2036,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   motif, et aucune de ses notes ne glisse.
 - Il y a une seule réverbération, que les machines se partagent : une
   machine dit combien d'elle-même y va, pas combien de temps elle dure.
+  Un synthétiseur peut envoyer sa part dans une salle immobile,
+  `still` ; les cordes, la batterie, les parties générées et le bourdon
+  ne le peuvent pas. Une salle immobile ne rend pas une note longue
+  immobile : chaque répétition de l'écho s'ajoute à la note ou s'en
+  retranche en arrivant, et une salle met des secondes à s'établir.
+  Moins d'`echo` sur la ligne est ce qu'il reste à demander.
   L'écho propre à une machine se répète comme celui du morceau, avec le
   même nombre de répétitions et le même assourdissement. Les cordes n'ont
   ni chorus ni saturation à elles, et les trois fûts partagent leurs

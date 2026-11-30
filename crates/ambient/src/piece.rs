@@ -375,6 +375,12 @@ pub struct Patch {
     /// How much of it goes into the reverberation, `1` being what the
     /// sequence and the lead send.
     pub reverb: f32,
+    /// How much of what it sends to the reverberation goes to a room
+    /// whose lengths do not move, from `0`, none, to `1`, all of it. The
+    /// room's lengths move so that a long tail does not ring like metal;
+    /// a long dark note that dies in such a room falls and comes back
+    /// with it, and is heard to be played again.
+    pub still: f32,
     /// The time of an echo of its own, in steps. `0` is none: what it
     /// sends to the echo then goes on the tape the piece shares.
     pub delay: f32,
@@ -574,6 +580,7 @@ pub(crate) enum Setting {
     Chorus,
     Echo,
     Reverb,
+    Still,
     Delay,
     ChorusRate,
     ChorusDepth,
@@ -587,7 +594,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 37] = [
+    pub(crate) const NAMED: [(&'static str, Self); 38] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -615,6 +622,7 @@ impl Setting {
         ("chorus", Self::Chorus),
         ("echo", Self::Echo),
         ("reverb", Self::Reverb),
+        ("still", Self::Still),
         ("delay", Self::Delay),
         ("chorus_rate", Self::ChorusRate),
         ("chorus_depth", Self::ChorusDepth),
@@ -655,7 +663,7 @@ impl Setting {
             Self::Width => (0.05, 0.95),
             Self::Ratio => (0.25, 16.0),
             Self::Index => (0.0, 12.0),
-            Self::Bark | Self::Tine => (0.0, 1.0),
+            Self::Bark | Self::Tine | Self::Still => (0.0, 1.0),
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
@@ -745,6 +753,7 @@ impl Sounds {
             Setting::Chorus => &mut patch.chorus,
             Setting::Echo => &mut patch.echo,
             Setting::Reverb => &mut patch.reverb,
+            Setting::Still => &mut patch.still,
             Setting::Delay => &mut patch.delay,
             Setting::ChorusRate => &mut patch.chorus_rate,
             Setting::ChorusDepth => &mut patch.chorus_depth,
@@ -821,6 +830,7 @@ impl Default for Sounds {
             chorus: 0.0,
             echo: 1.0,
             reverb: 1.0,
+            still: 0.0,
             delay: 0.0,
             chorus_rate: 0.4,
             chorus_depth: 1.0,
@@ -864,6 +874,7 @@ impl Default for Sounds {
             chorus: 0.0,
             echo: 1.0,
             reverb: 1.0,
+            still: 0.0,
             delay: 0.0,
             chorus_rate: 0.4,
             chorus_depth: 1.0,
@@ -911,6 +922,7 @@ impl Default for Sounds {
                 chorus: 0.0,
                 echo: 0.0,
                 reverb: 0.0,
+                still: 0.0,
                 delay: 0.0,
                 chorus_rate: 0.4,
                 chorus_depth: 1.0,
@@ -955,6 +967,7 @@ impl Default for Sounds {
                 chorus: 0.0,
                 echo: 0.0,
                 reverb: 1.0,
+                still: 0.0,
                 delay: 0.0,
                 chorus_rate: 0.4,
                 chorus_depth: 1.0,

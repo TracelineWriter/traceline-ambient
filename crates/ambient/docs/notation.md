@@ -853,6 +853,7 @@ filter that opens when a note starts and closes as it dies.
 | `chorus` | How much of a chorus it is given: copies of the sound that drift a little, either side of it | 0 to 1 | 0 | 0 | 0 |
 | `echo` | How much of it goes into the tape echo. 1 is what the sequence and the lead send; 0 keeps it out | 0 to 2 | 1 | 0 | 1 |
 | `reverb` | How much of it goes into the reverberation. 0 is close and dry; 2 is far away | 0 to 2 | 1 | 0 | 1 |
+| `still` | How much of what it sends to the reverberation goes to a room that holds still. The room's lengths move, so that a long tail does not ring like metal; a long dark note that dies in it falls and comes back, and is heard to be played again. For a line of long slow notes: listen to its tails | 0 to 1 | 0 | 0 | 0 |
 | `delay` | The time of an echo of its own, in steps. 0 is none: what it sends to the echo goes on the tape the piece shares | 0 to 16 | 0 | 0 | 0 |
 | `chorus_rate` | How fast its chorus drifts, in turns a second | 0.05 to 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
@@ -1924,7 +1925,13 @@ are not forgotten and so that a writer does not look for what is not there.
 - Two sequences and two leads at most, and one bass, one pad and one
   string machine. The pad cannot play a motif, and no note of it slides.
 - There is one reverberation, which the machines share: a machine says
-  how much of itself goes into it, not how long it lasts. An echo of a
+  how much of itself goes into it, not how long it lasts. A synthesiser
+  may send its share to a room that holds still, `still`; the strings,
+  the drums, the generated parts and the drone cannot. A still room
+  does not make a long note motionless: each repeat of the echo adds to
+  the note or takes from it as it arrives, and a room rings up for
+  seconds before it settles. Less `echo` on the line is what is left to
+  ask for. An echo of a
   machine's own repeats as the piece's does, with the same number of
   repeats and the same dulling. The strings have no chorus or drive of
   their own, and the three drums share their effects. A generated part

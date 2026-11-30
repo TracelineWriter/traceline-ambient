@@ -877,9 +877,48 @@ What is left, by what each would open:
   ear with that beating in them, and a measure does not undo it: a mark
   is something to listen for, and fails the command only when asked.
   For an ear to say, piece by piece, where it is the body of the line
-  and where it is a note played twice. Open: the lines of Solstice, as
-  sketches beside the piece; and whether the room should move less
-  under a tone that dies in it.
+  and where it is a note played twice.
+
+  The room, which the engine can do something about. Its lengths move,
+  so that a long tail does not ring like metal, and what it gives back
+  of a note drifts in and out of step with the note. Tried with its
+  lengths held still: the longest note of the widow, eight seconds,
+  came back by 4 to 6 dB through the room alone and comes back by less
+  than one. Built (2026-11-30): a second room, whose lengths do not
+  move, and `still`, a setting of a synthesiser's sound that says how
+  much of its share of the room goes there. It was first a line for
+  the whole piece, and was made each sound's so that a line can have
+  it and the rest keep the room they had. A piece without it renders
+  as it did, to the bit, checked on twenty-two renders, and the second
+  room is not run until a sound asks for it.
+
+  Proposed for Solstice, measured, not heard: three sketches of each
+  of its three parts, `pieces/sketches/solstice-N-*`. With one
+  oscillator to a line, `still`, the lion comes back by 1 to 1.6 dB
+  where it did by 6; the widow still by 4 to 6, and the finale by 3 to
+  6, of the room. With the room at 0.7 as well, `still-near`, the
+  widow by 2.5 to 3.8. With the lines as deep as they were, in the
+  still room, `still-room`: the lion under 1, the widow 1 to 1.5, the
+  finale 1.3 to 2.7 on a note of eleven seconds. For an ear to say:
+  which of them, and whether the tails of a still room ring. Left: the
+  strings, the drums, the generated parts and the drone are not sent
+  there.
+
+  What is left in the finale, 2.7 dB on loudspeakers, was looked into
+  and is not the engine's to take away. Tried and taken out: a second
+  tape echo, so that the repeats of a still line came back through the
+  still room. Measured, it changed nothing, 3.0 dB, and made the lion
+  worse. The echo is itself the cause of about a decibel: each repeat,
+  as it arrives, adds to the held note or takes from it. Without any
+  echo the note still moves by 1.6 to 2 dB on loudspeakers, a room of
+  seven seconds ringing up before it settles, and by under 1 on
+  headphones; its vibrato changes nothing. On a note of eleven seconds
+  sent that deep, two decibels is near what a room and an echo do by
+  being there, and the mark `check` puts at 2 dB is not a fault there.
+  Less echo on the lines was tried as well, at a quarter of what they
+  had: half a decibel less on the widow and the finale, nothing on the
+  lion, and lines that answer themselves less. The author kept the
+  sketches `still-room` as they are, with their echo.
 
 In this order: granular last, the largest piece of work.
 

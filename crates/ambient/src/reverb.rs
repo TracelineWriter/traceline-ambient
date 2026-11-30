@@ -52,6 +52,9 @@ const BREATH_SECONDS: f64 = 0.0003;
 /// hertz: eight rates from 0.23 to 1 Hz, none a multiple of another.
 const BREATH_HERTZ: (f64, f64) = (0.23, 0.11);
 
+/// Seconds the room takes to come to a new amount of that movement.
+const SWAY_SECONDS: f64 = 0.5;
+
 /// Whether line `index` breathes: two in four, so each channel has four
 /// moving lines and four still ones.
 fn breathes(index: usize) -> bool {
@@ -69,6 +72,12 @@ pub(crate) struct Reverb {
     damped: [f32; LINES],
     /// How far a breathing line moves, in frames.
     breath: f32,
+    /// How much of that movement the piece asks for, from `0`, a room
+    /// that holds still, to `1`: where it is, where it is going, and how
+    /// fast it gets there, so that a change is not heard as a step.
+    sway_now: f32,
+    sway_goal: f32,
+    sway_glide: f32,
     /// Each breathing line's slow oscillator, as a point turning on a
     /// circle, and how far it turns per frame.
     sway: [(f32, f32); LINES],
@@ -196,8 +205,28 @@ impl Reverb {
                 as f32,
             damped: [0.0; LINES],
             breath,
+            sway_now: 1.0,
+            sway_goal: 1.0,
+            sway_glide: (1.0 - (-1.0 / (SWAY_SECONDS * sample_rate)).exp()) as f32,
             sway,
             turn,
+        }
+    }
+
+    /// Sets how much the room's lengths move, from `0`, not at all, to
+    /// `1`, as they are made to. `at_once` is for a room that has not
+    /// sounded yet; otherwise it comes to it over a moment.
+    ///
+    /// The lengths move so that a long tail does not ring like metal.
+    /// The price is paid by a tone that dies in the room: what comes
+    /// back of it drifts in and out of step with the tone itself, which
+    /// falls and returns by several decibels, and is heard to be played
+    /// again. A piece of long dark lines may ask for a room that holds
+    /// still.
+    pub(crate) fn set_sway(&mut self, amount: f32, at_once: bool) {
+        self.sway_goal = amount.clamp(0.0, 1.0);
+        if at_once {
+            self.sway_now = self.sway_goal;
         }
     }
 
@@ -217,7 +246,7 @@ impl Reverb {
         let (sine, cosine) = &mut self.sway[index];
         *sine += self.turn[index] * *cosine;
         *cosine -= self.turn[index] * *sine;
-        let reach = self.breath * (1.0 + sine.clamp(-1.0, 1.0));
+        let reach = self.breath * self.sway_now * (1.0 + sine.clamp(-1.0, 1.0));
         let whole = reach as usize;
         let between = reach - whole as f32;
         let near = back(self.length[index] + whole);
@@ -230,6 +259,7 @@ impl Reverb {
     // a zip.
     #[allow(clippy::needless_range_loop)]
     pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        self.sway_now += (self.sway_goal - self.sway_now) * self.sway_glide;
         let mut taps = [0.0f32; LINES];
         let (mut out_left, mut out_right) = (0.0, 0.0);
         for i in 0..LINES {
@@ -390,6 +420,37 @@ mod tests {
         let late = loudest_over(1.0);
         assert!(early > 0.0);
         assert!(late < early * 0.01, "early {early}, late {late}");
+    }
+
+    #[test]
+    fn a_room_that_holds_still_leaves_a_dying_note_alone() {
+        // A note of eight seconds that dies away, and what is heard of
+        // it with as much again from the room: how far it comes back.
+        let back = |sway: Option<f32>| -> f64 {
+            let mut reverb = Reverb::new(48_000.0);
+            if let Some(sway) = sway {
+                reverb.set_sway(sway, true);
+            }
+            let mut heard = Vec::with_capacity(2 * 8 * 48_000);
+            for frame in 0..8 * 48_000 {
+                let seconds = frame as f64 / 48_000.0;
+                let note = (0.2
+                    * (-0.35 * seconds).exp()
+                    * (seconds * 392.0 * std::f64::consts::TAU).sin())
+                    as f32;
+                let (left, right) = reverb.tick(note, note);
+                heard.extend([note + left, note + right]);
+            }
+            crate::levels::comes_back(&heard, 48_000, 1.0, 7.5)
+        };
+        // As it is made, the room moves, and the note with it.
+        let moving = back(None);
+        assert!(moving > 1.5, "{moving}");
+        // Asked for all of its movement, it is the same room to the bit.
+        assert_eq!(back(Some(1.0)), moving);
+        // Held still, it leaves the note to die as it does alone.
+        let still = back(Some(0.0));
+        assert!(still < 0.5, "{still}");
     }
 
     #[test]

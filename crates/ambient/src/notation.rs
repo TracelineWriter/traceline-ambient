@@ -3983,6 +3983,20 @@ kick: as floor
     }
 
     #[test]
+    fn a_sound_may_ask_for_a_room_that_holds_still() {
+        let with =
+            |sound: &str| Piece::parse(&format!("[sound lead]\n{sound}\n[a]\nbars 1\nlead: d4:16"));
+        assert_eq!(with("cutoff 900").unwrap().sounds.lead.still, 0.0);
+        assert_eq!(with("still 1").unwrap().sounds.lead.still, 1.0);
+        assert_eq!(with("still 0.4").unwrap().sounds.lead.still, 0.4);
+        // The others are where they were.
+        assert_eq!(with("still 1").unwrap().sounds.pad.still, 0.0);
+        let error = with("still 2").unwrap_err();
+        assert_eq!(error.line, 2);
+        assert!(error.message.contains("between 0 and 1"), "{error}");
+    }
+
+    #[test]
     fn a_piece_names_its_tuning_and_is_on_the_keyboard_without_one() {
         let with = |top: &str| Piece::parse(&format!("{top}\n[a]\nbars 1\nlead: d4:16"));
         // Without the line, and with « equal », nothing is moved.

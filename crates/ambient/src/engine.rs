@@ -234,6 +234,8 @@ struct LinePlayer {
     /// note takes to rise and to die away.
     level: f32,
     reverb: f32,
+    /// How much of that share goes to the room that holds still.
+    still: f32,
     attack: f64,
     release: f64,
     /// Its place among the sounds that can be left out, and how much of
@@ -246,6 +248,7 @@ impl LinePlayer {
     fn set(&mut self, patch: &Patch) {
         self.level = patch.level;
         self.reverb = patch.reverb;
+        self.still = patch.still;
         self.attack = f64::from(patch.attack);
         self.release = f64::from(patch.release);
     }
@@ -381,6 +384,14 @@ pub struct AmbientEngine {
     /// coefficient of the filter that finds it.
     send_low: [f32; 2],
     send_cut: f32,
+    /// A second room, whose lengths do not move, for the sounds that ask
+    /// for one: a long dark note that dies in the first falls and comes
+    /// back with it. Its send loses its lowest octaves as the other's
+    /// does. It is left alone until a sound has sent it something, and
+    /// then run for good, for its tail.
+    still: Reverb,
+    still_low: [f32; 2],
+    still_awake: bool,
     /// The energy sent to the reverberation and the energy it returns,
     /// both followed slowly, and the gain that keeps the second under its
     /// ceiling.
@@ -600,6 +611,7 @@ impl AmbientEngine {
                         next: None,
                         level: 1.0,
                         reverb: 1.0,
+                        still: 0.0,
                         attack: 0.0,
                         release: 0.0,
                         place: heard_place(layer),
@@ -711,6 +723,13 @@ impl AmbientEngine {
             crest_release: (1.0 - (-1.0 / (LIMIT_RELEASE_SECONDS * sample_rate)).exp()) as f32,
             return_follow: (1.0 - (-1.0 / (RETURN_SECONDS * sample_rate)).exp()) as f32,
             reverb: Reverb::new(sample_rate),
+            still: {
+                let mut still = Reverb::new(sample_rate);
+                still.set_sway(0.0, true);
+                still
+            },
+            still_low: [0.0; 2],
+            still_awake: false,
             heard: Heard::ALL,
             heard_rest: [1.0; 3],
             heard_parts: vec![1.0; score.parts.len()],
@@ -1140,6 +1159,7 @@ impl AmbientEngine {
         // which pulls the bass out of the centre and can set the two sides
         // against each other. So the drone sends only a little, and the
         // send loses its lowest octaves.
+        let mut still_send = (0.0f32, 0.0f32);
         let mut band = (0.0f32, 0.0f32);
         let mut band_send = (0.0f32, 0.0f32);
         if let Some(lofi) = &mut self.lofi {
@@ -1240,6 +1260,7 @@ impl AmbientEngine {
             let frame = written.machines.tick();
             band = (band.0 + frame.direct.0, band.1 + frame.direct.1);
             band_send = (band_send.0 + frame.send.0, band_send.1 + frame.send.1);
+            still_send = frame.still;
             for line in written.lines.iter_mut().flatten() {
                 match line.next {
                     Some((0, note, velocity, seconds)) => {
@@ -1260,7 +1281,14 @@ impl AmbientEngine {
                 let (l, r) = line.player.tick();
                 let (l, r) = (line.heard * l, line.heard * r);
                 band = (band.0 + l, band.1 + r);
-                band_send = (band_send.0 + line.reverb * l, band_send.1 + line.reverb * r);
+                if line.still > 0.0 {
+                    let moving = line.reverb * (1.0 - line.still);
+                    let held = line.reverb * line.still;
+                    band_send = (band_send.0 + moving * l, band_send.1 + moving * r);
+                    still_send = (still_send.0 + held * l, still_send.1 + held * r);
+                } else {
+                    band_send = (band_send.0 + line.reverb * l, band_send.1 + line.reverb * r);
+                }
             }
         }
 
@@ -1281,7 +1309,28 @@ impl AmbientEngine {
         send[0] += self.climbed.0;
         send[1] += self.climbed.1;
         let (wet_left, wet_right) = self.reverb.tick(send[0], send[1]);
-        self.sent += self.return_follow * (send[0] * send[0] + send[1] * send[1] - self.sent);
+        let sent = send[0] * send[0] + send[1] * send[1];
+        // The room that holds still, once a sound has asked for it: what
+        // it returns is heard with the other's, and counted with it.
+        if still_send != (0.0, 0.0) {
+            self.still_awake = true;
+        }
+        let (wet_left, wet_right, sent) = if self.still_awake {
+            let mut still = [still_send.0, still_send.1];
+            for (sample, low) in still.iter_mut().zip(&mut self.still_low) {
+                *low += self.send_cut * (*sample - *low);
+                *sample -= *low;
+            }
+            let wet = self.still.tick(still[0], still[1]);
+            (
+                wet_left + wet.0,
+                wet_right + wet.1,
+                sent + still[0] * still[0] + still[1] * still[1],
+            )
+        } else {
+            (wet_left, wet_right, sent)
+        };
+        self.sent += self.return_follow * (sent - self.sent);
         self.returned +=
             self.return_follow * (wet_left * wet_left + wet_right * wet_right - self.returned);
         // Nothing to go by until the reverberation has something to return.
@@ -1958,6 +2007,35 @@ mod tests {
             layer 0 2 0.1"
         );
         Piece::parse(&text).unwrap_or_else(|error| panic!("{instrument}: {error}"))
+    }
+
+    #[test]
+    fn a_sound_in_the_still_room_dies_without_coming_back() {
+        // One dark note of eight seconds, deep in the room, and how far
+        // it falls and comes back while it is held.
+        let back = |sound: &str| -> f64 {
+            let text = format!(
+                "tempo 60\n[sound lead]\ncutoff 700\nopening 0\ndetune 0\nvibrato 0\n\
+                 echo 0\nreverb 1.3\n{sound}\n[a]\nbars 4\nlead: -:24 g4:32 -:8"
+            );
+            let piece = Piece::parse(&text).unwrap();
+            let config = AmbientConfig {
+                sample_rate: RATE,
+                ..AmbientConfig::default()
+            };
+            let heard = seconds_of(AmbientEngine::with_piece(config, piece), 15);
+            crate::levels::comes_back(&heard, RATE, 6.5, 13.5)
+        };
+        let moving = back("level 1");
+        let still = back("still 1");
+        assert!(moving > 2.0, "{moving}");
+        assert!(still < 1.0, "{still}");
+        // Half in each is between the two.
+        let half = back("still 0.5");
+        assert!(
+            half < moving && half > still,
+            "{half} between {still} and {moving}"
+        );
     }
 
     #[test]
