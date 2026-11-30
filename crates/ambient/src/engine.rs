@@ -14,7 +14,7 @@ use crate::events::Events;
 use crate::groove::{self, Groove, Rules};
 use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
-use crate::machines::Machines;
+use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead};
 use crate::place::PlaceSound;
@@ -260,9 +260,14 @@ struct LinePlayer {
     /// strength, and how long it is held, in seconds.
     next: Option<(u32, i32, f32, f64)>,
     /// What the line's sound block says of it that an instrument can
-    /// take: its level, its share of the reverberation, and the times a
-    /// note takes to rise and to die away.
+    /// take: its level, how hard it is struck if that is set apart, its
+    /// share of the reverberation, and the times a note takes to rise
+    /// and to die away.
     level: f32,
+    strike: f32,
+    /// How much of what the instrument sounds is let through, on its way
+    /// to what [`LinePlayer::asked`] says.
+    gain: f32,
     reverb: f32,
     /// How much of that share goes to the room that holds still.
     still: f32,
@@ -277,10 +282,35 @@ struct LinePlayer {
 impl LinePlayer {
     fn set(&mut self, patch: &Patch) {
         self.level = patch.level;
+        self.strike = patch.strike;
         self.reverb = patch.reverb;
         self.still = patch.still;
         self.attack = f64::from(patch.attack);
         self.release = f64::from(patch.release);
+    }
+
+    /// How hard the line is played. An instrument has no level of its
+    /// own: a note struck harder is louder, and brighter with it. So
+    /// unless the piece sets the strike apart, the line's level is how
+    /// hard it is struck, and nothing else.
+    fn struck(&self) -> f32 {
+        if self.strike > 0.0 {
+            self.strike
+        } else {
+            self.level
+        }
+    }
+
+    /// How much of what the instrument sounds is to be let through: the
+    /// line's level once its strike is set apart, so that it is a place
+    /// in the mix as a synthesiser's is; all of it until then, the level
+    /// having been spent on the strike.
+    fn asked(&self) -> f32 {
+        if self.strike > 0.0 {
+            self.level
+        } else {
+            1.0
+        }
     }
 }
 
@@ -457,6 +487,9 @@ pub struct AmbientEngine {
     /// Whether any of those is still on its way to where it should be.
     heard_moving: bool,
     heard_glide: f32,
+    /// How far a line's level moves each frame towards where it is asked
+    /// to be.
+    line_glide: f32,
     /// The frames left of the way in of a piece gone straight to, and
     /// how many that way is.
     arriving: u32,
@@ -644,6 +677,8 @@ impl AmbientEngine {
                         ),
                         next: None,
                         level: 1.0,
+                        strike: 0.0,
+                        gain: 1.0,
                         reverb: 1.0,
                         still: 0.0,
                         attack: 0.0,
@@ -652,6 +687,8 @@ impl AmbientEngine {
                         heard: 1.0,
                     };
                     line.set(patch);
+                    // It starts where it is asked to be: nothing fades in.
+                    line.gain = line.asked();
                     line.player.set_tuning(Played::tuning(patch.played, tuning));
                     Some(line)
                 }),
@@ -771,6 +808,7 @@ impl AmbientEngine {
             heard_parts: vec![1.0; score.parts.len()],
             heard_moving: false,
             heard_glide: (1.0 - (-1.0 / (HEARD_SECONDS * sample_rate)).exp()) as f32,
+            line_glide: (1.0 - (-1.0 / (f64::from(MIX_GLIDE_SECONDS) * sample_rate)).exp()) as f32,
             arriving: 0,
             arrive_frames: (ARRIVE_SECONDS * sample_rate) as u32,
             fade_in_frames: FADE_IN_SECONDS * sample_rate,
@@ -909,9 +947,11 @@ impl AmbientEngine {
     /// place among [`Piece::sections`], and the step of it, sixteen to a
     /// bar. `None` for a piece with no sections.
     pub fn place(&self) -> Option<(usize, usize)> {
-        self.written
-            .as_ref()
-            .map(|written| written.playhead.sounding())
+        self.written.as_ref().map(|written| {
+            // A section may be counted finer than it is told here.
+            let (section, step) = written.playhead.sounding();
+            (section, step / written.piece.sections[section].fine)
+        })
     }
 
     /// Goes to a section of a written piece, by its place among
@@ -1123,6 +1163,7 @@ impl AmbientEngine {
             self.glide_heard();
         }
         let [heard_drone, heard_band, heard_place] = self.heard_rest;
+        let line_glide = self.line_glide;
 
         for (now, target) in self.shading.iter_mut().zip(self.shading_target) {
             *now += (target - *now) * SHADING_GLIDE;
@@ -1264,20 +1305,24 @@ impl AmbientEngine {
                 let playing = &written.piece.sections[section];
                 self.chord = playing.chord_notes(step);
                 // The band plays the same step, with the players the
-                // section asks for.
+                // section asks for. It counts sixteenths: where the
+                // section is counted finer, it plays on those only.
+                let fine = playing.fine;
                 if let Some(lofi) = self.lofi.as_mut().filter(|lofi| lofi.driven) {
-                    lofi.groove.follow(
-                        playing.tempo,
-                        swing,
-                        step,
-                        playing.band,
-                        playing.written_at(step),
-                    );
-                    let harmony = self.conductor.harmony();
-                    let fullness = self.conductor.fullness();
-                    lofi.groove.advance(&harmony, fullness, &mut lofi.events);
-                    for event in lofi.events.iter() {
-                        lofi.band.play(event);
+                    if step.is_multiple_of(fine) {
+                        lofi.groove.follow(
+                            playing.tempo,
+                            swing,
+                            step / fine,
+                            playing.band,
+                            playing.written_at(step),
+                        );
+                        let harmony = self.conductor.harmony();
+                        let fullness = self.conductor.fullness();
+                        lofi.groove.advance(&harmony, fullness, &mut lofi.events);
+                        for event in lofi.events.iter() {
+                            lofi.band.play(event);
+                        }
                     }
                     // Where the section writes no chord, the loops follow
                     // the band's.
@@ -1287,7 +1332,7 @@ impl AmbientEngine {
                 }
                 for index in 0..self.voices.len() {
                     let voice = &mut self.voices[index];
-                    if voice.waiting && step.is_multiple_of(voice.grid) {
+                    if voice.waiting && step.is_multiple_of(voice.grid * fine) {
                         voice.waiting = false;
                         let gain = self.part_gain[voice.part];
                         if gain > 0.0 {
@@ -1326,7 +1371,7 @@ impl AmbientEngine {
                     Some((0, note, velocity, seconds)) => {
                         line.player.play(
                             note,
-                            LINE_LEVEL * velocity * line.level,
+                            LINE_LEVEL * velocity * line.struck(),
                             seconds,
                             line.attack,
                             line.release,
@@ -1339,7 +1384,12 @@ impl AmbientEngine {
                     None => {}
                 }
                 let (l, r) = line.player.tick();
-                let (l, r) = (line.heard * l, line.heard * r);
+                // A level glides, as a machine's does in the mix. Where
+                // no strike is set apart it stays at one, and the line
+                // is what it was, to the bit.
+                line.gain += (line.asked() - line.gain) * line_glide;
+                let through = line.heard * line.gain;
+                let (l, r) = (through * l, through * r);
                 band = (band.0 + l, band.1 + r);
                 if line.still > 0.0 {
                     let moving = line.reverb * (1.0 - line.still);
@@ -3473,6 +3523,225 @@ mod tests {
         );
     }
 
+    /// How far two renders are from one another, as a share of the
+    /// loudest sample of the first.
+    fn apart(a: &[f32], b: impl Iterator<Item = f32>) -> f32 {
+        let peak = a.iter().fold(0.0f32, |peak, v| peak.max(v.abs()));
+        let most = a
+            .iter()
+            .zip(b)
+            .fold(0.0f32, |most, (a, b)| most.max((a - b).abs()));
+        most / peak
+    }
+
+    #[test]
+    fn a_line_s_strike_is_set_apart_from_its_level() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let piece = lines("");
+        let lead = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+        // The lead alone, on the vibraphone: struck harder it is brighter,
+        // which is what tells a strike from a level. The second lead
+        // starts from the first: it is given its own synthesiser back,
+        // and its own level.
+        let alone = |settings: &str| -> Vec<f32> {
+            let blocks = format!(
+                "[sound lead]\ninstrument vibes\n{settings}\n[sound lead2]\ninstrument synthesiser\nlevel 1"
+            );
+            let mut engine = AmbientEngine::with_piece(config, lines(&blocks));
+            engine.set_heard(lead);
+            seconds_of(engine, 8)
+        };
+        let plain = alone("level 1");
+        // No strike, or a strike of nothing, sets nothing apart.
+        assert_eq!(alone("level 1\nstrike 0"), plain);
+        // Struck as hard as its level struck it, it is the same line.
+        assert_eq!(alone("level 1\nstrike 1"), plain);
+        // Once the strike is said, the level is a place in the mix: half
+        // the level is the same sound at half, sample for sample. Asked
+        // quietly, where the engine's last, soft stage bends nothing.
+        let quiet = alone("level 0.4\nstrike 1");
+        let halved = alone("level 0.2\nstrike 1");
+        let as_struck = apart(&quiet, halved.iter().map(|v| 2.0 * v));
+        // Without it, half the level is a softer strike: another sound.
+        let softer = alone("level 0.2");
+        let as_level = apart(&alone("level 0.4"), softer.iter().map(|v| 2.0 * v));
+        assert!(as_struck < 0.02, "{as_struck}");
+        assert!(as_level > 0.1, "{as_level}");
+        // And the strike moves the sound without the level: struck half
+        // as hard at a level of one, it is what half the level alone was.
+        assert_eq!(alone("level 1\nstrike 0.5"), alone("level 0.5"));
+    }
+
+    #[test]
+    fn a_note_shorter_than_a_step_sounds_where_and_as_long_as_it_is_written() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One sequence alone, struck and let go at once, and what the
+        // engine says of its place as it plays. At 60 a step is a
+        // quarter of a second. The notes come after half a bar of
+        // silence: a piece fades in as it starts.
+        let render = |line: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 60\n[sound sequence]\nattack 0.001\nrelease 0.01\n\
+                 echo 0\nreverb 0\nlength 1\n[a]\nbars 1\nsequence: -:8 {line}"
+            );
+            let piece = Piece::parse(&text).expect("the piece is read");
+            let alone = Heard::only(Some(&piece), &["sequence"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 4 * RATE as usize * 2];
+            let mut places = Vec::new();
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+                places.push(engine.place().expect("a written piece").1);
+            }
+            (out, places)
+        };
+        // Where a sound starts and stops: the frames that are not silent.
+        let sounding = |out: &[f32]| -> (usize, usize) {
+            let heard = |frame: &&[f32]| frame[0].abs() + frame[1].abs() > 1e-4;
+            let frames: Vec<&[f32]> = out.chunks(2).collect();
+            let first = frames.iter().position(heard).expect("a sound");
+            let last = frames.iter().rposition(heard).expect("a sound");
+            (first, last)
+        };
+        let step = RATE as usize / 4;
+        let near = |frames: usize, wanted: usize| frames.abs_diff(wanted) < step / 10;
+        // The same note of half a step, on the step and half a step
+        // after it: it starts an eighth of a second later, and lasts as
+        // long.
+        let (on, places) = render("a3:1/2 -:1/2 -:7", 64);
+        let (after, _) = render("-:1/2 a3:1/2 -:7", 64);
+        let (on, after) = (sounding(&on), sounding(&after));
+        assert!(near(after.0 - on.0, step / 2), "{on:?} {after:?}");
+        assert!(near(after.1 - after.0, on.1 - on.0), "{on:?} {after:?}");
+        // And it is half the note of a whole step.
+        let (whole, plain) = render("a3 -:7", 64);
+        let whole = sounding(&whole);
+        assert!(
+            near(on.0, 8 * step) && near(whole.0, on.0),
+            "{on:?} {whole:?}"
+        );
+        assert!(near(whole.1 - on.1, step / 2), "{on:?} {whole:?}");
+        // The engine says where it is in sixteenths, sixteen to the bar,
+        // however fine the section is counted: as for the plain one.
+        assert_eq!(places.iter().max(), Some(&15));
+        assert_eq!(places, plain);
+        // Three notes to a beat, each a third of four steps: three
+        // sounds a third of a second apart, however the blocks are cut.
+        let thirds = "a3:2/3 -:2/3 a3:2/3 -:2/3 a3:2/3 -:2/3 -:4";
+        let (triplet, _) = render(thirds, 64);
+        assert_eq!(render(thirds, 500).0, triplet);
+        // From the first to the end of the third: two thirds of a beat,
+        // and a note of two thirds of a step.
+        let (first, last) = sounding(&triplet);
+        let note = (on.1 - on.0) + step / 6;
+        assert!(
+            near(last - first, 2 * 4 * step / 3 + note),
+            "{first} {last}"
+        );
+    }
+
+    #[test]
+    fn a_line_on_an_instrument_holds_its_notes_as_long_as_its_length_says() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One note of a bar, four seconds, on a string machine of the
+        // sequence's own that is let go at once; and nothing else heard,
+        // the bed of air least of all.
+        let render = |length: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 60\n[sound sequence]\ninstrument ensemble\n\
+                 attack 0.02\nrelease 0.02\nreverb 0\n{length}\n\
+                 [a]\nbars 2\nsequence: a3:16 -:16"
+            );
+            let piece = Piece::parse(&text).expect("the piece is read");
+            let alone = Heard::only(Some(&piece), &["sequence"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 4 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud the last quarter of the note is, against its middle.
+        let tail = |out: &[f32]| -> f64 {
+            let loudness = |from: f64, to: f64| -> f64 {
+                let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize * 2;
+                let heard = &out[frames(from)..frames(to)];
+                (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64)
+                    .sqrt()
+            };
+            loudness(3.3, 3.9) / loudness(1.0, 2.5)
+        };
+        // A sequence lets a note go at three quarters of its length, on
+        // an instrument too: the last quarter is all but silent.
+        let detached = render("", 512);
+        assert!(tail(&detached) < 0.1, "{}", tail(&detached));
+        // Said as it is by itself, it is the same line, to the bit.
+        assert_eq!(render("length 0.75", 512), detached);
+        // Told to hold, it holds to the end.
+        let held = render("length 1", 512);
+        assert!(tail(&held) > 0.5, "{}", tail(&held));
+        // Whatever the size of the blocks it is asked for.
+        assert_eq!(held, render("length 1", 64));
+        assert_eq!(held, render("length 1", 477));
+    }
+
+    #[test]
+    fn a_held_note_grows_with_its_level_once_its_strike_is_set_apart() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One note of sixteen seconds on a string machine of the line's
+        // own, and a level that rises through it.
+        let text = |strike: &str| {
+            format!(
+                "format 1\ntempo 60\n[sound lead]\ninstrument ensemble\n{strike}\n\
+                 [a]\nbars 4\nlead: a3:64\nlead.level: 0.2 > 1.6"
+            )
+        };
+        let render = |strike: &str, block_frames: usize| {
+            let piece = Piece::parse(&text(strike)).expect("the piece is read");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 16 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let loudness = |out: &[f32], from: usize, to: usize| -> f64 {
+            let heard = &out[from * RATE as usize * 2..to * RATE as usize * 2];
+            (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // A level is how hard a note is struck: once the note is held,
+        // nothing of it moves.
+        let struck = render("", 512);
+        let (early, late) = (loudness(&struck, 2, 6), loudness(&struck, 10, 14));
+        assert!(late < 1.3 * early, "{early} {late}");
+        // With the strike apart, the level is the mix's, and the note
+        // grows as it rises.
+        let grown = render("strike 1", 512);
+        let (early, late) = (loudness(&grown, 2, 6), loudness(&grown, 10, 14));
+        assert!(late > 2.0 * early, "{early} {late}");
+        // Whatever the size of the blocks it is asked for.
+        assert_eq!(grown, render("strike 1", 64));
+        assert_eq!(grown, render("strike 1", 477));
+    }
+
     #[cfg(feature = "soundfont")]
     #[test]
     fn with_a_bank_a_line_is_played_from_it_whatever_the_block_size() {
@@ -3521,6 +3790,44 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn with_a_bank_a_recorded_line_has_a_level_once_its_strike_is_set_apart() {
+        let Some(bank) = bank() else {
+            eprintln!("no SoundFont on this machine: nothing checked");
+            return;
+        };
+        const BANK_RATE: u32 = 32_000;
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: BANK_RATE,
+            ..AmbientConfig::default()
+        };
+        let piece = lines("");
+        let lead = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+        let alone = |settings: &str| -> Vec<f32> {
+            let blocks = format!(
+                "[sound lead]\ninstrument sampled cello\n{settings}\n[sound lead2]\ninstrument synthesiser\nlevel 1"
+            );
+            let mut engine = AmbientEngine::with_bank(config, Some(lines(&blocks)), &bank);
+            engine.set_heard(lead);
+            let mut out = vec![0.0; 8 * BANK_RATE as usize * 2];
+            for block in out.chunks_mut(512) {
+                engine.render(block);
+            }
+            out
+        };
+        // Struck as hard as its level struck it, it is the same line.
+        assert_eq!(alone("level 1\nstrike 1"), alone("level 1"));
+        // A recorded note is as loud as it is struck, and no harder than
+        // the engine strikes: turned up without a strike, a line comes
+        // to a stop. With one, twice the level is twice the sound.
+        let quiet = alone("level 0.2\nstrike 1");
+        let doubled = alone("level 0.4\nstrike 1");
+        let as_struck = apart(&doubled, quiet.iter().map(|v| 2.0 * v));
+        assert!(as_struck < 0.02, "{as_struck}");
     }
 
     #[test]

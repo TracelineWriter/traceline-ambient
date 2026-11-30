@@ -186,10 +186,18 @@ What is left:
   one horn stand at the same spot, where of the two synthesisers the
   second stood 5 dB to the left. And a level moves a recorded line twice
   as far as it moves a synthesiser: set 4 dB lower an oboe fell by 8, and
-  a choir set 4 dB higher rose by 8. The pad and the strings cannot be
-  given an instrument; and the six instruments a loop makes for itself
-  cannot play a line. More than five lines, each with its instrument, is
-  the entry on the desk.
+  a choir set 4 dB higher rose by 8. It is how hard the line is played
+  and nothing else, so a line was no louder than its hardest note. Built
+  on 2026-11-30, for that: `strike`, a setting of the line, says how hard
+  it is played apart from its level, which is then its place in the mix,
+  glides as a synthesiser's does, and makes a held note grow under a
+  curve. A piece without it renders as it did, to the bit, checked on
+  ninety-seven renders. Measured, not heard. Left: a generated part still
+  has one level for both, which is why the choirs of Solstice are set as
+  they are; and no strike is harder than the engine strikes. The pad and
+  the strings cannot be given an instrument; and the six instruments a
+  loop makes for itself cannot play a line. More than five lines, each
+  with its instrument, is the entry on the desk.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there.
@@ -216,7 +224,15 @@ What is left:
   of both voices, which was heard and seemed fine.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
-  the sequence sits on F in Mirage, on C and on A in the album.
+  the sequence sits on F in Mirage, on C and on A in the album. Built on
+  2026-11-30: `in`, a word after a motif, plays it in another scale on
+  the piece's own tonic, `pulse down 3 in harmonic-minor` being the
+  figure on the dominant of a minor key. Checked on the two sketches
+  that wrote that figure out: taken by the word, each renders as it did,
+  to the bit. Not tried on the three pieces, which still write theirs
+  out. Left: the scale changes and not the tonic, so a motif is not
+  played in another key for a passage; and the scale asked for has as
+  many notes as the key's.
 - **What a take adds, read and not heard.** Built on 2026-11-30: `check`
   reads the harmony of what is written, without rendering it. It says
   where a chord starts over a bass note it does not have, and what the
@@ -276,6 +292,109 @@ What is left:
   little late. A line of notes says what is played and stays readable
   because it carries three signs only; how it is played is said beside
   it, as « laid back » is at the top of a score.
+
+## Music that marches and rises
+
+Found on 2026-11-29, by writing four sketches with what existed,
+`pieces/sketches/epic-*.txt`: one theme as a march, as a chorale of brass
+and on the engine's own machines, and one figure on every instrument that
+could carry it. None of the four has been heard: each says at its top
+what it ran into, and its levels are set by measure.
+
+Built since, on 2026-11-30, and used by the sketches. Measured, and
+heard only where a line says so:
+
+- A line's `strike`, apart from its level, under *A written line on an
+  instrument* above.
+- A line's `length`: how much of its written length a note sounds for.
+  A sequence let a note go at three quarters of it and a bass at nine
+  tenths, on an instrument too, so that in the chorale the trombones
+  breathed after every note; only the two leads held one for all of it.
+  It is now a setting of any line of single notes, whose default is what
+  each did, and a curve moves it. A piece without it renders as it did,
+  to the bit, checked on ninety-seven renders. Left: the pad, the strings
+  and the drums have none.
+- A motif played `in` another scale, under *A format a musician composes
+  in* above: the figure on the dominant of the march and of the wall is
+  no longer written out.
+- **The bank's string section made to speak on a short note.** Three
+  instruments were made to choose from: `bank/sketches/short-strings.txt`
+  makes them and `pieces/sketches/epic-short-strings.txt` plays them one
+  after the other, against the section as the bank has it. **The author
+  kept the second on 2026-11-30, by ear**: its notes start where the
+  recording has risen to half the level it holds. What was read from
+  the file, which an earlier entry here had wrong: the bank gives its
+  section a rise of 300 ms and lets a note die away in 1.3 s; it means
+  the rise to shorten with the strength of a note, down to 30 ms, by a
+  modulator, and the player the engine uses reads no modulator, so the
+  rise is 300 ms at every strength. And the recordings swell by
+  themselves: they start 11 to 33 dB under the level they hold, and have
+  risen to half of it after 35 to 155 ms. A shorter rise alone is
+  therefore not enough. Measured on sixteenth notes at 96 to the minute,
+  on four notes: the bank's section is 14 to 18 dB under the same note
+  held; with a rise of 20 ms and 300 ms to die away, 8 to 9 dB under,
+  and at half its level after 18 to 57 ms.
+  So a take of the recipe says three things, each in place of what the
+  bank says: `attack`, `release`, and `past`, where in its recording a
+  note starts, by how far the recording has risen. Starting past half
+  its level, a note is 5 to 8 dB under the same note held and at half
+  after 16 to 19 ms; past seven tenths, 4 to 6 dB under, after 14 to
+  17 ms. « Past half » is `short-strings` in the recipe. The figure of
+  the march is theirs, in place of the solo cello: **the author kept
+  them there too on 2026-11-30, by ear**, the two heard in the same
+  march. Their level is a measure's, where the cello stood, and takes
+  all a level can give.
+- **A place for an instrument of our own making.** A sampled instrument's
+  number now says its bank in the SoundFont as well as its General MIDI
+  program, written `48.1`, and ours live in bank 1 under the number of
+  what they are made from. A general bank lacks `short-strings` and the
+  stand-in plays: it is never asked for it under the number of another.
+  Every piece and sketch there was renders as it did, to the bit, checked
+  on ninety-seven renders.
+- **The brass and the timpani in our bank**: the trumpet, the trombone,
+  the tuba, the timpani and the tremolo strings, taken whole, under
+  those names. The sketches name them and play on our bank as they did
+  on the general one, to the bit, and the eleven other pieces that name
+  a recorded instrument render from the bank built now as from the one
+  built before. None was judged against the engine's own, as the first
+  twenty were.
+- **A note shorter than a step, and three to a beat.** Nothing was
+  shorter than a sixteenth, so timpani could not roll and there were no
+  triplets. The author chose how it is written on 2026-11-30, among
+  three wordings of one passage: a length may be a part of a step,
+  `a2:1/2` or `a2:4/3`, rather than a line or a section counted another
+  way. The step stays a sixteenth for everything else a piece counts in
+  steps, an echo, a swing, a drum grid. `faster` now halves a sixteenth,
+  so a roll is a motif of sixteenths played `faster`, and the timpani of
+  the march roll once, at the end of its middle: **the author kept that
+  roll on 2026-11-30, by ear**, against the four eighth notes that were
+  there. A section with such a note is counted finer by the engine and
+  one without is counted as it was: a hundred renders are what they
+  were, to the bit. Measured, and not heard beyond that roll: in a test
+  a note of half a step starts where it is written and ends half a step
+  before the same note of a whole one, and three to a beat fall a third
+  of a beat apart; in the march the roll alone stands a decibel under
+  the four eighth notes it took the place of. The march was turned down
+  as a whole by a little over a decibel, its level from 0.7 to 0.6: on
+  one seed in five its last chord reached the limiter.
+
+What is left, in the order proposed:
+
+- **Of notes shorter than a step**: a drum grid is still a character a
+  step, so a snare cannot roll; a motif played `varied` must be in whole
+  steps; a step is cut in 2, 3, 4, 6 or 12, with no five to a beat; and
+  a note shorter than a sixteenth is never as late as it is long,
+  whatever `late` and `loose` ask, because a line holds one note that
+  waits and the next would silence it.
+- **Of the short strings**: they have all a level can give in the march
+  and no more to give if they are wanted louder; and a general bank that
+  keeps a variation of its own in its bank 1 under the section's number
+  would be played for ours. The bank has no recording of a tremolo
+  either: its « Strings Tremolo » is the same section with its level and
+  brightness wavered eleven to fourteen times a second.
+- Beyond these: chords on a recorded instrument, more than five lines,
+  drums other than the three of one kit, and a room shorter than the one
+  there is. The first two are the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 
@@ -398,13 +517,24 @@ What exists:
   runs the tool. The sources are never committed.
 - Two cuts: `loudest N` leaves out the recordings made for harder
   strengths, `keys LOW HIGH` those for notes outside a range.
+- Three ways of playing a recording otherwise than its bank says,
+  `attack`, `release` and `past`, built on 2026-11-30 and told under
+  *Music that marches and rises* above. An instrument made that way is a
+  second one of the same recordings, kept under a number of its own, and
+  the bank holds a recording once however many instruments play it: the
+  short strings add nothing to its weight.
 - **The selection, settled by ear (2026-11-29).** Twenty-four instruments
   were each heard alone, recorded against the engine's own. Twenty are
   taken from the general bank: every bowed and blown one, the choir, the
   harp, the guitar, the pianos, the marimba and the tubular bells. The
   engine's own was preferred for the celesta and the glockenspiel, and
   neither was wanted for the music box. The vibraphone was not judged and
-  stays because Chapel names it.
+  stays because Chapel names it. Taken since without being judged, on
+  2026-11-30, for the sketches of music that marches: the trumpet, the
+  trombone, the tuba, the timpani and the tremolo strings. The short
+  strings made of the string section were chosen by ear the same day,
+  among three of their kind and not against the engine's own. The bank
+  is 132 MB with them, from 130.
 - **A second bank laid over the first.** The piano kept in our bank is the
   general bank's. The engine takes any number of banks, each laid over
   those before it: an instrument is played from the last that holds it.

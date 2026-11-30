@@ -138,8 +138,7 @@ Time is counted in **steps**. A step is a sixteenth note, a **bar** has
 sixteen steps, and a beat has four. The music is in four-four.
 
 A duration is written after a colon: `a4:4` lasts four steps, a quarter
-note. Without a colon a note lasts one step. Durations are whole numbers of
-steps, at least 1.
+note. Without a colon a note lasts one step.
 
 | Written | Lasts |
 | --- | --- |
@@ -151,6 +150,31 @@ steps, at least 1.
 | `a4:32` | Two bars |
 
 A rest is `-`, with a duration like a note: `-:4` is a quarter-note rest.
+
+**Shorter than a step, and three to a beat.** A duration may be a part of
+a step, written as a fraction: `a4:1/2` lasts half a step, a thirty-second
+note, and `a4:4/3` a third of four steps, so that three of them fill a
+beat: a triplet. A step is cut in 2, 3, 4, 6 or 12.
+
+| Written | Lasts |
+| --- | --- |
+| `a4:1/2` | A thirty-second note: two to a step |
+| `a4:1/4` | A sixty-fourth note |
+| `a4:3/2` | A dotted sixteenth |
+| `a4:4/3` | A triplet eighth: three to a beat |
+| `a4:2/3` | A triplet sixteenth: six to a beat |
+| `a4:8/3` | A triplet quarter: three to a half bar |
+
+```text
+sequence2: a2:1/2 a2:1/2 a2:1/2 a2:1/2 a2:2! a2:12 | a2:4/3 a2:4/3 a2:4/3 a2:12 |
+```
+
+A rest may be a part of a step as well, `-:1/2`, and a bar must still add
+up to sixteen. The step stays what it is, a sixteenth note: an `echo`, a
+`swing`, a drum grid and everything else that is counted in steps are not
+changed by what a line writes shorter. A run of short notes on one pitch,
+a roll, is written once as a motif and played `faster`: see
+[Motifs](#motifs).
 
 A bar line `|` is optional and it is checked: everything written before it
 on that track must fill whole bars, or the piece is refused. Use bar lines:
@@ -675,10 +699,11 @@ it is played, in the order they are written:
 | `mirror` | turn it over around its first note: what rose a fourth falls a fourth |
 | `reversed` | play it backwards, last note first, with the lengths in that order. Slides are dropped |
 | `slower` | double every length |
-| `faster` | halve every length; refused if one of them is odd, since half a step does not exist |
+| `faster` | halve every length: a sixteenth becomes a thirty-second, half a step. Refused only where half a note would be finer than a step can be cut, which is in 2, 3, 4, 6 or 12 |
 | `first 2`, `last 2` | keep only that many of its notes, from the start or from the end |
 | `varied 0.3` | play it a little differently each time the section comes round; see below |
 | `busy 0.8` | after `varied`: stray by adding notes (toward 1) or by taking them away (toward 0) |
+| `in major` | play it in another scale, on the piece's own tonic: its degrees stay, the notes are that scale's; see below |
 
 **Varied.** A motif followed by `varied` and a number is not played the
 same twice. The number, from `0` to `1`, says how far it may stray: about
@@ -751,9 +776,54 @@ figure in a piece in F major is its bright version. This is also what makes
 write it again.
 
 A piece that uses degrees, or that moves a motif with `up`, `down` or
-`mirror`, **must name its key**, with a `key` line before the motif is
-played. A motif written in notes may be slowed, quickened, reversed or cut
-down without one.
+`mirror`, or plays it `in` another scale, **must name its key**, with a
+`key` line before the motif is played. A motif written in notes may be
+slowed, quickened, reversed or cut down without one.
+
+**In another scale.** A figure moved by degrees stays in the key, and some
+chords are not in it. The chord on the fifth degree of a minor key is the
+usual one: it is major, and its third is the leading note, which the
+natural minor does not have. `in` and the name of a scale play the motif
+in that scale, on the piece's own tonic, for that one place:
+
+```text
+key d minor
+
+[motif pulse]
+1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |
+
+[turn]
+bars 2
+strings: [d3 a3 d4 f4]:16 [a2 e3 a3 c#4]:16
+sequence: pulse pulse down 3 in harmonic-minor
+```
+
+The second bar is the pulse on A with a C sharp in it, where `down 3`
+alone would play C natural against the chord. The degrees are the same and
+the tonic is the same; only the scale they are counted in changes, so `in`
+may stand anywhere among the words. The same word turns a figure over to
+the other side: `theme in major` in a minor piece is the theme with its
+thirds raised, and `theme in phrygian` darkens it. The scales are those a
+`key` line names. The one asked for must have as many notes as the key's,
+since the fifth degree of five notes is not a fifth: a motif of a
+seven-note key cannot be played `in pentatonic`. A motif played `varied`
+strays within the scale it is played in.
+
+**A roll.** Notes shorter than a step are tedious to write one by one, and
+`faster` halves a sixteenth. A drum roll is then a motif of sixteenths on
+one note, played `faster`: here half a bar of sixteenths makes a beat of
+thirty-seconds, twice.
+
+```text
+key d minor
+
+[motif roll]
+5,,? 5,,? 5,,? 5,,? 5,, 5,, 5,, 5,,
+
+[turn]
+bars 1
+sequence2: a2:4 a2:4 roll faster roll faster |
+```
 
 A note of the keyboard that is not in the scale is kept as the degree under
 it, raised. It keeps its sharp as it moves, which is rarely what is wanted
@@ -859,6 +929,18 @@ filter that opens when a note starts and closes as it dies.
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
 | `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
+| `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
+| `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
+
+`length` is how a line is articulated. Unless told, a sequence is
+detached, each note let go at three quarters of its length, a bass a
+little less so, and a lead sings: its notes are joined. Any of them can be
+told otherwise: `length 1` on a sequence joins its notes as a lead's are,
+which is what a line of long notes given to an instrument wants, and
+`length 0.3` on a lead cuts every note short. It is the same on a
+synthesiser and on an instrument, and a curve moves it:
+`sequence.length: 0.3 > 1` goes from short to joined through a section,
+each note taking what the curve says as it starts.
 
 The `sub` of the bass is what gives a piece its depth: under a bass note
 written `a1`, 55 Hz, it sounds at 27.5 Hz. It is felt on headphones and large
@@ -1141,12 +1223,48 @@ What the block says still counts, as far as an instrument can take it:
 - `level` is the line's level, and a curve moves it: `lead.level: 0.6 > 1.2`.
   A note marked `!` or `?` is played harder or softer, which on a recorded
   or a struck instrument is brighter or duller and not only louder.
+- `strike` says how hard the line is played, apart from its level: see
+  below.
 - `reverb` is its share of the reverberation.
 - `vibrato` and `vibrato_rate` make it waver; on a sampled instrument the
   vibrato is the bank's own, deeper as the setting grows. The lead has one
   unless told otherwise: write `vibrato 0` for none.
 - `attack` and `release` are the times a note of the `ensemble` takes to
   rise and to die away. A recorded note has its own.
+
+**How hard, and how loud.** An instrument has no level of its own: a note
+is as loud as it is played hard, and brighter with it. So the `level` of a
+line on an instrument is how hard it is played, and nothing else. A line
+cannot be made louder than its hardest note, and a note that is held does
+not follow a curve: it was struck once.
+
+`strike` sets the two apart. With it, `strike` is how hard the line is
+played and `level` is how loud it is, its place in the mix, as a
+synthesiser's is:
+
+```text
+[sound lead]
+instrument sampled cello
+strike 0.7
+level 1.6
+```
+
+That cello is played softly, dark and close, and stands well forward. A
+`strike` of 1 is as hard as a `level` of 1 plays the line, so `strike 1`
+beside `level 1` changes nothing. On an instrument of the bank a note of
+usual strength is played as hard as can be from a `strike` of 1.25, and an
+accented one from 0.83: above that nothing more comes of it.
+
+Both are numbers, and curves move them. `lead.strike: 0.6 > 1.2` plays
+each note harder than the last. `lead.level: 0.4 > 1.6` turns the line up
+as it goes, a held note with it: this is how a recorded note is made to
+grow. Changed while the piece plays, a level glides to its new value, as a
+synthesiser's does.
+
+Without a `strike`, or with `strike 0`, a line is played as it always
+was. And where the line falls back on its synthesiser, for want of a bank,
+the strike is not used: a synthesiser's level is its place in the mix
+already.
 
 In a piece that names a [tuning](#tuning), a line that asks the bank for
 its instrument stays on the keyboard's equal steps, as the bank is,
@@ -1371,9 +1489,19 @@ FILE.sf2` on the examples.
 cargo run -p traceline-ambient --release --features playback,soundfont --example play -- --piece crates/ambient/pieces/chapel.txt --soundfont path/to/a-bank.sf2
 ```
 
-The names understood are `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `pizzicato`, `harp`, `string-section`, `choir`, `trumpet`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Any other instrument of a general bank is
+The names understood are `piano`, `electric-piano`, `harpsichord`, `celesta`, `glockenspiel`, `music-box`, `vibraphone`, `marimba`, `tubular-bells`, `organ`, `accordion`, `guitar`, `steel-guitar`, `double-bass`, `violin`, `viola`, `cello`, `contrabass`, `tremolo-strings`, `pizzicato`, `harp`, `timpani`, `string-section`, `short-strings`, `choir`, `trumpet`, `trombone`, `tuba`, `muted-trumpet`, `horn`, `oboe`, `english-horn`, `bassoon`, `clarinet`, `flute`, `pan-flute`, `warm-pad`, `halo-pad`, `crystal`. Any other instrument of a general bank is
 asked for by its General MIDI number, from 0 to 127: `instrument sampled
 105`.
+
+A SoundFont can hold several instruments under one of those numbers, each
+in a *bank* of its own, the first being General MIDI's. One in another bank
+is written with the bank after a dot, from 1 to 127: `instrument sampled
+48.2`.
+
+`short-strings` is in no general bank. Our own makes it of the recordings
+of its string section, played so that a short note speaks, and keeps it in
+its bank 1 under the section's number, as `48.1`. A general bank lacks it,
+and the stand-in plays.
 
 A piece that names sampled instruments **still plays without a bank**. The
 switch is automatic, part by part, in four cases: no bank was given, the
@@ -1841,6 +1969,12 @@ ahead, make the others late. Whatever is asked, a note stays short of the
 next step. What is loose is drawn from the seed, so a render is the same
 twice, and a track made loose changes nothing of the others.
 
+Where a line writes notes shorter than a step, what falls between two
+sixteenths swings by its share: half as late as the second sixteenth if it
+falls half way to it. And a note shorter than a sixteenth is never as late
+as it is long, whatever `late` and `loose` ask: the note after it would
+silence it.
+
 **Uneven.** `loose` is a hand in time; `uneven` is the same hand in
 strength. `uneven 0.15` lets every note of the piece be struck up to that
 share harder or softer than it is written, by chance, from 0 to 0.5;
@@ -1874,7 +2008,8 @@ writing:
   others: it is brought a little over half-way open, over a quarter of a
   second, as a player leans into a note.
 - **The sequence and the bass are detached.** A sequence note sounds for
-  three quarters of its written length, a bass note for nine tenths.
+  three quarters of its written length, a bass note for nine tenths,
+  unless its sound block gives it another `length`.
 - **The strings swell.** A chord takes about a second and a half to rise and
   a little longer to fade under the next one. Very short chords are barely
   heard.
@@ -1907,7 +2042,7 @@ left to chance, such as where the phaser starts its sweep.
 | Bars in a section | 4096 |
 | Tempo | 20 to 300 beats per minute |
 | Strengths of a note | 3: `?` soft, normal, `!` accented |
-| Shortest note | 1 step, a sixteenth note |
+| Shortest note | a twelfth of a step; a step is a sixteenth note |
 | Things starting on the same step, all tracks together | 32; more are dropped without a message |
 
 ## Errors
@@ -1917,6 +2052,7 @@ and a reason, for example:
 
 ```text
 line 12: the bar before this | has 12 steps, not 16
+line 9: the bar before this | has 15 1/2 steps, not 16
 line 7: « h5 » is not a note: write a letter, an optional # or b, and an octave, as in f#3
 line 4: the lead track of « theme » is 80 steps long, but the section has only 64 (4 bars)
 ```
@@ -1938,8 +2074,12 @@ are not forgotten and so that a writer does not look for what is not there.
 
 **Time and rhythm**
 
-- No triplets, and nothing shorter than a sixteenth note: durations are
-  whole steps.
+- A drum grid is a character a step: a snare cannot roll, nor a hat play
+  three to a beat. Only a line of notes writes shorter than a step.
+- A motif played `varied` is in whole steps: a variation moves and cuts
+  notes by the step, and has nothing to say of a part of one.
+- A step is cut in 2, 3, 4, 6 or 12 and in nothing else: no five to a
+  beat.
 - Four-four only: no other time signature.
 - The swing is one for the whole piece, and so are `late`, `loose` and
   `uneven`: a section cannot sit differently from another, and no curve
@@ -1969,7 +2109,8 @@ are not forgotten and so that a writer does not look for what is not there.
 - A motif cannot be made of other motifs, and a generated part cannot play
   one.
 - A motif is moved by degrees only, not by semitones, and it cannot be
-  played louder or softer than it is written.
+  played louder or softer than it is written. `in` changes its scale and
+  not its tonic: a motif cannot be played in another key for a passage.
 - A motif is turned over around its first note only: `mirror` cannot be
   given another note to turn around.
 - A choice in the `play` line is between whole sections: places cannot be
@@ -2026,6 +2167,9 @@ are not forgotten and so that a writer does not look for what is not there.
   lasts. The sway of a pulse's width has one pace.
 - The rhythm box's three drums come in three makes, `box`, `deep` and `dry`,
   and cannot be tuned or changed one by one.
+- `length` is for a line of single notes. The pad holds a chord for all
+  its written length, and the strings until the next: neither can be
+  detached, nor the drums cut short.
 - A line given an instrument keeps to what an instrument can take: it has
   no tape echo and no slide, it is not placed for headphones as its
   synthesiser is, and its instrument cannot change from one section to the
@@ -2103,6 +2247,9 @@ are not forgotten and so that a writer does not look for what is not there.
   are understood, in the SF2 format; the compressed SF3 is not read.
 - A part has one sound setting for its sampled instrument and its stand-in
   alike: `brightness 0.7` is applied to whichever plays.
+- The `level` of a part on a recorded or a struck instrument is how hard
+  it is played, and nothing else: only a written line sets its `strike`
+  apart.
 - A sampled note falls on one of the twelve notes of the keyboard, and
   starts within a millisecond of its moment, not on its exact frame.
 - An instrument cannot be made in the file: a part sets brightness, breath

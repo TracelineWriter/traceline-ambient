@@ -267,6 +267,11 @@ fn smoothing(seconds: f32, sample_rate: f32) -> f32 {
     1.0 - (-1.0 / (seconds * sample_rate)).exp()
 }
 
+/// Seconds a level takes to glide to a new value in the mix, so that a
+/// level changed while the piece plays is not heard to jump. A line that
+/// an instrument plays glides in the same time.
+pub(crate) const MIX_GLIDE_SECONDS: f32 = 0.05;
+
 /// The pitch, in hertz, above which a synthesiser's note is treated as a
 /// high one: the A above middle C. Below it nothing is changed.
 const HIGH_FROM: f32 = 440.0;
@@ -1959,7 +1964,7 @@ impl Machines {
             wind_gain: 0.0,
             mix: Mix::of(sounds),
             mix_goal: Mix::of(sounds),
-            mix_glide: smoothing(0.05, rate),
+            mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
             stage: None,
             widen: Widen::new(STEREO_BREADTH.0, STEREO_BREADTH.1, rate),
             heard: Heard::ALL,

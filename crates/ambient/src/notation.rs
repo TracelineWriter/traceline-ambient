@@ -35,9 +35,10 @@
 //! ```
 //!
 //! **Time.** A step is a sixteenth note; a bar has sixteen. `name:4` lasts
-//! four steps, a bare `name` one. `-` is a rest. A `|` is optional and
-//! checked: what stands before it must fill whole bars. A track shorter
-//! than its section repeats; a track may also continue on several lines.
+//! four steps, a bare `name` one, and `name:1/2` half of one: a step is cut
+//! in 2, 3, 4, 6 or 12. `-` is a rest. A `|` is optional and checked: what
+//! stands before it must fill whole bars. A track shorter than its section
+//! repeats; a track may also continue on several lines.
 //!
 //! **Notes** are a letter, an optional `#` or `b`, and an octave: `a4` is
 //! 440 Hz, `c4` middle C, `bb3` the B flat below it. `!` after a note
@@ -201,11 +202,90 @@ enum MotifPitch {
     Degree { degree: i32, alter: i32 },
 }
 
+/// How finely a step can be cut: a length is a whole number of these
+/// parts of one. Twelve, so that a half, a third, a quarter and a sixth
+/// of a step are all whole.
+const CUT: usize = 12;
+
+/// The length of a note as it is written: steps, and parts of a step.
+/// Kept in twelfths of a step, the finest a step is cut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Length(usize);
+
+impl Length {
+    /// A length written after a colon: a whole number of steps, or a
+    /// fraction of them, as in `4`, `1/2` or `4/3`.
+    fn written(text: &str) -> Read<Self> {
+        let wrong = || {
+            format!(
+                "« {text} » is not a length: write a number of steps, as in 4, or a part of them, as in 1/2 for half a step or 4/3 for a third of four; a step is cut in 2, 3, 4, 6 or 12"
+            )
+        };
+        let (steps, cut) = match text.split_once('/') {
+            None => (text, 1),
+            Some((steps, cut)) => (
+                steps,
+                cut.parse()
+                    .ok()
+                    .filter(|cut| [2, 3, 4, 6, 12].contains(cut))
+                    .ok_or_else(wrong)?,
+            ),
+        };
+        let steps: usize = steps.parse().map_err(|_| wrong())?;
+        // No piece is that long, and nothing here may overflow.
+        if steps > 1_000_000 {
+            return Err(wrong());
+        }
+        Ok(Self(steps * CUT / cut))
+    }
+
+    /// So many whole steps.
+    fn steps(steps: usize) -> Self {
+        Self(steps * CUT)
+    }
+
+    /// How finely a step must be cut for this length to be a whole
+    /// number of its parts: 1 for whole steps.
+    fn cut(self) -> usize {
+        CUT / gcd(CUT, self.0)
+    }
+
+    /// The length counted in parts of a step cut `fine` times, which
+    /// must be fine enough for it.
+    fn parts(self, fine: usize) -> usize {
+        self.0 * fine / CUT
+    }
+
+    /// The length in whole steps, if it is one.
+    fn whole(self) -> Option<usize> {
+        self.0.is_multiple_of(CUT).then_some(self.0 / CUT)
+    }
+
+    /// As it would be written, and read aloud: `3`, `1/2`, `2 1/3`.
+    fn said(self) -> String {
+        let (steps, rest) = (self.0 / CUT, self.0 % CUT);
+        let part = format!("{}/{}", rest / gcd(CUT, rest), CUT / gcd(CUT, rest));
+        match (steps, rest) {
+            (steps, 0) => steps.to_string(),
+            (0, _) => part,
+            (steps, _) => format!("{steps} {part}"),
+        }
+    }
+}
+
+fn gcd(a: usize, b: usize) -> usize {
+    if b == 0 {
+        a
+    } else {
+        gcd(b, a % b)
+    }
+}
+
 /// One note of a motif, or a silence when it has no pitch.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct MotifNote {
     pitch: Option<MotifPitch>,
-    steps: usize,
+    steps: Length,
     velocity: f32,
     slide: bool,
 }
@@ -221,8 +301,8 @@ struct Motifs {
 
 /// The words that follow a motif's name in a track and change how it is
 /// played. A motif cannot be called by one of them.
-const TRANSFORMS: [&str; 10] = [
-    "up", "down", "slower", "faster", "mirror", "reversed", "first", "last", "varied", "busy",
+const TRANSFORMS: [&str; 11] = [
+    "up", "down", "slower", "faster", "mirror", "reversed", "first", "last", "varied", "busy", "in",
 ];
 
 /// A motif a track asked for `varied`: where it sits in the version being
@@ -240,6 +320,9 @@ struct Varied {
     /// Which way it strays: toward 1 by adding notes, toward 0 by taking
     /// them away.
     busy: f32,
+    /// The scale it is played in, if the track says another than the
+    /// key's.
+    scale: Option<Scale>,
     layer: Layer,
 }
 
@@ -327,8 +410,8 @@ fn chord_on_degree(written: &str, kind: Kind, key: Option<(i32, Scale)>) -> Read
 }
 
 /// What a token of notes says beside its pitch: the pitch as written, its
-/// length in steps, its strength, and whether it is slid into.
-fn timed(token: &str) -> Read<(&str, usize, f32, bool)> {
+/// length, its strength, and whether it is slid into.
+fn timed(token: &str) -> Read<(&str, Length, f32, bool)> {
     let (token, velocity) = match token.strip_suffix('!') {
         Some(accented) => (accented, ACCENT),
         None => match token.strip_suffix('?') {
@@ -341,19 +424,20 @@ fn timed(token: &str) -> Read<(&str, usize, f32, bool)> {
         None => (token, false),
     };
     let (body, steps) = match token.rsplit_once(':') {
-        Some((body, steps)) => (body, number::<usize>(steps, "a number of steps")?),
-        None => (token, 1),
+        Some((body, steps)) => (body, Length::written(steps)?),
+        None => (token, Length::steps(1)),
     };
     // A mark written before the duration is the commonest slip.
     if let Some(bare) = body.strip_suffix(['!', '?']) {
         let mark = &body[bare.len()..];
         return Err(format!(
-            "« {token} »: the {mark} goes after the duration, as in {bare}:{steps}{mark}"
+            "« {token} »: the {mark} goes after the duration, as in {bare}:{}{mark}",
+            steps.said()
         ));
     }
-    if steps == 0 {
+    if steps.0 == 0 {
         return Err(format!(
-            "« {token} » lasts no time: give it at least one step"
+            "« {token} » lasts no time: give it at least one step, or a part of one as in 1/2"
         ));
     }
     Ok((body, steps, velocity, slide))
@@ -388,13 +472,13 @@ fn degree_written(body: &str) -> Option<(i32, i32)> {
 
 /// Adds what one line says to a motif.
 fn motif_line(notes: &mut Vec<MotifNote>, text: &str) -> Read<()> {
-    let mut length: usize = notes.iter().map(|note| note.steps).sum();
+    let mut length: usize = notes.iter().map(|note| note.steps.0).sum();
     for token in tokens(text)? {
         if token == "|" {
-            if !length.is_multiple_of(BAR) {
+            if !length.is_multiple_of(BAR * CUT) {
                 return Err(format!(
                     "the bar before this | has {} steps, not {BAR}",
-                    length % BAR
+                    Length(length % (BAR * CUT)).said()
                 ));
             }
             continue;
@@ -420,7 +504,7 @@ fn motif_line(notes: &mut Vec<MotifNote>, text: &str) -> Read<()> {
             velocity,
             slide,
         });
-        length += steps;
+        length += steps.0;
     }
     Ok(())
 }
@@ -435,8 +519,14 @@ impl Motifs {
 
     /// A motif's notes, changed by the words that follow its name. With
     /// `in_degrees` they are brought to degrees of the scale whatever the
-    /// words are, which is what a variation works on.
-    fn changed(&self, name: &str, changes: &[&str], in_degrees: bool) -> Read<Vec<MotifNote>> {
+    /// words are, which is what a variation works on, and what another
+    /// scale is played from: it says why, for a piece that names no key.
+    fn changed(
+        &self,
+        name: &str,
+        changes: &[&str],
+        in_degrees: Option<&str>,
+    ) -> Read<Vec<MotifNote>> {
         let mut notes: Vec<MotifNote> = self
             .find(name)
             .ok_or_else(|| format!("there is no motif called « {name} »"))?
@@ -453,14 +543,14 @@ impl Motifs {
         let moved = changes
             .iter()
             .any(|word| matches!(*word, "up" | "down" | "mirror"));
-        if written_in_degrees || moved || in_degrees {
+        if written_in_degrees || moved || in_degrees.is_some() {
             let key = self.key.ok_or_else(|| {
                 no_key(if written_in_degrees {
                     "is written in degrees of the scale"
                 } else if moved {
                     "is moved by degrees of the scale"
                 } else {
-                    "is varied within the scale"
+                    in_degrees.unwrap_or("is thought of in degrees of the scale")
                 })
             })?;
             // A degree is written as if a scale had seven notes; this one
@@ -539,17 +629,19 @@ impl Motifs {
                 }
                 "slower" => {
                     for note in &mut notes {
-                        note.steps *= 2;
+                        note.steps.0 *= 2;
                     }
                 }
                 "faster" => {
-                    if notes.iter().any(|note| note.steps % 2 == 1) {
+                    // Half a step exists, and half of that: what does
+                    // not is a part of a step finer than its twelfth.
+                    if notes.iter().any(|note| note.steps.0 % 2 == 1) {
                         return Err(format!(
-                            "« {name} » cannot be played faster: one of its notes lasts an odd number of steps, and half a step does not exist"
+                            "« {name} » cannot be played faster: half of one of its notes would be finer than a step can be cut, which is in 2, 3, 4, 6 or 12"
                         ));
                     }
                     for note in &mut notes {
-                        note.steps /= 2;
+                        note.steps.0 /= 2;
                     }
                 }
                 "first" | "last" => {
@@ -578,8 +670,15 @@ impl Motifs {
         Ok(notes)
     }
 
-    /// Notes of a motif brought to notes of the keyboard.
-    fn sounded(&self, name: &str, notes: Vec<MotifNote>) -> Read<Vec<(Option<i32>, MotifNote)>> {
+    /// Notes of a motif brought to notes of the keyboard: its degrees are
+    /// those of the key, or of `scale` on the key's tonic if the track
+    /// plays it in another.
+    fn sounded(
+        &self,
+        name: &str,
+        notes: Vec<MotifNote>,
+        scale: Option<Scale>,
+    ) -> Read<Vec<(Option<i32>, MotifNote)>> {
         let no_key = |why: &str| {
             format!(
                 "« {name} » {why}, and the piece does not say its key: add a line such as « key d minor » at the top, before the motif is used"
@@ -594,7 +693,11 @@ impl Motifs {
                     let key = self
                         .key
                         .ok_or_else(|| no_key("is written in degrees of the scale"))?;
-                    Some(note_of_degree(key, degree, alter))
+                    Some(note_of_degree(
+                        (key.0, scale.unwrap_or(key.1)),
+                        degree,
+                        alter,
+                    ))
                 }
             };
             if midi.is_some_and(|midi| !(12..=120).contains(&midi)) {
@@ -724,6 +827,11 @@ struct Draft {
     /// The version being written.
     marks: Vec<Mark>,
     length: usize,
+    /// How finely the track is counted: in steps while this is 1, in so
+    /// many parts of a step once a note of it is shorter than one or
+    /// falls between two. Everything the track has, the versions before
+    /// this one too, is counted alike.
+    fine: usize,
     /// The versions written before it, each closed by an `or:` line.
     earlier: Vec<Track>,
     /// The motifs asked for `varied` in the version being written, and in
@@ -733,6 +841,79 @@ struct Draft {
 }
 
 impl Draft {
+    /// Counts the track at least `fine` times finer than a step, and
+    /// everything written in it so far with it.
+    fn refine(&mut self, fine: usize) {
+        let fine = fine * self.fine / gcd(fine, self.fine);
+        let finer = fine / self.fine;
+        if finer == 1 {
+            return;
+        }
+        self.fine = fine;
+        self.length *= finer;
+        let earlier = self.earlier.iter_mut();
+        for track in earlier {
+            track.length *= finer;
+        }
+        let marks = self.marks.iter_mut();
+        let earlier = self.earlier.iter_mut().flat_map(|track| &mut track.marks);
+        for mark in marks.chain(earlier) {
+            mark.at *= finer;
+            mark.steps *= finer;
+        }
+        let varied = self.varied.iter_mut();
+        for motif in varied.chain(self.earlier_varied.iter_mut().flatten()) {
+            motif.at *= finer;
+        }
+    }
+
+    /// Counts the track no finer than what is written in it asks: a
+    /// track taken from a section counted finer, or one whose fine notes
+    /// were written over, is in whole steps again.
+    fn coarsen(&mut self) {
+        let tracks = self.earlier.iter().map(|track| track.length);
+        let marks = self.marks.iter();
+        let earlier = self.earlier.iter().flat_map(|track| &track.marks);
+        let marks = marks.chain(earlier).flat_map(|mark| [mark.at, mark.steps]);
+        let varied = self.varied.iter();
+        let varied = varied.chain(self.earlier_varied.iter().flatten());
+        let coarser = tracks
+            .chain(marks)
+            .chain(varied.map(|motif| motif.at))
+            .fold(gcd(self.fine, self.length), gcd);
+        if coarser <= 1 {
+            return;
+        }
+        self.fine /= coarser;
+        self.length /= coarser;
+        for track in &mut self.earlier {
+            track.length /= coarser;
+        }
+        let marks = self.marks.iter_mut();
+        let earlier = self.earlier.iter_mut().flat_map(|track| &mut track.marks);
+        for mark in marks.chain(earlier) {
+            mark.at /= coarser;
+            mark.steps /= coarser;
+        }
+        let varied = self.varied.iter_mut();
+        for motif in varied.chain(self.earlier_varied.iter_mut().flatten()) {
+            motif.at /= coarser;
+        }
+    }
+
+    /// A length as the track counts it, the track counted finer first if
+    /// the length asks for it.
+    fn counted(&mut self, length: Length) -> usize {
+        self.refine(length.cut());
+        length.parts(self.fine)
+    }
+
+    /// A stretch of the track as it would be written: in steps and parts
+    /// of a step.
+    fn said(&self, length: usize) -> String {
+        Length(length * CUT / self.fine).said()
+    }
+
     /// Adds what one line says to the track. `motifs` are those the piece
     /// has named so far, which a track of notes may play.
     fn write(&mut self, text: &str, motifs: &Motifs) -> Read<()> {
@@ -749,15 +930,17 @@ impl Draft {
                         ))
                     }
                 };
+                // A grid is a character a step, however fine a track
+                // taken with it was counted.
                 if let Some(velocity) = velocity {
                     self.marks.push(Mark {
                         at: self.length,
-                        steps: 1,
+                        steps: self.fine,
                         velocity,
                         what: What::Drum { drum },
                     });
                 }
-                self.length += 1;
+                self.length += self.fine;
             }
             return Ok(());
         }
@@ -767,10 +950,11 @@ impl Draft {
             let token = written[at];
             at += 1;
             if token == "|" {
-                if !self.length.is_multiple_of(BAR) {
+                let bar = BAR * self.fine;
+                if !self.length.is_multiple_of(bar) {
                     return Err(format!(
                         "the bar before this | has {} steps, not {BAR}",
-                        self.length % BAR
+                        self.said(self.length % bar)
                     ));
                 }
                 continue;
@@ -781,7 +965,7 @@ impl Draft {
                 while at < written.len()
                     && (TRANSFORMS.contains(&written[at])
                         || (at > from && written[at].parse::<usize>().is_ok())
-                        || (at > from && matches!(written[at - 1], "varied" | "busy")))
+                        || (at > from && matches!(written[at - 1], "varied" | "busy" | "in")))
                 {
                     at += 1;
                 }
@@ -831,8 +1015,57 @@ impl Draft {
                         busy
                     }
                 };
-                let notes = motifs.changed(token, &changes, amount > 0.0)?;
+                // « in » says the scale this track plays the motif in, on
+                // the piece's own tonic: its degrees are the same, the
+                // notes are that scale's. It is how a figure is put on a
+                // chord that is not of the key.
+                let scale = match changes.iter().position(|word| *word == "in") {
+                    None => None,
+                    Some(place) => {
+                        let scale = changes
+                            .get(place + 1)
+                            .and_then(|word| Scale::named(word))
+                            .ok_or_else(|| {
+                                format!(
+                                    "« in » is followed by the scale to play the motif in, as in « {token} in harmonic-minor »; the scales are {}",
+                                    scales()
+                                )
+                            })?;
+                        changes.drain(place..place + 2);
+                        if changes.contains(&"in") {
+                            return Err(format!(
+                                "« {token} » is played in one scale: one « in » says it all"
+                            ));
+                        }
+                        Some(scale)
+                    }
+                };
+                let in_degrees = if scale.is_some() {
+                    Some("is played in another scale")
+                } else if amount > 0.0 {
+                    Some("is varied within the scale")
+                } else {
+                    None
+                };
+                let notes = motifs.changed(token, &changes, in_degrees)?;
+                // A degree is the same note of both scales only if they
+                // have as many: the fifth of five notes is not a fifth.
+                if let (Some(scale), Some(key)) = (scale, motifs.key) {
+                    let (here, home) = (scale.steps().len(), key.1.steps().len());
+                    if here != home {
+                        return Err(format!(
+                            "« {token} » cannot be played in a scale of {here} notes: the key has {home}, and a degree of the one is not that degree of the other"
+                        ));
+                    }
+                }
                 if amount > 0.0 {
+                    // A variation moves a note by a step and cuts it in
+                    // steps: it has nothing to say of a part of one.
+                    if notes.iter().any(|note| note.steps.whole().is_none()) {
+                        return Err(format!(
+                            "« {token} » cannot be varied as it is played here: one of its notes does not last a whole number of steps, and a variation moves and cuts notes by the step. Leave out « varied », or play it in whole steps"
+                        ));
+                    }
                     let sounding = notes.iter().filter(|note| note.pitch.is_some()).count();
                     self.varied.push(Varied {
                         marks: (self.marks.len(), sounding),
@@ -840,14 +1073,16 @@ impl Draft {
                         notes: notes.clone(),
                         amount,
                         busy,
+                        scale,
                         layer,
                     });
                 }
-                for (midi, note) in motifs.sounded(token, notes)? {
+                for (midi, note) in motifs.sounded(token, notes, scale)? {
+                    let steps = self.counted(note.steps);
                     if let Some(midi) = midi {
                         self.marks.push(Mark {
                             at: self.length,
-                            steps: note.steps,
+                            steps,
                             velocity: note.velocity,
                             what: What::Note {
                                 layer,
@@ -856,7 +1091,7 @@ impl Draft {
                             },
                         });
                     }
-                    self.length += note.steps;
+                    self.length += steps;
                 }
                 continue;
             }
@@ -966,6 +1201,7 @@ impl Draft {
                 }),
                 (Kind::Grid(_), _) => None,
             };
+            let steps = self.counted(steps);
             if let Some(what) = what {
                 self.marks.push(Mark {
                     at: self.length,
@@ -1058,13 +1294,18 @@ struct Asked {
     drone_line: Option<usize>,
 }
 
+/// The scales a piece may name, as an error lists them.
+fn scales() -> String {
+    let scales: Vec<&str> = Scale::NAMED.iter().map(|(name, _)| *name).collect();
+    scales.join(", ")
+}
+
 /// A key: a note name without an octave, and a scale.
 fn key_of(value: &str) -> Read<(i32, Scale)> {
     let wrong = || {
-        let scales: Vec<&str> = Scale::NAMED.iter().map(|(name, _)| *name).collect();
         format!(
             "« {value} » is not a key: write a note and a scale, as in « key d minor »; the scales are {}",
-            scales.join(", ")
+            scales()
         )
     };
     let (root, scale) = value.split_once(char::is_whitespace).ok_or_else(wrong)?;
@@ -1879,6 +2120,20 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         patch.played = line_instrument(machine, value)?;
         return Ok(());
     }
+    // What only a line of single notes has: how hard it is played, which
+    // goes with the instrument that plays it, and how long its notes are.
+    let of_a_line = match name {
+        "strike" => Some("is struck apart from its level"),
+        "length" => Some("says how much of a note sounds"),
+        _ => None,
+    };
+    if let Some(what) =
+        of_a_line.filter(|_| !Layer::ALL.iter().any(|layer| layer.name() == machine))
+    {
+        return Err(format!(
+            "the {machine} has no setting called « {name} »: only a line of single notes {what}, the sequence, the bass, the lead, sequence2 or lead2"
+        ));
+    }
     // So is what its filter lets through.
     if name == "filter" {
         let patch = match machine {
@@ -2070,14 +2325,17 @@ fn chord_on(chords: &Track, step: usize) -> Vec<i32> {
 fn taken(
     version: &Track,
     varied: &[Varied],
+    fine: usize,
     key: (i32, Scale),
     chords: Option<&Track>,
     rng: &mut Rng,
 ) -> Track {
-    let octave = key.1.steps().len() as i32;
     let mut marks = Vec::with_capacity(version.marks.len());
     let mut copied = 0;
     for motif in varied {
+        // Each motif in its own scale, where its track says another.
+        let key = (key.0, motif.scale.unwrap_or(key.1));
+        let octave = key.1.steps().len() as i32;
         marks.extend_from_slice(&version.marks[copied..motif.marks.0]);
         copied = motif.marks.0 + motif.marks.1;
         let written: Vec<Tone> = motif
@@ -2088,19 +2346,22 @@ fn taken(
                     Some(MotifPitch::Degree { degree, alter }) => Some((degree, alter)),
                     _ => None,
                 },
-                steps: note.steps,
+                // A varied motif is written in whole steps, and varied
+                // in them: the track is told so as it is read.
+                steps: note.steps.whole().unwrap_or(1),
                 velocity: note.velocity,
                 slide: note.slide,
             })
             .collect();
-        // The chord its last note falls on: where the motif lands.
+        // The chord its last note falls on: where the motif lands. The
+        // section may be counted `fine` times finer than the motif is.
         let mut at = motif.at;
         let mut landing = at;
         for tone in &written {
             if tone.pitch.is_some() {
                 landing = at;
             }
-            at += tone.steps;
+            at += tone.steps * fine;
         }
         let chord = chords
             .map(|chords| chord_on(chords, landing))
@@ -2128,7 +2389,7 @@ fn taken(
                 inside &= (12..=120).contains(&note);
                 made.push(Mark {
                     at,
-                    steps: tone.steps,
+                    steps: tone.steps * fine,
                     velocity: tone.velocity,
                     what: What::Note {
                         layer: motif.layer,
@@ -2137,7 +2398,7 @@ fn taken(
                     },
                 });
             }
-            at += tone.steps;
+            at += tone.steps * fine;
         }
         if inside {
             marks.append(&mut made);
@@ -2153,7 +2414,7 @@ fn taken(
 }
 
 fn finish(
-    draft: SectionDraft,
+    mut draft: SectionDraft,
     tempo: f64,
     key: Option<(i32, Scale)>,
 ) -> Result<Section, PieceError> {
@@ -2167,7 +2428,19 @@ fn finish(
             draft.name
         ))
     })?;
-    let steps = bars * BAR;
+    // The section is counted as finely as the finest of its tracks, and
+    // every track with it: in steps, unless a note is shorter than one.
+    for track in &mut draft.tracks {
+        track.coarsen();
+    }
+    let fine = draft
+        .tracks
+        .iter()
+        .fold(1, |fine, track| fine * track.fine / gcd(fine, track.fine));
+    for track in &mut draft.tracks {
+        track.refine(fine);
+    }
+    let steps = bars * BAR * fine;
     let mut tracks = Vec::new();
     let (mut motif, mut harmony, mut strings) = (None, None, None);
     let mut written_sequence = false;
@@ -2210,7 +2483,7 @@ fn finish(
                         seed = seed.wrapping_mul(0x0100_0000_01B3) ^ u64::from(byte);
                     }
                     let mut rng = Rng::new(seed);
-                    takes.push(taken(version, varied, key, chords.as_ref(), &mut rng));
+                    takes.push(taken(version, varied, fine, key, chords.as_ref(), &mut rng));
                 }
             }
             versions = takes;
@@ -2225,8 +2498,11 @@ fn finish(
             }
             if version.length > steps {
                 return Err(fail(format!(
-                    "the {} track of « {} » is {} steps long, but the section has only {steps} ({bars} bars)",
-                    track.name, draft.name, version.length
+                    "the {} track of « {} » is {} steps long, but the section has only {} ({bars} bars)",
+                    track.name,
+                    draft.name,
+                    Length(version.length * CUT / fine).said(),
+                    bars * BAR
                 )));
             }
         }
@@ -2283,6 +2559,7 @@ fn finish(
     Ok(Section {
         name: draft.name,
         steps,
+        fine,
         tempo: draft.tempo.unwrap_or(tempo),
         wind: draft.wind,
         echo: draft.echo,
@@ -2666,6 +2943,7 @@ impl Piece {
                     taken: false,
                     marks: Vec::new(),
                     length: 0,
+                    fine: 1,
                     earlier: Vec::new(),
                     varied: Vec::new(),
                     earlier_varied: Vec::new(),
@@ -4264,6 +4542,149 @@ kick: as floor
     const THEME: &str = "[motif theme]\na4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |";
 
     #[test]
+    fn a_length_is_steps_or_a_part_of_them() {
+        assert_eq!(Length::written("4"), Ok(Length::steps(4)));
+        assert_eq!(Length::written("3/3"), Ok(Length::steps(1)));
+        // How finely a step must be cut to hold it.
+        for (written, cut, said) in [
+            ("4", 1, "4"),
+            ("1/2", 2, "1/2"),
+            ("3/2", 2, "1 1/2"),
+            ("4/3", 3, "1 1/3"),
+            ("2/3", 3, "2/3"),
+            ("6/4", 2, "1 1/2"),
+            ("1/4", 4, "1/4"),
+            ("5/6", 6, "5/6"),
+            ("1/12", 12, "1/12"),
+        ] {
+            let length = Length::written(written).expect(written);
+            assert_eq!((length.cut(), length.said().as_str()), (cut, said));
+            assert_eq!(length.parts(12), length.0);
+        }
+        assert_eq!(Length::steps(3).whole(), Some(3));
+        assert_eq!(Length::written("1/2").unwrap().whole(), None);
+        assert_eq!(Length::written("5/6").unwrap().parts(6), 5);
+        for wrong in [
+            "1/5", "1/8", "1/0", "half", "1/2/3", "/2", "1/", "-1", "1.5",
+        ] {
+            let error = Length::written(wrong).expect_err(wrong);
+            assert!(
+                error.contains("a step is cut in 2, 3, 4, 6 or 12"),
+                "{error}"
+            );
+        }
+    }
+
+    /// Where the marks of a track of a section are, and how long: as the
+    /// section counts them.
+    fn places(section: &Section, track: usize) -> Vec<(usize, usize)> {
+        section.tracks[track].versions[0]
+            .marks
+            .iter()
+            .map(|mark| (mark.at, mark.steps))
+            .collect()
+    }
+
+    #[test]
+    fn a_section_is_counted_as_finely_as_its_shortest_note() {
+        // Two thirty-second notes on one line: the section is counted in
+        // half steps, and every track of it alike, the drums too.
+        let piece = Piece::parse(
+            "[a]\nbars 1\nlead: a4:1/2 b4:1/2 c5 d5:14 |\nbass: a2:8 e2:8\n\
+             kick: X...x...\nstrings: [a3 c4 e4]:16",
+        )
+        .unwrap();
+        let a = &piece.sections[0];
+        assert_eq!((a.fine, a.steps), (2, 32));
+        assert_eq!(places(a, 0), [(0, 1), (1, 1), (2, 2), (4, 28)]);
+        assert_eq!(places(a, 1), [(0, 16), (16, 16)]);
+        assert_eq!(places(a, 2), [(0, 2), (8, 2)]);
+        assert_eq!(a.tracks[2].versions[0].length, 16);
+        assert_eq!(places(a, 3), [(0, 32)]);
+        // It lasts what a bar lasts: 2.4 s at a hundred to the minute.
+        assert_eq!(piece.sections()[0].1, 2.4);
+        assert_eq!(piece.pass_seconds(1), Some(2.4));
+
+        // Three notes to a beat, and with halves beside them a step is
+        // cut in six.
+        let one = |line: &str| {
+            let piece = Piece::parse(&format!("[a]\nbars 1\nlead: {line}")).expect(line);
+            (piece.sections[0].fine, places(&piece.sections[0], 0))
+        };
+        assert_eq!(
+            one("a4:4/3 b4:4/3 c5:4/3 d5:12 |"),
+            (3, vec![(0, 4), (4, 4), (8, 4), (12, 36)])
+        );
+        assert_eq!(one("a4:1/2 -:1/2 a4:4/3 a4:4/3 a4:4/3 a4:11 |").0, 6);
+        // What comes to whole steps is counted in steps, however it is
+        // written, and is the piece it would be written plainly.
+        assert_eq!(one("a4:2/2 b4:6/3 c5:13 |"), one("a4 b4:2 c5:13 |"));
+        assert_eq!(one("a4:1/2 b4:1/2 c5:15 |").0, 2);
+        assert_eq!(one("a4 b4 c5:14 |").0, 1);
+        // A silence may be a part of a step as well, and an accent goes
+        // after the length as ever.
+        assert_eq!(one("-:1/2 a4:1/2! b4:15 |").1, [(1, 1), (2, 30)]);
+
+        // A bar must still add up, and a track fit its section; both are
+        // said in steps.
+        for (line, said) in [
+            ("a4:1/2 b4:15 |", "has 15 1/2 steps, not 16"),
+            (
+                "a4:16 b4:1/2",
+                "is 16 1/2 steps long, but the section has only 16",
+            ),
+            ("a4:1/5 b4", "a step is cut in 2, 3, 4, 6 or 12"),
+            ("a4:0/2 b4", "lasts no time"),
+            ("a4!:1/2 b4", "goes after the duration, as in a4:1/2!"),
+        ] {
+            let error = error(&format!("[a]\nbars 1\nlead: {line}"));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_motif_played_faster_may_cut_a_step() {
+        // Four sixteenths on one note: faster, a roll of thirty-seconds.
+        let roll = "[motif roll]\na2 a2 a2 a2";
+        let rolled = lead_of(roll, "roll faster roll faster a2:12");
+        assert_eq!(rolled.len(), 9);
+        assert_eq!(rolled[7], (7, 1, 45));
+        assert_eq!(rolled[8], (8, 24, 45));
+        // A motif may be written with parts of a step itself, and its
+        // bar lines are checked as a track's are.
+        let triplet = "[motif three]\n1:4/3 3:4/3 5:4/3 1:12 |";
+        let played = lead_of(triplet, "three three down 2");
+        assert_eq!(played[1], (4, 4, 65));
+        assert_eq!(played[4].0, 48);
+        // Slower, it is in whole steps only if every note comes to one.
+        assert_eq!(lead_of(roll, "roll faster slower"), lead_of(roll, "roll"));
+    }
+
+    #[test]
+    fn every_version_of_a_track_and_what_is_taken_is_counted_alike() {
+        // A second version finer than the first: the first is counted
+        // again, and is what it was.
+        let piece = Piece::parse(
+            "[a]\nbars 1\nlead: a4:16\nor: a4:1/2 b4:1/2 c5:15\nbass: a2:16\n\
+             [b]\nlike a\nlead: e4:16\n[c]\nbars 1\nbass: as a",
+        )
+        .unwrap();
+        let a = section(&piece, "a");
+        assert_eq!(a.fine, 2);
+        let lead = &a.tracks[0].versions;
+        assert_eq!((lead[0].length, lead[0].marks[0].steps), (32, 32));
+        assert_eq!((lead[1].length, lead[1].marks[2].at), (32, 2));
+        // A section like it that writes the fine line over is in whole
+        // steps again, and so is a track taken from it.
+        let b = section(&piece, "b");
+        assert_eq!((b.fine, b.steps), (1, 16));
+        assert_eq!(places(b, 0), [(0, 16)]);
+        assert_eq!(places(b, 1), [(0, 16)]);
+        let c = section(&piece, "c");
+        assert_eq!((c.fine, places(c, 0)), (1, vec![(0, 16)]));
+    }
+
+    #[test]
     fn a_motif_is_named_once_and_played_as_if_written_out() {
         let written = lead_of("", "a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |");
         assert_eq!(lead_of(THEME, "theme"), written);
@@ -4322,6 +4743,12 @@ kick: as floor
         assert_eq!(lead_of(THEME, "theme reversed")[0].0, 4);
         assert_eq!(lengths("theme slower"), [12, 4, 8, 8, 24]);
         assert_eq!(lengths("theme faster"), [3, 1, 2, 2, 6]);
+        // Faster again, its shortest note is half a step: the section is
+        // counted in halves, and the lengths are the same numbers.
+        assert_eq!(lengths("theme faster faster"), [3, 1, 2, 2, 6]);
+        assert_eq!(lead_of(THEME, "theme faster faster")[4].0, 8);
+        // And back: nothing is left that asks for more than steps.
+        assert_eq!(lengths("theme faster faster slower"), [3, 1, 2, 2, 6]);
         // A fragment: its first notes, or its last.
         assert_eq!(notes("theme first 2"), [69, 74]);
         assert_eq!(notes("theme last 2"), [76, 74]);
@@ -4454,6 +4881,110 @@ kick: as floor
         assert_eq!(written("", "a"), written("# a word\n\n# another\n", "a"));
         // They are the section's: under another name, others.
         assert_ne!(written("", "a"), written("", "b"));
+    }
+
+    #[test]
+    fn a_motif_is_played_in_another_scale_on_the_same_tonic() {
+        let track = |key: &str, motif: &str, line: &str| -> Result<Line, String> {
+            let text = format!("{key}\n[motif m]\n{motif}\n[a]\nbars 4\nsequence: {line}");
+            let piece = Piece::parse(&text).map_err(|error| error.message)?;
+            Ok(piece.sections[0].tracks[0].clone())
+        };
+        let heard = |version: &Track| -> Vec<i32> {
+            version
+                .marks
+                .iter()
+                .filter_map(|mark| match mark.what {
+                    What::Note { note, .. } => Some(note),
+                    _ => None,
+                })
+                .collect()
+        };
+        let notes = |key: &str, motif: &str, line: &str| -> Result<Vec<i32>, String> {
+            track(key, motif, line).map(|track| heard(&track.versions[0]))
+        };
+        let pulse = "1:2 5:2 1':2 5:2 3:2 5:2 1':2 5:2";
+        // On the fifth degree of D minor the figure wants a C sharp, which
+        // is not in the key. Played in the harmonic minor it has it: the
+        // same notes as in a piece whose key is the harmonic minor.
+        let dominant = [57, 64, 69, 64, 61, 64, 69, 64];
+        assert_eq!(
+            notes("key d minor", pulse, "m down 3 in harmonic-minor").unwrap(),
+            dominant
+        );
+        assert_eq!(
+            notes("key d harmonic-minor", pulse, "m down 3").unwrap(),
+            dominant
+        );
+        // Wherever the word stands among the others.
+        assert_eq!(
+            notes("key d minor", pulse, "m in harmonic-minor down 3").unwrap(),
+            dominant
+        );
+        // The tonic is the piece's: a minor figure in the major is the
+        // same figure, its third raised.
+        assert_eq!(
+            notes("key d minor", pulse, "m").unwrap(),
+            [62, 69, 74, 69, 65, 69, 74, 69]
+        );
+        assert_eq!(
+            notes("key d minor", pulse, "m in major").unwrap(),
+            [62, 69, 74, 69, 66, 69, 74, 69]
+        );
+        // A motif written in notes is in the key first, and is played
+        // from its degrees.
+        assert_eq!(
+            notes("key d minor", "d4:2 f4:2 a4:4", "m in major").unwrap(),
+            [62, 66, 69]
+        );
+        // In the key's own scale, nothing changes.
+        assert_eq!(
+            notes("key d minor", pulse, "m in minor").unwrap(),
+            notes("key d minor", pulse, "m").unwrap()
+        );
+        // Varied, it strays within the scale it is played in: every take
+        // keeps to the harmonic minor, and its leading note is there.
+        let turn = "1:4 7,:4 1:4 2:4 | 3:4 2:4 1:8 |";
+        let varied = track("key d minor", turn, "m varied 0.5 in harmonic-minor").unwrap();
+        assert_eq!(varied.versions.len(), TAKES);
+        let harmonic_minor = [2, 4, 5, 7, 9, 10, 1];
+        for (index, take) in varied.versions.iter().enumerate() {
+            for note in heard(take) {
+                assert!(
+                    harmonic_minor.contains(&note.rem_euclid(12)),
+                    "take {index}: {note}"
+                );
+            }
+        }
+        assert!(heard(&varied.versions[0]).contains(&61));
+        // What cannot be played says why.
+        for (key, motif, line, said) in [
+            ("key d minor", pulse, "m in", "is followed by the scale"),
+            ("key d minor", pulse, "m in blues", "the scales are"),
+            (
+                "key d minor",
+                pulse,
+                "m in pentatonic",
+                "a scale of 5 notes: the key has 7",
+            ),
+            (
+                "key d minor",
+                pulse,
+                "m in major in minor",
+                "one « in » says it all",
+            ),
+            // The tonic is the key's: without one, there is no scale to
+            // be in.
+            (
+                "tempo 100",
+                "d4:2 f4:2 a4:4",
+                "m in major",
+                "is played in another scale, and the piece does not say its key",
+            ),
+        ] {
+            let error = notes(key, motif, line).unwrap_err();
+            assert!(error.contains(said), "{line}: {error}");
+        }
     }
 
     #[test]
@@ -4604,9 +5135,15 @@ kick: as floor
             |motifs: &str, line: &str| format!("key d minor\n{motifs}\n[a]\nbars 16\nlead: {line}");
         for (text, said) in [
             (piece(THEME, "thema"), "neither a note nor a motif"),
+            // Half a step exists, and half of that: not an eighth.
             (
-                piece(THEME, "theme faster faster"),
-                "half a step does not exist",
+                piece(THEME, "theme faster faster faster faster"),
+                "finer than a step can be cut",
+            ),
+            // A variation moves notes by the step.
+            (
+                piece(THEME, "theme faster faster varied 0.3"),
+                "cannot be varied as it is played here",
             ),
             (piece(THEME, "theme first 9"), "has 5 notes"),
             (
@@ -4615,6 +5152,7 @@ kick: as floor
             ),
             (piece(THEME, "theme down 20 down 20"), "outside the range"),
             (piece("[motif up]\na4", "up"), "cannot name a motif"),
+            (piece("[motif in]\na4", "in"), "cannot name a motif"),
             (piece("[motif a4]\na4", "a4"), "cannot name a motif"),
             (
                 piece(&format!("{THEME}\n{THEME}"), "theme"),
@@ -4622,6 +5160,10 @@ kick: as floor
             ),
             (piece("[motif m]\n9:4", "m"), "is not a degree"),
             (piece("[motif m]\na4:6 d5:2 |", "m"), "has 8 steps, not 16"),
+            (
+                piece("[motif m]\na4:6 d5:1/2 |", "m"),
+                "has 6 1/2 steps, not 16",
+            ),
             // Without a key, degrees mean nothing.
             (
                 format!("{THEME}\n[a]\nbars 16\nlead: theme up 2"),
@@ -5092,6 +5634,10 @@ kick: as floor
             ("sampled cello", 42),
             ("sampled 73", 73),
             ("sampled  harp", 46),
+            // One in another bank of a SoundFont, and one of our own
+            // making, which lives there.
+            ("sampled 48.2", 2 * 128 + 48),
+            ("sampled short-strings", 128 + 48),
         ] {
             let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {written}"));
             let score = Piece::parse(&text)
@@ -5100,7 +5646,7 @@ kick: as floor
                 .expect("a score");
             assert_eq!(score.parts[0].instrument, Instrument::Sampled(program));
         }
-        for wrong in ["sampled kazoo", "sampled 128", "sampled"] {
+        for wrong in ["sampled kazoo", "sampled 128", "sampled 48.128", "sampled"] {
             let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {wrong}"));
             let error = error(&text);
             assert!(
@@ -6007,5 +6553,111 @@ kick: as floor
             assert!(error.message.contains(said), "{block}: {error}");
             assert_eq!(error.line, 2, "{block}");
         }
+    }
+
+    #[test]
+    fn a_line_says_how_much_of_a_note_sounds() {
+        const LINE: &str = "[a]\nbars 1\nlead: a4:16\nsequence: c5:16\npad: [a3 c4]:16";
+        let sounds = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n{LINE}"))
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"))
+                .sounds
+        };
+        // Left alone, a line says nothing of it and is as it is by itself.
+        let plain = sounds("");
+        for layer in Layer::ALL {
+            assert_eq!(plain.patch(layer).length, 0.0, "{}", layer.name());
+        }
+        // Said, it is the line's, and its second's unless that says its own.
+        let set = sounds("[sound sequence]\nlength 1\n[sound lead]\nlength 0.5");
+        assert_eq!((set.sequence.length, set.sequence2.length), (1.0, 1.0));
+        assert_eq!((set.lead.length, set.lead2.length), (0.5, 0.5));
+        let own = sounds("[sound lead]\nlength 0.5\n[sound lead2]\nlength 0.9");
+        assert_eq!((own.lead.length, own.lead2.length), (0.5, 0.9));
+        // It is a number, so a curve moves it.
+        let curved = Piece::parse(&format!("{LINE}\nsequence.length: 0.3 > 1"))
+            .expect("a curve moves a length");
+        assert_eq!(
+            curved.sections[0].curves[0].aim,
+            Aim::Sound(Machine::Sequence, Setting::Length)
+        );
+        // Out of its range, or asked of what holds its chords for all
+        // their length, it is refused with who has one.
+        for (block, said) in [
+            (
+                "[sound lead]\nlength 0",
+                "length must be between 0.05 and 1",
+            ),
+            (
+                "[sound lead]\nlength 1.5",
+                "length must be between 0.05 and 1",
+            ),
+            ("[sound pad]\nlength 0.5", "only a line of single notes"),
+            ("[sound strings]\nlength 0.5", "only a line of single notes"),
+            ("[sound drums]\nlength 0.5", "only a line of single notes"),
+        ] {
+            let error = Piece::parse(&format!("{block}\n{LINE}")).unwrap_err();
+            assert!(error.message.contains(said), "{block}: {error}");
+            assert_eq!(error.line, 2, "{block}");
+        }
+        let error = Piece::parse(&format!("{LINE}\npad.length: 0.5 > 1")).unwrap_err();
+        assert!(
+            error
+                .message
+                .contains("the pad has no setting called « length »"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_line_s_strike_is_read_apart_from_its_level() {
+        const LINE: &str = "[a]\nbars 1\nlead: a4:16\nlead2: c5:16\npad: [a3 c4]:16";
+        let sounds = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n{LINE}"))
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"))
+                .sounds
+        };
+        // Left alone, nothing is set apart: a line is struck as its
+        // level says.
+        let plain = sounds("");
+        for layer in Layer::ALL {
+            assert_eq!(plain.patch(layer).strike, 0.0, "{}", layer.name());
+        }
+        // Said, it is its own number, and the level stays the level.
+        let set = sounds("[sound lead]\ninstrument sampled cello\nstrike 1.2\nlevel 0.5");
+        assert_eq!((set.lead.strike, set.lead.level), (1.2, 0.5));
+        // The second lead is the first again, its strike included, and
+        // says its own if it has one.
+        assert_eq!(set.lead2.strike, 1.2);
+        let own = sounds("[sound lead]\nstrike 1.2\n[sound lead2]\nstrike 0.7");
+        assert_eq!((own.lead.strike, own.lead2.strike), (1.2, 0.7));
+        // It is a number, so a curve moves it.
+        let curved = Piece::parse(&format!(
+            "[sound lead]\ninstrument vibes\n{LINE}\nlead.strike: 0.6 > 1.2"
+        ))
+        .expect("a curve moves a strike");
+        assert_eq!(
+            curved.sections[0].curves[0].aim,
+            Aim::Sound(Machine::Lead, Setting::Strike)
+        );
+        // Out of its range, or asked of what no instrument can play, it
+        // is refused with who is struck.
+        for (block, said) in [
+            ("[sound lead]\nstrike 3", "strike must be between 0 and 2"),
+            ("[sound pad]\nstrike 1", "only a line of single notes"),
+            ("[sound strings]\nstrike 1", "only a line of single notes"),
+            ("[sound drums]\nstrike 1", "only a line of single notes"),
+        ] {
+            let error = Piece::parse(&format!("{block}\n{LINE}")).unwrap_err();
+            assert!(error.message.contains(said), "{block}: {error}");
+            assert_eq!(error.line, 2, "{block}");
+        }
+        let error = Piece::parse(&format!("{LINE}\npad.strike: 0.5 > 1")).unwrap_err();
+        assert!(
+            error
+                .message
+                .contains("the pad has no setting called « strike »"),
+            "{error}"
+        );
     }
 }

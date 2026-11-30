@@ -404,6 +404,18 @@ pub struct Patch {
     /// How loud the synthesiser is in the mix: `1` is its usual level,
     /// `0` silences it, `2` doubles it.
     pub level: f32,
+    /// How hard the line is played when an instrument plays it, apart
+    /// from how loud it then is: `1` is as hard as a `level` of `1`
+    /// plays it. At `0`, the default, nothing is set apart: the line is
+    /// played as hard as its `level` says, and that is all its level
+    /// does. A synthesiser has no use for it: its level is its place in
+    /// the mix already.
+    pub strike: f32,
+    /// How much of its written length a note of the line sounds for,
+    /// from `0.05` to `1`, where `1` joins it to the next. At `0`, the
+    /// default, the line is as it is by itself: a sequence detached at
+    /// three quarters, a bass at nine tenths, a lead joined.
+    pub length: f32,
     /// What plays the line in place of the synthesiser, if the piece
     /// names an instrument for it; see [`Played`].
     pub(crate) played: Option<Played>,
@@ -448,6 +460,17 @@ impl Layer {
         Self::Sequence2,
         Self::Lead2,
     ];
+
+    /// The machine whose settings are the line's.
+    pub(crate) fn machine(self) -> Machine {
+        match self {
+            Self::Sequence => Machine::Sequence,
+            Self::Bass => Machine::Bass,
+            Self::Lead => Machine::Lead,
+            Self::Sequence2 => Machine::Sequence2,
+            Self::Lead2 => Machine::Lead2,
+        }
+    }
 
     /// The line as a piece names it.
     pub(crate) fn name(self) -> &'static str {
@@ -589,13 +612,15 @@ pub(crate) enum Setting {
     Depth,
     Sub,
     Level,
+    Strike,
+    Length,
     Tone,
     Phaser,
     Pump,
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 38] = [
+    pub(crate) const NAMED: [(&'static str, Self); 40] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -631,6 +656,8 @@ impl Setting {
         ("depth", Self::Depth),
         ("sub", Self::Sub),
         ("level", Self::Level),
+        ("strike", Self::Strike),
+        ("length", Self::Length),
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
         ("pump", Self::Pump),
@@ -676,7 +703,8 @@ impl Setting {
             Self::Rate => (0.005, 20.0),
             Self::Depth => (0.0, 1.0),
             Self::Sub => (0.0, 1.0),
-            Self::Level => (0.0, 2.0),
+            Self::Level | Self::Strike => (0.0, 2.0),
+            Self::Length => (0.05, 1.0),
             Self::Phaser => (0.01, 5.0),
         }
     }
@@ -698,6 +726,12 @@ impl Sounds {
     /// place that says which machine has which setting: the notation and
     /// the curves both go through it.
     pub(crate) fn slot(&mut self, machine: Machine, setting: Setting) -> Option<&mut f32> {
+        // The pad cannot be given an instrument: it has nothing to strike.
+        // And it holds a chord for all its length, its release joining
+        // one to the next.
+        if machine == Machine::Pad && matches!(setting, Setting::Strike | Setting::Length) {
+            return None;
+        }
         let patch = match machine {
             Machine::Sequence => &mut self.sequence,
             Machine::Bass => &mut self.bass,
@@ -762,6 +796,8 @@ impl Sounds {
             Setting::Depth => &mut patch.depth,
             Setting::Sub => &mut patch.sub,
             Setting::Level => &mut patch.level,
+            Setting::Strike => &mut patch.strike,
+            Setting::Length => &mut patch.length,
             Setting::Tone | Setting::Phaser | Setting::Pump => return None,
         })
     }
@@ -840,6 +876,8 @@ impl Default for Sounds {
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
+            strike: 0.0,
+            length: 0.0,
             played: None,
         };
         // Singing: a soft start, a slide between notes, a waver.
@@ -884,6 +922,8 @@ impl Default for Sounds {
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
+            strike: 0.0,
+            length: 0.0,
             played: None,
         };
         Self {
@@ -932,6 +972,8 @@ impl Default for Sounds {
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
+                strike: 0.0,
+                length: 0.0,
                 played: None,
             },
             // A chord that swells in and dies slowly: three oscillators a
@@ -977,6 +1019,8 @@ impl Default for Sounds {
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
+                strike: 0.0,
+                length: 0.0,
                 played: None,
             },
             strings_tone: 2_500.0,
@@ -1220,8 +1264,14 @@ pub(crate) const LINES: usize = 8;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Section {
     pub name: String,
-    /// Its length, in steps.
+    /// Its length, in the steps it is counted in: see `fine`.
     pub steps: usize,
+    /// How many of the steps it is counted in make a sixteenth note: 1,
+    /// unless something written in it is shorter than one. `steps`, and
+    /// where and how long every mark of its tracks is, count those. What
+    /// a piece says in steps of anything else, an echo's time, a swing,
+    /// a grid, stays in sixteenths.
+    pub fine: usize,
     /// Beats per minute.
     pub tempo: f64,
     pub wind: f32,
@@ -1247,6 +1297,12 @@ pub(crate) struct Section {
 }
 
 impl Section {
+    /// How long it lasts: it is a whole number of sixteenth notes, each a
+    /// quarter of a beat.
+    fn seconds(&self) -> f64 {
+        (self.steps / self.fine) as f64 * 15.0 / self.tempo
+    }
+
     /// The notes of the chord sounding on a step, as a set of pitch
     /// classes: bit `n` for the note `n` semitones above C. `0` when the
     /// section writes no chord there.
@@ -1283,7 +1339,10 @@ impl Section {
                 return Some(WrittenChord {
                     degree,
                     place,
-                    begins: mark.at == at,
+                    // The band is told on the sixteenths: where the
+                    // section is counted finer, a chord has begun if it
+                    // did since the sixteenth before.
+                    begins: at - mark.at < self.fine,
                 });
             }
             place += 1;
@@ -1500,10 +1559,7 @@ impl Piece {
     /// has no end to reach. Where the order offers a choice of sections,
     /// the first is counted.
     pub fn pass_seconds(&self, passes: u32) -> Option<f64> {
-        let seconds = |slot: &Slot| {
-            let section = &self.sections[slot.choices[0]];
-            section.steps as f64 * 15.0 / section.tempo
-        };
+        let seconds = |slot: &Slot| self.sections[slot.choices[0]].seconds();
         if self.order.is_empty() || passes == 0 {
             return None;
         }
@@ -1545,7 +1601,9 @@ impl Piece {
                         .flat_map(|version| &version.marks)
                         .filter_map(move |mark| match mark.what {
                             What::Note { layer, note, .. } if layer == line => {
-                                let seconds = mark.steps as f64 * 15.0 / section.tempo;
+                                // In the steps its section is counted in.
+                                let seconds =
+                                    mark.steps as f64 * 15.0 / section.tempo / section.fine as f64;
                                 Some((seconds, section, *mark, note))
                             }
                             _ => None,
@@ -1559,14 +1617,17 @@ impl Piece {
                 continue;
             }
             // Time for the engine to come in before the note, and for the
-            // note to die after it.
-            let step = 15.0 / section.tempo;
+            // note to die after it, counted as its section is and made
+            // up to a whole number of sixteenth notes.
+            let fine = section.fine;
+            let step = 15.0 / section.tempo / fine as f64;
             let (before, after) = ((6.0 / step).ceil() as usize, (3.0 / step).ceil() as usize);
-            let steps = before + mark.steps + after;
+            let steps = (before + mark.steps + after).next_multiple_of(fine);
             let mut piece = self.clone();
             piece.sections = vec![Section {
                 name: name.to_string(),
                 steps,
+                fine,
                 tempo: section.tempo,
                 wind: 0.0,
                 echo: section.echo,
@@ -1593,7 +1654,7 @@ impl Piece {
             piece.air = 0.0;
             found.push(Held {
                 line: name,
-                seconds: seconds * held(line),
+                seconds: seconds * held(line, self.sounds.patch(line).length),
                 starts: before as f64 * step,
                 piece,
             });
@@ -1655,7 +1716,8 @@ impl Piece {
                         continue;
                     }
                     let (bass, chord_written) = (note_name(note), chord_name(chord.notes()));
-                    let bar = chord.start / BAR + 1;
+                    // A section may be counted finer than a sixteenth.
+                    let bar = chord.start / (BAR * section.fine) + 1;
                     let same = found.iter_mut().find(|off| {
                         off.section == section.name
                             && off.bass == bass
@@ -1701,6 +1763,9 @@ impl Piece {
         let least = least.max(1);
         let mut found = Vec::new();
         for section in &self.sections {
+            // What is asked and what is told are in sixteenth notes; the
+            // section may be counted finer.
+            let fine = section.fine;
             let first: Vec<Vec<Sounded>> = section
                 .tracks
                 .iter()
@@ -1739,7 +1804,7 @@ impl Piece {
                         for other in others {
                             let start = added.start.max(other.start);
                             let end = added.end.min(other.end);
-                            if end < start + least {
+                            if end < start + least * fine {
                                 continue;
                             }
                             let note = added.notes[0];
@@ -1766,13 +1831,13 @@ impl Piece {
                     versions.dedup();
                     found.push(AddedNote {
                         section: section.name.clone(),
-                        bar: start / BAR + 1,
+                        bar: start / (BAR * fine) + 1,
                         line: name,
                         note: note_name(note),
                         against: (track, note_name(of)),
                         above: note > of,
-                        steps,
-                        seconds: steps as f64 * 15.0 / section.tempo,
+                        steps: steps / fine,
+                        seconds: (steps / fine) as f64 * 15.0 / section.tempo,
                         takes: (versions.len(), line.versions.len()),
                     });
                 }
@@ -1857,10 +1922,7 @@ impl Piece {
     pub fn sections(&self) -> Vec<(&str, f64)> {
         self.sections
             .iter()
-            .map(|section| {
-                let seconds = section.steps as f64 * 15.0 / section.tempo;
-                (section.name.as_str(), seconds)
-            })
+            .map(|section| (section.name.as_str(), section.seconds()))
             .collect()
     }
 }
@@ -1905,14 +1967,26 @@ pub(crate) struct Playhead {
     arrived: bool,
 }
 
-/// How much of its written length a note sounds for: the sequence and the
-/// bass are detached, the lead is joined to the next note, so that a line
-/// sings without gaps and a slide has a note to start from.
-fn held(layer: Layer) -> f64 {
-    match layer {
-        Layer::Sequence | Layer::Sequence2 => 0.75,
-        Layer::Bass => 0.9,
-        Layer::Lead | Layer::Lead2 => 1.02,
+/// How much of its written length a note joined to the next sounds for:
+/// a little over all of it, so that a line sings without gaps and a slide
+/// has a note to start from.
+const JOINED: f64 = 1.02;
+
+/// How much of its written length a note sounds for. `said` is what the
+/// line's `length` says, and `0` if it says nothing: the sequence and the
+/// bass are then detached and the lead is joined to the next note. A
+/// length of `1` joins any line as the lead is joined.
+fn held(layer: Layer, said: f32) -> f64 {
+    if said >= 1.0 {
+        JOINED
+    } else if said > 0.0 {
+        f64::from(said)
+    } else {
+        match layer {
+            Layer::Sequence | Layer::Sequence2 => 0.75,
+            Layer::Bass => 0.9,
+            Layer::Lead | Layer::Lead2 => JOINED,
+        }
     }
 }
 
@@ -2047,9 +2121,11 @@ impl Playhead {
         self.sounding.1 %= piece.sections[self.sounding.0].steps;
     }
 
-    /// How long the step about to be played lasts.
+    /// How long the step about to be played lasts: a sixteenth note, or
+    /// the part of one its section is counted in.
     pub(crate) fn step_seconds(&self, piece: &Piece) -> f64 {
-        15.0 / piece.sections[self.section].tempo
+        let section = &piece.sections[self.section];
+        15.0 / section.tempo / section.fine as f64
     }
 
     /// Plays one step: fills `out` with what is written on it, then moves
@@ -2069,14 +2145,45 @@ impl Playhead {
         }
         self.sounding = (self.section, self.step);
         let section = &piece.sections[self.section];
+        // A sixteenth note, which is what a swing, a lateness and an echo
+        // are counted in; and the step the section itself is counted in,
+        // which is shorter where something written in it is.
         let length = 15.0 / section.tempo;
-        // Every second sixteenth is late: the swing.
+        let fine = section.fine;
+        let step = length / fine as f64;
+        // What a line's `length` says on this step: its sound block, or
+        // the section's curve for it, which a note takes as it starts.
+        let progress = self.step as f64 / section.steps as f64;
+        let said = |layer: Layer| {
+            let aim = Aim::Sound(layer.machine(), Setting::Length);
+            section
+                .curves
+                .iter()
+                .find(|curve| curve.aim == aim)
+                .map_or(piece.sounds.patch(layer).length, |curve| curve.at(progress))
+        };
+        // Every second sixteenth is late: the swing. What falls between
+        // two sixteenths is late by its share of that, so that notes
+        // keep their order and a run of them stays even.
+        let place = self.step % (2 * fine);
+        let share = place.min(2 * fine - place) as f64 / fine as f64;
         let late = self.feel.1
-            + if self.step % 2 == 1 {
-                self.feel.0 * length
-            } else {
+            + if place == 0 {
                 0.0
+            } else {
+                self.feel.0 * length * share
             };
+        // A line holds one note that waits for its time, and the next
+        // written takes its place. A note shorter than a sixteenth is
+        // therefore never as late as it is long, or the one after it
+        // would silence it.
+        let within = |late: f64, mark: &Mark| {
+            if mark.steps < fine {
+                late.min(0.9 * mark.steps as f64 * step)
+            } else {
+                late
+            }
+        };
         if self.step == 0 {
             // A new pass of the section: pick a version of each track
             // that has several.
@@ -2105,18 +2212,17 @@ impl Playhead {
             let track = line.version(picked);
             let at = self.step % track.length;
             for mark in track.marks.iter().filter(|mark| mark.at == at) {
-                let written = mark.steps as f64 * length;
+                let written = mark.steps as f64 * step;
                 out.push(match mark.what {
                     What::Note { layer, note, slide } => Event::Note {
                         layer,
                         note,
                         velocity: piece.sits[Sits::of_layer(layer)]
                             .strike(mark.velocity, &mut self.touch),
-                        seconds: written * held(layer),
-                        late: piece.sits[Sits::of_layer(layer)].place(
-                            late,
-                            length,
-                            &mut self.loose,
+                        seconds: written * held(layer, said(layer)),
+                        late: within(
+                            piece.sits[Sits::of_layer(layer)].place(late, length, &mut self.loose),
+                            mark,
                         ),
                         slide,
                     },
@@ -2195,11 +2301,16 @@ impl Playhead {
                         note,
                         velocity: piece.sits[Sits::of_layer(Layer::Sequence)]
                             .strike(mark.velocity, &mut self.touch),
-                        seconds: mark.steps as f64 * length * held(Layer::Sequence),
-                        late: piece.sits[Sits::of_layer(Layer::Sequence)].place(
-                            late,
-                            length,
-                            &mut self.loose,
+                        seconds: mark.steps as f64
+                            * step
+                            * held(Layer::Sequence, said(Layer::Sequence)),
+                        late: within(
+                            piece.sits[Sits::of_layer(Layer::Sequence)].place(
+                                late,
+                                length,
+                                &mut self.loose,
+                            ),
+                            mark,
                         ),
                         slide,
                     });
@@ -2271,7 +2382,9 @@ fn read_on<'a>(
     seconds: f64,
     each: &mut impl FnMut(&'a Section, usize),
 ) -> f64 {
-    let length = 15.0 / section.tempo;
+    // A step of the section: a sixteenth note, or the part of one it is
+    // counted in.
+    let length = 15.0 / section.tempo / section.fine as f64;
     let (mut step, mut left) = (step, seconds);
     while left > 0.0 && step < section.steps {
         each(section, step);
@@ -2357,6 +2470,70 @@ mod tests {
         // the swing's share of it, and all of them by the delay.
         assert_eq!(lates(0.2, 0.0), vec![0.0, 0.025, 0.0, 0.025]);
         assert_eq!(lates(0.2, 0.015), vec![0.015, 0.04, 0.015, 0.04]);
+    }
+
+    #[test]
+    fn a_note_sounds_for_as_much_of_its_length_as_the_line_says() {
+        // The seconds each note of a line sounds for, over a bar of
+        // quarter notes at 120: a quarter is half a second.
+        let sounds_for = |blocks: &str, tracks: &str, layer: Layer| -> Vec<f64> {
+            let text = format!("tempo 120\n{blocks}\n[a]\nbars 1\n{tracks}");
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+            let mut playhead = Playhead::new();
+            let mut events = Events::new();
+            let mut seconds = Vec::new();
+            for _ in 0..BAR {
+                playhead.advance(&piece, &mut events);
+                seconds.extend(events.iter().filter_map(|event| match event {
+                    Event::Note {
+                        layer: line,
+                        seconds,
+                        ..
+                    } if *line == layer => Some(*seconds),
+                    _ => None,
+                }));
+            }
+            seconds
+        };
+        const LINES: &str = "sequence: a3:4 a3:4 a3:4 a3:4\n\
+                             bass: a1:4 a1:4 a1:4 a1:4\n\
+                             lead: a4:4 c5:4 e5:4 a5:4\n\
+                             lead2: e4:4 e4:4 e4:4 e4:4";
+        let close = |heard: &[f64], wanted: [f64; 4]| {
+            assert_eq!(heard.len(), 4, "{heard:?}");
+            for (heard, wanted) in heard.iter().zip(wanted) {
+                assert!((heard - wanted).abs() < 1e-6, "{heard} for {wanted}");
+            }
+        };
+        // Left alone: the sequence detached at three quarters, the bass
+        // at nine tenths, the lead joined to the next note. To the bit,
+        // since every piece written so far is played this way.
+        assert_eq!(sounds_for("", LINES, Layer::Sequence), [0.5 * 0.75; 4]);
+        assert_eq!(sounds_for("", LINES, Layer::Bass), [0.5 * 0.9; 4]);
+        assert_eq!(sounds_for("", LINES, Layer::Lead), [0.5 * 1.02; 4]);
+        // Said, it is the line's: a sequence joined as a lead is, a lead
+        // cut to half, and no other line moved by it.
+        let joined = "[sound sequence]\nlength 1";
+        assert_eq!(sounds_for(joined, LINES, Layer::Sequence), [0.5 * 1.02; 4]);
+        assert_eq!(sounds_for(joined, LINES, Layer::Bass), [0.5 * 0.9; 4]);
+        let short = "[sound lead]\nlength 0.5";
+        close(&sounds_for(short, LINES, Layer::Lead), [0.25; 4]);
+        // The second lead is the first again, its length included.
+        close(&sounds_for(short, LINES, Layer::Lead2), [0.25; 4]);
+        // A curve moves it, and a note takes what the curve says as it
+        // starts: a quarter, then seven sixteenths, and so on to the end.
+        let curved = format!("{LINES}\nbass.length: 0.25 > 1");
+        close(
+            &sounds_for("", &curved, Layer::Bass),
+            [0.125, 0.21875, 0.3125, 0.40625],
+        );
+        // The arpeggiator plays on the sequence, and is as long as it.
+        let arp = "strings: [a2 e3 a3 c4]:16\narp: 1:4 2:4 3:4 4:4";
+        assert_eq!(sounds_for("", arp, Layer::Sequence), [0.5 * 0.75; 4]);
+        close(
+            &sounds_for("[sound sequence]\nlength 0.5", arp, Layer::Sequence),
+            [0.25; 4],
+        );
     }
 
     #[test]
@@ -2450,6 +2627,79 @@ mod tests {
         assert!(most
             .iter()
             .all(|(velocity, _)| (0.08..=1.0).contains(velocity)));
+    }
+
+    #[test]
+    fn a_section_counted_finer_keeps_its_time_and_its_sixteenths() {
+        // At 120 a sixteenth is an eighth of a second. Four notes of
+        // half a step, then one of fourteen steps; a hat on every step.
+        let text = |top: &str, lead: &str| {
+            format!("tempo 120\n{top}\n[sound lead]\nlength 0.5\n[a]\nbars 1\nlead: {lead}\nhat: x")
+        };
+        // What a pass of the bar plays: for each note and each hit, the
+        // step the section counts it on, how late, and how long.
+        let played = |top: &str, lead: &str| {
+            let piece = Piece::parse(&text(top, lead)).unwrap();
+            let mut playhead = Playhead::new();
+            playhead.set_feel(piece.swing.unwrap_or(0.0), 0.0);
+            let fine = piece.sections[0].fine;
+            assert_eq!(playhead.step_seconds(&piece), 0.125 / fine as f64);
+            let mut events = Events::new();
+            let (mut notes, mut hits, mut echo) = (Vec::new(), Vec::new(), Vec::new());
+            for step in 0..piece.sections[0].steps {
+                playhead.advance(&piece, &mut events);
+                for event in events.iter() {
+                    match *event {
+                        Event::Note { late, seconds, .. } => notes.push((step, late, seconds)),
+                        Event::Drum { late, .. } => hits.push((step, late)),
+                        Event::Echo { seconds } | Event::Step { seconds } => echo.push(seconds),
+                        _ => {}
+                    }
+                }
+            }
+            (fine, notes, hits, echo)
+        };
+        let fine_line = "a4:1/2 b4:1/2 c5:1/2 d5:1/2 e5:14";
+        let (fine, notes, hits, echo) = played("", fine_line);
+        assert_eq!(fine, 2);
+        // The notes fall on every part of a step and sound for half of
+        // what is written: a quarter of a sixteenth, then seven of them.
+        let steps: Vec<usize> = notes.iter().map(|note| note.0).collect();
+        assert_eq!(steps, [0, 1, 2, 3, 4]);
+        assert_eq!(notes[0].2, 0.125 / 4.0);
+        assert_eq!(notes[4].2, 7.0 * 0.125);
+        // The hat is where it was, on the sixteenths, and what a piece
+        // counts in steps is still counted in them: the echo's three,
+        // and the step a machine's own echo goes by.
+        let on: Vec<usize> = hits.iter().map(|hit| hit.0).collect();
+        assert_eq!(on, (0..32).step_by(2).collect::<Vec<_>>());
+        assert_eq!(echo, [3.0 * 0.125, 0.125]);
+
+        // Swung, every second sixteenth is late by a fifth of one, and
+        // what falls between two is late by its share: half of that.
+        let (_, notes, hits, _) = played("swing 0.2", fine_line);
+        let lates: Vec<f64> = notes.iter().map(|note| note.1).collect();
+        let swing = 0.2 * 0.125;
+        assert_eq!(lates, [0.0, 0.5 * swing, swing, 0.5 * swing, 0.0]);
+        assert!(hits
+            .iter()
+            .all(|(step, late)| *late == [0.0, swing][step / 2 % 2]));
+        // The same bar in whole steps swings as it always did.
+        let (fine, notes, _, _) = played("swing 0.2", "a4 b4 c5 d5 e5:12");
+        assert_eq!(fine, 1);
+        let lates: Vec<f64> = notes.iter().map(|note| note.1).collect();
+        assert_eq!(lates, [0.0, swing, 0.0, swing, 0.0]);
+
+        // A line that drags by four tenths of a step: a note of half a
+        // step is never as late as it is long, or the next would
+        // silence it; a longer one drags as it is told.
+        let (_, notes, hits, _) = played("late lead 0.4\nlate hat 0.4", fine_line);
+        assert_eq!(notes[0].1, 0.4 * 0.125);
+        let (_, notes, _, _) = played("late lead 0.4", "a4:1/4 b4:1/4 c5:1/2 e5:15");
+        assert_eq!(notes[0].1, 0.9 * 0.125 / 4.0);
+        assert_eq!(notes[2].1, 0.4 * 0.125);
+        assert_eq!(notes[3].1, 0.4 * 0.125);
+        assert!(hits.iter().all(|(_, late)| *late == 0.4 * 0.125));
     }
 
     #[test]
