@@ -183,8 +183,10 @@ track.
   version: an `or:` is refused under it. Heard on 2026-11-30: asked
   whether sections that open on their own chords are worth a harmony
   that comes round the same every 104 seconds, the author found the
-  sketch convincing. Chords that vary from one pass to the next are
-  still not built.
+  sketch convincing. Chords that change from one pass to the next need
+  nothing built: the notation's way is another section and a choice in
+  the `play` line, and `attic-chords-vary.md` proposes two sketches that
+  take it.
 - **A chord shorter than a bar.** Refused for the band, not built.
 - **What the writer says of how a chord is played.** Band-in-a-Box
   writes it on the chord: a rest, a chord struck once and left, a chord

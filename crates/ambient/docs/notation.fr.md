@@ -2419,8 +2419,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   notes que celles que la gamme pose sur un degré, ni une autre note que la
   fondamentale pour la basse ; et un accord pour le groupe dure des mesures
   entières. Des accords écrits sont les mêmes chaque fois que leur section
-  est jouée, une piste `chords` n'ayant qu'une version. Rien n'écrit de
-  notes pour le piano électrique.
+  est jouée, une piste `chords` n'ayant qu'une version : pour des accords
+  qui changent d'un passage à l'autre, écrivez une seconde section, `like`
+  la première, avec d'autres accords, et laissez la ligne `play` choisir
+  entre les deux. Rien n'écrit de notes pour le piano électrique.
 - Une section règle le niveau d'un musicien, pas ce qu'il joue : on ne peut
   pas demander au piano de plaquer plutôt que de parcourir ici, ni à la
   batterie de jouer à demi-temps.
