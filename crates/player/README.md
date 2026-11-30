@@ -173,24 +173,28 @@ mkdir -p target/ambient && … --piece '/scores/nebula-7.txt' …
 
 These lines are read and never used, so they are not the text to the
 letter. Shells do not agree on how a quote is written between quotes, nor
-on what a backslash does there, and PowerShell takes the curled single
-quotes for straight ones: a quote becomes `ʼ` and a backslash `∖`, which
-mean nothing to any of them. A control character becomes a space, because
-a terminal acts on it as it is pasted, before the shell reads any quote.
+on what a backslash does there; PowerShell takes the curled single quotes
+for straight ones, and csh puts an earlier line in place of `!!` even
+between quotes. So a quote becomes `ʼ`, a backslash `∖` and an
+exclamation mark `ǃ`, which mean nothing to any of them. A control
+character becomes a space, because a terminal acts on it as it is pasted,
+before the shell reads any quote.
 
 The path of the score has to stay exact. It is written between single
 quotes, or between double quotes when it holds a single one. A path that
-neither can hold unchanged, or that holds a control character, gets a
-line that says so in place of the command. A marker without a comment has
-an empty line there. **Copy unsaved** and **Save recovery…** write each
-marker the same way.
+neither can hold unchanged gets a line that says so in place of the
+command: one that holds a control character, an exclamation mark or a
+backslash, and so every path on Windows, where `cmd.exe` knows none of
+these quotes. A marker without a comment has an empty line there. **Copy
+unsaved** and **Save recovery…** write each marker the same way.
 
-Pasting was checked in zsh and bash. For fish and PowerShell the lines
-follow the quoting rules their documentation gives, and neither was run;
-the command itself still needs a POSIX shell. One case is known not to
-hold: an old bash started without a UTF-8 locale, seen with bash 3.2,
-takes accented letters for editing keys, so no text with accents can be
-pasted safely there, a marker included.
+Pasting was checked in zsh, bash and tcsh; only the first two can run the
+command, which needs a POSIX shell. For fish and PowerShell the lines
+follow the quoting rules their documentation gives, and neither was run.
+Nothing is claimed for `cmd.exe`, which has no quotes of this kind. One
+case is known not to hold: an old bash started without a UTF-8 locale,
+seen with bash 3.2, takes accented letters for editing keys, so no text
+with accents can be pasted safely there, a marker included.
 
 Notes stay local, separate from score files, in the application's data folder
 (`~/Library/Application Support/Traceline Ambient` on macOS,

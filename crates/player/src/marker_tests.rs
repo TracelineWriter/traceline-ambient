@@ -298,12 +298,13 @@ fn recovery_saves_only_changed_notes_without_overwriting() {
 /// The text of a line of a mark that is only there to be read, as any
 /// shell that knows single quotes takes it: the one word given to `:`,
 /// which does nothing with it. `None` for any other line, and for one that
-/// holds, between its two quotes, what some shell reads as the end of the
-/// word or as an escape: a single quote, straight or curled, or a
-/// backslash.
+/// holds, between its two quotes, what some shell acts on there: a single
+/// quote, straight or curled, a backslash or an exclamation mark.
 fn read_as_text(line: &str) -> Option<&str> {
     let text = line.strip_prefix(": '")?.strip_suffix('\'')?;
-    let acted_on = ['\'', '\\', '\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}'];
+    let acted_on = [
+        '\'', '\\', '!', '\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}',
+    ];
     (!text.contains(acted_on)).then_some(text)
 }
 
@@ -363,14 +364,18 @@ fn a_copied_mark_pasted_whole_into_a_shell_runs_only_its_command() {
     // What a piece from somewhere else, a typed note or a notes file changed
     // by hand could hold. A terminal acts on a control character as it is
     // pasted, before any quote is read: the escape here ends a paste. The
-    // last three are for shells that do not read quotes as most do: one
-    // takes a curled quote for a straight one, another takes a backslash
-    // before the closing quote for a quote that does not close.
+    // rest is for shells that do not read quotes as most do: one puts the
+    // line before in place of `!!` even between quotes, one takes a curled
+    // quote for a straight one, another takes a backslash before the
+    // closing quote for a quote that does not close.
     let hostile = "it's $(touch x) `touch y`; touch z \"q\" !!\r\ntouch w\u{1b}[201~ \u{2019}; touch u; \u{2018}\\";
-    let readable = "it\u{2bc}s $(touch x) `touch y`; touch z \"q\" !!  touch w [201~ \u{2bc}; touch u; \u{2bc}\u{2216}";
+    let readable = "it\u{2bc}s $(touch x) `touch y`; touch z \"q\" \u{1c3}\u{1c3}  touch w [201~ \u{2bc}; touch u; \u{2bc}\u{2216}";
     let marker = marker_of(hostile);
     let copied = marker.copied(Path::new("/scores/$(touch v) `touch t`.txt"));
     assert!(copied.chars().all(|c| c == '\n' || !c.is_control()));
+    // No shell given a script can show what one does with history: the
+    // mark holds nothing for it to find.
+    assert!(!copied.contains('!'));
     let lines: Vec<&str> = copied.lines().collect();
     let (command, context) = lines.split_last().unwrap();
     assert!(command.starts_with("mkdir -p target/ambient && "));
@@ -410,21 +415,23 @@ fn the_path_of_a_score_is_written_so_that_every_shell_reads_the_same_one() {
     assert!(asked_of_a_shell(&copied).contains(&format!("--piece\n{quoted}\n--seed\n")));
     // No way of writing these is read alike everywhere, or a terminal
     // would act on them: the mark says so in place of the command.
-    let mut refused = vec![
+    let refused = [
         "/scores/a\u{1b}[201~\ntouch x\n.txt",
         "/scores/it's $(touch x).txt",
         "/scores/it's `touch x`.txt",
         "/scores/it's \"x\"; touch x.txt",
-        "/scores/it's !!.txt",
         "/scores/\u{2019}; touch x; \u{2018}\u{201c}.txt",
+        // No quotes make these two mean the same to every shell. The
+        // second is in every path on Windows, where a shell that knows no
+        // quotes would run what follows the `&`.
+        "/scores/a!!.txt",
+        "/scores/a\\",
+        "C:\\scores\\a&calc&.txt",
     ];
-    // A backslash only parts the folders of a path on Windows.
-    if cfg!(not(windows)) {
-        refused.push("/scores/a\\");
-    }
     for path in refused {
         let copied = marker.copied(Path::new(path));
         assert!(copied.chars().all(|c| c == '\n' || !c.is_control()));
+        assert!(!copied.contains('!'), "{path}");
         assert!(
             copied
                 .lines()

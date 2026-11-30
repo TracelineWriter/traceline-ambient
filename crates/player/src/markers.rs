@@ -150,11 +150,13 @@ impl Marker {
 ///
 /// The line is not the text to the letter, since it is read and never
 /// used. Shells do not agree on how a quote is written between quotes, nor
-/// on what a backslash does there, and one takes the curled single quotes
-/// for straight ones: each of these becomes a character that looks like it
-/// and means nothing to any of them. A control character becomes a space,
-/// because a terminal acts on it as it is pasted, before the shell reads
-/// any quote: a newline ends the line, and an escape can end the paste.
+/// on what a backslash does there; one takes the curled single quotes for
+/// straight ones, and another puts an earlier line in place of an
+/// exclamation mark even between quotes. Each of these becomes a character
+/// that looks like it and means nothing to any of them. A control character
+/// becomes a space, because a terminal acts on it as it is pasted, before
+/// the shell reads any quote: a newline ends the line, and an escape can
+/// end the paste.
 fn aside(text: &str) -> String {
     let plain: String = text
         .chars()
@@ -162,6 +164,7 @@ fn aside(text: &str) -> String {
             c if c.is_control() => ' ',
             c if single_quote(c) => '\u{02bc}',
             '\\' => '\u{2216}',
+            '!' => '\u{01c3}',
             c => c,
         })
         .collect();
@@ -172,14 +175,16 @@ fn aside(text: &str) -> String {
 /// cannot lose a character and still name its file, so it is given only
 /// when it can be written between quotes that hold nothing a shell or a
 /// terminal acts on: between single quotes, or between double quotes when
-/// it holds a single one. A backslash is what parts the folders of a path
-/// on Windows, where every shell leaves it alone between single quotes.
+/// it holds a single one. No quotes make a backslash or an exclamation mark
+/// mean the same to every shell, so a path that holds one is not given:
+/// that is every path on Windows, where the command, written for a POSIX
+/// shell, would meet shells that do not know these quotes at all.
 fn word(path: &str) -> Option<String> {
-    if path.contains(char::is_control) {
+    if path.contains(|c: char| c.is_control() || c == '\\' || c == '!') {
         None
-    } else if !path.contains(single_quote) && (cfg!(windows) || !path.contains('\\')) {
+    } else if !path.contains(single_quote) {
         Some(format!("'{path}'"))
-    } else if !path.contains(['$', '`', '\\', '!', '"', '\u{201c}', '\u{201d}', '\u{201e}']) {
+    } else if !path.contains(['$', '`', '"', '\u{201c}', '\u{201d}', '\u{201e}']) {
         Some(format!("\"{path}\""))
     } else {
         None
