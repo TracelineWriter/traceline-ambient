@@ -749,6 +749,20 @@ oscillators are where the notes before left them, and a note two chords
 share is one voice dying under another on the same pitch, which add up
 or cancel by where each stands.
 
+The drums of the first part say where a phrase ends. Under the theme
+they were one bar played sixteen times. Seven bars in eight are still
+that bar; the fourth adds a soft stroke of the snare as it ends, and the
+eighth turns into the phrase that follows. Two strokes of the snare end
+the section before the theme, and one of the bass drum begins the one
+after it, where the rhythm stops. Chosen by ear on 2026-11-30 among
+three sketches of the theme and over the beat as it was:
+`pieces/sketches/nebula-beat-turn.txt`, with `-plain`, `-two` and
+`-grow` beside it. In the sketch nothing is `varied`; in the part the
+lead, the sequence and the bass are, as they were, and the drums leave
+them alone. Measured over four and a half minutes with seed 1: without
+its drums the part renders as it did, to the bit, and over the theme
+the whole is as loud as it was, to a hundredth of a decibel.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -782,6 +796,13 @@ What is left:
   begins, after two held chords in the shape, and the run where its fade
   begins. Whether each takes the walk or a way of its own is for an ear:
   the sketches `nebula-round-held.txt` and `-colour` are kept for it.
+- **The other parts still repeat one bar of drums.** II, IV, V, VI, VIII
+  and the run play a grid of one bar for as long as a section lasts, and
+  nothing in it says where a phrase ends or that a section is about to.
+  VIII says of its return that it has the first part's rhythm, and has
+  the bar the first part had. The sketches `nebula-beat-two.txt` and
+  `-grow` are kept: one changes the inside of the bar, the other the
+  sixteen bars as a whole, and either may be laid over the turn.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
