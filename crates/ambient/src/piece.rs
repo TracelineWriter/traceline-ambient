@@ -426,6 +426,26 @@ pub struct Patch {
     /// a long dark note that dies in such a room falls and comes back
     /// with it, and is heard to be played again.
     pub still: f32,
+    /// How much of a cloud of grains is laid beside it, `1` being about
+    /// as loud as a full chorus: its last few seconds played back as
+    /// many short pieces of it at once, either side of it. The sound
+    /// itself stays where it is.
+    pub cloud: f32,
+    /// Seconds a grain of that cloud lasts. A quarter of a second
+    /// blurs the notes into one another and moves slowly; under a
+    /// tenth it flutters, and a few hundredths is a buzz.
+    pub grain: f32,
+    /// Seconds back in what the sound played, at the most, a grain is
+    /// taken from: `0` is the sound as it is now, a little late; seconds
+    /// mix what was played with what is.
+    pub scatter: f32,
+    /// The share of grains played twice as fast, an octave up, from `0`
+    /// to `1`: what glitters above a chord.
+    pub glitter: f32,
+    /// How much of what it holds the cloud's memory keeps, from `0`,
+    /// which takes in what is played, to `1`, which holds what is there:
+    /// a chord then goes on as a cloud after its notes have ended.
+    pub freeze: f32,
     /// The time of an echo of its own, in steps. `0` is none: what it
     /// sends to the echo then goes on the tape the piece shares.
     pub delay: f32,
@@ -651,6 +671,11 @@ pub(crate) enum Setting {
     Echo,
     Reverb,
     Still,
+    Cloud,
+    Grain,
+    Scatter,
+    Glitter,
+    Freeze,
     Delay,
     ChorusRate,
     ChorusDepth,
@@ -666,7 +691,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 42] = [
+    pub(crate) const NAMED: [(&'static str, Self); 47] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -697,6 +722,11 @@ impl Setting {
         ("echo", Self::Echo),
         ("reverb", Self::Reverb),
         ("still", Self::Still),
+        ("cloud", Self::Cloud),
+        ("grain", Self::Grain),
+        ("scatter", Self::Scatter),
+        ("glitter", Self::Glitter),
+        ("freeze", Self::Freeze),
         ("delay", Self::Delay),
         ("chorus_rate", Self::ChorusRate),
         ("chorus_depth", Self::ChorusDepth),
@@ -745,7 +775,10 @@ impl Setting {
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
             Self::Drive | Self::Chorus | Self::Pump => (0.0, 1.0),
-            Self::Echo | Self::Reverb => (0.0, 2.0),
+            Self::Echo | Self::Reverb | Self::Cloud => (0.0, 2.0),
+            Self::Grain => (0.02, 1.0),
+            Self::Scatter => (0.0, 3.0),
+            Self::Glitter | Self::Freeze => (0.0, 1.0),
             Self::Delay => (0.0, 16.0),
             Self::ChorusRate => (0.05, 8.0),
             Self::ChorusDepth => (0.0, 3.0),
@@ -840,6 +873,11 @@ impl Sounds {
             Setting::Echo => &mut patch.echo,
             Setting::Reverb => &mut patch.reverb,
             Setting::Still => &mut patch.still,
+            Setting::Cloud => &mut patch.cloud,
+            Setting::Grain => &mut patch.grain,
+            Setting::Scatter => &mut patch.scatter,
+            Setting::Glitter => &mut patch.glitter,
+            Setting::Freeze => &mut patch.freeze,
             Setting::Delay => &mut patch.delay,
             Setting::ChorusRate => &mut patch.chorus_rate,
             Setting::ChorusDepth => &mut patch.chorus_depth,
@@ -922,6 +960,11 @@ impl Default for Sounds {
             echo: 1.0,
             reverb: 1.0,
             still: 0.0,
+            cloud: 0.0,
+            grain: 0.25,
+            scatter: 0.5,
+            glitter: 0.0,
+            freeze: 0.0,
             delay: 0.0,
             chorus_rate: 0.4,
             chorus_depth: 1.0,
@@ -971,6 +1014,11 @@ impl Default for Sounds {
             echo: 1.0,
             reverb: 1.0,
             still: 0.0,
+            cloud: 0.0,
+            grain: 0.25,
+            scatter: 0.5,
+            glitter: 0.0,
+            freeze: 0.0,
             delay: 0.0,
             chorus_rate: 0.4,
             chorus_depth: 1.0,
@@ -1024,6 +1072,11 @@ impl Default for Sounds {
                 echo: 0.0,
                 reverb: 0.0,
                 still: 0.0,
+                cloud: 0.0,
+                grain: 0.25,
+                scatter: 0.5,
+                glitter: 0.0,
+                freeze: 0.0,
                 delay: 0.0,
                 chorus_rate: 0.4,
                 chorus_depth: 1.0,
@@ -1074,6 +1127,11 @@ impl Default for Sounds {
                 echo: 0.0,
                 reverb: 1.0,
                 still: 0.0,
+                cloud: 0.0,
+                grain: 0.25,
+                scatter: 0.5,
+                glitter: 0.0,
+                freeze: 0.0,
                 delay: 0.0,
                 chorus_rate: 0.4,
                 chorus_depth: 1.0,
