@@ -299,6 +299,216 @@ mod tests {
     }
 
     #[test]
+    fn application_quit_can_cancel_failed_saves_and_requires_current_recovery() {
+        use crate::quit::{Decision, Gate, Target};
+        let scratch = crate::marker_tests::Scratch::new();
+        let blocked = scratch.0.join("blocked");
+        std::fs::write(&blocked, b"not a directory").unwrap();
+        let mut worker = Worker::start_with_store(Store::at(blocked)).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        until(&worker, |display| display.state == State::Ready);
+        let mut marker = crate::marker_tests::capture(&Score::read(&path).unwrap());
+        let id = marker.id;
+        marker.note = "still editable after cancelling Quit".into();
+        worker
+            .send(Command::Mark {
+                path: path.clone(),
+                marker,
+                pause: false,
+            })
+            .unwrap();
+        let before = until(&worker, |display| !display.save_warnings.is_empty());
+        let drafts = crate::Drafts::new();
+        let mut recovered = crate::markers::Notes::new();
+        let mut gate = Gate::default();
+        assert!(!gate.needs_poll(&before, false, true));
+        let revision = worker.send(Command::Flush).unwrap();
+        gate.begin(Target::Application, Some(revision));
+        assert!(gate.needs_poll(&before, false, true));
+        assert_eq!(
+            gate.poll(
+                &before,
+                false,
+                crate::notes_are_safe(&before, &drafts, &recovered, false)
+            ),
+            Decision::Wait
+        );
+        assert!(gate.cancel_application());
+        let ack = until(&worker, |display| display.revision >= revision);
+        assert_eq!(
+            gate.poll(
+                &ack,
+                false,
+                crate::notes_are_safe(&ack, &drafts, &recovered, false)
+            ),
+            Decision::Wait
+        );
+        let revision = worker.send(Command::Flush).unwrap();
+        gate.begin(Target::Application, Some(revision));
+        let ack = until(&worker, |display| display.revision >= revision);
+        assert_eq!(
+            gate.poll(
+                &ack,
+                false,
+                crate::notes_are_safe(&ack, &drafts, &recovered, false)
+            ),
+            Decision::ConfirmQuit
+        );
+        assert!(!gate.needs_poll(&ack, false, false));
+        assert!(gate.needs_poll(&ack, false, true));
+        gate.begin(Target::Window, None);
+        assert!(gate.application_pending());
+        gate.begin(Target::Application, None);
+        assert!(gate.application_pending());
+        assert_eq!(
+            gate.poll(
+                &ack,
+                false,
+                crate::notes_are_safe(&ack, &drafts, &recovered, false)
+            ),
+            Decision::Wait
+        );
+        assert!(gate.cancel_application());
+        gate.begin(Target::Window, None);
+        assert_eq!(
+            gate.poll(
+                &ack,
+                false,
+                crate::notes_are_safe(&ack, &drafts, &recovered, false)
+            ),
+            Decision::WarnWindow
+        );
+        let revision = worker
+            .send(Command::Note {
+                path: path.clone(),
+                id,
+                text: "edited after cancelling Quit".into(),
+            })
+            .unwrap();
+        let current = until(&worker, |display| display.revision >= revision);
+        assert_eq!(
+            current.ledger.markers[0].note,
+            "edited after cancelling Quit"
+        );
+        drain_before_exit(&worker.commands, worker.thread.take());
+        let rejected = worker.send(Command::Flush).ok();
+        assert!(rejected.is_none());
+        while worker.updates.try_recv().is_ok() {}
+        let disconnected = matches!(
+            worker.updates.try_recv(),
+            Err(mpsc::TryRecvError::Disconnected)
+        );
+        assert!(disconnected);
+        gate.begin(Target::Application, rejected);
+        assert_eq!(
+            gate.poll(
+                &current,
+                disconnected,
+                crate::notes_are_safe(&current, &drafts, &recovered, false)
+            ),
+            Decision::ConfirmQuit
+        );
+        let notes = crate::pending_notes(&current, &drafts);
+        Store::recover(&scratch.0.join("first-recovery.txt"), &notes).unwrap();
+        recovered.extend(notes);
+        let mut drafts = drafts;
+        let mut changed = current.ledger.markers[0].clone();
+        changed.note = "new text after the first recovery".into();
+        drafts.insert((path, id), (u64::MAX, changed));
+        assert_eq!(
+            gate.poll(
+                &current,
+                disconnected,
+                crate::notes_are_safe(&current, &drafts, &recovered, false)
+            ),
+            Decision::Wait
+        );
+        let notes = crate::pending_notes(&current, &drafts);
+        let recovery = scratch.0.join("current-recovery.txt");
+        Store::recover(&recovery, &notes).unwrap();
+        recovered.extend(notes);
+        assert!(
+            std::fs::read_to_string(recovery)
+                .unwrap()
+                .contains("new text after the first recovery")
+        );
+        assert_eq!(
+            gate.poll(
+                &current,
+                disconnected,
+                crate::notes_are_safe(&current, &drafts, &recovered, false)
+            ),
+            Decision::QuitApplication
+        );
+        assert!(gate.terminating());
+        assert!(!gate.cancel_application());
+        gate.begin(Target::Window, None);
+        assert_eq!(
+            gate.poll(
+                &current,
+                disconnected,
+                crate::notes_are_safe(&current, &drafts, &recovered, false)
+            ),
+            Decision::Wait
+        );
+    }
+
+    #[test]
+    fn close_targets_wait_for_successful_flush_before_allowing_exit() {
+        use crate::quit::{Decision, Gate, Target};
+        let scratch = crate::marker_tests::Scratch::new();
+        let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        until(&worker, |display| display.state == State::Ready);
+        let mut marker = crate::marker_tests::capture(&Score::read(&path).unwrap());
+        marker.note = "saved before exit".into();
+        worker
+            .send(Command::Mark {
+                path,
+                marker,
+                pause: false,
+            })
+            .unwrap();
+        let mut current = until(&worker, |display| !display.ledger.markers.is_empty());
+        let drafts = crate::Drafts::new();
+        let recovered = crate::markers::Notes::new();
+        for (target, allowed) in [
+            (Target::Window, Decision::CloseWindow),
+            (Target::Application, Decision::QuitApplication),
+        ] {
+            let revision = worker.send(Command::Flush).unwrap();
+            let mut gate = Gate::default();
+            gate.begin(target, Some(revision));
+            assert_eq!(
+                gate.poll(
+                    &current,
+                    false,
+                    crate::notes_are_safe(&current, &drafts, &recovered, false)
+                ),
+                Decision::Wait
+            );
+            current = until(&worker, |display| display.revision >= revision);
+            assert_eq!(
+                gate.poll(
+                    &current,
+                    false,
+                    crate::notes_are_safe(&current, &drafts, &recovered, false)
+                ),
+                allowed
+            );
+        }
+        drain_before_exit(&worker.commands, worker.thread.take());
+    }
+
+    #[test]
     fn accepted_flush_finishes_on_drained_disconnect_and_keeps_recovery_guarded() {
         let scratch = crate::marker_tests::Scratch::new();
         let blocked = scratch.0.join("blocked");

@@ -2,6 +2,7 @@ mod comment;
 #[cfg(test)]
 mod marker_tests;
 mod markers;
+mod quit;
 mod session;
 mod worker;
 
@@ -9,9 +10,13 @@ use gpui::{
     App, Bounds, Context, FocusHandle, KeyDownEvent, MouseButton, PathPromptOptions, SharedString,
     Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
+#[cfg(test)]
+use quit::close_ready;
 use session::{Display, State, elapsed};
 use std::time::Duration;
 use worker::{Command, Worker};
+
+gpui::actions!(player, [Quit]);
 
 type Drafts = std::collections::HashMap<(std::path::PathBuf, u64), (u64, markers::Marker)>;
 
@@ -47,10 +52,6 @@ fn notes_are_safe(
             .all(|(key, marker)| recovered.get(key) == Some(marker))
 }
 
-fn close_ready(revision: u64, display: &Display, disconnected: bool) -> bool {
-    disconnected || display.revision >= revision
-}
-
 struct PlayerWindow {
     worker: Option<Worker>,
     display: Display,
@@ -66,7 +67,8 @@ struct PlayerWindow {
     marker_scroll: gpui::ScrollHandle,
     drafts: Drafts,
     recovered: markers::Notes,
-    closing_revision: Option<u64>,
+    exit: quit::Gate,
+    exit_check: bool,
     close_error: Option<String>,
     saving_recovery: bool,
 }
@@ -90,17 +92,11 @@ impl PlayerWindow {
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| {
             weak.update(cx, |view, cx| {
-                if view.worker.is_none() {
-                    return notes_are_safe(&view.display, &view.drafts, &view.recovered, view.saving_recovery);
+                if view.exit.application_pending() {
+                    return false;
                 }
-                if view.send(Command::Flush, cx) {
-                    view.closing_revision = Some(view.pending_revision);
-                } else {
-                    view.closing_revision = None;
-                    if notes_are_safe(&view.display, &view.drafts, &view.recovered, view.saving_recovery) { return true; }
-                    view.close_error = Some("Could not close with unsaved notes. Save a recovery file before closing again.".into());
-                }
-                false
+                view.begin_exit(quit::Target::Window, cx);
+                view.resolve_exit(false, cx) == quit::Decision::CloseWindow
             })
             .unwrap_or(true)
         });
@@ -111,72 +107,84 @@ impl PlayerWindow {
                     .timer(Duration::from_millis(100))
                     .await;
                 let close = this.update(cx, |view, cx| {
-                        let mut disconnected = false;
-                        if let Some(worker) = &view.worker {
-                            loop {
-                                let display = match worker.updates.try_recv() {
-                                    Ok(display) => display,
-                                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                                    Err(std::sync::mpsc::TryRecvError::Disconnected) => { disconnected = true; break; }
-                                };
-                                let previous_path = view.display.path.clone();
-                                let focused_marker =
-                                    view.control.checked_sub(5).and_then(|index| {
-                                        view.display
-                                            .ledger
-                                            .markers
-                                            .get(index / 3)
-                                            .map(|marker| (marker.id, index % 3))
-                                    });
-                                if !view
-                                    .display
-                                    .refresh_if_current(display, view.pending_revision)
-                                {
-                                    continue;
+                    if quit::take_request() {
+                        view.begin_exit(quit::Target::Application, cx);
+                    }
+                    let mut disconnected = false;
+                    if let Some(worker) = &view.worker {
+                        loop {
+                            let display = match worker.updates.try_recv() {
+                                Ok(display) => display,
+                                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                                    disconnected = true;
+                                    break;
                                 }
-                                // FIFO revisions acknowledge edits even after switching to another score.
-                                view.drafts.retain(|_, (revision, _)| *revision > view.display.revision);
-                                if previous_path != view.display.path {
-                                    view.editing = None;
-                                    view.edit_subscription = None;
-                                    view.control = view.control.min(4);
-                                } else if let Some((id, action)) = focused_marker
-                                    && let Some(row) = view
-                                        .display
-                                        .ledger
-                                        .markers
-                                        .iter()
-                                        .position(|marker| marker.id == id)
-                                {
-                                    view.control = 5 + row * 3 + action;
-                                }
-                                view.next_marker = view.next_marker.max(
-                                    view.display
-                                        .ledger
-                                        .markers
-                                        .iter()
-                                        .map(|marker| marker.id)
-                                        .max()
-                                        .unwrap_or(0)
-                                        .saturating_add(1),
-                                );
-                                cx.notify();
+                            };
+                            let notes_changed =
+                                !std::sync::Arc::ptr_eq(&view.display.ledger, &display.ledger)
+                                    || !std::sync::Arc::ptr_eq(
+                                        &view.display.save_warnings,
+                                        &display.save_warnings,
+                                    );
+                            let previous_drafts = view.drafts.len();
+                            let previous_path = view.display.path.clone();
+                            let focused_marker = view.control.checked_sub(5).and_then(|index| {
+                                view.display
+                                    .ledger
+                                    .markers
+                                    .get(index / 3)
+                                    .map(|marker| (marker.id, index % 3))
+                            });
+                            if !view
+                                .display
+                                .refresh_if_current(display, view.pending_revision)
+                            {
+                                continue;
                             }
-                        }
-                        if let Some(revision) = view.closing_revision && close_ready(revision, &view.display, disconnected) {
-                            if notes_are_safe(&view.display, &view.drafts, &view.recovered, view.saving_recovery) { return true; }
-                            view.closing_revision = None;
-                            view.close_error = Some(if disconnected {
-                                "Playback worker stopped before closing. Save a recovery file before closing again."
-                            } else {
-                                "Could not close with unsaved notes. Retry saving, or save a recovery file before closing again."
-                            }.into());
+                            // FIFO revisions acknowledge edits even after switching to another score.
+                            view.drafts
+                                .retain(|_, (revision, _)| *revision > view.display.revision);
+                            view.exit_check |=
+                                notes_changed || previous_drafts != view.drafts.len();
+                            if previous_path != view.display.path {
+                                view.editing = None;
+                                view.edit_subscription = None;
+                                view.control = view.control.min(4);
+                            } else if let Some((id, action)) = focused_marker
+                                && let Some(row) = view
+                                    .display
+                                    .ledger
+                                    .markers
+                                    .iter()
+                                    .position(|marker| marker.id == id)
+                            {
+                                view.control = 5 + row * 3 + action;
+                            }
+                            view.next_marker = view.next_marker.max(
+                                view.display
+                                    .ledger
+                                    .markers
+                                    .iter()
+                                    .map(|marker| marker.id)
+                                    .max()
+                                    .unwrap_or(0)
+                                    .saturating_add(1),
+                            );
                             cx.notify();
                         }
-                        false
-                    });
+                    }
+                    view.resolve_exit(disconnected, cx)
+                });
                 match close {
-                    Ok(true) => { let _ = handle.update(cx, |_, window, _| window.remove_window()); break; }
+                    Ok(quit::Decision::CloseWindow) => {
+                        let _ = handle.update(cx, |_, window, _| window.remove_window());
+                        break;
+                    }
+                    Ok(quit::Decision::QuitApplication) => {
+                        let _ = handle.update(cx, |_, window, cx| window.blur(cx));
+                        quit::reply(true);
+                    }
                     Err(_) => break,
                     _ => {}
                 }
@@ -206,11 +214,59 @@ impl PlayerWindow {
             pending_revision: 0,
             marker_scroll: gpui::ScrollHandle::new(),
             drafts: std::collections::HashMap::new(),
-            closing_revision: None,
+            exit: quit::Gate::default(),
+            exit_check: false,
             close_error: None,
             saving_recovery: false,
             recovered: markers::Notes::new(),
         }
+    }
+
+    fn begin_exit(&mut self, target: quit::Target, cx: &mut Context<Self>) {
+        if self.exit.application_pending() {
+            return;
+        }
+        self.close_error = (target == quit::Target::Application).then(|| {
+            "Quit is waiting for pending note saves. Cancel Quit to keep the player open.".into()
+        });
+        let revision = self
+            .send(Command::Flush, cx)
+            .then_some(self.pending_revision);
+        self.exit.begin(target, revision);
+        cx.notify();
+    }
+
+    fn resolve_exit(&mut self, disconnected: bool, cx: &mut Context<Self>) -> quit::Decision {
+        let changed = std::mem::take(&mut self.exit_check);
+        if !self.exit.needs_poll(&self.display, disconnected, changed) {
+            return quit::Decision::Wait;
+        }
+        let safe = notes_are_safe(
+            &self.display,
+            &self.drafts,
+            &self.recovered,
+            self.saving_recovery,
+        );
+        let decision = self.exit.poll(&self.display, disconnected, safe);
+        if decision == quit::Decision::QuitApplication {
+            self.editing = None;
+            self.edit_subscription = None;
+            cx.notify();
+        }
+        self.close_error = match decision {
+            quit::Decision::ConfirmQuit => Some("Quit is waiting because notes could not be saved. Cancel Quit to keep editing, or retry saving or save a recovery file.".into()),
+            quit::Decision::WarnWindow if disconnected => Some("Playback worker stopped before closing. Save a recovery file before closing again.".into()),
+            quit::Decision::WarnWindow => Some("Could not close with unsaved notes. Retry saving, or save a recovery file before closing again.".into()),
+            _ => return decision,
+        };
+        cx.notify();
+        decision
+    }
+
+    fn footer_end(&self) -> usize {
+        5 + self.display.ledger.markers.len() * 3
+            + usize::from(self.can_retry())
+            + usize::from(self.has_unsaved()) * 2
     }
 
     fn can_retry(&self) -> bool {
@@ -234,6 +290,7 @@ impl PlayerWindow {
             return;
         }
         self.saving_recovery = true;
+        self.exit_check = true;
         let directory = self
             .display
             .path
@@ -254,6 +311,7 @@ impl PlayerWindow {
             };
             let _ = this.update(cx, |view, cx| {
                 view.saving_recovery = false;
+                view.exit_check = true;
                 match result {
                     Some(Ok((path, notes))) => {
                         view.recovered.extend(notes);
@@ -296,6 +354,14 @@ impl PlayerWindow {
     }
 
     fn send(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
+        self.exit_check |= matches!(
+            &command,
+            Command::Flush
+                | Command::Open(_)
+                | Command::Mark { .. }
+                | Command::Note { .. }
+                | Command::RetrySave
+        );
         let accepted = if let Some(worker) = &self.worker {
             match worker.send(command) {
                 Ok(revision) => {
@@ -315,6 +381,9 @@ impl PlayerWindow {
     }
 
     fn open(&mut self, cx: &mut Context<Self>) {
+        if self.exit.terminating() {
+            return;
+        }
         if self.opening {
             return;
         }
@@ -330,6 +399,7 @@ impl PlayerWindow {
             let result = paths.await;
             let _ = this.update(cx, |view, cx| {
                 view.opening = false;
+                if view.exit.terminating() { return; }
                 match result {
                     Ok(Ok(Some(paths))) => {
                         if let Some(path) = paths.into_iter().next() { view.send(Command::Open(path), cx); }
@@ -356,6 +426,9 @@ impl PlayerWindow {
     }
 
     fn activate(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.exit.terminating() {
+            return;
+        }
         self.control = index;
         match index {
             0 => self.open(cx),
@@ -379,7 +452,17 @@ impl PlayerWindow {
             index if index >= 5 => {
                 let row = (index - 5) / 3;
                 let footer = 5 + self.display.ledger.markers.len() * 3;
-                if index == footer && self.can_retry() {
+                if index == self.footer_end() && self.exit.application_pending() {
+                    if self.exit.cancel_application() {
+                        quit::reply(false);
+                        self.close_error = Some("Quit cancelled. Your notes remain open.".into());
+                        self.control = 4;
+                        if let Some((_, _, editor)) = &self.editing {
+                            let focus = editor.read(cx).focus.clone();
+                            window.focus(&focus, cx);
+                        }
+                    }
+                } else if index == footer && self.can_retry() {
                     self.close_error = None;
                     self.send(Command::RetrySave, cx);
                 } else if index == footer + usize::from(self.can_retry()) && self.has_unsaved() {
@@ -475,6 +558,9 @@ impl PlayerWindow {
     }
 
     fn mark(&mut self, pause: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.exit.terminating() {
+            return;
+        }
         if self.display.state != State::Playing {
             return;
         }
@@ -515,6 +601,9 @@ impl PlayerWindow {
     }
 
     fn volume(&mut self, volume: u8, cx: &mut Context<Self>) {
+        if self.exit.terminating() {
+            return;
+        }
         self.control = 4;
         self.display.volume = volume.min(100);
         self.send(Command::Volume(self.display.volume), cx);
@@ -533,10 +622,7 @@ impl PlayerWindow {
             }
             return;
         }
-        let controls = 5
-            + self.display.ledger.markers.len() * 3
-            + usize::from(self.can_retry())
-            + usize::from(self.has_unsaved()) * 2;
+        let controls = self.footer_end() + usize::from(self.exit.application_pending());
         match event.keystroke.key.as_str() {
             "m" | "M"
                 if !event.keystroke.modifiers.control
@@ -625,6 +711,12 @@ impl Render for PlayerWindow {
             .iter()
             .map(|warning| format!("{}: {}", warning.title, warning.message))
             .collect();
+        if self.exit.application_pending() && !self.exit.terminating() && self.close_error.is_none()
+        {
+            messages.push(
+                "Quit is waiting. Cancel Quit to keep editing, or save your current notes.".into(),
+            );
+        }
         messages.extend(self.close_error.clone());
         messages.extend(self.picker_error.clone());
         messages.extend(self.display.error.clone());
@@ -802,7 +894,9 @@ impl Render for PlayerWindow {
                     .text_color(rgb(0xf0d0ac))
                     .child(div().id("errors").flex_1().min_w_0().h_full().overflow_y_scroll().flex().flex_col().gap_1().children(messages.into_iter().map(|message| div().child(message))))
                     .child(div().flex().flex_col().gap_1()
-                        .when(self.can_retry(), |panel| panel.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 3, true, window, cx)))
+                        .when(self.can_retry() || self.exit.application_pending(), |panel| panel.child(div().flex().gap_1()
+                            .when(self.can_retry(), |row| row.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 3, true, window, cx)))
+                            .when(self.exit.application_pending() && !self.exit.terminating(), |row| row.child(self.button("Cancel Quit", self.footer_end(), true, window, cx)))))
                         .when(self.has_unsaved(), |panel| panel.child(div().flex().gap_1()
                             .child(self.button("Copy unsaved", 5 + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), true, window, cx))
                             .child(self.button("Save recovery…", 6 + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), !self.saving_recovery, window, cx))))),
@@ -812,8 +906,24 @@ impl Render for PlayerWindow {
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
+        if let Err(error) = quit::install() {
+            eprintln!("{error}");
+            quit::reply(true);
+            cx.quit();
+            return;
+        }
+        if cfg!(target_os = "macos") {
+            cx.bind_keys([gpui::KeyBinding::new("cmd-q", Quit, None)]);
+            cx.on_action(|_: &Quit, cx| cx.quit());
+            cx.set_menus(vec![gpui::Menu {
+                name: "Traceline Ambient".into(),
+                disabled: false,
+                items: vec![gpui::MenuItem::action("Quit Traceline Ambient", Quit)],
+            }]);
+        }
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
+                quit::reply(true);
                 cx.quit();
             }
         })
@@ -832,6 +942,7 @@ fn main() {
             |window, cx| cx.new(|cx| PlayerWindow::new(window, cx)),
         ) {
             eprintln!("Could not open the player window: {error}");
+            quit::reply(true);
             cx.quit();
         }
         cx.activate(true);

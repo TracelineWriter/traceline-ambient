@@ -20,7 +20,65 @@ fn hash_tree(path: &Path, hash: &mut Sha256) {
     }
 }
 
+fn build_quit_bridge() {
+    println!("cargo:rerun-if-changed=src/quit_macos.m");
+    println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
+        return;
+    }
+    let out =
+        std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("build output directory"));
+    let object = out.join("quit_macos.o");
+    let archive = out.join("libtraceline_quit.a");
+    let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+        Ok("aarch64") => "arm64",
+        Ok("x86_64") => "x86_64",
+        _ => panic!("unsupported macOS target architecture"),
+    };
+    let mut compile = std::process::Command::new("xcrun");
+    compile
+        .args([
+            "--sdk",
+            "macosx",
+            "clang",
+            "-arch",
+            arch,
+            "-fobjc-arc",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-c",
+            "src/quit_macos.m",
+            "-o",
+        ])
+        .arg(&object);
+    if let Ok(version) = std::env::var("MACOSX_DEPLOYMENT_TARGET") {
+        compile.arg(format!("-mmacosx-version-min={version}"));
+    }
+    assert!(
+        compile
+            .status()
+            .expect("compile the macOS Quit bridge with Xcode")
+            .success(),
+        "macOS Quit bridge compilation failed"
+    );
+    assert!(
+        std::process::Command::new("xcrun")
+            .args(["--sdk", "macosx", "ar", "crs"])
+            .arg(&archive)
+            .arg(&object)
+            .status()
+            .expect("archive the macOS Quit bridge")
+            .success(),
+        "macOS Quit bridge archive failed"
+    );
+    println!("cargo:rustc-link-search=native={}", out.display());
+    println!("cargo:rustc-link-lib=static=traceline_quit");
+    println!("cargo:rustc-link-lib=framework=AppKit");
+}
+
 fn main() {
+    build_quit_bridge();
     let mut hash = Sha256::new();
     for source in ["src", "assets", "styles", "Cargo.toml"] {
         hash_tree(&Path::new("../ambient").join(source), &mut hash);

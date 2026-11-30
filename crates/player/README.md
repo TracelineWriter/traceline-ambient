@@ -38,6 +38,11 @@ name. It uses no sudo, adds no dependencies and installs nothing
 system-wide. To uninstall, move this app to the Trash. This is a local
 build, not a signed and notarized distribution for other Macs.
 
+The macOS build also compiles the project's small AppKit Quit delegate
+with Xcode's clang. It defers application termination through the same
+note-safety decision as window close and forwards other delegate messages
+to GPUI. No GPUI source or system delegate outside this app is changed.
+
 ## Run from source
 
 The app needs Rust 1.100 or later. The engine still needs only Rust 1.91;
@@ -220,7 +225,14 @@ check the reopened notes. With a damaged or externally changed notes file,
 check changed notes in Copy unsaved and save a recovery file instead of a
 dead retry. Replace the clipboard, close, and verify that the recovery file
 still exists. Opening damaged notes without editing must not block close.
-Exercise window close and native application Quit separately.
+Exercise window close and native application Quit separately. On macOS,
+Menu Quit, Command-Q and Dock Quit wait for pending saves. If notes cannot
+be saved, the window stays open with Cancel Quit, Retry save when possible,
+and Save recovery. Cancel Quit returns to editing without stopping the
+worker; successful saving or a recovery file containing the current notes
+completes the pending Quit. A newer edit requires its own save or recovery.
+Clipboard copying alone never permits exit. Force Quit, process kills and
+power loss cannot run this protection.
 
 Replay one marker before five seconds and one after: check the clamped start and
 the piece-relative clock after replay. At 0%, check both the ordinary start and

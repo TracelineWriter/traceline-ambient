@@ -106,6 +106,10 @@ unchecked. Library callers can set the gain for the first sample with
 the desktop player shares the window's current gain through
 `Player::start_engine_with_shared_volume`, so a mute after preparation
 still reaches the first callback.
+The player now has a project-owned macOS Quit delegate that waits for
+saving and offers cancellation or recovery on failure, using the same
+note-safety decision as window close. Portable checks cover that decision;
+the native delegate build and final Mac journey have not yet been checked.
 The marker change's final reviewed native journey and listening check
 remain to be run. See the player README for the checks and listening
 journey. On macOS,
