@@ -842,36 +842,38 @@ What is left, by what each would open:
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
   trial, and heard in a piece. `tools/piano-model` measures the
   piano of the detailed bank note by note, finds the laws under what it
-  measured, some twenty-two hundred numbers, and writes them out as a
+  measured, some twenty-four hundred numbers, and writes them out as a
   table; `--piano` hands that table to `play` or `render`, and a part that
   asks for a sampled piano is then played from it by the engine itself,
   in place of the bank's: no feature, any sample rate, and none of the
   recording. A piece given no table plays as it did, to the bit.
   By ear, the sketch the table writes down is the one kept of those
-  played from the laws. On the workbench and on one phrase, the ones
-  before it were heard to hold beside the recording, to ring on as its
-  notes do, and not to be too bright. In the engine, on two minutes of
-  `sketches/piano.txt`, the one before it held beside the same piece on
-  the bank's piano, and this one was then kept over it (2026-11-30): in
-  it the strength acts as a hammer does, a gain for the whole note and
-  a blow that lets more through as it gets harder. Measured, the engine
-  plays it note for note within 0.1 dB of the sketch once the note has
-  settled, and as loud as the bank's piano in the middle of the moments
-  of that piece. Against that piano it is within four decibels an
-  octave of the keyboard at a time, and within four an octave of the
-  sound at a time: 4 dB under between 2 and 4 kHz, 3 dB over between 4
-  and 8 kHz, and brighter than the bank's in the upper half of the
-  keyboard. It has two sides since: the right side is the left's tones,
-  each as much louder there and as far ahead in its swing as the
-  recording has it. Heard on the same two minutes after the bank's
-  piano, the piano on two sides holds beside it (2026-11-30). Measured
-  on that piece, its two sides share as little as the bank's, 1.4 dB
-  under what they share for 0.9 there, each within half a decibel of
-  the bank's same side. Left: nothing above a firm blow was measured, and
-  a harder one is that blow made louder; the pedal, the strings that
-  answer one another and the sound of a key let go are not there; some
-  of its notes fall and come back, as often as those of the recording
-  do and not always the same ones; the table is built, not shipped, and
+  played from the laws, each heard after the one before it
+  (2026-11-30). On the workbench and on one phrase, the first of them
+  were heard to hold beside the recording, to ring on as its notes do,
+  and not to be too bright. In the engine, on two minutes of
+  `sketches/piano.txt`, two of them were heard to hold beside the same
+  piece on the bank's piano, the second on its two sides: the right
+  side is the left's tones, each as much louder there and as far ahead
+  in its swing as the recording has it. The one kept last is that one
+  where each string above the low ones says for itself how bright it
+  is above its first partials: against the recording, the one before
+  held 5 dB too much between 4 and 8 kHz on those strings, in the
+  middle of the notes. It was heard after the one before it; whether
+  beside the bank's piano too was not said. Measured, the engine plays
+  it note for note within 0.1 dB of the sketch once the note has
+  settled, and half a decibel under the bank's piano in the middle of
+  the moments of that piece. Against that piano it is within four and
+  a half decibels an octave of the keyboard at a time, and within five
+  an octave of the sound at a time: 4 to 5 dB over under 125 Hz, within
+  3 from there up. Its two sides share as little as the bank's, 1.4 dB
+  under what they share for 0.9 there. Left: nothing above a firm blow
+  was measured, and a harder one is that blow made louder; the pedal,
+  the strings that answer one another and the sound of a key let go are
+  not there; some of its notes fall and come back, as often as those of
+  the recording do and not always the same ones; from A5 up, measured
+  and not heard, a note at a medium strength starts 4 to 6 dB under the
+  recording and dies sooner; the table is built, not shipped, and
   carries the credit of the piano it was measured on. Whether it should
   stand in for a piano without a bank, where the keys do now, is not
   decided.

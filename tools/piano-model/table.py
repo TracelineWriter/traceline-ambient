@@ -2,13 +2,21 @@
 
     python3 tools/piano-model/table.py
 
-After `laws.py`. The piano written down is `i-laws-hammer`, the sketch
+After `laws.py`. The piano written down is `k-laws-struck`, the sketch
 kept by ear over the others played from the laws. For each of the 88
 keys the table holds each partial as that sketch plays it at a medium
 strength, as one tone or two, and how its level answers to the strength:
 all a note needs to be played without working anything out. It is
 written to `target/ambient/piano-model/piano.txt`, which `play` and
 `render` take with `--piano`.
+
+Another sketch can be heard in a piece too, without taking the place of
+the one that is kept: the one kept before it, to hear the two again, or
+one that is not kept yet.
+
+    python3 tools/piano-model/table.py i
+
+writes `i-laws-hammer` to `piano-i.txt` beside it.
 
 A table holds the level of a partial as a slope and a bend in the
 strength, which is what the hammer's law comes to between a soft blow
@@ -22,8 +30,8 @@ heard one against the other in the same piece: each key is tuned as the
 SoundFont tunes its recording, and a note let go falls as fast as the
 SoundFont lets it fall.
 
-The piano is written down with its two sides, as `j-two-sides` plays
-it. The tones are those of the left side. The right side is the same
+The piano is written down with its two sides, as the files `piano.py`
+names `two-sides` play it. The tones are those of the left side. The right side is the same
 tones, since a microphone does not change how a string rings: each is
 written with how much louder it is on the right and by what share of a
 turn it is ahead there, and the blow with how much louder it is on the
@@ -38,6 +46,7 @@ And the hammer's blow is the engine's own noise, as loud in each band.
 
 import math
 import os
+import sys
 from multiprocessing import Pool
 
 import numpy as np
@@ -48,7 +57,13 @@ from measure import SOURCE, WORK, key_of
 from piano import LAWS, RATE, fall_partials, play, tones_of, with_sides
 from sf2 import SoundFont
 
-OUT = os.path.join(WORK, "piano.txt")
+# The sketches a table can be written from: the one kept by ear, which
+# is written when none is named, the one kept before it, and those
+# proposed since.
+SKETCHES = {"i": "i-laws-hammer", "k": "k-laws-struck"}
+KEPT = "k"
+SKETCH = sys.argv[1] if len(sys.argv) > 1 else KEPT
+OUT = os.path.join(WORK, "piano.txt" if SKETCH == KEPT else "piano-%s.txt" % SKETCH)
 # The strength the tones are told at, a step of strength as the laws
 # count it, and the firmest blow that was measured.
 MEDIUM = 48
@@ -87,14 +102,18 @@ def firmer():
     return float(np.sum(moments * added) / np.sum(moments**2))
 
 
+def sketched(key, strength):
+    """The partials of a key as the sketch being written plays them."""
+    return fall_partials(key, strength, True, hammer=True, struck=SKETCH == "k")
+
+
 def one_key(key):
     """The partials of a key as the table holds them: those of the
     sketch at the medium strength, each with how its level bends with
     the strength and with its place between the two sides, which no
     strength moves; and without those that are not heard."""
     soft, medium, firm, firmest = (
-        fall_partials(key, strength, True, hammer=True)
-        for strength in (MEDIUM - STEP, MEDIUM, MEDIUM + STEP, FIRMEST)
+        sketched(key, strength) for strength in (MEDIUM - STEP, MEDIUM, MEDIUM + STEP, FIRMEST)
     )
     heard = max(partial["level"] for partial in firmest) - KEEP
     kept = []
@@ -134,6 +153,11 @@ def number(value):
 
 
 if __name__ == "__main__":
+    if SKETCH not in SKETCHES:
+        raise SystemExit(
+            "no sketch is called « %s »: write nothing for the one kept by ear, or one of %s"
+            % (SKETCH, ", ".join(sorted(set(SKETCHES) - {KEPT})))
+        )
     if not os.path.exists(SOURCE):
         raise SystemExit(
             "the piano of the bank is not here: %s\n"
@@ -153,6 +177,13 @@ if __name__ == "__main__":
         "# version assembled by roberto@zenvoid.org for the FreePats project,",
         "# under the Creative Commons Attribution 3.0 licence (CC BY 3.0): this",
         "# table is drawn from it, and that credit goes where the table goes.",
+    ]
+    if SKETCH != KEPT:
+        lines += [
+            "#",
+            "# This table holds the sketch %s, which is not the one kept by ear." % SKETCHES[SKETCH],
+        ]
+    lines += [
         "#",
         "# firmer: dB/s by which every tone falls faster for a step of strength.",
         "# A step of strength is 24 of the 127 a key can be struck at; the",
@@ -212,7 +243,7 @@ if __name__ == "__main__":
     notes = sorted({(key_of(name), strength) for _, name, strength, _ in PHRASE})
     cut, moved = [], []
     for key, strength in notes:
-        whole = fall_partials(key, strength, True, hammer=True)
+        whole = sketched(key, strength)
         sketch = play(tones_of(whole), 3.0)
         # The same partials as the sketch has them, less those left out.
         names = {partial["n"] for partial in keys[key]}

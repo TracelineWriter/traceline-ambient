@@ -172,6 +172,22 @@ def comb(n, where):
 STRUCK_AT = 1 / 8.3
 
 
+def dips(key, n, places=None):
+    """What the place of the hammer takes from each partial of a key, in
+    dB. With no `places` every string is struck at the same share of its
+    length. With them, each recorded string says for itself whether its
+    partials show that place (see `fit_struck`), and one that does not
+    has no dip; a key that was not recorded goes by the recorded one
+    nearest to it.
+    """
+    if places is None:
+        return comb(n, STRUCK_AT)
+    recorded = np.array(places["keys"], dtype=float)
+    nearest = np.abs(np.asarray(key, dtype=float)[:, None] - recorded[None, :]).argmin(1)
+    where = np.array(places["where"])[nearest]
+    return np.where(where > 0, comb(n, where), 0.0)
+
+
 def solve(design, target, ridge_from=None, ridge=0.0, counts=None):
     rows = len(target)
     if counts is not None:
@@ -373,6 +389,9 @@ def fit_all():
     out["strings"] = strings(d, np.array(out["level"]["law"]), out["falls"])
     out["faint"] = fit_faint(d, np.array(out["level"]["law"]))
     out["hammer"] = fit_hammer(d, out["faint"])
+    out["struck"] = fit_struck(d)
+    out["struck"]["hammer"] = fit_hammer(d, out["faint"], out["struck"])
+    out["struck"]["above"] = fit_above(d, out["struck"]["hammer"], out["struck"])
     out["sides"] = fit_sides()
     out["knock"] = fit_blow()
     return out
@@ -522,7 +541,56 @@ def hammer_level(key, strength, n, frequency, law):
     return level + hammer_shape(key, strength, frequency, law["blow"])
 
 
-def fit_hammer(d, faint):
+def fit_struck(d):
+    """Which of the recorded strings show where the hammer meets them.
+
+    A string struck at a share of its length barely wakes the partials
+    that have a still point there, and the laws above take that share to
+    be the same all along the keyboard. It was found on the low strings,
+    and it is theirs: from the lowest key up to F#2 every recorded
+    string shows it. Above, two strings do and the others do not. Their
+    partials dip here and there, each string its own way, and a comb at
+    the common place tells them worse than no comb at all: it digs a
+    hole at the eighth partial where the string has none. On A4 the law
+    then puts that partial fifteen to nineteen decibels under where it
+    was measured, and those beside it too high.
+
+    So each recorded string says for itself: it keeps the common place
+    if its partials are told better with the comb there than with none,
+    at every strength together, and has no comb otherwise. Told is a
+    smooth curve through the levels of its first forty partials at each
+    strength, and how far they sit from it; `gain` is by how many
+    decibels the comb brings them nearer, on average.
+    """
+    keys = sorted(set(d["key"]))
+    where, gains = [], []
+    for key in keys:
+        plain, combed = [], []
+        for strength in sorted(set(d["strength"])):
+            pick = (d["key"] == key) & (d["strength"] == strength) & (d["n"] <= 40) & (d["start"] > -95)
+            # Too few partials to tell a dip from a slope.
+            if pick.sum() < 6:
+                continue
+            n = d["n"][pick]
+            order = np.log2(n)
+            curve = np.stack([np.ones(len(n)), order, order**2, order**3], 1)
+            for left, level in ((plain, d["start"][pick]), (combed, d["start"][pick] - comb(n, STRUCK_AT))):
+                found, _ = robust(curve, level)
+                left.append(np.abs(level - curve @ found))
+        if not plain:
+            where.append(0.0)
+            gains.append(0.0)
+            continue
+        plain, combed = float(np.mean(np.concatenate(plain))), float(np.mean(np.concatenate(combed)))
+        where.append(STRUCK_AT if combed < plain else 0.0)
+        gains.append(plain - combed)
+    # The lowest string that does not show the place: those under it
+    # all do.
+    lowest = min(int(key) for key, place in zip(keys, where) if place == 0.0)
+    return {"keys": [int(key) for key in keys], "where": where, "gain": gains, "from": lowest}
+
+
+def fit_hammer(d, faint, places=None):
     """The law of levels once more, with the strength acting as a
     hammer does. The laws above give each partial a slope and a bend of
     its own in the strength: curves, which say nothing of a partial that
@@ -543,6 +611,11 @@ def fit_hammer(d, faint):
     an octave full of partials is heard as their sum, which the loudest
     carry. That is where the low notes were short: they have the most
     partials to an octave.
+
+    With `places`, each recorded string says whether its partials show
+    the place of the hammer: see `fit_struck`. The law is then left at
+    the level of the partial in the middle: what the partials of such a
+    string hold together, the string says for itself, in `fit_above`.
     """
     key, strength, n, frequency = d["key"], d["strength"], d["n"], d["frequency"]
     found = (d["start"] > -100) & (key <= 96)
@@ -553,11 +626,13 @@ def fit_hammer(d, faint):
     numbers = np.concatenate([n[found], missing["n"][there]])
     hertz = np.concatenate([frequency[found], missing["frequency"][there]])
     count = int(found.sum())
-    struck = comb(numbers, STRUCK_AT)
+    struck = dips(keys, numbers, places)
     measured = d["start"][found] - struck[:count]
     cap = missing["cap"][there] - struck[count:]
     before = level_design(keys, strengths, numbers, hertz) @ np.array(faint["level"]["law"])
-    counts = heard(before + struck)
+    # A partial counts by the level the laws of `faint` give it, which
+    # were fitted with the common place.
+    counts = heard(before + comb(numbers, STRUCK_AT))
 
     reach = (strengths - 48) / 24
     along = hats(keys, KNOTS)
@@ -626,20 +701,26 @@ def fit_hammer(d, faint):
         weight.append(float(np.sum(counts[group])))
     # A straight line through what each group holds over the one in the
     # middle, added to the curve and the slope those partials share.
+    # With `places` nothing is added: the law stays at the partial in
+    # the middle, and each string says what its own hold together.
     more, base = np.polyfit(where, louder, 1, w=np.sqrt(weight))
-    law[FIRST * knots : (FIRST + 1) * knots] += base
-    law[(FIRST + 1) * knots : (FIRST + 2) * knots] += more
+    if places is None:
+        law[FIRST * knots : (FIRST + 1) * knots] += base
+        law[(FIRST + 1) * knots : (FIRST + 2) * knots] += more
     out = {
         "still": np.concatenate([law[:body], law[ridge_from:]]).tolist(),
         "louder": law[body : body + knots].tolist(),
         "bend": law[body + knots : body + 2 * knots].tolist(),
         "blow": blow.tolist(),
         "spread": spread,
-        "together": [float(base + more * math.log2(at)) for at in (6, 12, 24, 48)],
     }
+    if places is not None:
+        # The first partials of a string are not played from this law.
+        return out
+    out["together"] = [float(base + more * math.log2(at)) for at in (6, 12, 24, 48)]
     # What each string keeps to itself against this law, in level: its
     # falls are those of `faint`.
-    left = d["start"] - comb(n, STRUCK_AT) - hammer_level(key, strength, n, frequency, out)
+    left = d["start"] - dips(key, n, places) - hammer_level(key, strength, n, frequency, out)
     out["strings"] = []
     for one_key in sorted(set(key)):
         out["strings"].append([])
@@ -647,6 +728,59 @@ def fit_hammer(d, faint):
             pick = (key == one_key) & (n == one) & (d["start"] > -85)
             out["strings"][-1].append(float(np.median(left[pick])) if pick.any() else 0.0)
     return out
+
+
+# The partials above the first few are told to a string half an octave
+# of them at a time: from one of these partials to the next.
+HALVES = [FIRST, 6, 8, 11, 16, 23, 32, 45, 64, 90, MOST]
+
+
+def fit_above(d, law, places):
+    """What each recorded string keeps to itself above its first
+    partials. The first few are told to a string one by one, in
+    `strings`. Those above are too many for that, and what is heard of
+    them is what they hold together: so for each recorded string, and
+    half an octave of its partials at a time, how far the energies of
+    the measured partials, added, sit from what the law gives the same
+    partials; the middle of that across the strengths, which from a
+    medium one up say much the same. A string is brighter or duller
+    than its neighbours by several decibels in one group of partials
+    and not in the next, and no curve along the keyboard says that.
+
+    The partials that were not found count for nothing in what a group
+    holds, though the law gives each of them a level: the found ones
+    alone, played back, hold what the recording does in every octave up
+    to 8 kHz, within a decibel. So a group the measure found one partial
+    in of nine is brought down to that one.
+
+    `law` is the law of levels fitted with `places`, which say where
+    each string shows the hammer. A group with no partial found at two
+    strengths or more is left where the law puts it.
+    """
+    key, strength, n, frequency = d["key"], d["strength"], d["n"], d["frequency"]
+    missing = unfound()
+    keys = sorted(set(key))
+    kept = []
+    for one_key in keys:
+        told = [[] for _ in HALVES[1:]]
+        for one_strength in sorted(set(strength)):
+            found = (key == one_key) & (strength == one_strength) & (d["start"] > -100)
+            lost = (missing["key"] == one_key) & (missing["strength"] == one_strength)
+            numbers = np.concatenate([n[found], missing["n"][lost]])
+            hertz = np.concatenate([frequency[found], missing["frequency"][lost]])
+            note = np.full(len(numbers), one_key)
+            level = hammer_level(note, np.full(len(numbers), one_strength), numbers, hertz, law)
+            level += dips(note, numbers, places)
+            heard_at_all = np.concatenate([np.ones(int(found.sum()), bool), np.zeros(int(lost.sum()), bool)])
+            loud = np.concatenate([d["start"][found], np.full(int(lost.sum()), -300.0)])
+            for at, (low, high) in enumerate(zip(HALVES, HALVES[1:])):
+                group = (numbers > low) & (numbers <= high)
+                if not (group & heard_at_all).any():
+                    continue
+                known = float(np.sum(10 ** (loud[group] / 10)))
+                told[at].append(10 * math.log10(known / float(np.sum(10 ** (level[group] / 10)))))
+        kept.append([float(np.median(one)) if len(one) >= 2 else 0.0 for one in told])
+    return {"keys": [int(one_key) for one_key in keys], "partials": HALVES, "level": kept}
 
 
 # The partials of a key whose place between the two sides is told one by
@@ -828,6 +962,28 @@ if __name__ == "__main__":
         % (
             float(np.median(np.abs(laws["strings"]["level"]))),
             float(np.median(np.abs(left[:, :, MOMENTS.index(1.0)]))),
+        )
+    )
+    struck = laws["struck"]
+    shown = [key for key, place in zip(struck["keys"], struck["where"]) if place > 0]
+    told = [
+        level
+        for key, groups in zip(struck["above"]["keys"], struck["above"]["level"])
+        if key >= struck["from"]
+        for level in groups
+        if level != 0.0
+    ]
+    print(
+        "struck       %d strings of %d show the hammer at 1/%.1f of their length, all those under key %d and %d"
+        " above; from there up, %d groups of partials are told string by string, %.1f dB from the law in the middle"
+        % (
+            len(shown),
+            len(struck["keys"]),
+            1 / STRUCK_AT,
+            struck["from"],
+            sum(key > struck["from"] for key in shown),
+            len(told),
+            float(np.median(np.abs(told))),
         )
     )
     blow = laws["hammer"]["blow"]

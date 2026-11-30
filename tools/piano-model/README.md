@@ -10,13 +10,13 @@ Nothing here is part of the crate. What the engine takes from it is one
 file, the table `table.py` writes: `play` and `render` are given it with
 `--piano`, and then play a piano from it in place of the bank's.
 
-**Where it stands.** Four things have been heard on the phrase, and three
-more in a piece. The first version crackled in its short notes, and
-`c-tables-blow` no longer does since the blow is measured between the
-partials (see `knock.py`). And `d-laws`, the piano played from the laws
-alone, holds beside the recording, though some of its notes die away
-sooner than they do there: some four hundred numbers, where the tables it
-is drawn from hold forty-seven thousand.
+**Where it stands.** Four things have been heard on the phrase, three more
+in a piece, and one from files of both. The first version crackled in its
+short notes, and `c-tables-blow` no longer does since the blow is measured
+between the partials (see `knock.py`). And `d-laws`, the piano played from
+the laws alone, holds beside the recording, though some of its notes die
+away sooner than they do there: some four hundred numbers, where the tables
+it is drawn from hold forty-seven thousand.
 
 That last remark was then measured, on the notes of the phrase. As a note
 rings on, `d-laws` strays from the recording by 4 to 8 dB from the first
@@ -52,7 +52,7 @@ heard.
 In the engine it is a trial, measured and heard: on two minutes of
 `sketches/piano.txt`, after the same piece on the bank's piano, the table
 of `h` holds beside it (2026-11-30), which is the fifth thing heard. The
-table now writes `i-laws-hammer` down for the 88 keys, and the engine
+table now writes `k-laws-struck` down for the 88 keys, and the engine
 plays it note for note within 0.1 dB of what this workbench works out from
 the same table, once a note has settled. Three things are not the sketch
 that was heard: a note let go falls as fast as the bank lets it fall,
@@ -74,7 +74,7 @@ same piece it is 4 dB under the bank's piano between 2 and 4 kHz, and 3 dB
 over it between 4 and 8 kHz where `h` is 2 dB under: every octave within
 4 dB. Its notes ring on as those of `h` do, a decibel or two from the
 recording. Heard after `h`, `i` is the one kept (2026-11-30): the sixth
-thing heard, and the piano the engine is given.
+thing heard.
 
 Every sketch so far is one side of the piano, its left. `j-two-sides` is
 `i` on both. The right side was not measured into tones of its own: a
@@ -87,23 +87,72 @@ louder, and turned any way. The first eight partials of each recorded key
 have their place told one by one, as has their tone that lingers, which
 does not sit where the first does; those above take the place of their
 octave, a little off it, and a turn of their own: 950 numbers, which
-makes 2 230 in all. On the phrase it has not been heard. Measured there,
-its two sides share as little as the recording's: what they do not share
-is 1.8 dB under what they do, for 2.2 dB there. A note sits within a
-decibel of where the recording has it between the two sides, 3 at the
-worst, and the right side follows the recording's 2 to 4 dB away as a note
-rings on, where the left is 1 to 2 away. In the engine it has been heard:
-on the same two minutes of `sketches/piano.txt`, after the bank's piano,
-the table on two sides holds beside it (2026-11-30), the seventh thing
-heard.
+makes 2 230 in all. Measured on the phrase, its two sides share as little
+as the recording's: what they do not share is 1.8 dB under what they do,
+for 2.2 dB there. A note sits within a decibel of where the recording has
+it between the two sides, 3 at the worst, and the right side follows the
+recording's 2 to 4 dB away as a note rings on, where the left is 1 to 2
+away. In the engine it has been heard: on the same two minutes of
+`sketches/piano.txt`, after the bank's piano, the table on two sides holds
+beside it (2026-11-30), the seventh thing heard.
+
+Measured, `i` is too bright above 4 kHz on the upper strings. Against the
+recording, on the strings from A2 up and over the first half second of a
+note, it holds 5 dB too much between 4 and 8 kHz in the middle of the
+notes, 9 from A3 to G#4, and what it should under 4 kHz. Note by note it
+sits 5 dB from the recording in that octave, and 11 for one note in ten.
+Three things were found under it (see `fit_struck` and `fit_above` in
+`laws.py`):
+
+- The laws take the hammer to meet every string at 1/8.3 of its length.
+  That is true of the low strings, up to F#2, and of two above them.
+  Fourteen strings from A2 to F#6 are told worse with a comb there than
+  with none, and the law digs a hole at their eighth partial that the
+  string does not have: 15 to 19 dB under the measure on A4.
+- The law of `i` lifts every partial above the fourth by 3 to 4 dB, for
+  what such partials hold together: one line for the whole piano. Note by
+  note, the partials of the upper strings hold about what the law gives
+  them without it.
+- Above its first partials a string is brighter or duller than its
+  neighbours by 5 dB in the middle, in one group of partials and not in
+  the next, and much the same at the strengths from 40 to 76. No curve
+  along the keyboard says that.
+
+`k-laws-struck` is `i` but for the partials above the fourth of the
+strings from A2 up. There each recorded string says whether it shows the
+hammer's place; the law of levels is fitted again and left at the partial
+in the middle; and each recorded string says, half an octave of partials at
+a time, how far what they hold together sits from that law. That is 212
+numbers more, 1 490 for one side of the piano and 2 440 with the other. The
+keys up to G2 are `i` to the sample, and so are the first four partials of
+every key. Measured as `i` was, it holds 2 dB too much between 4 and 8 kHz
+in the middle of the notes and nothing too much from A3 to G#4; note by
+note it sits 3 dB from the recording there, 6.5 for one note in ten, and
+1.3 dB from it between 2 and 4 kHz where `i` sits 3.
+
+Heard after `i`, `k` is the one kept (2026-11-30): the eighth thing heard,
+and the piano the engine is given. It was offered in three files that hold
+the two one after the other: the phrase on two sides, the sketch piece in
+the engine, and the upper hand of that piece after the bank's piano. Which
+of them were listened to was not said.
+
+Four things that measure showed and `k` leaves as they are, none of them
+heard. From A1 to A2, `i` holds 4 dB more than the recording between 500 Hz
+and 1 kHz, and 1 to 4 more up to 2 kHz: it is left, since that half of the
+keyboard was kept by ear. From A5 up a note at a medium strength starts 4
+to 6 dB under the recording, and is 6 to 7 dB under it after a second and a
+half. At the two softest strengths the law of levels is far from some
+strings, 10 to 25 dB on A3. And between 8 and 16 kHz, from A3 up, the
+hammer's blow alone holds 5 to 7 dB more than the whole recording does over
+the first tenth of a second, in every sketch that has it.
 
 What the phrase lets an ear judge is narrow: one side of the piano, from A1
 to E5, at strengths from 40 to 76, without the pedal, each note let go by
-the same fall whatever plays it. Nothing else has been heard there: not the
-notes alone, not `e-laws-drawn`, not `j-two-sides`, and no ear has ranked
-the sketches, which a distance to the recording does without saying how
-they sound. The cards have been played by the piano of the bank only, never
-by a player piano nor by a generator.
+the same fall whatever plays it. Nothing else is known to have been heard
+there: not the notes alone, not `e-laws-drawn`, and of `j` and `k` only
+what is said above. No ear has ranked the sketches, which a distance to the
+recording does without saying how they sound. The cards have been played by
+the piano of the bank only, never by a player piano nor by a generator.
 
 ## What it needs
 
@@ -126,8 +175,8 @@ says what it does and why.
 | `knock.py` | `knocks.json`: the hammer's blow, which the partials do not tell | seconds |
 | `sides.py` | `sides.json`: the right side against the left, tone by tone | ten seconds |
 | `laws.py` | `laws.json`: stiffness, levels, how partials fall, the blow, as curves along the keyboard, and what each string keeps to itself | two minutes |
-| `piano.py` | `listen/`: the recording and nine sketches, as notes alone and as a phrase, and the recording and a tenth on two sides | two minutes |
-| `table.py` | `piano.txt`: the piano as the table the engine plays from, key by key | ten seconds |
+| `piano.py` | `listen/`: the recording and ten sketches, as notes alone and as a phrase, and the recording and two of them on two sides | two minutes |
+| `table.py` | `piano.txt`: the piano as the table the engine plays from, key by key; with `i`, the sketch kept before as `piano-i.txt` | ten seconds |
 
 `measure.py` measures the notes it is given, and holds what the others
 share. `sf2.py` reads the recordings out of the SoundFont, and `reduce.py`
@@ -144,7 +193,7 @@ each partial as one tone or two, how its level answers to the strength,
 and the hammer's blow. It is some ten times as long as the laws it is read
 out of, so that the engine has nothing to work out when a key is struck.
 It carries the credit of the piano it was measured on, which goes where
-the table goes. The piano it writes down is `i-laws-hammer`, the sketch
+the table goes. The piano it writes down is `k-laws-struck`, the sketch
 kept by ear.
 
 The same piece on the bank's piano and on the table, from the root of the
@@ -159,20 +208,33 @@ cargo run -p traceline-ambient --release --features playback,soundfont --example
 ```
 
 As it starts, `play` says that a piano is played from the measured one.
-The table holds the piano's two sides, as `j-two-sides` plays them: the
-tones of the left side, and for each its place on the right. It was
+The table holds the piano's two sides, as the files named `two-sides` play
+them: the tones of the left side, and for each its place on the right. It was
 measured up to a firm blow, and a harder one is that blow made louder.
 
-Measured in that piece against the bank's piano, the table is as loud in
-the middle of its moments, which is what the engine's level was set for,
-and each of its sides within half a decibel of the bank's same side. Its
-two sides share as little as the bank's: what they do not share is 1.4 dB
-under what they do, for 0.9 dB there, and 4.1 dB for the same piano played
-in the middle, which is what the engine's own widening made of it. Octave
-by octave each side is within 5 dB of the bank's: 4 over under 125 Hz, 2
-to 3 under between 2 and 4 kHz. An octave of the keyboard at a time it is
-within 4 dB, and leans as the bank's does: the low notes louder on the
-left, the high ones on the right.
+Measured on four minutes of that piece against the bank's piano, the table
+is half a decibel under it in the middle of its moments: the engine's level
+was set for the sketch kept before, and left. Its left side is 0.6 dB over
+the bank's and its right side as loud. Its two sides share as little as the
+bank's: what they do not share is 1.4 dB under what they do, for 0.9 dB
+there, and 4.1 dB for a piano played in the middle, which is what the
+engine's own widening makes of one. Octave by octave each side is within
+5 dB of the bank's: 4 to 5 over under 125 Hz, and within 3 from there up.
+An octave of the keyboard at a time it is within 4.5 dB, and leans as the
+bank's does: the low notes louder on the left, the high ones on the right.
+
+The sketch kept before is heard the same way, from a table of its own:
+`python3 tools/piano-model/table.py i` writes `i-laws-hammer` to
+`target/ambient/piano-model/piano-i.txt`, which `--piano` takes. With
+`--solo right,run` the upper hand of the piece plays alone, which is where
+the two differ. Measured on that hand against the bank's piano, `k` is 1 dB
+under it between 2 and 4 kHz where `i` is 3 under, on the left, and 3.5 dB
+over it between 4 and 8 kHz where `i` is 4 over; on the right both are
+within a decibel or so. The piece mixes strings that `i` has too bright
+with strings it has too dull, so that its octaves say little of either: on
+pieces of a few notes each, in one octave of the keyboard at a time, `i` is
+5 to 10 dB over the bank's piano above 2 kHz from D3 to D5, and `k` within
+5 dB of it.
 
 ## The test cards
 
