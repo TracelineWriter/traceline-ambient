@@ -1298,6 +1298,56 @@ pub fn build(recipe: &Recipe, folder: &Path) -> Result<Built, String> {
     })
 }
 
+/// The file of a bank of one instrument, for the tests of what plays a
+/// bank, which have none on a machine that built none: where a general
+/// bank has its horns, one recording that sounds for as long as its key is
+/// down, and is gone a hundredth of a second after the key is let go.
+#[cfg(test)]
+pub(crate) fn held_note() -> Vec<u8> {
+    /// What says how a recording is played round its loop: `1` is for as
+    /// long as the note lasts.
+    const LOOPED: u16 = 54;
+    // A square wave, a hundred samples to the cycle: at its own note it
+    // is as loud all along, so that a note is heard or is not.
+    let data: Vec<u8> = (0..4000)
+        .flat_map(|at| (if at / 50 % 2 == 0 { 8000i16 } else { -8000 }).to_le_bytes())
+        .collect();
+    let mut name = [0; 20];
+    name[..4].copy_from_slice(b"held");
+    let zone = |entries: Vec<Entry>| Zone {
+        entries,
+        modulators: Vec::new(),
+    };
+    let bank = Bank {
+        presets: vec![Preset {
+            name,
+            program: 60,
+            bank: 0,
+            reserved: [0; 3],
+            zones: vec![zone(vec![(INSTRUMENT, 0)])],
+        }],
+        instruments: vec![Instrument {
+            name,
+            zones: vec![zone(vec![
+                (RELEASE, timecents(0.01) as u16),
+                (LOOPED, 1),
+                (SAMPLE, 0),
+            ])],
+        }],
+        recordings: vec![Recording {
+            name,
+            data: &data,
+            looped: (1000, 3000),
+            rate: 32_000,
+            pitch: 60,
+            correction: 0,
+            link: 0,
+            kind: 1,
+        }],
+    };
+    bank.write("Held", "").expect("a SoundFont")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
