@@ -191,14 +191,20 @@ What is left:
   when the takes of a varied bass are counted, which the tool does not
   read. Four notes are added for a beat or more: two in Mirage, where
   the line as written holds the same two notes, one in Nebula V and one
-  in Nebula VI. All of it is measured and none of it heard. The two
-  Nebula takes are written out to be heard, in
+  in Nebula VI. The counts are measured. The two Nebula takes are
+  written out to be heard, in
   `pieces/sketches/check-harmony-horizon.txt` and `-joy.txt`, and
   `check-harmony.md` beside them has the counts, with three other things
-  `check` could say and why they were left. Left: an ear on those two.
-  In Nebula VI the take draws a G natural from the key the piece names,
-  A minor, in a section that is in A major. If it is wanted sharp, a
-  section needs a key of its own, which the notation lacks.
+  `check` could say and why they were left.
+
+  Heard on 2026-11-30, Nebula VI. The take draws a G natural from the
+  key the piece names, A minor, in a section that is in A major. It was
+  set beside the same take with its G made sharp, in two renders alike
+  to the sample until that note, the notes a take adds at the strength
+  a take gives them. The author kept the G natural. So nothing here
+  asks for a section to have a key of its own, and the mark `check`
+  puts on that bar stays a place to listen. Left: an ear on the F of
+  Nebula V.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without

@@ -8,7 +8,8 @@ each thing it could say would mark. Nothing reads it.
 
 Built since, the same day: the bass under a chord and what a take adds
 are in `examples/check.rs`, which gives the counts below. The three other
-things were left.
+things were left. One of the two questions put to an ear was answered
+too: see the end.
 
 What is counted was counted on 2026-11-30 in the pieces of `pieces/`, at
 commit `ecda723`, by a measurement that reads each piece with the engine's
@@ -256,3 +257,14 @@ a `key` for a section, whose default is the key of the piece, so that
 every piece plays as it does. `notation.md` already lists it among what
 the format cannot do: the harmony cannot change key from one section to
 the next. This reading found one place where that is heard, or is not.
+
+## What it answered
+
+The second was heard on 2026-11-30, and the author kept `take`: the G
+natural. It was heard from two renders of the engine, the take and the
+same take with its G made sharp, alike to the sample until that note,
+with the notes a take adds at the strength a take gives them and not the
+softer one the sketch has to write.
+
+So the notation lacks nothing for this, and what `check` says of that bar
+is a place to listen and no more. The first question is still open.

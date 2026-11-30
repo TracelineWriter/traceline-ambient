@@ -14,6 +14,8 @@
 # what it would play if the note came from the scale of the section and
 # not from the key of the piece. Nothing in the engine plays [raised].
 #
+# Heard on 2026-11-30: the author kept [take], the G natural.
+#
 # One thing is not the take's. A take strikes the notes it adds at eight
 # tenths of the strength of a plain note, which the notation has no sign
 # for. They are written soft here, « ? », a little softer than a take
