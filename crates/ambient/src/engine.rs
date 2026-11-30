@@ -1200,7 +1200,13 @@ impl AmbientEngine {
                 // The band plays the same step, with the players the
                 // section asks for.
                 if let Some(lofi) = self.lofi.as_mut().filter(|lofi| lofi.driven) {
-                    lofi.groove.follow(playing.tempo, swing, step, playing.band);
+                    lofi.groove.follow(
+                        playing.tempo,
+                        swing,
+                        step,
+                        playing.band,
+                        playing.written_at(step),
+                    );
                     let harmony = self.conductor.harmony();
                     let fullness = self.conductor.fullness();
                     lofi.groove.advance(&harmony, fullness, &mut lofi.events);
@@ -1777,6 +1783,71 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn the_band_follows_the_chords_a_section_writes_as_degrees() {
+        // Two chords of two bars each, which at 120 are four seconds: the
+        // sixth degree of D dorian, then the fourth.
+        const GRID: &str = "format 1
+            tempo 120
+            key d dorian
+            [lofi]
+            [only]
+            bars 4
+            chords: 6:32 4:32";
+        let config = AmbientConfig {
+            seed: 2,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let set = |classes: &[i32]| classes.iter().fold(0u16, |set, class| set | 1 << class);
+        let (sixth, fourth, ninth) = (set(&[11, 2, 5, 9]), set(&[7, 11, 2, 5]), set(&[9]));
+        let mut engine = AmbientEngine::with_piece(config, Piece::parse(GRID).unwrap());
+        let mut second = vec![0.0; RATE as usize * 2];
+        // The chord the band is on, a second into each chord, twice round.
+        let mut heard = Vec::new();
+        for at in 0..16 {
+            engine.render(&mut second);
+            if at % 4 == 0 {
+                heard.push(engine.lofi.as_ref().unwrap().groove.chord_notes());
+            }
+        }
+        // B, D, F and A, to which the scale gives no ninth the band would
+        // play; then G, B, D and F, with their ninth or without.
+        assert_eq!((heard[0], heard[2]), (sixth, sixth));
+        for chord in [heard[1], heard[3]] {
+            assert!(chord == fourth || chord == fourth | ninth, "{chord:#b}");
+        }
+
+        // It is another piece than the same band left to draw its chords,
+        // and the same one whatever the size of the blocks.
+        let render = |text: &str, frames: usize| {
+            let mut engine = AmbientEngine::with_piece(config, Piece::parse(text).unwrap());
+            let mut out = vec![0.0; 8 * RATE as usize * 2];
+            for block in out.chunks_mut(frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let led = render(GRID, 512);
+        assert_ne!(led, render(&GRID.replace("chords: 6:32 4:32", ""), 512));
+        assert_eq!(led, render(GRID, 37));
+
+        // A degree changed in a file saved while it plays is taken at the
+        // next bar line: here a second into the first chord, which the
+        // band is on the tonic of two seconds later.
+        let mut engine = AmbientEngine::with_piece(config, Piece::parse(GRID).unwrap());
+        engine.render(&mut second);
+        let mut saved = Piece::parse(&GRID.replace("6:32", "1:32")).unwrap();
+        assert!(engine.replace_piece(&mut saved));
+        engine.render(&mut second);
+        engine.render(&mut second);
+        let (tonic, chord) = (
+            set(&[2, 5, 9, 0]),
+            engine.lofi.as_ref().unwrap().groove.chord_notes(),
+        );
+        assert!(chord == tonic || chord == tonic | set(&[4]), "{chord:#b}");
     }
 
     #[test]

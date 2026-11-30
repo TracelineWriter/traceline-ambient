@@ -18,7 +18,7 @@
 use crate::conductor::Scale;
 use crate::events::Events;
 use crate::groove::Drum;
-use crate::groove::{Rules, PLAYERS};
+use crate::groove::{Rules, WrittenChord, PLAYERS};
 use crate::instrument::Instrument;
 use crate::rng::Rng;
 use crate::score::Score;
@@ -992,6 +992,10 @@ pub(crate) enum What {
     Chord {
         notes: [i32; CHORD],
         count: usize,
+        /// The degree of the key it was written as, `0` for the tonic,
+        /// if it was written so and not note by note. The band follows
+        /// such a chord, and builds its own notes on that degree.
+        degree: Option<usize>,
     },
     /// Notes the pad plays together: a chord, or one note alone.
     Stack {
@@ -1133,7 +1137,7 @@ fn chord_at(harmony: &Track, step: usize) -> Option<(&[i32; CHORD], usize)> {
         .find(|mark| mark.at <= at)
         .or(harmony.marks.last())?;
     match &sounding.what {
-        What::Chord { notes, count } if *count > 0 => Some((notes, *count)),
+        What::Chord { notes, count, .. } if *count > 0 => Some((notes, *count)),
         _ => None,
     }
 }
@@ -1236,6 +1240,34 @@ impl Section {
         notes[..count]
             .iter()
             .fold(0, |set, note| set | 1 << note.rem_euclid(12))
+    }
+
+    /// The chord the band is given on a step: the one sounding there, if
+    /// the section wrote it as a degree of the key. `None` where the
+    /// section writes no chord, a silence, or a chord spelled note by
+    /// note, which the band does not follow: it then plays its own.
+    pub(crate) fn written_at(&self, step: usize) -> Option<WrittenChord> {
+        let harmony = self.harmony.as_ref()?;
+        let at = step % harmony.length;
+        let mut place = 0;
+        for mark in &harmony.marks {
+            let What::Chord {
+                degree: Some(degree),
+                ..
+            } = mark.what
+            else {
+                continue;
+            };
+            if mark.at <= at && at < mark.at + mark.steps {
+                return Some(WrittenChord {
+                    degree,
+                    place,
+                    begins: mark.at == at,
+                });
+            }
+            place += 1;
+        }
+        None
     }
 }
 
@@ -1751,7 +1783,7 @@ impl Playhead {
                         ),
                         slide,
                     },
-                    What::Chord { notes, count } => Event::Chord { notes, count },
+                    What::Chord { notes, count, .. } => Event::Chord { notes, count },
                     // The pad holds what it is given for all its length:
                     // its release joins one chord to the next.
                     What::Stack { notes, count } => Event::Stack {

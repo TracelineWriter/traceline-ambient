@@ -63,9 +63,11 @@
 //! one character a step: `x` a hit, `X` an accent, `o` a soft one, `.` a
 //! rest. Spaces in a grid are ignored.
 
-use crate::conductor::{Notes, Scale};
+use crate::conductor::{Harmony, Notes, Scale};
 use crate::groove::Drum;
-use crate::groove::{Entrances, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS};
+use crate::groove::{
+    stacked, Entrances, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS, SEVENTH,
+};
 use crate::instrument::Instrument;
 use crate::piece::{
     Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
@@ -270,6 +272,58 @@ fn degree_of_note(key: (i32, Scale), note: i32) -> (i32, i32) {
     }
     // No scale here leaves a note further than that from one of its own.
     (notes * above.div_euclid(12), above.rem_euclid(12))
+}
+
+/// Whether a chord is written as a degree of the key rather than note by
+/// note: a number, with or without the marks a motif gives a degree.
+fn on_degree(written: &str) -> bool {
+    written.starts_with(|first: char| first.is_ascii_digit())
+}
+
+/// A chord written as a degree of the key, as in `2:32`: the chord the
+/// band builds there, root, third, fifth and seventh. The loops and an
+/// arpeggiator read those four notes; the band is given the degree, and
+/// says for itself where the notes sit and whether there is a ninth.
+fn chord_on_degree(written: &str, kind: Kind, key: Option<(i32, Scale)>) -> Read<What> {
+    let spelled = "write the chord's notes between brackets, as in [d3 a3 f4]:16";
+    if kind == Kind::Chords {
+        return Err(format!(
+            "« {written} » is a degree of the key, which the chords track takes and the strings do not: for the strings, {spelled}"
+        ));
+    }
+    if !written.bytes().all(|digit| digit.is_ascii_digit()) {
+        return Err(format!(
+            "« {written} »: a chord on a degree is its number alone, from 1 to 7, as in 2:16; the scale says its notes"
+        ));
+    }
+    let degree = written
+        .parse::<usize>()
+        .ok()
+        .filter(|degree| (1..=7).contains(degree))
+        .ok_or_else(|| {
+            format!("« {written} » is not a degree of the key: they go from 1, the tonic, to 7")
+        })?;
+    let Some((root, scale)) = key else {
+        return Err(format!(
+            "« {written} » is a degree of the key, and the piece names none: add a line such as « key d dorian » at the top, or {spelled}"
+        ));
+    };
+    let Ok(scale) = <[i32; 7]>::try_from(scale.steps()) else {
+        return Err(format!(
+            "a chord on a degree is every other note of a scale of seven, and the key of the piece has fewer: {spelled}"
+        ));
+    };
+    let harmony = Harmony {
+        root: root.rem_euclid(12),
+        scale,
+    };
+    let mut notes = [0; CHORD];
+    notes[..SEVENTH].copy_from_slice(&stacked(&harmony, degree - 1)[..SEVENTH]);
+    Ok(What::Chord {
+        notes,
+        count: SEVENTH,
+        degree: Some(degree - 1),
+    })
 }
 
 /// What a token of notes says beside its pitch: the pitch as written, its
@@ -817,6 +871,7 @@ impl Draft {
                 (Kind::Chords | Kind::Harmony, "-") => Some(What::Chord {
                     notes: [0; CHORD],
                     count: 0,
+                    degree: None,
                 }),
                 (_, "-") => None,
                 (Kind::Ranks, rank) => {
@@ -830,12 +885,21 @@ impl Draft {
                         slide,
                     })
                 }
-                (Kind::Chords | Kind::Harmony, chord) => {
+                (kind @ (Kind::Chords | Kind::Harmony), chord) if on_degree(chord) => {
+                    Some(chord_on_degree(chord, kind, motifs.key)?)
+                }
+                (kind @ (Kind::Chords | Kind::Harmony), chord) => {
                     let inside = chord
                         .strip_prefix('[')
                         .and_then(|rest| rest.strip_suffix(']'))
                         .ok_or_else(|| {
-                            format!("« {chord} » is not a chord: write its notes between brackets, as in [d3 a3 f4]:16")
+                            // The harmony may also be said by its degree.
+                            let or_degree = if kind == Kind::Harmony {
+                                ", or its degree in the key, as in 2:16"
+                            } else {
+                                ""
+                            };
+                            format!("« {chord} » is not a chord: write its notes between brackets, as in [d3 a3 f4]:16{or_degree}")
                         })?;
                     let mut notes = [0; CHORD];
                     let mut count = 0;
@@ -849,7 +913,11 @@ impl Draft {
                     if count == 0 {
                         return Err("an empty chord: write - for a silence".into());
                     }
-                    Some(What::Chord { notes, count })
+                    Some(What::Chord {
+                        notes,
+                        count,
+                        degree: None,
+                    })
                 }
                 (Kind::Stack, written) => {
                     let mut notes = [0; CHORD];
@@ -1985,7 +2053,7 @@ fn chord_on(chords: &Track, step: usize) -> Vec<i32> {
         .iter()
         .find(|mark| mark.at <= step && step < mark.at + mark.steps)
         .and_then(|mark| match mark.what {
-            What::Chord { notes, count } => Some(
+            What::Chord { notes, count, .. } => Some(
                 notes[..count]
                     .iter()
                     .map(|note| note.rem_euclid(12))
@@ -2870,6 +2938,9 @@ impl Piece {
         // What each section says of the generated parts, kept aside until
         // the parts themselves are known.
         let mut asked: Vec<Asked> = Vec::new();
+        // The line each section starts on, for what can only be said of a
+        // section once the whole piece is read.
+        let mut section_lines: Vec<usize> = Vec::new();
         // The first section to ask something of a band, if any does.
         let band_line = drafts
             .iter()
@@ -2883,6 +2954,7 @@ impl Piece {
                 parts: draft.parts.clone(),
                 drone_line: draft.drone.map(|(line, _)| line),
             });
+            section_lines.push(draft.line);
             sections.push(finish(draft, tempo, piece_key)?);
         }
         if let Some((line, _)) = wind_profile {
@@ -3028,6 +3100,36 @@ impl Piece {
                 message: "the piece has no band to speak of: give it one with a [lofi] block, which may be empty"
                     .into(),
             });
+        }
+        // The band changes chord at the bar line. A chord written for it
+        // inside a bar would be passed over without a word, and would be
+        // heard the day the band learns to change there: it is refused.
+        if rules.is_some() {
+            for (section, line) in sections.iter().zip(&section_lines) {
+                let Some(harmony) = &section.harmony else {
+                    continue;
+                };
+                let for_the_band = harmony.marks.iter().any(|mark| {
+                    matches!(
+                        mark.what,
+                        What::Chord {
+                            degree: Some(_),
+                            ..
+                        }
+                    )
+                });
+                let on_bar_lines = harmony.length.is_multiple_of(BAR)
+                    && harmony.marks.iter().all(|mark| mark.at.is_multiple_of(BAR));
+                if for_the_band && !on_bar_lines {
+                    return Err(PieceError {
+                        line: *line,
+                        message: format!(
+                            "the band changes chord at the bar line, and a chord of « {} » begins inside a bar: give each chord of its chords track whole bars, as in 2:32 5:16 1:16",
+                            section.name
+                        ),
+                    });
+                }
+            }
         }
         // A grid counts the steps of a tempo, and loops alone have none.
         if let (true, Some(score)) = (sections.is_empty(), &score) {
@@ -3578,7 +3680,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 14);
+        assert_eq!(english.len(), 15);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -3852,6 +3954,98 @@ kick: as floor
         let bare = Piece::read("[lofi]\ntempo 70", true, &|_| Err(String::new()))
             .expect_err("an incomplete style");
         assert!(bare.message.contains("the groove does not say"), "{bare}");
+    }
+
+    #[test]
+    fn a_chord_is_written_as_a_degree_of_the_key_for_the_band_to_follow() {
+        use crate::groove::WrittenChord;
+        let text = "format 1
+            tempo 74
+            key d dorian
+            [lofi]
+            [alone]
+            bars 8
+            chords: 6:64 4:32 5:32
+            [mixed]
+            bars 4
+            chords: -:16 [d3 f3 a3]:16 2:32
+            [full]
+            bars 8
+            chords: as alone";
+        let piece = Piece::parse(text).expect("chords written as degrees");
+        let alone = &piece.sections[0];
+        // The sixth degree of D dorian, as the band stacks it: B, D, F, A.
+        assert_eq!(
+            alone.harmony.as_ref().unwrap().marks[0].what,
+            What::Chord {
+                notes: [59, 62, 65, 69, 0, 0],
+                count: 4,
+                degree: Some(5),
+            }
+        );
+        // Loops are given its notes, and the band its degree: where it
+        // begins, and for as long as it is held.
+        assert_eq!(alone.chord_notes(0), 1 << 11 | 1 << 2 | 1 << 5 | 1 << 9);
+        let written = |degree, place, begins| {
+            Some(WrittenChord {
+                degree,
+                place,
+                begins,
+            })
+        };
+        assert_eq!(alone.written_at(0), written(5, 0, true));
+        assert_eq!(alone.written_at(48), written(5, 0, false));
+        assert_eq!(alone.written_at(64), written(3, 1, true));
+        assert_eq!(alone.written_at(127), written(4, 2, false));
+        // A silence and a chord spelled note by note are not for the band,
+        // and do not count among the chords it is given.
+        let mixed = &piece.sections[1];
+        assert_eq!((mixed.written_at(0), mixed.written_at(16)), (None, None));
+        assert_ne!(mixed.chord_notes(16), 0);
+        assert_eq!(mixed.written_at(32), written(1, 0, true));
+        // Taken from another section, a chord keeps its degree.
+        assert_eq!(piece.sections[2].written_at(64), written(3, 1, true));
+        // A section that writes none gives the band nothing to follow.
+        let attic = Piece::parse(include_str!("../pieces/attic.txt")).unwrap();
+        assert!(attic
+            .sections
+            .iter()
+            .all(|section| section.written_at(0).is_none()));
+
+        // Without a band a degree is a chord like any other, for loops or
+        // an arpeggiator, and may begin anywhere in the bar.
+        let arp = Piece::parse("key a minor\n[a]\nbars 1\nchords: 1:8 4:8\narp: 1 2 3 4")
+            .expect("degrees for an arpeggiator");
+        assert_eq!(
+            arp.sections[0].arp.as_ref().unwrap().harmony.marks[1].what,
+            What::Chord {
+                notes: [62, 65, 69, 72, 0, 0],
+                count: 4,
+                degree: Some(3),
+            }
+        );
+
+        let band = |chords: &str| text.replace("chords: 6:64 4:32 5:32", chords);
+        for (wrong, said) in [
+            (
+                "[a]\nbars 1\nchords: 1:16".to_string(),
+                "the piece names none",
+            ),
+            (
+                "key d pentatonic\n[a]\nbars 1\nchords: 1:16".to_string(),
+                "a scale of seven",
+            ),
+            (band("chords: 8:64 4:64"), "from 1, the tonic, to 7"),
+            (band("chords: 7+:64 4:64"), "its number alone"),
+            (band("strings: 6:64 4:64"), "the strings do not"),
+            (band("chords: Bm7b5:64 4:64"), "or its degree in the key"),
+            // The band changes chord at the bar line.
+            (band("chords: 6:8 4:8 5:112"), "begins inside a bar"),
+            (band("chords: 6:24"), "begins inside a bar"),
+        ] {
+            let error = error(&wrong);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
     }
 
     #[test]
