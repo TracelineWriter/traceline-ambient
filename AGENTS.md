@@ -49,6 +49,8 @@ that something sounds right.
   `type(ambient): what changed`, in the imperative.
 - Do not credit an AI with a commit or a pull request: no co-author
   trailer naming one, no « Generated with » footer.
+- Never name another piece of software in a commit message or in a
+  comment in the code, except a dependency the code calls.
 - Markdown is hand-wrapped at 80 columns; table rows stay on one line.
 - Prefer current dependency versions. The engine itself has none, on
   purpose: a new dependency goes behind a feature, as `cpal` and
