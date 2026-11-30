@@ -172,10 +172,18 @@ What is left:
   one horn stand at the same spot, where of the two synthesisers the
   second stood 5 dB to the left. And a level moves a recorded line twice
   as far as it moves a synthesiser: set 4 dB lower an oboe fell by 8, and
-  a choir set 4 dB higher rose by 8. The pad and the strings cannot be
-  given an instrument; and the six instruments a loop makes for itself
-  cannot play a line. More than five lines, each with its instrument, is
-  the entry on the desk.
+  a choir set 4 dB higher rose by 8. It is how hard the line is played
+  and nothing else, so a line was no louder than its hardest note. Built
+  on 2026-11-30, for that: `strike`, a setting of the line, says how hard
+  it is played apart from its level, which is then its place in the mix,
+  glides as a synthesiser's does, and makes a held note grow under a
+  curve. A piece without it renders as it did, to the bit, checked on
+  ninety-seven renders. Measured, not heard. Left: a generated part still
+  has one level for both, which is why the choirs of Solstice are set as
+  they are; and no strike is harder than the engine strikes. The pad and
+  the strings cannot be given an instrument; and the six instruments a
+  loop makes for itself cannot play a line. More than five lines, each
+  with its instrument, is the entry on the desk.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there.
@@ -214,6 +222,47 @@ What is left:
   little late. A line of notes says what is played and stays readable
   because it carries three signs only; how it is played is said beside
   it, as « laid back » is at the top of a score.
+
+## Music that marches and rises
+
+Found on 2026-11-29, by writing four sketches with what exists,
+`pieces/sketches/epic-*.txt`: one theme as a march, as a chorale of brass
+and on the engine's own machines, and one figure on every instrument that
+could carry it. The brass and the timpani are asked of a general bank by
+number, since ours takes only the horn. None of the four has been heard:
+each says at its top what it ran into, and its levels are set by measure.
+
+Built since: a line's `strike`, apart from its level, under *A written
+line on an instrument* above. The sketches use it.
+
+What is left, in the order proposed:
+
+- **A note of a sequence is let go at three quarters of its length**, on
+  an instrument too, and a note of the bass at nine tenths: only the two
+  leads hold a note for all of it. In the chorale the trombones breathe
+  after every note. Wanted: how much of its length a note sounds for, as
+  a setting of the line whose default is what each line does today.
+- **A figure cannot be moved onto a chord whose notes are not in the
+  key**: the entry above, met again on the dominant of the march and of
+  the wall. Wanted: a word that plays a motif in another scale on the
+  same tonic.
+- **The bank's string section does not speak on short notes.** Read from
+  the file: « Strings Fast » is given an attack of 300 ms and a release
+  of a second, by the bank and not by the recording. Measured on eighth
+  notes at 96 to the minute: it reaches nine tenths of its level in
+  232 ms and falls by 7 dB between two notes, where the pizzicato falls
+  by 16. Wanted: that a take of the recipe can set those two times, for
+  an instrument of short strings in our bank; and the trombone, the tuba,
+  the timpani and the tremolo strings taken into it. To be decided: where
+  an instrument of our own making lives, so that a general bank is not
+  asked for it under the number of another.
+- **Nothing is shorter than a sixteenth**, so timpani cannot roll, and
+  there are no triplets. Wanted: how many steps a beat has, said by a
+  section. Whatever is counted in steps changes with it, so the words
+  are to be settled on a sketch before anything is built.
+- Beyond these: chords on a recorded instrument, more than five lines,
+  drums other than the three of one kit, and a room shorter than the one
+  there is. The first two are the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 

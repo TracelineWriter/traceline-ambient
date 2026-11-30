@@ -397,6 +397,13 @@ pub struct Patch {
     /// How loud the synthesiser is in the mix: `1` is its usual level,
     /// `0` silences it, `2` doubles it.
     pub level: f32,
+    /// How hard the line is played when an instrument plays it, apart
+    /// from how loud it then is: `1` is as hard as a `level` of `1`
+    /// plays it. At `0`, the default, nothing is set apart: the line is
+    /// played as hard as its `level` says, and that is all its level
+    /// does. A synthesiser has no use for it: its level is its place in
+    /// the mix already.
+    pub strike: f32,
     /// What plays the line in place of the synthesiser, if the piece
     /// names an instrument for it; see [`Played`].
     pub(crate) played: Option<Played>,
@@ -581,13 +588,14 @@ pub(crate) enum Setting {
     Depth,
     Sub,
     Level,
+    Strike,
     Tone,
     Phaser,
     Pump,
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 37] = [
+    pub(crate) const NAMED: [(&'static str, Self); 38] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -622,6 +630,7 @@ impl Setting {
         ("depth", Self::Depth),
         ("sub", Self::Sub),
         ("level", Self::Level),
+        ("strike", Self::Strike),
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
         ("pump", Self::Pump),
@@ -667,7 +676,7 @@ impl Setting {
             Self::Rate => (0.005, 20.0),
             Self::Depth => (0.0, 1.0),
             Self::Sub => (0.0, 1.0),
-            Self::Level => (0.0, 2.0),
+            Self::Level | Self::Strike => (0.0, 2.0),
             Self::Phaser => (0.01, 5.0),
         }
     }
@@ -689,6 +698,10 @@ impl Sounds {
     /// place that says which machine has which setting: the notation and
     /// the curves both go through it.
     pub(crate) fn slot(&mut self, machine: Machine, setting: Setting) -> Option<&mut f32> {
+        // The pad cannot be given an instrument: it has nothing to strike.
+        if (machine, setting) == (Machine::Pad, Setting::Strike) {
+            return None;
+        }
         let patch = match machine {
             Machine::Sequence => &mut self.sequence,
             Machine::Bass => &mut self.bass,
@@ -752,6 +765,7 @@ impl Sounds {
             Setting::Depth => &mut patch.depth,
             Setting::Sub => &mut patch.sub,
             Setting::Level => &mut patch.level,
+            Setting::Strike => &mut patch.strike,
             Setting::Tone | Setting::Phaser | Setting::Pump => return None,
         })
     }
@@ -829,6 +843,7 @@ impl Default for Sounds {
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
+            strike: 0.0,
             played: None,
         };
         // Singing: a soft start, a slide between notes, a waver.
@@ -872,6 +887,7 @@ impl Default for Sounds {
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
+            strike: 0.0,
             played: None,
         };
         Self {
@@ -919,6 +935,7 @@ impl Default for Sounds {
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
+                strike: 0.0,
                 played: None,
             },
             // A chord that swells in and dies slowly: three oscillators a
@@ -963,6 +980,7 @@ impl Default for Sounds {
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
+                strike: 0.0,
                 played: None,
             },
             strings_tone: 2_500.0,

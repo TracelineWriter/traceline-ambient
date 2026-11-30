@@ -28,17 +28,17 @@
 #   pad, set as low brass.
 # - The figure is on the bank's solo cello, which speaks late: see
 #   epic-ostinato.txt. To hear it plucked, write « pizzicato » for
-#   « cello » in [sound sequence] and halve its level.
-# - A recorded line is as loud as it is struck and no louder. In « host »
-#   the cello, struck as hard as it can be while its accents are kept,
-#   measures 10 dB under the horns and cannot come up.
+#   « cello » in [sound sequence] and set its level to 0.35.
 # - The timpani cannot roll: nothing is shorter than a sixteenth.
 # - The figure moves by degrees of the key, so on the dominant, whose
 #   third is not in the key, it is written out.
 #
-# The levels are set by measure, not by ear. From « gather » to « host »
-# the piece rises by 10 dB, and over three seeds no peak reaches the
-# engine's limiter.
+# The levels are set by measure, not by ear. Each recorded line is struck
+# as the music asks, and its level then sets it in the mix: the trombones
+# 3 dB under the horns, the cello and the timpani 6. Struck as hard as its
+# accents allow, the cello alone was 10 dB under them. From « gather » to
+# « host » the piece rises by 9 dB, and over three seeds no peak reaches
+# the engine's limiter.
 #
 # It wants a general bank, for the trombones and the timpani that ours
 # does not take, and plays without one: each line then falls on its
@@ -60,7 +60,7 @@ album epic-album.txt
 # Recorded instruments leave the top of the sound empty: the bed of air
 # would be heard alone there, as hiss.
 air 0.1
-level 0.85
+level 0.7
 # A hand does not strike twice alike: without this the figure is a
 # machine's.
 uneven 0.12
@@ -88,16 +88,20 @@ detune 9
 vibrato 0
 echo 0.3
 reverb 1.3
-level 1.15
+strike 1.15
+level 1
 
-# The trombones, number 57 of a general bank. The second lead takes what
-# the piece makes of the first and changes what it says.
+# The trombones, number 57 of a general bank, struck nearly as hard as
+# the horns and held under them by their level. The second lead takes
+# what the piece makes of the first and changes what it says.
 [sound lead2]
 instrument sampled 57
-level 0.75
+strike 1.1
+level 0.48
 
 # The figure: the bank's solo cello, the nearest it has to a bowed note
-# that speaks. Without a bank, the sequence as a pluck.
+# that speaks, turned up by its level. Without a bank, the sequence as a
+# pluck.
 [sound sequence]
 instrument sampled cello
 cutoff 520
@@ -105,7 +109,8 @@ opening 4
 closing 0.12
 echo 0
 reverb 0.5
-level 1
+strike 1
+level 1.55
 
 # The timpani, number 47 of a general bank. Without one, a low thump.
 [sound sequence2]
@@ -116,7 +121,8 @@ opening 5
 closing 0.25
 release 0.35
 reverb 1
-level 0.62
+strike 0.8
+level 0.77
 
 # The bass is the engine's own, and gives the figure the edge the cello
 # lacks.
@@ -168,11 +174,11 @@ strings: [d3 a3 d4 f4]:64 [bb2 f3 bb3 d4]:32 [c3 g3 c4 e4]:32
 strings.level: 0.3 > 1.1
 bass: d2:60? -:4 bb1:30? -:2 c2:30? -:2
 sequence: -:32 drive drive drive down 2 drive down 2 drive down 1 drive down 1
-sequence.level: 0.5 > 0.9
+sequence.strike: 0.5 > 0.9
 sequence2: d2:16 -:48 | bb2:16 -:16 | c3:16 | -:4 a2:4? a2:2 a2:2 a2:2! a2:2! |
 lead: -:32 oath first 4 down 7 -:80
 lead.reverb: 2 > 2
-lead.level: 0.7 > 0.7
+lead.strike: 0.7 > 0.7
 kick: X............... ................ ................ ................
 
 # The ground under the theme: one chord to the bar.
@@ -190,7 +196,7 @@ kick: X.......x.......
 like ground
 wind 0.1
 lead: oath down 7
-lead.level: 1 > 1
+lead.strike: 1 > 1
 
 # The middle. The figure stops; the horns fall step by step over a bass
 # that only holds. Then the figure comes back on the sixth degree and on
@@ -204,7 +210,7 @@ bass: g1:30? -:2 d2:30? -:2 bb1:30? -:2
 bass: a1:2! a1:2 a1:2 a1:2! a1:2 a1:2 a1:2! a1:2 a1:2! a1:2 a1:2 a1:2! a1:2 a1:2 a1:2! a1:2
 sequence: -:64 drive down 2 drive down 2
 sequence: a2:2! a2:2 c#3:2 a2:2 e3:2! a2:2 c#3:2 a2:2 a2:2! a2:2 c#3:2 a2:2 e3:2! a2:2 c#3:2 a2:2
-sequence.level: 0.5 > 0.5 > 0.6 > 1
+sequence.strike: 0.5 > 0.5 > 0.6 > 1
 sequence2: -:96 a2:8? a2:4 a2:4 | a2:2 a2:2 a2:2 a2:2 a2:2! a2:2! a2:2! a2:2! |
 lead: vow down 7
 lead2: -:96 a3:8 c#4:8 | e4:12 -:4 |
@@ -216,7 +222,7 @@ snare: ................ ................ ................ ................ .....
 [host]
 like ground
 wind 0.05
-lead.level: 1.15 > 1.25
+lead.strike: 1.15 > 1.25
 lead: oath
 lead2: oath down 7
 kick: X..x..x.x..x..x.

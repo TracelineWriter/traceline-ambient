@@ -858,6 +858,7 @@ filter that opens when a note starts and closes as it dies.
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
 | `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
+| `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
 
 The `sub` of the bass is what gives a piece its depth: under a bass note
 written `a1`, 55 Hz, it sounds at 27.5 Hz. It is felt on headphones and large
@@ -1135,12 +1136,48 @@ What the block says still counts, as far as an instrument can take it:
 - `level` is the line's level, and a curve moves it: `lead.level: 0.6 > 1.2`.
   A note marked `!` or `?` is played harder or softer, which on a recorded
   or a struck instrument is brighter or duller and not only louder.
+- `strike` says how hard the line is played, apart from its level: see
+  below.
 - `reverb` is its share of the reverberation.
 - `vibrato` and `vibrato_rate` make it waver; on a sampled instrument the
   vibrato is the bank's own, deeper as the setting grows. The lead has one
   unless told otherwise: write `vibrato 0` for none.
 - `attack` and `release` are the times a note of the `ensemble` takes to
   rise and to die away. A recorded note has its own.
+
+**How hard, and how loud.** An instrument has no level of its own: a note
+is as loud as it is played hard, and brighter with it. So the `level` of a
+line on an instrument is how hard it is played, and nothing else. A line
+cannot be made louder than its hardest note, and a note that is held does
+not follow a curve: it was struck once.
+
+`strike` sets the two apart. With it, `strike` is how hard the line is
+played and `level` is how loud it is, its place in the mix, as a
+synthesiser's is:
+
+```text
+[sound lead]
+instrument sampled cello
+strike 0.7
+level 1.6
+```
+
+That cello is played softly, dark and close, and stands well forward. A
+`strike` of 1 is as hard as a `level` of 1 plays the line, so `strike 1`
+beside `level 1` changes nothing. On an instrument of the bank a note of
+usual strength is played as hard as can be from a `strike` of 1.25, and an
+accented one from 0.83: above that nothing more comes of it.
+
+Both are numbers, and curves move them. `lead.strike: 0.6 > 1.2` plays
+each note harder than the last. `lead.level: 0.4 > 1.6` turns the line up
+as it goes, a held note with it: this is how a recorded note is made to
+grow. Changed while the piece plays, a level glides to its new value, as a
+synthesiser's does.
+
+Without a `strike`, or with `strike 0`, a line is played as it always
+was. And where the line falls back on its synthesiser, for want of a bank,
+the strike is not used: a synthesiser's level is its place in the mix
+already.
 
 In a piece that names a [tuning](#tuning), a line that asks the bank for
 its instrument stays on the keyboard's equal steps, as the bank is,
@@ -2021,6 +2058,9 @@ are not forgotten and so that a writer does not look for what is not there.
   are understood, in the SF2 format; the compressed SF3 is not read.
 - A part has one sound setting for its sampled instrument and its stand-in
   alike: `brightness 0.7` is applied to whichever plays.
+- The `level` of a part on a recorded or a struck instrument is how hard
+  it is played, and nothing else: only a written line sets its `strike`
+  apart.
 - A sampled note falls on one of the twelve notes of the keyboard, and
   starts within a millisecond of its moment, not on its exact frame.
 - An instrument cannot be made in the file: a part sets brightness, breath

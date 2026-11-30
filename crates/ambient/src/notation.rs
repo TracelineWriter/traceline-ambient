@@ -1811,6 +1811,12 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         patch.played = line_instrument(machine, value)?;
         return Ok(());
     }
+    // How hard a line is played goes with the instrument that plays it.
+    if name == "strike" && !Layer::ALL.iter().any(|layer| layer.name() == machine) {
+        return Err(format!(
+            "the {machine} has no setting called « strike »: only a line of single notes is struck apart from its level, the sequence, the bass, the lead, sequence2 or lead2"
+        ));
+    }
     // So is what its filter lets through.
     if name == "filter" {
         let patch = match machine {
@@ -5770,5 +5776,55 @@ kick: as floor
             assert!(error.message.contains(said), "{block}: {error}");
             assert_eq!(error.line, 2, "{block}");
         }
+    }
+
+    #[test]
+    fn a_line_s_strike_is_read_apart_from_its_level() {
+        const LINE: &str = "[a]\nbars 1\nlead: a4:16\nlead2: c5:16\npad: [a3 c4]:16";
+        let sounds = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n{LINE}"))
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"))
+                .sounds
+        };
+        // Left alone, nothing is set apart: a line is struck as its
+        // level says.
+        let plain = sounds("");
+        for layer in Layer::ALL {
+            assert_eq!(plain.patch(layer).strike, 0.0, "{}", layer.name());
+        }
+        // Said, it is its own number, and the level stays the level.
+        let set = sounds("[sound lead]\ninstrument sampled cello\nstrike 1.2\nlevel 0.5");
+        assert_eq!((set.lead.strike, set.lead.level), (1.2, 0.5));
+        // The second lead is the first again, its strike included, and
+        // says its own if it has one.
+        assert_eq!(set.lead2.strike, 1.2);
+        let own = sounds("[sound lead]\nstrike 1.2\n[sound lead2]\nstrike 0.7");
+        assert_eq!((own.lead.strike, own.lead2.strike), (1.2, 0.7));
+        // It is a number, so a curve moves it.
+        let curved = Piece::parse(&format!(
+            "[sound lead]\ninstrument vibes\n{LINE}\nlead.strike: 0.6 > 1.2"
+        ))
+        .expect("a curve moves a strike");
+        assert_eq!(
+            curved.sections[0].curves[0].aim,
+            Aim::Sound(Machine::Lead, Setting::Strike)
+        );
+        // Out of its range, or asked of what no instrument can play, it
+        // is refused with who is struck.
+        for (block, said) in [
+            ("[sound lead]\nstrike 3", "strike must be between 0 and 2"),
+            ("[sound pad]\nstrike 1", "only a line of single notes"),
+            ("[sound strings]\nstrike 1", "only a line of single notes"),
+            ("[sound drums]\nstrike 1", "only a line of single notes"),
+        ] {
+            let error = Piece::parse(&format!("{block}\n{LINE}")).unwrap_err();
+            assert!(error.message.contains(said), "{block}: {error}");
+            assert_eq!(error.line, 2, "{block}");
+        }
+        let error = Piece::parse(&format!("{LINE}\npad.strike: 0.5 > 1")).unwrap_err();
+        assert!(
+            error.message.contains("the pad has no setting called « strike »"),
+            "{error}"
+        );
     }
 }

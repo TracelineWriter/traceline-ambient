@@ -907,6 +907,7 @@ qu'elle s'éteint.
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
+| `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 
 Le `sub` de la basse est ce qui donne sa profondeur à un morceau : sous une
 note de basse écrite `a1`, 55 Hz, il sonne à 27,5 Hz. Il se ressent au casque
@@ -1200,6 +1201,8 @@ prendre :
   `lead.level: 0.6 > 1.2`. Une note marquée `!` ou `?` est jouée plus fort
   ou plus doucement, ce qui sur un instrument enregistré ou frappé est plus
   brillant ou plus sourd, et pas seulement plus fort.
+- `strike` dit avec quelle force la ligne est jouée, à part de son niveau :
+  voir plus bas.
 - `reverb` est sa part de réverbération.
 - `vibrato` et `vibrato_rate` la font trembler ; sur un instrument
   échantillonné le vibrato est celui de la banque, plus profond à mesure que
@@ -1207,6 +1210,43 @@ prendre :
   `vibrato 0` pour n'en avoir aucun.
 - `attack` et `release` sont les temps que met une note de l'`ensemble` à
   monter et à s'éteindre. Une note enregistrée a les siens.
+
+**Avec quelle force, et à quel niveau.** Un instrument n'a pas de niveau à
+lui : une note est aussi forte qu'elle est jouée fort, et plus brillante
+avec cela. Le `level` d'une ligne sur un instrument est donc la force avec
+laquelle elle est jouée, et rien d'autre. Une ligne ne peut pas être rendue
+plus forte que sa note la plus forte, et une note tenue ne suit pas une
+courbe : elle a été frappée une fois.
+
+`strike` sépare les deux. Avec lui, `strike` est la force avec laquelle la
+ligne est jouée et `level` son niveau, sa place dans le mixage, comme celui
+d'un synthétiseur :
+
+```text
+[sound lead]
+instrument sampled cello
+strike 0.7
+level 1.6
+```
+
+Ce violoncelle est joué doucement, sombre et proche, et se tient bien en
+avant. Un `strike` de 1 est la force que donne à la ligne un `level` de 1 :
+`strike 1` à côté de `level 1` ne change donc rien. Sur un instrument de la
+banque, une note de force ordinaire est jouée aussi fort que possible à
+partir d'un `strike` de 1.25, et une note accentuée à partir de 0.83 :
+au-delà il n'en sort rien de plus.
+
+Les deux sont des nombres, et les courbes les déplacent.
+`lead.strike: 0.6 > 1.2` joue chaque note plus fort que la précédente.
+`lead.level: 0.4 > 1.6` monte la ligne à mesure, une note tenue avec elle :
+c'est ainsi qu'on fait croître une note enregistrée. Changé pendant la
+lecture, un niveau glisse vers sa nouvelle valeur, comme celui d'un
+synthétiseur.
+
+Sans `strike`, ou avec `strike 0`, une ligne est jouée comme elle l'a
+toujours été. Et là où la ligne retombe sur son synthétiseur, faute de
+banque, le `strike` ne sert pas : le niveau d'un synthétiseur est déjà sa
+place dans le mixage.
 
 Dans un morceau qui nomme un accordage (`tuning`), une ligne qui demande son
 instrument à la banque reste sur les pas égaux du clavier, comme la banque,
@@ -2140,6 +2180,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   SF2 ; le SF3 compressé n'est pas lu.
 - Une partie n'a qu'un réglage de son pour son instrument échantillonné et
   pour son remplaçant : `brightness 0.7` s'applique à celui qui joue.
+- Le `level` d'une partie sur un instrument enregistré ou frappé est la
+  force avec laquelle elle est jouée, et rien d'autre : seule une ligne
+  écrite met son `strike` à part.
 - Une note échantillonnée tombe sur l'une des douze notes du clavier, et
   part à une milliseconde près de son instant, pas sur sa trame exacte.
 - Un instrument ne se fabrique pas dans le fichier : une partie règle la

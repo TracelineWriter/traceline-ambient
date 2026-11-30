@@ -14,7 +14,7 @@ use crate::events::Events;
 use crate::groove::{self, Groove, Rules};
 use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
-use crate::machines::Machines;
+use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead};
 use crate::place::PlaceSound;
@@ -230,9 +230,14 @@ struct LinePlayer {
     /// strength, and how long it is held, in seconds.
     next: Option<(u32, i32, f32, f64)>,
     /// What the line's sound block says of it that an instrument can
-    /// take: its level, its share of the reverberation, and the times a
-    /// note takes to rise and to die away.
+    /// take: its level, how hard it is struck if that is set apart, its
+    /// share of the reverberation, and the times a note takes to rise
+    /// and to die away.
     level: f32,
+    strike: f32,
+    /// How much of what the instrument sounds is let through, on its way
+    /// to what [`LinePlayer::asked`] says.
+    gain: f32,
     reverb: f32,
     attack: f64,
     release: f64,
@@ -245,9 +250,34 @@ struct LinePlayer {
 impl LinePlayer {
     fn set(&mut self, patch: &Patch) {
         self.level = patch.level;
+        self.strike = patch.strike;
         self.reverb = patch.reverb;
         self.attack = f64::from(patch.attack);
         self.release = f64::from(patch.release);
+    }
+
+    /// How hard the line is played. An instrument has no level of its
+    /// own: a note struck harder is louder, and brighter with it. So
+    /// unless the piece sets the strike apart, the line's level is how
+    /// hard it is struck, and nothing else.
+    fn struck(&self) -> f32 {
+        if self.strike > 0.0 {
+            self.strike
+        } else {
+            self.level
+        }
+    }
+
+    /// How much of what the instrument sounds is to be let through: the
+    /// line's level once its strike is set apart, so that it is a place
+    /// in the mix as a synthesiser's is; all of it until then, the level
+    /// having been spent on the strike.
+    fn asked(&self) -> f32 {
+        if self.strike > 0.0 {
+            self.level
+        } else {
+            1.0
+        }
     }
 }
 
@@ -412,6 +442,9 @@ pub struct AmbientEngine {
     /// Whether any of those is still on its way to where it should be.
     heard_moving: bool,
     heard_glide: f32,
+    /// How far a line's level moves each frame towards where it is asked
+    /// to be.
+    line_glide: f32,
     /// The frames left of the way in of a piece gone straight to, and
     /// how many that way is.
     arriving: u32,
@@ -599,6 +632,8 @@ impl AmbientEngine {
                         ),
                         next: None,
                         level: 1.0,
+                        strike: 0.0,
+                        gain: 1.0,
                         reverb: 1.0,
                         attack: 0.0,
                         release: 0.0,
@@ -606,6 +641,8 @@ impl AmbientEngine {
                         heard: 1.0,
                     };
                     line.set(patch);
+                    // It starts where it is asked to be: nothing fades in.
+                    line.gain = line.asked();
                     line.player.set_tuning(Played::tuning(patch.played, tuning));
                     Some(line)
                 }),
@@ -716,6 +753,7 @@ impl AmbientEngine {
             heard_parts: vec![1.0; score.parts.len()],
             heard_moving: false,
             heard_glide: (1.0 - (-1.0 / (HEARD_SECONDS * sample_rate)).exp()) as f32,
+            line_glide: (1.0 - (-1.0 / (f64::from(MIX_GLIDE_SECONDS) * sample_rate)).exp()) as f32,
             arriving: 0,
             arrive_frames: (ARRIVE_SECONDS * sample_rate) as u32,
             fade_in_frames: FADE_IN_SECONDS * sample_rate,
@@ -1068,6 +1106,7 @@ impl AmbientEngine {
             self.glide_heard();
         }
         let [heard_drone, heard_band, heard_place] = self.heard_rest;
+        let line_glide = self.line_glide;
 
         for (now, target) in self.shading.iter_mut().zip(self.shading_target) {
             *now += (target - *now) * SHADING_GLIDE;
@@ -1245,7 +1284,7 @@ impl AmbientEngine {
                     Some((0, note, velocity, seconds)) => {
                         line.player.play(
                             note,
-                            LINE_LEVEL * velocity * line.level,
+                            LINE_LEVEL * velocity * line.struck(),
                             seconds,
                             line.attack,
                             line.release,
@@ -1258,7 +1297,12 @@ impl AmbientEngine {
                     None => {}
                 }
                 let (l, r) = line.player.tick();
-                let (l, r) = (line.heard * l, line.heard * r);
+                // A level glides, as a machine's does in the mix. Where
+                // no strike is set apart it stays at one, and the line
+                // is what it was, to the bit.
+                line.gain += (line.asked() - line.gain) * line_glide;
+                let through = line.heard * line.gain;
+                let (l, r) = (through * l, through * r);
                 band = (band.0 + l, band.1 + r);
                 band_send = (band_send.0 + line.reverb * l, band_send.1 + line.reverb * r);
             }
@@ -2875,6 +2919,102 @@ mod tests {
         );
     }
 
+    /// How far two renders are from one another, as a share of the
+    /// loudest sample of the first.
+    fn apart(a: &[f32], b: impl Iterator<Item = f32>) -> f32 {
+        let peak = a.iter().fold(0.0f32, |peak, v| peak.max(v.abs()));
+        let most = a
+            .iter()
+            .zip(b)
+            .fold(0.0f32, |most, (a, b)| most.max((a - b).abs()));
+        most / peak
+    }
+
+    #[test]
+    fn a_line_s_strike_is_set_apart_from_its_level() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let piece = lines("");
+        let lead = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+        // The lead alone, on the vibraphone: struck harder it is brighter,
+        // which is what tells a strike from a level. The second lead
+        // starts from the first: it is given its own synthesiser back,
+        // and its own level.
+        let alone = |settings: &str| -> Vec<f32> {
+            let blocks = format!(
+                "[sound lead]\ninstrument vibes\n{settings}\n[sound lead2]\ninstrument synthesiser\nlevel 1"
+            );
+            let mut engine = AmbientEngine::with_piece(config, lines(&blocks));
+            engine.set_heard(lead);
+            seconds_of(engine, 8)
+        };
+        let plain = alone("level 1");
+        // No strike, or a strike of nothing, sets nothing apart.
+        assert_eq!(alone("level 1\nstrike 0"), plain);
+        // Struck as hard as its level struck it, it is the same line.
+        assert_eq!(alone("level 1\nstrike 1"), plain);
+        // Once the strike is said, the level is a place in the mix: half
+        // the level is the same sound at half, sample for sample. Asked
+        // quietly, where the engine's last, soft stage bends nothing.
+        let quiet = alone("level 0.4\nstrike 1");
+        let halved = alone("level 0.2\nstrike 1");
+        let as_struck = apart(&quiet, halved.iter().map(|v| 2.0 * v));
+        // Without it, half the level is a softer strike: another sound.
+        let softer = alone("level 0.2");
+        let as_level = apart(&alone("level 0.4"), softer.iter().map(|v| 2.0 * v));
+        assert!(as_struck < 0.02, "{as_struck}");
+        assert!(as_level > 0.1, "{as_level}");
+        // And the strike moves the sound without the level: struck half
+        // as hard at a level of one, it is what half the level alone was.
+        assert_eq!(alone("level 1\nstrike 0.5"), alone("level 0.5"));
+    }
+
+    #[test]
+    fn a_held_note_grows_with_its_level_once_its_strike_is_set_apart() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One note of sixteen seconds on a string machine of the line's
+        // own, and a level that rises through it.
+        let text = |strike: &str| {
+            format!(
+                "format 1\ntempo 60\n[sound lead]\ninstrument ensemble\n{strike}\n\
+                 [a]\nbars 4\nlead: a3:64\nlead.level: 0.2 > 1.6"
+            )
+        };
+        let render = |strike: &str, block_frames: usize| {
+            let piece = Piece::parse(&text(strike)).expect("the piece is read");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 16 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let loudness = |out: &[f32], from: usize, to: usize| -> f64 {
+            let heard = &out[from * RATE as usize * 2..to * RATE as usize * 2];
+            (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // A level is how hard a note is struck: once the note is held,
+        // nothing of it moves.
+        let struck = render("", 512);
+        let (early, late) = (loudness(&struck, 2, 6), loudness(&struck, 10, 14));
+        assert!(late < 1.3 * early, "{early} {late}");
+        // With the strike apart, the level is the mix's, and the note
+        // grows as it rises.
+        let grown = render("strike 1", 512);
+        let (early, late) = (loudness(&grown, 2, 6), loudness(&grown, 10, 14));
+        assert!(late > 2.0 * early, "{early} {late}");
+        // Whatever the size of the blocks it is asked for.
+        assert_eq!(grown, render("strike 1", 64));
+        assert_eq!(grown, render("strike 1", 477));
+    }
+
     #[cfg(feature = "soundfont")]
     #[test]
     fn with_a_bank_a_line_is_played_from_it_whatever_the_block_size() {
@@ -2923,6 +3063,44 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn with_a_bank_a_recorded_line_has_a_level_once_its_strike_is_set_apart() {
+        let Some(bank) = bank() else {
+            eprintln!("no SoundFont on this machine: nothing checked");
+            return;
+        };
+        const BANK_RATE: u32 = 32_000;
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: BANK_RATE,
+            ..AmbientConfig::default()
+        };
+        let piece = lines("");
+        let lead = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+        let alone = |settings: &str| -> Vec<f32> {
+            let blocks = format!(
+                "[sound lead]\ninstrument sampled cello\n{settings}\n[sound lead2]\ninstrument synthesiser\nlevel 1"
+            );
+            let mut engine = AmbientEngine::with_bank(config, Some(lines(&blocks)), &bank);
+            engine.set_heard(lead);
+            let mut out = vec![0.0; 8 * BANK_RATE as usize * 2];
+            for block in out.chunks_mut(512) {
+                engine.render(block);
+            }
+            out
+        };
+        // Struck as hard as its level struck it, it is the same line.
+        assert_eq!(alone("level 1\nstrike 1"), alone("level 1"));
+        // A recorded note is as loud as it is struck, and no harder than
+        // the engine strikes: turned up without a strike, a line comes
+        // to a stop. With one, twice the level is twice the sound.
+        let quiet = alone("level 0.2\nstrike 1");
+        let doubled = alone("level 0.4\nstrike 1");
+        let as_struck = apart(&doubled, quiet.iter().map(|v| 2.0 * v));
+        assert!(as_struck < 0.02, "{as_struck}");
     }
 
     #[test]

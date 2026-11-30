@@ -18,12 +18,11 @@
 # two notes; the cello by 10 dB, the pizzicato by 16. A note of the
 # section that short is 8 dB under the same note held.
 #
-# The levels below are set by measure. The cello, the pizzicato and the
-# machine stand within a decibel of one another. The section is 6 dB under
-# them and cannot be brought up: the level of a recorded line is how hard
-# it is struck and nothing else, and at 1.2 the section is struck as hard
-# as the engine strikes. So the others are held down to it, the pizzicato
-# and the machine played softly, and the piece is turned up as a whole.
+# Every recorded candidate is struck alike, « strike 1 », and its level
+# sets it beside the others: by measure the four stand within half a
+# decibel of one another. Struck as hard, a note of the section that
+# short is 9 dB under the cello's and 22 under the pizzicato's: it needs
+# all a level can give, 2, and the piece turned up as a whole.
 #
 # It needs a general bank: without one every line falls on its
 # synthesiser and there is nothing to compare.
@@ -44,7 +43,7 @@ album epic-album.txt
 # Recorded instruments leave the top of the sound empty: the bed of air
 # would be heard alone there, as hiss.
 air 0.1
-level 3
+level 4
 play section*2 cello*2 plucked*2 machine*2 shiver*2 layered*2
 
 # The string section. A note of a sequence is let go at three quarters of
@@ -52,21 +51,24 @@ play section*2 cello*2 plucked*2 machine*2 shiver*2 layered*2
 [sound sequence]
 instrument sampled string-section
 reverb 0.6
-level 1.2
+strike 1
+level 2
 
 # The cello, on the second sequence so that it is let go as the section
 # is.
 [sound sequence2]
 instrument sampled cello
 reverb 0.6
-level 0.85
+strike 1
+level 0.7
 
 # The pizzicato. A plucked note has its own length.
 [sound lead]
 instrument sampled pizzicato
 vibrato 0
 reverb 0.6
-level 0.4
+strike 1
+level 0.16
 
 # The tremolo strings, number 44 of a general bank: the bow shaken on a
 # held note, the other way strings have of being restless.
@@ -74,6 +76,7 @@ level 0.4
 instrument sampled 44
 vibrato 0
 reverb 0.6
+strike 1
 level 1
 
 # The machine: a sawtooth struck open and closed at once.
@@ -87,7 +90,7 @@ release 0.08
 sub 0
 drive 0.2
 reverb 0.6
-level 0.17
+level 0.15
 
 [section]
 bars 4
