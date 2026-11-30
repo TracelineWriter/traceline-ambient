@@ -294,3 +294,153 @@ fn recovery_saves_only_changed_notes_without_overwriting() {
     drop(ledger);
     assert_eq!(fs::read(&recovery).unwrap(), saved);
 }
+
+/// The text of a line of a mark that is only there to be read, as any
+/// shell that knows single quotes takes it: the one word given to `:`,
+/// which does nothing with it. `None` for any other line, and for one that
+/// holds, between its two quotes, what some shell acts on there: a single
+/// quote, straight or curled, a backslash or an exclamation mark.
+fn read_as_text(line: &str) -> Option<&str> {
+    let text = line.strip_prefix(": '")?.strip_suffix('\'')?;
+    let acted_on = [
+        '\'', '\\', '!', '\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}',
+    ];
+    (!text.contains(acted_on)).then_some(text)
+}
+
+/// A marker whose every field that is text holds the same thing.
+fn marker_of(text: &str) -> Marker {
+    Marker {
+        id: 1,
+        frames: 12345,
+        rate: 48000,
+        section: Some(text.into()),
+        step: Some(16),
+        seed: 1,
+        spatial: text.into(),
+        volume: 35,
+        title: text.into(),
+        identity: Identity {
+            engine: text.into(),
+            sources: vec![text.into()],
+        },
+        note: text.into(),
+    }
+}
+
+/// Gives the whole of a copied mark to a shell in which `cargo` only
+/// writes down what it was asked, and returns that, after checking that
+/// nothing else was left behind.
+#[cfg(unix)]
+fn asked_of_a_shell(copied: &str) -> String {
+    use std::{
+        io::Write,
+        process::{Command, Stdio},
+    };
+    let scratch = Scratch::new();
+    let mut shell = Command::new("sh")
+        .current_dir(&scratch.0)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = shell.stdin.take().unwrap();
+    input
+        .write_all(b"cargo() { printf '%s\\n' \"$@\" > asked; }\n")
+        .unwrap();
+    input.write_all(copied.as_bytes()).unwrap();
+    drop(input);
+    assert!(shell.wait().unwrap().success());
+    let mut left: Vec<String> = fs::read_dir(&scratch.0)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["asked", "target"]);
+    fs::read_to_string(scratch.0.join("asked")).unwrap()
+}
+
+#[test]
+fn a_copied_mark_pasted_whole_into_a_shell_runs_only_its_command() {
+    // What a piece from somewhere else, a typed note or a notes file changed
+    // by hand could hold. A terminal acts on a control character as it is
+    // pasted, before any quote is read: the escape here ends a paste. The
+    // rest is for shells that do not read quotes as most do: one puts the
+    // line before in place of `!!` even between quotes, one takes a curled
+    // quote for a straight one, another takes a backslash before the
+    // closing quote for a quote that does not close.
+    let hostile = "it's $(touch x) `touch y`; touch z \"q\" !!\r\ntouch w\u{1b}[201~ \u{2019}; touch u; \u{2018}\\";
+    let readable = "it\u{2bc}s $(touch x) `touch y`; touch z \"q\" \u{1c3}\u{1c3}  touch w [201~ \u{2bc}; touch u; \u{2bc}\u{2216}";
+    let marker = marker_of(hostile);
+    let copied = marker.copied(Path::new("/scores/$(touch v) `touch t`.txt"));
+    assert!(copied.chars().all(|c| c == '\n' || !c.is_control()));
+    // No shell given a script can show what one does with history: the
+    // mark holds nothing for it to find.
+    assert!(!copied.contains('!'));
+    let lines: Vec<&str> = copied.lines().collect();
+    let (command, context) = lines.split_last().unwrap();
+    assert!(command.starts_with("mkdir -p target/ambient && "));
+    assert!(command.contains(" --piece '/scores/$(touch v) `touch t`.txt' --seed 1 "));
+    let read: Vec<&str> = context
+        .iter()
+        .filter(|line| !line.is_empty())
+        .map(|line| read_as_text(line).unwrap_or_else(|| panic!("a shell would run: {line}")))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            readable.to_owned(),
+            format!("00:00.257 · {readable} · bar 2"),
+            readable.to_owned(),
+            format!("frames=12345 rate=48000 seed=1 placement={readable} volume=35%"),
+            format!("engine={readable}"),
+            format!("sources={readable}"),
+        ]
+    );
+    #[cfg(unix)]
+    assert!(
+        asked_of_a_shell(&copied).contains("--piece\n/scores/$(touch v) `touch t`.txt\n--seed\n")
+    );
+}
+
+#[test]
+fn the_path_of_a_score_is_written_so_that_every_shell_reads_the_same_one() {
+    let marker = marker_of("theme");
+    // A single quote, straight or curled, is only a character between
+    // double quotes, as long as nothing else there is more than one.
+    let quoted = "/scores/l'\u{e9}t\u{e9} d\u{2019}avant; touch v.txt";
+    let copied = marker.copied(Path::new(quoted));
+    let command = copied.lines().last().unwrap();
+    assert!(command.contains(&format!(" --piece \"{quoted}\" --seed 1 ")));
+    #[cfg(unix)]
+    assert!(asked_of_a_shell(&copied).contains(&format!("--piece\n{quoted}\n--seed\n")));
+    // No way of writing these is read alike everywhere, or a terminal
+    // would act on them: the mark says so in place of the command.
+    let refused = [
+        "/scores/a\u{1b}[201~\ntouch x\n.txt",
+        "/scores/it's $(touch x).txt",
+        "/scores/it's `touch x`.txt",
+        "/scores/it's \"x\"; touch x.txt",
+        "/scores/\u{2019}; touch x; \u{2018}\u{201c}.txt",
+        // No quotes make these two mean the same to every shell. The
+        // second is in every path on Windows, where a shell that knows no
+        // quotes would run what follows the `&`.
+        "/scores/a!!.txt",
+        "/scores/a\\",
+        "C:\\scores\\a&calc&.txt",
+    ];
+    for path in refused {
+        let copied = marker.copied(Path::new(path));
+        assert!(copied.chars().all(|c| c == '\n' || !c.is_control()));
+        assert!(!copied.contains('!'), "{path}");
+        assert!(
+            copied
+                .lines()
+                .all(|line| line.is_empty() || read_as_text(line).is_some()),
+            "{path}"
+        );
+        let last = read_as_text(copied.lines().last().unwrap()).unwrap();
+        assert!(last.starts_with("No command: "), "{path}");
+    }
+    let copied = marker.copied(Path::new("/scores/a\u{1b}[201~\ntouch x\n.txt"));
+    assert!(copied.ends_with("/scores/a [201~ touch x .txt'\n"));
+}

@@ -104,27 +104,97 @@ impl Marker {
         label
     }
 
+    /// The mark as it goes to the clipboard and into a recovery file: what
+    /// there is to read, then the command that renders the passage. It is
+    /// made to be pasted whole into a shell, which runs every line it is
+    /// given, and the title, the sections and the path come from a score
+    /// that may be someone else's: only the command may do anything.
     pub fn copied(&self, path: &Path) -> String {
-        let start = self.replay_seconds();
-        let quoted = format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
+        let path = path.to_string_lossy();
+        let command = match word(&path) {
+            Some(piece) => format!(
+                "mkdir -p target/ambient && excerpt=$(mktemp -d target/ambient/marker-XXXXXX) && cargo run -p traceline-ambient --release --example render -- --piece {piece} --seed {} --rate {} --from {:.9} --minutes 0.25 --out \"$excerpt/excerpt.wav\"",
+                self.seed,
+                self.rate,
+                self.replay_seconds()
+            ),
+            None => aside(&format!(
+                "No command: the path of the score holds a character that a terminal would act on, or that shells do not read alike. The path, to read and not to paste: {path}"
+            )),
+        };
+        let note = if self.note.is_empty() {
+            String::new()
+        } else {
+            aside(&self.note)
+        };
         format!(
-            "{}\n{}\n{}\nframes={} rate={} seed={} placement={} volume={}%\nengine={}\nsources={}\n\nmkdir -p target/ambient && excerpt=$(mktemp -d target/ambient/marker-XXXXXX) && cargo run -p traceline-ambient --release --example render -- --piece {} --seed {} --rate {} --from {:.9} --minutes 0.25 --out \"$excerpt/excerpt.wav\"\n",
-            self.title,
-            self.label(),
-            self.note,
-            self.frames,
-            self.rate,
-            self.seed,
-            self.spatial,
-            self.volume,
-            self.identity.engine,
-            self.identity.sources.join(","),
-            quoted,
-            self.seed,
-            self.rate,
-            start
+            "{}\n{}\n{}\n{}\n{}\n{}\n\n{}\n",
+            aside(&self.title),
+            aside(&self.label()),
+            note,
+            aside(&format!(
+                "frames={} rate={} seed={} placement={} volume={}%",
+                self.frames, self.rate, self.seed, self.spatial, self.volume
+            )),
+            aside(&format!("engine={}", self.identity.engine)),
+            aside(&format!("sources={}", self.identity.sources.join(","))),
+            command
         )
     }
+}
+
+/// A line of a mark that is only there to be read. A shell runs `:`, which
+/// does nothing, with the text as its one word, between single quotes. A
+/// comment would not do: an interactive shell does not always take `#` for
+/// one.
+///
+/// The line is not the text to the letter, since it is read and never
+/// used. Shells do not agree on how a quote is written between quotes, nor
+/// on what a backslash does there; one takes the curled single quotes for
+/// straight ones, and another puts an earlier line in place of an
+/// exclamation mark even between quotes. Each of these becomes a character
+/// that looks like it and means nothing to any of them. A control character
+/// becomes a space, because a terminal acts on it as it is pasted, before
+/// the shell reads any quote: a newline ends the line, and an escape can
+/// end the paste.
+fn aside(text: &str) -> String {
+    let plain: String = text
+        .chars()
+        .map(|c| match c {
+            c if c.is_control() => ' ',
+            c if single_quote(c) => '\u{02bc}',
+            '\\' => '\u{2216}',
+            '!' => '\u{01c3}',
+            c => c,
+        })
+        .collect();
+    format!(": '{plain}'")
+}
+
+/// The path of the score as one word of the command, or nothing. A path
+/// cannot lose a character and still name its file, so it is given only
+/// when it can be written between quotes that hold nothing a shell or a
+/// terminal acts on: between single quotes, or between double quotes when
+/// it holds a single one. No quotes make a backslash or an exclamation mark
+/// mean the same to every shell, so a path that holds one is not given:
+/// that is every path on Windows, where the command, written for a POSIX
+/// shell, would meet shells that do not know these quotes at all.
+fn word(path: &str) -> Option<String> {
+    if path.contains(|c: char| c.is_control() || c == '\\' || c == '!') {
+        None
+    } else if !path.contains(single_quote) {
+        Some(format!("'{path}'"))
+    } else if !path.contains(['$', '`', '"', '\u{201c}', '\u{201d}', '\u{201e}']) {
+        Some(format!("\"{path}\""))
+    } else {
+        None
+    }
+}
+
+/// The straight single quote, and the curled ones that a shell may take for
+/// it.
+fn single_quote(c: char) -> bool {
+    matches!(c, '\'' | '\u{2018}'..='\u{201b}')
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
