@@ -91,12 +91,16 @@ snare: .... x... .... x...
 hat:   x.x. x.x. x.x. x.X.
 
 # What is left when everything stops: the theme read backwards, over the
-# strings and the wind.
+# strings and the wind. The strings are walked, as in the fade of the
+# album's last part: the album's « path », whose lowest note is a line
+# of its own, and which keeps above it the notes two chords share. It is
+# the one place in this piece where they are: the run and the chase
+# before it have the album's shape, and no bass here plays that line.
 [fade]
 bars 8
 echo 6
 wind: 0.1 > 0.6 > 0.7
 strings.tone: 2500 > 1500
-strings: as round
+strings: as path
 lead: theme reversed -:32
 lead: answer reversed -:32
