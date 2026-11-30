@@ -19,7 +19,9 @@ impl Scratch {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir_all(&path).unwrap();
-        Self(path)
+        // The folder as the player names it: a score is opened under its
+        // resolved folder, and the temporary folder may be behind a link.
+        Self(path.canonicalize().unwrap())
     }
 }
 impl Drop for Scratch {
