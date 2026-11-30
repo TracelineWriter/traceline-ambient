@@ -24,8 +24,6 @@
 #   so there is no second lead to double the theme.
 # - The drum is three sounds of one box. There is no low drum beside a
 #   high one, nothing of metal, and no stroke shorter than a sixteenth.
-# - The figure moves by degrees of the key, so on the dominant, whose
-#   third is not in the key, it is written out.
 #
 # The levels are set by measure, not by ear. From « dark » to « host » the
 # piece rises by 7 dB, and over three seeds no peak reaches the engine's
@@ -184,8 +182,10 @@ drums.level: 0.26 > 0.26
 kick: X.......x..x....
 snare: ........x.......
 
-# The dominant. No theme: the noise climbs, the figure opens wide, the
-# drum fills, and everything stops a beat before the end.
+# The dominant, whose third is not in the key: the figure is played in
+# the harmonic minor, which has it. No theme: the noise climbs, the
+# figure opens wide, the drum fills, and everything stops a beat before
+# the end.
 [rise]
 bars 4
 wind 0.1
@@ -193,8 +193,9 @@ strings: [a2 e3 a3 c#4]:60 -:4
 pad: [a1 e2 a2 e3]:60 -:4
 pad.cutoff: 500 > 1800
 bass: tread down 3 tread down 3 tread down 3 a1:2! a1:2 a1:2 a1:2! a1:2 a1:2 -:4
-sequence: a2! a2 c#3 a2 e3! a2 c#3 a2 a2! a2 c#3 a2 e3! a2 c#3 a2 | a2! a2 c#3 a2 e3! a2 c#3 a2 a2! a2 c#3 a2 e3! a2 c#3 a2 |
-sequence: a2! a2 c#3 a2 e3! a2 c#3 a2 a2! a2 c#3 a2 e3! a2 c#3 a2 | a2! a2 c#3 a2 e3! a2 c#3 a2 a2! a2 c#3 a2 -:4 |
+sequence: drive faster down 3 in harmonic-minor drive faster down 3 in harmonic-minor drive faster down 3 in harmonic-minor drive faster down 3 in harmonic-minor
+sequence: drive faster down 3 in harmonic-minor drive faster down 3 in harmonic-minor drive faster down 3 in harmonic-minor
+sequence: drive faster down 3 in harmonic-minor first 4 -:4
 sequence.cutoff: 380 > 1600
 lead2: d1:60 -:4
 lead2.cutoff: 300 > 7000

@@ -138,8 +138,7 @@ Time is counted in **steps**. A step is a sixteenth note, a **bar** has
 sixteen steps, and a beat has four. The music is in four-four.
 
 A duration is written after a colon: `a4:4` lasts four steps, a quarter
-note. Without a colon a note lasts one step. Durations are whole numbers of
-steps, at least 1.
+note. Without a colon a note lasts one step.
 
 | Written | Lasts |
 | --- | --- |
@@ -151,6 +150,31 @@ steps, at least 1.
 | `a4:32` | Two bars |
 
 A rest is `-`, with a duration like a note: `-:4` is a quarter-note rest.
+
+**Shorter than a step, and three to a beat.** A duration may be a part of
+a step, written as a fraction: `a4:1/2` lasts half a step, a thirty-second
+note, and `a4:4/3` a third of four steps, so that three of them fill a
+beat: a triplet. A step is cut in 2, 3, 4, 6 or 12.
+
+| Written | Lasts |
+| --- | --- |
+| `a4:1/2` | A thirty-second note: two to a step |
+| `a4:1/4` | A sixty-fourth note |
+| `a4:3/2` | A dotted sixteenth |
+| `a4:4/3` | A triplet eighth: three to a beat |
+| `a4:2/3` | A triplet sixteenth: six to a beat |
+| `a4:8/3` | A triplet quarter: three to a half bar |
+
+```text
+sequence2: a2:1/2 a2:1/2 a2:1/2 a2:1/2 a2:2! a2:12 | a2:4/3 a2:4/3 a2:4/3 a2:12 |
+```
+
+A rest may be a part of a step as well, `-:1/2`, and a bar must still add
+up to sixteen. The step stays what it is, a sixteenth note: an `echo`, a
+`swing`, a drum grid and everything else that is counted in steps are not
+changed by what a line writes shorter. A run of short notes on one pitch,
+a roll, is written once as a motif and played `faster`: see
+[Motifs](#motifs).
 
 A bar line `|` is optional and it is checked: everything written before it
 on that track must fill whole bars, or the piece is refused. Use bar lines:
@@ -675,10 +699,11 @@ it is played, in the order they are written:
 | `mirror` | turn it over around its first note: what rose a fourth falls a fourth |
 | `reversed` | play it backwards, last note first, with the lengths in that order. Slides are dropped |
 | `slower` | double every length |
-| `faster` | halve every length; refused if one of them is odd, since half a step does not exist |
+| `faster` | halve every length: a sixteenth becomes a thirty-second, half a step. Refused only where half a note would be finer than a step can be cut, which is in 2, 3, 4, 6 or 12 |
 | `first 2`, `last 2` | keep only that many of its notes, from the start or from the end |
 | `varied 0.3` | play it a little differently each time the section comes round; see below |
 | `busy 0.8` | after `varied`: stray by adding notes (toward 1) or by taking them away (toward 0) |
+| `in major` | play it in another scale, on the piece's own tonic: its degrees stay, the notes are that scale's; see below |
 
 **Varied.** A motif followed by `varied` and a number is not played the
 same twice. The number, from `0` to `1`, says how far it may stray: about
@@ -751,9 +776,54 @@ figure in a piece in F major is its bright version. This is also what makes
 write it again.
 
 A piece that uses degrees, or that moves a motif with `up`, `down` or
-`mirror`, **must name its key**, with a `key` line before the motif is
-played. A motif written in notes may be slowed, quickened, reversed or cut
-down without one.
+`mirror`, or plays it `in` another scale, **must name its key**, with a
+`key` line before the motif is played. A motif written in notes may be
+slowed, quickened, reversed or cut down without one.
+
+**In another scale.** A figure moved by degrees stays in the key, and some
+chords are not in it. The chord on the fifth degree of a minor key is the
+usual one: it is major, and its third is the leading note, which the
+natural minor does not have. `in` and the name of a scale play the motif
+in that scale, on the piece's own tonic, for that one place:
+
+```text
+key d minor
+
+[motif pulse]
+1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |
+
+[turn]
+bars 2
+strings: [d3 a3 d4 f4]:16 [a2 e3 a3 c#4]:16
+sequence: pulse pulse down 3 in harmonic-minor
+```
+
+The second bar is the pulse on A with a C sharp in it, where `down 3`
+alone would play C natural against the chord. The degrees are the same and
+the tonic is the same; only the scale they are counted in changes, so `in`
+may stand anywhere among the words. The same word turns a figure over to
+the other side: `theme in major` in a minor piece is the theme with its
+thirds raised, and `theme in phrygian` darkens it. The scales are those a
+`key` line names. The one asked for must have as many notes as the key's,
+since the fifth degree of five notes is not a fifth: a motif of a
+seven-note key cannot be played `in pentatonic`. A motif played `varied`
+strays within the scale it is played in.
+
+**A roll.** Notes shorter than a step are tedious to write one by one, and
+`faster` halves a sixteenth. A drum roll is then a motif of sixteenths on
+one note, played `faster`: here half a bar of sixteenths makes a beat of
+thirty-seconds, twice.
+
+```text
+key d minor
+
+[motif roll]
+5,,? 5,,? 5,,? 5,,? 5,, 5,, 5,, 5,,
+
+[turn]
+bars 1
+sequence2: a2:4 a2:4 roll faster roll faster |
+```
 
 A note of the keyboard that is not in the scale is kept as the degree under
 it, raised. It keeps its sharp as it moves, which is rarely what is wanted
@@ -1831,6 +1901,12 @@ ahead, make the others late. Whatever is asked, a note stays short of the
 next step. What is loose is drawn from the seed, so a render is the same
 twice, and a track made loose changes nothing of the others.
 
+Where a line writes notes shorter than a step, what falls between two
+sixteenths swings by its share: half as late as the second sixteenth if it
+falls half way to it. And a note shorter than a sixteenth is never as late
+as it is long, whatever `late` and `loose` ask: the note after it would
+silence it.
+
 **Uneven.** `loose` is a hand in time; `uneven` is the same hand in
 strength. `uneven 0.15` lets every note of the piece be struck up to that
 share harder or softer than it is written, by chance, from 0 to 0.5;
@@ -1898,7 +1974,7 @@ left to chance, such as where the phaser starts its sweep.
 | Bars in a section | 4096 |
 | Tempo | 20 to 300 beats per minute |
 | Strengths of a note | 3: `?` soft, normal, `!` accented |
-| Shortest note | 1 step, a sixteenth note |
+| Shortest note | a twelfth of a step; a step is a sixteenth note |
 | Things starting on the same step, all tracks together | 32; more are dropped without a message |
 
 ## Errors
@@ -1908,6 +1984,7 @@ and a reason, for example:
 
 ```text
 line 12: the bar before this | has 12 steps, not 16
+line 9: the bar before this | has 15 1/2 steps, not 16
 line 7: « h5 » is not a note: write a letter, an optional # or b, and an octave, as in f#3
 line 4: the lead track of « theme » is 80 steps long, but the section has only 64 (4 bars)
 ```
@@ -1929,8 +2006,12 @@ are not forgotten and so that a writer does not look for what is not there.
 
 **Time and rhythm**
 
-- No triplets, and nothing shorter than a sixteenth note: durations are
-  whole steps.
+- A drum grid is a character a step: a snare cannot roll, nor a hat play
+  three to a beat. Only a line of notes writes shorter than a step.
+- A motif played `varied` is in whole steps: a variation moves and cuts
+  notes by the step, and has nothing to say of a part of one.
+- A step is cut in 2, 3, 4, 6 or 12 and in nothing else: no five to a
+  beat.
 - Four-four only: no other time signature.
 - The swing is one for the whole piece, and so are `late`, `loose` and
   `uneven`: a section cannot sit differently from another, and no curve
@@ -1960,7 +2041,8 @@ are not forgotten and so that a writer does not look for what is not there.
 - A motif cannot be made of other motifs, and a generated part cannot play
   one.
 - A motif is moved by degrees only, not by semitones, and it cannot be
-  played louder or softer than it is written.
+  played louder or softer than it is written. `in` changes its scale and
+  not its tonic: a motif cannot be played in another key for a passage.
 - A motif is turned over around its first note only: `mirror` cannot be
   given another note to turn around.
 - A choice in the `play` line is between whole sections: places cannot be

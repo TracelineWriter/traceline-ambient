@@ -892,9 +892,11 @@ impl AmbientEngine {
     /// place among [`Piece::sections`], and the step of it, sixteen to a
     /// bar. `None` for a piece with no sections.
     pub fn place(&self) -> Option<(usize, usize)> {
-        self.written
-            .as_ref()
-            .map(|written| written.playhead.sounding())
+        self.written.as_ref().map(|written| {
+            // A section may be counted finer than it is told here.
+            let (section, step) = written.playhead.sounding();
+            (section, step / written.piece.sections[section].fine)
+        })
     }
 
     /// Goes to a section of a written piece, by its place among
@@ -1237,14 +1239,19 @@ impl AmbientEngine {
                 let playing = &written.piece.sections[section];
                 self.chord = playing.chord_notes(step);
                 // The band plays the same step, with the players the
-                // section asks for.
+                // section asks for. It counts sixteenths: where the
+                // section is counted finer, it plays on those only.
+                let fine = playing.fine;
                 if let Some(lofi) = self.lofi.as_mut().filter(|lofi| lofi.driven) {
-                    lofi.groove.follow(playing.tempo, swing, step, playing.band);
-                    let harmony = self.conductor.harmony();
-                    let fullness = self.conductor.fullness();
-                    lofi.groove.advance(&harmony, fullness, &mut lofi.events);
-                    for event in lofi.events.iter() {
-                        lofi.band.play(event);
+                    if step.is_multiple_of(fine) {
+                        lofi.groove
+                            .follow(playing.tempo, swing, step / fine, playing.band);
+                        let harmony = self.conductor.harmony();
+                        let fullness = self.conductor.fullness();
+                        lofi.groove.advance(&harmony, fullness, &mut lofi.events);
+                        for event in lofi.events.iter() {
+                            lofi.band.play(event);
+                        }
                     }
                     // Where the section writes no chord, the loops follow
                     // the band's.
@@ -1254,7 +1261,7 @@ impl AmbientEngine {
                 }
                 for index in 0..self.voices.len() {
                     let voice = &mut self.voices[index];
-                    if voice.waiting && step.is_multiple_of(voice.grid) {
+                    if voice.waiting && step.is_multiple_of(voice.grid * fine) {
                         voice.waiting = false;
                         let gain = self.part_gain[voice.part];
                         if gain > 0.0 {
@@ -2970,6 +2977,79 @@ mod tests {
         // And the strike moves the sound without the level: struck half
         // as hard at a level of one, it is what half the level alone was.
         assert_eq!(alone("level 1\nstrike 0.5"), alone("level 0.5"));
+    }
+
+    #[test]
+    fn a_note_shorter_than_a_step_sounds_where_and_as_long_as_it_is_written() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One sequence alone, struck and let go at once, and what the
+        // engine says of its place as it plays. At 60 a step is a
+        // quarter of a second. The notes come after half a bar of
+        // silence: a piece fades in as it starts.
+        let render = |line: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 60\n[sound sequence]\nattack 0.001\nrelease 0.01\n\
+                 echo 0\nreverb 0\nlength 1\n[a]\nbars 1\nsequence: -:8 {line}"
+            );
+            let piece = Piece::parse(&text).expect("the piece is read");
+            let alone = Heard::only(Some(&piece), &["sequence"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 4 * RATE as usize * 2];
+            let mut places = Vec::new();
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+                places.push(engine.place().expect("a written piece").1);
+            }
+            (out, places)
+        };
+        // Where a sound starts and stops: the frames that are not silent.
+        let sounding = |out: &[f32]| -> (usize, usize) {
+            let heard = |frame: &&[f32]| frame[0].abs() + frame[1].abs() > 1e-4;
+            let frames: Vec<&[f32]> = out.chunks(2).collect();
+            let first = frames.iter().position(heard).expect("a sound");
+            let last = frames.iter().rposition(heard).expect("a sound");
+            (first, last)
+        };
+        let step = RATE as usize / 4;
+        let near = |frames: usize, wanted: usize| frames.abs_diff(wanted) < step / 10;
+        // The same note of half a step, on the step and half a step
+        // after it: it starts an eighth of a second later, and lasts as
+        // long.
+        let (on, places) = render("a3:1/2 -:1/2 -:7", 64);
+        let (after, _) = render("-:1/2 a3:1/2 -:7", 64);
+        let (on, after) = (sounding(&on), sounding(&after));
+        assert!(near(after.0 - on.0, step / 2), "{on:?} {after:?}");
+        assert!(near(after.1 - after.0, on.1 - on.0), "{on:?} {after:?}");
+        // And it is half the note of a whole step.
+        let (whole, plain) = render("a3 -:7", 64);
+        let whole = sounding(&whole);
+        assert!(
+            near(on.0, 8 * step) && near(whole.0, on.0),
+            "{on:?} {whole:?}"
+        );
+        assert!(near(whole.1 - on.1, step / 2), "{on:?} {whole:?}");
+        // The engine says where it is in sixteenths, sixteen to the bar,
+        // however fine the section is counted: as for the plain one.
+        assert_eq!(places.iter().max(), Some(&15));
+        assert_eq!(places, plain);
+        // Three notes to a beat, each a third of four steps: three
+        // sounds a third of a second apart, however the blocks are cut.
+        let thirds = "a3:2/3 -:2/3 a3:2/3 -:2/3 a3:2/3 -:2/3 -:4";
+        let (triplet, _) = render(thirds, 64);
+        assert_eq!(render(thirds, 500).0, triplet);
+        // From the first to the end of the third: two thirds of a beat,
+        // and a note of two thirds of a step.
+        let (first, last) = sounding(&triplet);
+        let note = (on.1 - on.0) + step / 6;
+        assert!(
+            near(last - first, 2 * 4 * step / 3 + note),
+            "{first} {last}"
+        );
     }
 
     #[test]

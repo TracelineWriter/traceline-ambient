@@ -142,8 +142,7 @@ compte seize pas et un temps en compte quatre. La musique est à quatre
 temps.
 
 Une durée s'écrit après un deux-points : `a4:4` dure quatre pas, soit une
-noire. Sans deux-points, une note dure un pas. Les durées sont des nombres
-entiers de pas, au moins 1.
+noire. Sans deux-points, une note dure un pas.
 
 | Écrit | Dure |
 | --- | --- |
@@ -155,6 +154,32 @@ entiers de pas, au moins 1.
 | `a4:32` | Deux mesures |
 
 Un silence s'écrit `-`, avec une durée comme une note : `-:4` est un soupir.
+
+**Plus court qu'un pas, et trois par temps.** Une durée peut être une part
+de pas, écrite comme une fraction : `a4:1/2` dure un demi-pas, soit une
+triple croche, et `a4:4/3` le tiers de quatre pas, si bien que trois
+d'entre elles remplissent un temps : un triolet. Un pas se coupe en 2, 3,
+4, 6 ou 12.
+
+| Écrit | Dure |
+| --- | --- |
+| `a4:1/2` | Une triple croche : deux par pas |
+| `a4:1/4` | Une quadruple croche |
+| `a4:3/2` | Une double croche pointée |
+| `a4:4/3` | Une croche de triolet : trois par temps |
+| `a4:2/3` | Une double croche de triolet : six par temps |
+| `a4:8/3` | Une noire de triolet : trois par demi-mesure |
+
+```text
+sequence2: a2:1/2 a2:1/2 a2:1/2 a2:1/2 a2:2! a2:12 | a2:4/3 a2:4/3 a2:4/3 a2:12 |
+```
+
+Un silence peut être une part de pas lui aussi, `-:1/2`, et une mesure doit
+toujours faire seize pas. Le pas reste ce qu'il est, une double croche :
+un `echo`, un `swing`, une grille de batterie et tout ce qui se compte en
+pas ne changent pas parce qu'une ligne écrit plus court. Une suite de notes
+courtes sur une même hauteur, un roulement, s'écrit une fois comme motif et
+se joue `faster` : voir [Les motifs](#les-motifs).
 
 La barre de mesure `|` est facultative et elle est vérifiée : tout ce qui est
 écrit avant elle sur la piste doit remplir des mesures entières, sinon le
@@ -713,10 +738,11 @@ son nom changent la façon dont il est joué, dans l'ordre où ils sont écrits 
 | `mirror` | le renversent autour de sa première note : ce qui montait d'une quarte descend d'une quarte |
 | `reversed` | le jouent à l'envers, la dernière note d'abord, avec les durées dans cet ordre. Les glissés sont abandonnés |
 | `slower` | doublent chaque durée |
-| `faster` | divisent chaque durée par deux ; refusé si l'une est impaire, puisqu'un demi-pas n'existe pas |
+| `faster` | divisent chaque durée par deux : une double croche devient une triple croche, un demi-pas. Refusé seulement là où la moitié d'une note serait plus fine que ce en quoi un pas se coupe, soit 2, 3, 4, 6 ou 12 |
 | `first 2`, `last 2` | n'en gardent que ce nombre de notes, depuis le début ou depuis la fin |
 | `varied 0.3` | le jouent un peu différemment chaque fois que la section revient ; voir plus bas |
 | `busy 0.8` | après `varied` : s'écarter en ajoutant des notes (vers 1) ou en en retirant (vers 0) |
+| `in major` | le jouent dans une autre gamme, sur la tonique du morceau : ses degrés restent, les notes sont celles de cette gamme ; voir plus bas |
 
 **Varié.** Un motif suivi de `varied` et d'un nombre n'est pas joué deux
 fois de la même façon. Le nombre, de `0` à `1`, dit de combien il peut
@@ -795,9 +821,58 @@ claire. C'est aussi ce qui fait de `pulse down 2` la même figure sur un
 autre accord de la tonalité, sans avoir à la réécrire.
 
 Un morceau qui emploie des degrés, ou qui déplace un motif par `up`, `down`
-ou `mirror`, **doit nommer sa tonalité**, par une ligne `key` placée avant
-que le motif soit joué. Un motif écrit en notes peut être ralenti, pressé,
-renversé dans le temps ou raccourci sans elle.
+ou `mirror`, ou le joue dans une autre gamme par `in`, **doit nommer sa
+tonalité**, par une ligne `key` placée avant que le motif soit joué. Un
+motif écrit en notes peut être ralenti, pressé, renversé dans le temps ou
+raccourci sans elle.
+
+**Dans une autre gamme.** Une figure déplacée par degrés reste dans la
+tonalité, et certains accords n'y sont pas. L'accord sur le cinquième degré
+d'une tonalité mineure est le cas ordinaire : il est majeur, et sa tierce
+est la sensible, que le mineur naturel n'a pas. `in` et le nom d'une gamme
+jouent le motif dans cette gamme, sur la tonique du morceau, pour cet
+endroit seulement :
+
+```text
+key d minor
+
+[motif pulse]
+1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |
+
+[turn]
+bars 2
+strings: [d3 a3 d4 f4]:16 [a2 e3 a3 c#4]:16
+sequence: pulse pulse down 3 in harmonic-minor
+```
+
+La seconde mesure est la pulsation sur la, avec un do dièse, là où
+`down 3` seul jouerait un do naturel contre l'accord. Les degrés sont les
+mêmes et la tonique est la même ; seule change la gamme dans laquelle on
+les compte, si bien que `in` peut se placer n'importe où parmi les mots. Le
+même mot retourne une figure de l'autre côté : `theme in major` dans un
+morceau mineur est le thème avec ses tierces haussées, et
+`theme in phrygian` l'assombrit. Les gammes sont celles que nomme une ligne
+`key`. Celle qu'on demande doit avoir autant de notes que celle de la
+tonalité, puisque le cinquième degré de cinq notes n'est pas une quinte :
+un motif d'une tonalité de sept notes ne se joue pas `in pentatonic`. Un
+motif joué `varied` s'écarte à l'intérieur de la gamme où il est joué.
+
+**Un roulement.** Des notes plus courtes qu'un pas sont fastidieuses à
+écrire une à une, et `faster` coupe une double croche en deux. Un roulement
+de timbales est alors un motif de doubles croches sur une seule note, joué
+`faster` : ici une demi-mesure de doubles croches fait un temps de triples
+croches, deux fois.
+
+```text
+key d minor
+
+[motif roll]
+5,,? 5,,? 5,,? 5,,? 5,, 5,, 5,, 5,,
+
+[turn]
+bars 1
+sequence2: a2:4 a2:4 roll faster roll faster |
+```
 
 Une note du clavier étrangère à la gamme est gardée comme le degré juste en
 dessous, haussé. Elle garde son dièse en se déplaçant, ce qui est rarement
@@ -1930,6 +2005,12 @@ une note reste en deçà du pas suivant. Ce qui est lâche est tiré de la
 graine : un rendu est deux fois le même, et rendre une piste lâche ne
 change rien aux autres.
 
+Là où une ligne écrit des notes plus courtes qu'un pas, ce qui tombe entre
+deux doubles croches swingue pour sa part : moitié moins en retard que la
+deuxième double croche si c'est à mi-chemin. Et une note plus courte
+qu'une double croche n'est jamais en retard d'autant qu'elle dure, quoi
+que demandent `late` et `loose` : la note d'après la ferait taire.
+
 **Inégal.** `loose` est une main dans le temps ; `uneven` est la même main
 dans la force. `uneven 0.15` laisse chaque note du morceau être frappée
 jusqu'à cette part plus fort ou plus doucement qu'elle n'est écrite, au
@@ -1999,7 +2080,7 @@ au hasard, par exemple l'endroit où le phaser commence son balayage.
 | Mesures dans une section | 4096 |
 | Tempo | 20 à 300 battements par minute |
 | Forces d'une note | 3 : `?` douce, normale, `!` accentuée |
-| Note la plus courte | 1 pas, une double croche |
+| Note la plus courte | un douzième de pas ; un pas est une double croche |
 | Événements qui commencent sur le même pas, toutes pistes confondues | 32 ; au-delà ils sont ignorés sans message |
 
 ## Erreurs
@@ -2009,6 +2090,7 @@ raison. Les messages sont en anglais, par exemple :
 
 ```text
 line 12: the bar before this | has 12 steps, not 16
+line 9: the bar before this | has 15 1/2 steps, not 16
 line 7: « h5 » is not a note: write a letter, an optional # or b, and an octave, as in f#3
 line 4: the lead track of « theme » is 80 steps long, but the section has only 64 (4 bars)
 ```
@@ -2033,8 +2115,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 **Temps et rythme**
 
-- Pas de triolets, et rien de plus court qu'une double croche : les durées
-  sont des pas entiers.
+- Une grille de batterie est un caractère par pas : une caisse claire ne
+  roule pas, et un charleston ne joue pas trois par temps. Seule une ligne
+  de notes écrit plus court qu'un pas.
+- Un motif joué `varied` est en pas entiers : une variation déplace et
+  coupe les notes au pas, et n'a rien à dire d'une part de pas.
+- Un pas se coupe en 2, 3, 4, 6 ou 12 et en rien d'autre : pas de cinq par
+  temps.
 - Quatre temps seulement : aucune autre mesure.
 - Le swing est le même pour tout le morceau, et `late`, `loose` et
   `uneven` aussi : une section ne peut pas se poser autrement qu'une
@@ -2069,7 +2156,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Un motif ne peut pas être fait d'autres motifs, et une partie générée ne
   peut pas en jouer un.
 - Un motif ne se déplace que par degrés, pas par demi-tons, et il ne peut
-  pas être joué plus fort ou plus doux qu'il n'est écrit.
+  pas être joué plus fort ou plus doux qu'il n'est écrit. `in` change sa
+  gamme et non sa tonique : un motif ne se joue pas dans une autre tonalité
+  le temps d'un passage.
 - Un motif ne se renverse qu'autour de sa première note : on ne peut pas
   donner à `mirror` une autre note autour de laquelle tourner.
 - Un choix dans la ligne `play` se fait entre des sections entières : on ne
