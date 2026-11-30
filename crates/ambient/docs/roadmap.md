@@ -651,10 +651,12 @@ strings of the sections that were not touched are within 0.4 dB of what
 they were.
 
 The run, which is outside the album, has the same fade and takes the
-same strings: asked for by the author on 2026-11-30, and not heard.
-There nothing leads to them. The run and the chase before the fade have
-the album's shape, and no bass in the piece plays the line the strings
-follow: the fade is its one walked section. Measured over four minutes
+same strings, asked for by the author on 2026-11-30. There nothing leads
+to them. The run and the chase before the fade have the album's shape,
+and no bass in the piece plays the line the strings follow: the fade is
+its one walked section. Heard by the author the same day, on an excerpt
+that plays the eight bars before the fade and the fade, as it was and
+then as it is, and kept. Measured over four minutes
 and eighteen seconds with seed 1: the piece is the same to the bit up to
 the first fade, and the lead, the sequence, the bass, the drums and the
 wind to the end. In the fade the strings are 0.8 to 1.0 dB lower and the
@@ -703,8 +705,9 @@ What is left:
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
   not change, were 0.5 to 1.1 dB lower for the hundred seconds rendered
-  after it. The whole piece moved by a tenth of a decibel, and nothing
-  of it was heard. Not understood beyond what is said of the run above.
+  after it. The whole piece moved by a tenth of a decibel. It was not
+  heard: the excerpt the fade was heard on stops where the fade does.
+  Not understood beyond what is said of the run above.
   It means that a render of the strings cannot be compared to the bit,
   or to the decibel, across a change made earlier in the piece.
 - **Generated parts that quote a motif**: loops that play fragments of a
