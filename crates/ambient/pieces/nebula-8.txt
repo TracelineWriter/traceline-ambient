@@ -171,12 +171,15 @@ snare: .... x... .... x...
 hat:   x.x. x.x. x.x. x.X.
 
 # What is left when everything stops: the theme read backwards, over the
-# strings and the wind.
+# strings and the wind. The strings keep the walk of the return, the
+# album's « path », with no bass under them: their lowest note is the
+# line the bass had. The last chord is A with its fifth, E, at the top,
+# where the album's shape has the C sharp.
 [fade]
 bars 8
 echo 6
 wind: 0.1 > 0.6 > 0.7
 strings.tone: 2500 > 1500
-strings: as round
+strings: as path
 lead: theme reversed -:32
 lead: answer reversed -:32

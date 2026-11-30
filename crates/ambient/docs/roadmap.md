@@ -639,6 +639,17 @@ same notes, since an oscillator is not started again with a note and is
 where the notes before left it. The seven other parts and the four
 sketches render as they did, to the bit.
 
+The fade that follows the return, on the same four chords, takes the
+same strings with no bass under them, as the first part's sections
+without a rhythm do: asked for by the author on 2026-11-30, and not
+heard. It is the last thing the album plays, and its last chord is A
+with E at the top of the strings where C sharp was. Measured the same
+way: the part is the same to the bit up to the first fade, and the lead,
+the sequence, the bass, the drums and the wind to the end; in the fade
+the strings are 0.7 to 0.8 dB lower and the whole 0.2; after it the
+strings of the sections that were not touched are within 0.4 dB of what
+they were.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -666,11 +677,11 @@ What is left:
   air, B answers its rests. The original and its two passages stay as they
   are until a sketch is chosen.
 - **The other parts still carry one chord shape about.** II, IV, VII,
-  the run, and VIII outside its return take the album's `round`: root,
+  the run, and VIII before its return take the album's `round`: root,
   fifth, octave and third, moved whole from chord to chord, over a bass
-  on the root. In VIII the walk is heard for sixteen bars between
-  sections that do not have it, its `fade` among them, which follows the
-  return on the same four chords. Whether each takes the walk or a way
+  on the root. VIII goes from that shape to the walk where its return
+  begins, after two held chords in the shape. The run has the same fade
+  as VIII, and keeps it as it was. Whether each takes the walk or a way
   of its own is for an ear: the sketches `nebula-round-held.txt` and
   `-colour` are kept for it.
 - **Generated parts that quote a motif**: loops that play fragments of a
