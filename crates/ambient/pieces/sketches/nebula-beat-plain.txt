@@ -15,9 +15,10 @@
 # drum, as the theme comes in the first part; the last section is the
 # chord the round leads to, then silence.
 #
-# « turn » was chosen by ear on 2026-11-30, and the first part of the
-# album, « nebula-1.txt », plays it. The others are kept to be heard
-# beside it; they change other things, and may be laid over it.
+# « turn » was chosen by ear on 2026-11-30. The first part of the album,
+# « nebula-1.txt », plays it, and so does the return of the last,
+# « nebula-8.txt ». The others are kept to be heard beside it; they
+# change other things, and may be laid over it.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \

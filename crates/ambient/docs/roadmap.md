@@ -787,6 +787,21 @@ them alone. Measured over four and a half minutes with seed 1: without
 its drums the part renders as it did, to the bit, and over the theme
 the whole is as loud as it was, to a hundredth of a decibel.
 
+The return of the last part, which says it has the first part's rhythm,
+takes the same turn, and the bass drum lands on the first beat of the
+fade after it: asked for by the author on 2026-11-30. It does not take
+the two strokes of the snare before the theme. The section before the
+return ends on a beat where nothing sounds, written to be the breath
+before the theme, and the drums come in on the theme as they did. Heard
+by the author the same day, on an excerpt that plays the end of that
+section, the return and the start of the fade three ways: as they were,
+with the turn, and with the turn and the two strokes in that beat. Kept
+without the strokes. Measured over five and a half minutes of VIII
+with seed 1: without its drums the part renders as it did, to the bit;
+the drums are the same to the bit up to the fourth bar of the first
+return; over the return the whole is as loud as it was, to a hundredth
+of a decibel, and over the fade a tenth louder, by the one stroke.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -820,13 +835,12 @@ What is left:
   begins, after two held chords in the shape, and the run where its fade
   begins. Whether each takes the walk or a way of its own is for an ear:
   the sketches `nebula-round-held.txt` and `-colour` are kept for it.
-- **The other parts still repeat one bar of drums.** II, IV, V, VI, VIII
-  and the run play a grid of one bar for as long as a section lasts, and
-  nothing in it says where a phrase ends or that a section is about to.
-  VIII says of its return that it has the first part's rhythm, and has
-  the bar the first part had. The sketches `nebula-beat-two.txt` and
-  `-grow` are kept: one changes the inside of the bar, the other the
-  sixteen bars as a whole, and either may be laid over the turn.
+- **The other parts still repeat one bar of drums.** II, IV, V, VI, the
+  run, and VIII before its return play a grid of one bar for as long as
+  a section lasts, and nothing in it says where a phrase ends or that a
+  section is about to. The sketches `nebula-beat-two.txt` and `-grow`
+  are kept: one changes the inside of the bar, the other the sixteen
+  bars as a whole, and either may be laid over the turn.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
