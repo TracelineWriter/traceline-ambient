@@ -685,7 +685,7 @@ heard. It is the last thing the album plays, and its last chord is A
 with E at the top of the strings where C sharp was. Measured the same
 way: the part is the same to the bit up to the first fade, and the lead,
 the sequence, the bass, the drums and the wind to the end; in the fade
-the strings are 0.7 to 0.8 dB lower and the whole 0.2; after it the
+the strings are 0.7 to 0.9 dB lower and the whole 0.3; after it the
 strings of the sections that were not touched are within 0.4 dB of what
 they were.
 
