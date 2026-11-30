@@ -650,6 +650,22 @@ the strings are 0.7 to 0.8 dB lower and the whole 0.2; after it the
 strings of the sections that were not touched are within 0.4 dB of what
 they were.
 
+The run, which is outside the album, has the same fade and takes the
+same strings: asked for by the author on 2026-11-30, and not heard.
+There nothing leads to them. The run and the chase before the fade have
+the album's shape, and no bass in the piece plays the line the strings
+follow: the fade is its one walked section. Measured over four minutes
+and eighteen seconds with seed 1: the piece is the same to the bit up to
+the first fade, and the lead, the sequence, the bass, the drums and the
+wind to the end. In the fade the strings are 0.8 to 1.0 dB lower and the
+whole 0.3 to 0.5. After it the strings of the sections that were not
+touched, rendered alone, stay 0.5 to 1.1 dB under what they were, eight
+bars after eight bars, and the whole within 0.13 dB. The notes are the
+same. Why the strings settle lower is not established: their
+oscillators are where the notes before left them, and a note two chords
+share is one voice dying under another on the same pitch, which add up
+or cancel by where each stands.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -680,10 +696,17 @@ What is left:
   the run, and VIII before its return take the album's `round`: root,
   fifth, octave and third, moved whole from chord to chord, over a bass
   on the root. VIII goes from that shape to the walk where its return
-  begins, after two held chords in the shape. The run has the same fade
-  as VIII, and keeps it as it was. Whether each takes the walk or a way
-  of its own is for an ear: the sketches `nebula-round-held.txt` and
-  `-colour` are kept for it.
+  begins, after two held chords in the shape, and the run where its fade
+  begins. Whether each takes the walk or a way of its own is for an ear:
+  the sketches `nebula-round-held.txt` and `-colour` are kept for it.
+- **The strings of a passage depend on what was played before it.**
+  Found on 2026-11-30, by measure: after a section of the run was given
+  other chords, the strings of the sections that follow, whose notes did
+  not change, were 0.5 to 1.1 dB lower for the hundred seconds rendered
+  after it. The whole piece moved by a tenth of a decibel, and nothing
+  of it was heard. Not understood beyond what is said of the run above.
+  It means that a render of the strings cannot be compared to the bit,
+  or to the decibel, across a change made earlier in the piece.
 - **Generated parts that quote a motif**: loops that play fragments of a
   theme rather than notes of the scale. The loops of the clearing and of
   the long line know nothing of the album they are in. Solstice does it
