@@ -55,7 +55,9 @@
 //! Other flags: `--soundfont FILE.sf2` for the sampled instruments a piece
 //! asks for (with the `soundfont` feature; given again, the second bank is
 //! laid over the first and its instruments are played in its place),
-//! `--lofi` for the lofi style, `--piece FILE` to play a
+//! `--piano FILE` for a piano measured and written down as a table by
+//! `tools/piano-model`, which then plays the piano in place of the bank's
+//! (it needs no feature), `--lofi` for the lofi style, `--piece FILE` to play a
 //! written piece (see `pieces/nebula-1.txt`), `--binaural` for headphones, `--volume V`, and
 //! `--seconds S` to stop by itself instead of listening to the keyboard.
 //!
@@ -423,6 +425,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut volume = 1.0f32;
     let mut seconds: Option<f64> = None;
     let mut bank: Option<SoundBank> = None;
+    // The table of a measured piano, if one was given.
+    let mut piano_table: Option<String> = None;
     let mut piece: Option<Piece> = None;
     let mut piece_path: Option<PathBuf> = None;
     let mut playlist: Option<Playlist> = None;
@@ -472,6 +476,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 });
                 true
             }
+            "--piano" => {
+                // A measured piano is laid over the bank, wherever it
+                // comes among the banks: it plays the piano in place of
+                // theirs.
+                let read = SoundBank::open_measured_piano(&value)?;
+                bank = Some(match bank.take() {
+                    Some(under) => under.improved_by(read),
+                    None => read,
+                });
+                piano_table = Some(value.clone());
+                true
+            }
             "--playlist" => {
                 playlist = Some(Playlist::open(&value)?);
                 source = Some(PathBuf::from(&value));
@@ -519,7 +535,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         if !ok {
             eprintln!(
-                "usage: play [--seed N] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--playlist FILE] [--binaural | --stereo] [--atmosphere NAME] \
+                "usage: play [--seed N] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--playlist FILE] [--binaural | --stereo] [--atmosphere NAME] \
                  [--intensity 0..1] [--density 0..1] [--volume 0..1] [--finish] [--loudness LUFS] [--notes FILE] [--seconds S] \
                  [--from SECTION|TIME] [--loop SECTION] [--solo NAMES] [--mute NAMES]\n\
                  atmospheres: {}",
@@ -723,6 +739,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 println!("  {part} asks for {asked}: played by {playing} instead");
             }
+        }
+        if let Some(table) = &piano_table {
+            println!("  a piano is played from the measured one: {table}");
         }
         let stood_in = players.iter().any(|(_, asked, playing)| asked != playing);
         if stood_in && listed.is_none() {
