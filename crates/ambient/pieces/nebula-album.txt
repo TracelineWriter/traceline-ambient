@@ -137,7 +137,9 @@ a5:28 -:4 | f5:28 -:4 | g5:16 ~bb5:12 -:4 | a5:28 -:4 |
 
 # The four chords the album goes round, and the bass that holds under
 # them. A section takes them with « strings: as round » and « bass: as
-# round » rather than writing them again.
+# round » rather than writing them again. The first part has its own way
+# with them, a bass that walks and strings that follow it: see « walk »
+# and « path » in « nebula-1.txt ».
 [backing round]
 bars 8
 strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32 [g2 d3 g3 bb3]:32 [a2 e3 a3 c#4]:32

@@ -435,6 +435,21 @@ Its motifs and its sounds are in `nebula-album.txt`. What was written as
 its second part, the first theme alone turned every way, is kept outside
 it as `nebula-run.txt`.
 
+The first part walks the album's four chords. Its bass is a line where
+the album's keeps to the root, and its strings hold the notes two chords
+share where the album moves one shape from root to root. Chosen by ear
+on 2026-11-30, on the theme, among three sketches and over the chords as
+the album has them: `pieces/sketches/nebula-round-walk.txt`, with
+`-plain`, `-held` and `-colour` beside it. Two things in the part were
+not in the sketches, and are not heard: the same strings under its
+sections without a rhythm, and the bass played `varied`, as the ground
+it replaces was. Measured over four and a half minutes with seed 1: the
+lead, the sequence, the drums and the wind are the same to the bit, and
+only the strings and the bass differ. Read from the bass rendered alone:
+of four times round, one plays the line as written, one adds a grace
+note and a turn, one ties the A that leads to B flat into the note
+before, and one ends on E where C sharp is written.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -461,6 +476,13 @@ What is left:
   and rendered, not yet judged by ear: A changes the chords under the far
   air, B answers its rests. The original and its two passages stay as they
   are until a sketch is chosen.
+- **The other parts still carry one chord shape about.** II, IV, VII,
+  VIII and the run take the album's `round`: root, fifth, octave and
+  third, moved whole from chord to chord, over a bass on the root. VIII
+  says of its return that it is the first theme « as the first part
+  played it », and plays it over those chords, not over the first part's
+  walk. Whether each takes the walk or a way of its own is for an ear:
+  the sketches `nebula-round-held.txt` and `-colour` are kept for it.
 - **Generated parts that quote a motif**: loops that play fragments of a
   theme rather than notes of the scale. The loops of the clearing and of
   the long line know nothing of the album they are in. Solstice does it

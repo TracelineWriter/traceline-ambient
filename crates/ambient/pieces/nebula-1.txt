@@ -15,13 +15,44 @@ loop pulse            # the dawn and the air are heard once; the rest comes roun
 # the theme and its three answers.
 album nebula-album.txt
 
+# The four chords are the album's, and this part walks them. The album
+# has them as one shape moved from root to root, over a bass on that
+# root. Here the bass is a line, in the rhythm of the album's ground.
+# Under D minor it climbs to the third of the chord, F, in the second
+# bar, and falls a fifth from there to B flat. Under G minor it goes to
+# that chord's third, B flat, and comes down a semitone onto A. The last
+# beat of each chord leads to the next: an E on the way up to F, an A
+# under B flat, a D that falls to G, and a C sharp that rises to D when
+# the chords come round.
+#
+# Chosen by ear on 2026-11-30, on the theme, among three sketches and
+# over the chords as the album has them: « nebula-round-walk.txt » under
+# « sketches/ », with « -plain », « -held » and « -colour » beside it.
+# There the bass is as written. Here it is « varied », as the ground it
+# replaces was; and the sections without a rhythm take the same strings.
+# Neither was in the sketches.
+[motif walk]
+d2:6 d2:2 d2:4 e2:4 | f2:6 f2:2 f2:4 a1:4 |
+bb1:6 bb1:2 bb1:4 f2:4 | bb1:6 bb1:2 bb1:4 d2:4 |
+g1:6 g1:2 g1:4 d2:4 | bb1:6 bb1:2 bb1:8 |
+a1:6 a1:2 a1:4 e2:4 | a1:6 a1:2 a1:4 c#2:4 |
+
+# The strings follow that bass: their lowest note is the bass's, and
+# above it a note two chords share stays where it is. From D minor to B
+# flat the D and the F are held and the A rises a semitone; into A two
+# voices fall a semitone, and the C sharp then rises to D.
+[backing path]
+bars 8
+strings: [d3 a3 d4 f4]:16 [f3 a3 d4 f4]:16 [bb2 bb3 d4 f4]:32
+strings: [g2 bb3 d4 g4]:16 [bb2 g3 d4 g4]:16 [a2 a3 c#4 e4]:32
+
 # Strings alone, out of the wind.
 [dawn]
 bars 8
 wind: 0.8 > 0.6 > 0.15         # the wind dies down before the air
 strings.level: 0.35 > 1        # the strings rise out of it
 strings.tone: 1400 > 2500
-strings: as round
+strings: as path
 
 # The air, heard once like the dawn: a promise before anything moves. A
 # melody of its own, a whole bar to each note, over the strings and a bass
@@ -40,8 +71,8 @@ lead.swell: 0.6 > 0.6          # and each note leans in and falls back
 lead.cutoff: 1200 > 1900 > 1500
 sequence.level: 0 > 0 > 0.25 > 0.7
 sequence.cutoff: 280 > 280 > 340 > 450
-strings: as round
-bass: as round
+strings: as path
+bass: as round                 # the album's held bass: here it only marks the roots
 sequence: pulse pulse
 sequence: pulse down 2 pulse down 2
 sequence: pulse down 4 pulse down 4
@@ -49,7 +80,7 @@ sequence: pulse down 3 pulse down 3
 lead: air air-high
 
 # The sequence and the bass come in. The pulse is « varied » and « busy »,
-# and the bass, the album's ground, walks a little differently each time.
+# and the bass walks its line a little differently each time.
 [pulse]
 bars 8
 wind 0.1
@@ -57,15 +88,12 @@ echo 3
 sequence.cutoff: 450 > 900     # the sequence's filter opens over the eight bars
 sequence.level: 0.8 > 1
 bass.level: 0 > 1 > 1
-strings: as round
+strings: as path
 sequence: pulse varied 0.25 busy 0.8 pulse varied 0.25 busy 0.8
 sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
 sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
 sequence: pulse down 3 varied 0.25 busy 0.8 pulse down 3 varied 0.25 busy 0.8
-bass: ground varied 0.2
-bass: ground down 2 varied 0.2
-bass: ground down 4 varied 0.2
-bass: ground down 3 varied 0.2
+bass: walk varied 0.2
 
 # The theme, twice, over the rhythm box.
 [theme]
@@ -74,15 +102,12 @@ wind 0.15
 echo 3
 sequence.cutoff: 900 > 650 > 650 > 1100 > 650   # it breathes under the theme
 lead.cutoff: 1300 > 1700 > 2300 > 1700          # and the lead brightens on its second pass
-strings: as round
+strings: as path
 sequence: pulse varied 0.25 busy 0.8 pulse varied 0.25 busy 0.8
 sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
 sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
 sequence: pulse down 3 varied 0.25 busy 0.8 pulse down 3 varied 0.25 busy 0.8
-bass: ground varied 0.2
-bass: ground down 2 varied 0.2
-bass: ground down 4 varied 0.2
-bass: ground down 3 varied 0.2
+bass: walk varied 0.2
 # First time. A ~ slides into the note that follows it: here, into the long
 # note each line comes to rest on. Each line is « varied »: a passing note,
 # a grace note or a note struck twice slips in, never the same way two
@@ -103,5 +128,5 @@ bars 8
 wind: 0.15 > 0.7 > 0.7
 echo 6
 strings.tone: 2500 > 1500      # the strings darken as the piece comes to rest
-strings: as round
+strings: as path
 lead: d5:16? -:16 | f5:16? -:16 | d5:16? -:16 | e5:24? -:8 |
