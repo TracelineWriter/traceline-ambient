@@ -232,16 +232,22 @@ could carry it. The brass and the timpani are asked of a general bank by
 number, since ours takes only the horn. None of the four has been heard:
 each says at its top what it ran into, and its levels are set by measure.
 
-Built since: a line's `strike`, apart from its level, under *A written
-line on an instrument* above. The sketches use it.
+Built since, on 2026-11-30, and used by the sketches. Measured, not
+heard:
+
+- A line's `strike`, apart from its level, under *A written line on an
+  instrument* above.
+- A line's `length`: how much of its written length a note sounds for.
+  A sequence let a note go at three quarters of it and a bass at nine
+  tenths, on an instrument too, so that in the chorale the trombones
+  breathed after every note; only the two leads held one for all of it.
+  It is now a setting of any line of single notes, whose default is what
+  each did, and a curve moves it. A piece without it renders as it did,
+  to the bit, checked on ninety-seven renders. Left: the pad, the strings
+  and the drums have none.
 
 What is left, in the order proposed:
 
-- **A note of a sequence is let go at three quarters of its length**, on
-  an instrument too, and a note of the bass at nine tenths: only the two
-  leads hold a note for all of it. In the chorale the trombones breathe
-  after every note. Wanted: how much of its length a note sounds for, as
-  a setting of the line whose default is what each line does today.
 - **A figure cannot be moved onto a chord whose notes are not in the
   key**: the entry above, met again on the dominant of the march and of
   the wall. Wanted: a word that plays a motif in another scale on the

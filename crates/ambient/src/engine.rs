@@ -2973,6 +2973,56 @@ mod tests {
     }
 
     #[test]
+    fn a_line_on_an_instrument_holds_its_notes_as_long_as_its_length_says() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // One note of a bar, four seconds, on a string machine of the
+        // sequence's own that is let go at once; and nothing else heard,
+        // the bed of air least of all.
+        let render = |length: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 60\n[sound sequence]\ninstrument ensemble\n\
+                 attack 0.02\nrelease 0.02\nreverb 0\n{length}\n\
+                 [a]\nbars 2\nsequence: a3:16 -:16"
+            );
+            let piece = Piece::parse(&text).expect("the piece is read");
+            let alone = Heard::only(Some(&piece), &["sequence"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 4 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud the last quarter of the note is, against its middle.
+        let tail = |out: &[f32]| -> f64 {
+            let loudness = |from: f64, to: f64| -> f64 {
+                let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize * 2;
+                let heard = &out[frames(from)..frames(to)];
+                (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64)
+                    .sqrt()
+            };
+            loudness(3.3, 3.9) / loudness(1.0, 2.5)
+        };
+        // A sequence lets a note go at three quarters of its length, on
+        // an instrument too: the last quarter is all but silent.
+        let detached = render("", 512);
+        assert!(tail(&detached) < 0.1, "{}", tail(&detached));
+        // Said as it is by itself, it is the same line, to the bit.
+        assert_eq!(render("length 0.75", 512), detached);
+        // Told to hold, it holds to the end.
+        let held = render("length 1", 512);
+        assert!(tail(&held) > 0.5, "{}", tail(&held));
+        // Whatever the size of the blocks it is asked for.
+        assert_eq!(held, render("length 1", 64));
+        assert_eq!(held, render("length 1", 477));
+    }
+
+    #[test]
     fn a_held_note_grows_with_its_level_once_its_strike_is_set_apart() {
         let config = AmbientConfig {
             seed: 5,

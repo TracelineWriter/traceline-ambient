@@ -908,6 +908,17 @@ qu'elle s'éteint.
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
+| `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
+
+`length` est l'articulation d'une ligne. Sauf indication contraire, une
+séquence est détachée, chaque note lâchée aux trois quarts de sa durée, une
+basse un peu moins, et un soliste chante : ses notes sont liées. On peut
+dire autrement à chacun : `length 1` sur une séquence lie ses notes comme
+celles d'un soliste, ce que veut une ligne de notes longues confiée à un
+instrument, et `length 0.3` sur un soliste coupe court chaque note. C'est
+pareil sur un synthétiseur et sur un instrument, et une courbe le déplace :
+`sequence.length: 0.3 > 1` va du court au lié le long d'une section, chaque
+note prenant ce que dit la courbe au moment où elle part.
 
 Le `sub` de la basse est ce qui donne sa profondeur à un morceau : sous une
 note de basse écrite `a1`, 55 Hz, il sonne à 27,5 Hz. Il se ressent au casque
@@ -1944,7 +1955,7 @@ Quelques choix du moteur, utiles à connaître quand on écrit :
   comme un musicien appuie une note.
 - **La séquence et la basse sont détachées.** Une note de séquence sonne
   pendant les trois quarts de sa durée écrite, une note de basse pendant les
-  neuf dixièmes.
+  neuf dixièmes, sauf si son bloc de son lui donne une autre `length`.
 - **Les cordes enflent.** Un accord met environ une seconde et demie à
   monter, et un peu plus à s'effacer sous le suivant. Un accord très court
   s'entend à peine.
@@ -2102,6 +2113,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.
 - Les trois sons de la boîte à rythmes existent en trois factures, `box`,
   `deep` et `dry`, et ne s'accordent ni ne se changent un par un.
+- `length` est pour une ligne de notes seules. La nappe tient un accord
+  pendant toute sa durée écrite, et les cordes jusqu'au suivant : ni l'une
+  ni les autres ne se détachent, et la batterie ne se coupe pas.
 - Une ligne à qui l'on donne un instrument s'en tient à ce qu'un instrument
   peut prendre : elle n'a ni écho à bande ni glissé, elle n'est pas placée
   au casque comme l'est son synthétiseur, et son instrument ne peut pas

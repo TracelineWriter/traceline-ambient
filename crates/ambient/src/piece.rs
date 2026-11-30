@@ -404,6 +404,11 @@ pub struct Patch {
     /// does. A synthesiser has no use for it: its level is its place in
     /// the mix already.
     pub strike: f32,
+    /// How much of its written length a note of the line sounds for,
+    /// from `0.05` to `1`, where `1` joins it to the next. At `0`, the
+    /// default, the line is as it is by itself: a sequence detached at
+    /// three quarters, a bass at nine tenths, a lead joined.
+    pub length: f32,
     /// What plays the line in place of the synthesiser, if the piece
     /// names an instrument for it; see [`Played`].
     pub(crate) played: Option<Played>,
@@ -448,6 +453,17 @@ impl Layer {
         Self::Sequence2,
         Self::Lead2,
     ];
+
+    /// The machine whose settings are the line's.
+    pub(crate) fn machine(self) -> Machine {
+        match self {
+            Self::Sequence => Machine::Sequence,
+            Self::Bass => Machine::Bass,
+            Self::Lead => Machine::Lead,
+            Self::Sequence2 => Machine::Sequence2,
+            Self::Lead2 => Machine::Lead2,
+        }
+    }
 
     /// The line as a piece names it.
     pub(crate) fn name(self) -> &'static str {
@@ -589,13 +605,14 @@ pub(crate) enum Setting {
     Sub,
     Level,
     Strike,
+    Length,
     Tone,
     Phaser,
     Pump,
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 38] = [
+    pub(crate) const NAMED: [(&'static str, Self); 39] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -631,6 +648,7 @@ impl Setting {
         ("sub", Self::Sub),
         ("level", Self::Level),
         ("strike", Self::Strike),
+        ("length", Self::Length),
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
         ("pump", Self::Pump),
@@ -677,6 +695,7 @@ impl Setting {
             Self::Depth => (0.0, 1.0),
             Self::Sub => (0.0, 1.0),
             Self::Level | Self::Strike => (0.0, 2.0),
+            Self::Length => (0.05, 1.0),
             Self::Phaser => (0.01, 5.0),
         }
     }
@@ -699,7 +718,9 @@ impl Sounds {
     /// the curves both go through it.
     pub(crate) fn slot(&mut self, machine: Machine, setting: Setting) -> Option<&mut f32> {
         // The pad cannot be given an instrument: it has nothing to strike.
-        if (machine, setting) == (Machine::Pad, Setting::Strike) {
+        // And it holds a chord for all its length, its release joining
+        // one to the next.
+        if machine == Machine::Pad && matches!(setting, Setting::Strike | Setting::Length) {
             return None;
         }
         let patch = match machine {
@@ -766,6 +787,7 @@ impl Sounds {
             Setting::Sub => &mut patch.sub,
             Setting::Level => &mut patch.level,
             Setting::Strike => &mut patch.strike,
+            Setting::Length => &mut patch.length,
             Setting::Tone | Setting::Phaser | Setting::Pump => return None,
         })
     }
@@ -844,6 +866,7 @@ impl Default for Sounds {
             sub: 0.0,
             level: 1.0,
             strike: 0.0,
+            length: 0.0,
             played: None,
         };
         // Singing: a soft start, a slide between notes, a waver.
@@ -888,6 +911,7 @@ impl Default for Sounds {
             sub: 0.0,
             level: 1.0,
             strike: 0.0,
+            length: 0.0,
             played: None,
         };
         Self {
@@ -936,6 +960,7 @@ impl Default for Sounds {
                 sub: 0.4,
                 level: 1.0,
                 strike: 0.0,
+                length: 0.0,
                 played: None,
             },
             // A chord that swells in and dies slowly: three oscillators a
@@ -981,6 +1006,7 @@ impl Default for Sounds {
                 sub: 0.0,
                 level: 1.0,
                 strike: 0.0,
+                length: 0.0,
                 played: None,
             },
             strings_tone: 2_500.0,
@@ -1457,14 +1483,26 @@ pub(crate) struct Playhead {
     arrived: bool,
 }
 
-/// How much of its written length a note sounds for: the sequence and the
-/// bass are detached, the lead is joined to the next note, so that a line
-/// sings without gaps and a slide has a note to start from.
-fn held(layer: Layer) -> f64 {
-    match layer {
-        Layer::Sequence | Layer::Sequence2 => 0.75,
-        Layer::Bass => 0.9,
-        Layer::Lead | Layer::Lead2 => 1.02,
+/// How much of its written length a note joined to the next sounds for:
+/// a little over all of it, so that a line sings without gaps and a slide
+/// has a note to start from.
+const JOINED: f64 = 1.02;
+
+/// How much of its written length a note sounds for. `said` is what the
+/// line's `length` says, and `0` if it says nothing: the sequence and the
+/// bass are then detached and the lead is joined to the next note. A
+/// length of `1` joins any line as the lead is joined.
+fn held(layer: Layer, said: f32) -> f64 {
+    if said >= 1.0 {
+        JOINED
+    } else if said > 0.0 {
+        f64::from(said)
+    } else {
+        match layer {
+            Layer::Sequence | Layer::Sequence2 => 0.75,
+            Layer::Bass => 0.9,
+            Layer::Lead | Layer::Lead2 => JOINED,
+        }
     }
 }
 
@@ -1622,6 +1660,17 @@ impl Playhead {
         self.sounding = (self.section, self.step);
         let section = &piece.sections[self.section];
         let length = 15.0 / section.tempo;
+        // What a line's `length` says on this step: its sound block, or
+        // the section's curve for it, which a note takes as it starts.
+        let progress = self.step as f64 / section.steps as f64;
+        let said = |layer: Layer| {
+            let aim = Aim::Sound(layer.machine(), Setting::Length);
+            section
+                .curves
+                .iter()
+                .find(|curve| curve.aim == aim)
+                .map_or(piece.sounds.patch(layer).length, |curve| curve.at(progress))
+        };
         // Every second sixteenth is late: the swing.
         let late = self.feel.1
             + if self.step % 2 == 1 {
@@ -1664,7 +1713,7 @@ impl Playhead {
                         note,
                         velocity: piece.sits[Sits::of_layer(layer)]
                             .strike(mark.velocity, &mut self.touch),
-                        seconds: written * held(layer),
+                        seconds: written * held(layer, said(layer)),
                         late: piece.sits[Sits::of_layer(layer)].place(
                             late,
                             length,
@@ -1747,7 +1796,9 @@ impl Playhead {
                         note,
                         velocity: piece.sits[Sits::of_layer(Layer::Sequence)]
                             .strike(mark.velocity, &mut self.touch),
-                        seconds: mark.steps as f64 * length * held(Layer::Sequence),
+                        seconds: mark.steps as f64
+                            * length
+                            * held(Layer::Sequence, said(Layer::Sequence)),
                         late: piece.sits[Sits::of_layer(Layer::Sequence)].place(
                             late,
                             length,
@@ -1850,6 +1901,70 @@ mod tests {
         // the swing's share of it, and all of them by the delay.
         assert_eq!(lates(0.2, 0.0), vec![0.0, 0.025, 0.0, 0.025]);
         assert_eq!(lates(0.2, 0.015), vec![0.015, 0.04, 0.015, 0.04]);
+    }
+
+    #[test]
+    fn a_note_sounds_for_as_much_of_its_length_as_the_line_says() {
+        // The seconds each note of a line sounds for, over a bar of
+        // quarter notes at 120: a quarter is half a second.
+        let sounds_for = |blocks: &str, tracks: &str, layer: Layer| -> Vec<f64> {
+            let text = format!("tempo 120\n{blocks}\n[a]\nbars 1\n{tracks}");
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+            let mut playhead = Playhead::new();
+            let mut events = Events::new();
+            let mut seconds = Vec::new();
+            for _ in 0..BAR {
+                playhead.advance(&piece, &mut events);
+                seconds.extend(events.iter().filter_map(|event| match event {
+                    Event::Note {
+                        layer: line,
+                        seconds,
+                        ..
+                    } if *line == layer => Some(*seconds),
+                    _ => None,
+                }));
+            }
+            seconds
+        };
+        const LINES: &str = "sequence: a3:4 a3:4 a3:4 a3:4\n\
+                             bass: a1:4 a1:4 a1:4 a1:4\n\
+                             lead: a4:4 c5:4 e5:4 a5:4\n\
+                             lead2: e4:4 e4:4 e4:4 e4:4";
+        let close = |heard: &[f64], wanted: [f64; 4]| {
+            assert_eq!(heard.len(), 4, "{heard:?}");
+            for (heard, wanted) in heard.iter().zip(wanted) {
+                assert!((heard - wanted).abs() < 1e-6, "{heard} for {wanted}");
+            }
+        };
+        // Left alone: the sequence detached at three quarters, the bass
+        // at nine tenths, the lead joined to the next note. To the bit,
+        // since every piece written so far is played this way.
+        assert_eq!(sounds_for("", LINES, Layer::Sequence), [0.5 * 0.75; 4]);
+        assert_eq!(sounds_for("", LINES, Layer::Bass), [0.5 * 0.9; 4]);
+        assert_eq!(sounds_for("", LINES, Layer::Lead), [0.5 * 1.02; 4]);
+        // Said, it is the line's: a sequence joined as a lead is, a lead
+        // cut to half, and no other line moved by it.
+        let joined = "[sound sequence]\nlength 1";
+        assert_eq!(sounds_for(joined, LINES, Layer::Sequence), [0.5 * 1.02; 4]);
+        assert_eq!(sounds_for(joined, LINES, Layer::Bass), [0.5 * 0.9; 4]);
+        let short = "[sound lead]\nlength 0.5";
+        close(&sounds_for(short, LINES, Layer::Lead), [0.25; 4]);
+        // The second lead is the first again, its length included.
+        close(&sounds_for(short, LINES, Layer::Lead2), [0.25; 4]);
+        // A curve moves it, and a note takes what the curve says as it
+        // starts: a quarter, then seven sixteenths, and so on to the end.
+        let curved = format!("{LINES}\nbass.length: 0.25 > 1");
+        close(
+            &sounds_for("", &curved, Layer::Bass),
+            [0.125, 0.21875, 0.3125, 0.40625],
+        );
+        // The arpeggiator plays on the sequence, and is as long as it.
+        let arp = "strings: [a2 e3 a3 c4]:16\narp: 1:4 2:4 3:4 4:4";
+        assert_eq!(sounds_for("", arp, Layer::Sequence), [0.5 * 0.75; 4]);
+        close(
+            &sounds_for("[sound sequence]\nlength 0.5", arp, Layer::Sequence),
+            [0.25; 4],
+        );
     }
 
     #[test]

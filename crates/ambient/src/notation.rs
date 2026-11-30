@@ -1811,10 +1811,18 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         patch.played = line_instrument(machine, value)?;
         return Ok(());
     }
-    // How hard a line is played goes with the instrument that plays it.
-    if name == "strike" && !Layer::ALL.iter().any(|layer| layer.name() == machine) {
+    // What only a line of single notes has: how hard it is played, which
+    // goes with the instrument that plays it, and how long its notes are.
+    let of_a_line = match name {
+        "strike" => Some("is struck apart from its level"),
+        "length" => Some("says how much of a note sounds"),
+        _ => None,
+    };
+    if let Some(what) =
+        of_a_line.filter(|_| !Layer::ALL.iter().any(|layer| layer.name() == machine))
+    {
         return Err(format!(
-            "the {machine} has no setting called « strike »: only a line of single notes is struck apart from its level, the sequence, the bass, the lead, sequence2 or lead2"
+            "the {machine} has no setting called « {name} »: only a line of single notes {what}, the sequence, the bass, the lead, sequence2 or lead2"
         ));
     }
     // So is what its filter lets through.
@@ -5779,6 +5787,60 @@ kick: as floor
     }
 
     #[test]
+    fn a_line_says_how_much_of_a_note_sounds() {
+        const LINE: &str = "[a]\nbars 1\nlead: a4:16\nsequence: c5:16\npad: [a3 c4]:16";
+        let sounds = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n{LINE}"))
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"))
+                .sounds
+        };
+        // Left alone, a line says nothing of it and is as it is by itself.
+        let plain = sounds("");
+        for layer in Layer::ALL {
+            assert_eq!(plain.patch(layer).length, 0.0, "{}", layer.name());
+        }
+        // Said, it is the line's, and its second's unless that says its own.
+        let set = sounds("[sound sequence]\nlength 1\n[sound lead]\nlength 0.5");
+        assert_eq!((set.sequence.length, set.sequence2.length), (1.0, 1.0));
+        assert_eq!((set.lead.length, set.lead2.length), (0.5, 0.5));
+        let own = sounds("[sound lead]\nlength 0.5\n[sound lead2]\nlength 0.9");
+        assert_eq!((own.lead.length, own.lead2.length), (0.5, 0.9));
+        // It is a number, so a curve moves it.
+        let curved = Piece::parse(&format!("{LINE}\nsequence.length: 0.3 > 1"))
+            .expect("a curve moves a length");
+        assert_eq!(
+            curved.sections[0].curves[0].aim,
+            Aim::Sound(Machine::Sequence, Setting::Length)
+        );
+        // Out of its range, or asked of what holds its chords for all
+        // their length, it is refused with who has one.
+        for (block, said) in [
+            (
+                "[sound lead]\nlength 0",
+                "length must be between 0.05 and 1",
+            ),
+            (
+                "[sound lead]\nlength 1.5",
+                "length must be between 0.05 and 1",
+            ),
+            ("[sound pad]\nlength 0.5", "only a line of single notes"),
+            ("[sound strings]\nlength 0.5", "only a line of single notes"),
+            ("[sound drums]\nlength 0.5", "only a line of single notes"),
+        ] {
+            let error = Piece::parse(&format!("{block}\n{LINE}")).unwrap_err();
+            assert!(error.message.contains(said), "{block}: {error}");
+            assert_eq!(error.line, 2, "{block}");
+        }
+        let error = Piece::parse(&format!("{LINE}\npad.length: 0.5 > 1")).unwrap_err();
+        assert!(
+            error
+                .message
+                .contains("the pad has no setting called « length »"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn a_line_s_strike_is_read_apart_from_its_level() {
         const LINE: &str = "[a]\nbars 1\nlead: a4:16\nlead2: c5:16\npad: [a3 c4]:16";
         let sounds = |blocks: &str| {
@@ -5823,7 +5885,9 @@ kick: as floor
         }
         let error = Piece::parse(&format!("{LINE}\npad.strike: 0.5 > 1")).unwrap_err();
         assert!(
-            error.message.contains("the pad has no setting called « strike »"),
+            error
+                .message
+                .contains("the pad has no setting called « strike »"),
             "{error}"
         );
     }

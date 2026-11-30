@@ -859,6 +859,17 @@ filter that opens when a note starts and closes as it dies.
 | `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
 | `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
+| `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
+
+`length` is how a line is articulated. Unless told, a sequence is
+detached, each note let go at three quarters of its length, a bass a
+little less so, and a lead sings: its notes are joined. Any of them can be
+told otherwise: `length 1` on a sequence joins its notes as a lead's are,
+which is what a line of long notes given to an instrument wants, and
+`length 0.3` on a lead cuts every note short. It is the same on a
+synthesiser and on an instrument, and a curve moves it:
+`sequence.length: 0.3 > 1` goes from short to joined through a section,
+each note taking what the curve says as it starts.
 
 The `sub` of the bass is what gives a piece its depth: under a bass note
 written `a1`, 55 Hz, it sounds at 27.5 Hz. It is felt on headphones and large
@@ -1843,7 +1854,8 @@ writing:
   others: it is brought a little over half-way open, over a quarter of a
   second, as a player leans into a note.
 - **The sequence and the bass are detached.** A sequence note sounds for
-  three quarters of its written length, a bass note for nine tenths.
+  three quarters of its written length, a bass note for nine tenths,
+  unless its sound block gives it another `length`.
 - **The strings swell.** A chord takes about a second and a half to rise and
   a little longer to fade under the next one. Very short chords are barely
   heard.
@@ -1988,6 +2000,9 @@ are not forgotten and so that a writer does not look for what is not there.
   lasts. The sway of a pulse's width has one pace.
 - The rhythm box's three drums come in three makes, `box`, `deep` and `dry`,
   and cannot be tuned or changed one by one.
+- `length` is for a line of single notes. The pad holds a chord for all
+  its written length, and the strings until the next: neither can be
+  detached, nor the drums cut short.
 - A line given an instrument keeps to what an instrument can take: it has
   no tape echo and no slide, it is not placed for headphones as its
   synthesiser is, and its instrument cannot change from one section to the
