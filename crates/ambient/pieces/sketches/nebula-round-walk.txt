@@ -14,8 +14,9 @@
 # The strings follow it: their lowest note is the bass's, and the notes
 # above keep what two chords share, as in « held ».
 #
-# Chosen by ear on 2026-11-30: the first part of the album plays it. Its
-# bass is as written here, and « varied » there.
+# Chosen by ear on 2026-11-30. The first part of the album plays it with
+# its bass « varied », and the return of the last with its bass as it is
+# written here. The album file holds both, as « walk » and « path ».
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \

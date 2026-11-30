@@ -12,9 +12,9 @@
 # so that what is compared is the harmony and not a take. The last
 # section is the chord the round leads to, then silence.
 #
-# « walk » was chosen by ear on 2026-11-30, and the first part of the
-# album, « nebula-1.txt », plays it. The others are kept to be heard
-# beside it.
+# « walk » was chosen by ear on 2026-11-30. The first part of the album,
+# « nebula-1.txt », plays it, and so does the return of the last,
+# « nebula-8.txt ». The others are kept to be heard beside it.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \

@@ -621,6 +621,20 @@ of four times round, one plays the line as written, one adds a grace
 note and a turn, one ties the A that leads to B flat into the note
 before, and one ends on E where C sharp is written.
 
+The return of the last part takes the same walk, asked for by the author
+on 2026-11-30 after that choice and not heard in its place. Its bass is
+as written, as on the sketch; the lead of five oscillators over it and
+the held chords before it are not on the sketch. Both parts take `walk`
+and `path` from the album. Measured over five and a half minutes of VIII
+with seed 1: all of it is the same to the bit up to the first return,
+and the lead, the sequence, the drums and the wind to the end. In the
+return the strings are 0.9 dB lower and the whole 0.1. After it the
+strings and the bass of the sections that were not touched are no longer
+the same to the bit: they are within 0.2 dB of what they were, with the
+same notes, since an oscillator is not started again with a note and is
+where the notes before left it. The seven other parts and the four
+sketches render as they did, to the bit.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -648,12 +662,13 @@ What is left:
   air, B answers its rests. The original and its two passages stay as they
   are until a sketch is chosen.
 - **The other parts still carry one chord shape about.** II, IV, VII,
-  VIII and the run take the album's `round`: root, fifth, octave and
-  third, moved whole from chord to chord, over a bass on the root. VIII
-  says of its return that it is the first theme « as the first part
-  played it », and plays it over those chords, not over the first part's
-  walk. Whether each takes the walk or a way of its own is for an ear:
-  the sketches `nebula-round-held.txt` and `-colour` are kept for it.
+  the run, and VIII outside its return take the album's `round`: root,
+  fifth, octave and third, moved whole from chord to chord, over a bass
+  on the root. In VIII the walk is heard for sixteen bars between
+  sections that do not have it, its `fade` among them, which follows the
+  return on the same four chords. Whether each takes the walk or a way
+  of its own is for an ear: the sketches `nebula-round-held.txt` and
+  `-colour` are kept for it.
 - **Generated parts that quote a motif**: loops that play fragments of a
   theme rather than notes of the scale. The loops of the clearing and of
   the long line know nothing of the album they are in. Solstice does it
