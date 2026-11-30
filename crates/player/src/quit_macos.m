@@ -3,10 +3,12 @@
 #include <stdbool.h>
 
 typedef void (*TracelineQuitRequest)(void);
+typedef bool (*TracelineNotesSafe)(void);
 
 @interface TracelineQuitDelegate : NSObject <NSApplicationDelegate>
 @property(nonatomic, strong) id<NSApplicationDelegate> original;
 @property(nonatomic, assign) TracelineQuitRequest requestQuit;
+@property(nonatomic, assign) TracelineNotesSafe notesSafe;
 @property(nonatomic, assign) BOOL waiting;
 @property(nonatomic, assign) BOOL approved;
 @end
@@ -25,7 +27,8 @@ typedef void (*TracelineQuitRequest)(void);
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     (void)sender;
-    if (self.approved) {
+    // Do not retain a clean permit: a cancelled system exit may leave the app open.
+    if (self.approved || self.notesSafe()) {
         return NSTerminateNow;
     }
     if (!self.waiting) {
@@ -41,7 +44,7 @@ typedef void (*TracelineQuitRequest)(void);
 // NSApplication does not retain its delegate; keep both delegates alive for the process.
 static TracelineQuitDelegate *quitDelegate;
 
-bool traceline_quit_install(TracelineQuitRequest request) {
+bool traceline_quit_install(TracelineQuitRequest request, TracelineNotesSafe notesSafe) {
     if (![NSThread isMainThread] || NSApp == nil || NSApp.delegate == nil || quitDelegate != nil) {
         return false;
     }
@@ -52,6 +55,7 @@ bool traceline_quit_install(TracelineQuitRequest request) {
     quitDelegate = [TracelineQuitDelegate new];
     quitDelegate.original = NSApp.delegate;
     quitDelegate.requestQuit = request;
+    quitDelegate.notesSafe = notesSafe;
     NSApp.delegate = quitDelegate;
     return true;
 }

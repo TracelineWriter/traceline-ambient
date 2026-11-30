@@ -156,9 +156,11 @@ the same safety decision. Failed saving leaves the window open with
 **Cancel Quit**, **Retry save** when possible and **Save recovery…**.
 Cancel Quit returns to editing without stopping the worker. Successful
 saving or recovery of the current notes completes the pending Quit; a
-newer edit requires a new save or recovery. The player cancels AppKit's
-immediate attempt to keep normal events running, then requests termination
-after approval. Native verification of this bridge is still pending.
+newer edit requires a new save or recovery. When the current notes are
+already saved or backed up, the original native request proceeds, including
+logout, restart and shutdown. Only unsafe requests are cancelled to keep
+normal events running, then retried after approval. Native verification of
+this bridge is still pending.
 Force Quit, process kills and power loss cannot run this protection.
 Unreadable or externally changed files are never silently overwritten. The
 `TRACELINE_PLAYER_DATA` environment variable selects an isolated data folder for
@@ -234,8 +236,12 @@ still exists. Opening damaged notes without editing must not block close.
 Exercise window close separately from Menu Quit, Command-Q and Dock Quit
 on macOS. With failed saves, cancel Quit and continue typing; then retry
 Quit and complete saving or recovery. Verify the note after process exit.
-Repeat Quit and close requests while saving is pending. These native
-checks remain unverified; the portable gate tests are not AppKit proof.
+Repeat Quit and close requests while saving is pending. A native delegate
+probe should permit the original clean request without queuing a deferred
+Quit. Leave the app running after that query, then edit and query again:
+the earlier clean permission must not survive. No system logout or restart
+is needed for this check. These native checks remain unverified; the
+portable gate tests are not AppKit proof.
 
 Replay one marker before five seconds and one after: check the clamped start and
 the piece-relative clock after replay. At 0%, check both the ordinary start and

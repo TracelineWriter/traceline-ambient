@@ -982,9 +982,11 @@ edits the worker could not accept. A failed retry leaves an unchanged backup
 credited. A project-owned macOS delegate routes Menu Quit, Command-Q and
 Dock Quit through the same note-safety decision. Failed saving keeps the
 window open with Cancel Quit, retry and recovery; cancellation returns to
-editing. AppKit's immediate attempt is cancelled so normal events keep
-running; only safe notes permit a fresh native termination. Portable gate
-checks cover the decision, not the still-unverified AppKit lifecycle.
+editing. Already saved or backed-up notes permit the original native
+request, preserving clean system exits. Only unsafe attempts are cancelled
+so normal events keep running before a fresh, approved termination.
+Portable gate checks cover the decision, not the still-unverified AppKit
+lifecycle.
 Changed versions warn without moving old markers. Focused unit and
 null-output development checks exercised capture, notes and replay; the
 committed change still

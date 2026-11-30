@@ -236,16 +236,16 @@ impl PlayerWindow {
 
     fn resolve_exit(&mut self, disconnected: bool, cx: &mut Context<Self>) -> quit::Decision {
         let changed = std::mem::take(&mut self.exit_check);
-        if !self.exit.needs_poll(&self.display, disconnected, changed) {
+        let needed = self.exit.needs_poll(&self.display, disconnected, changed);
+        if changed || needed {
+            self.refresh_quit_safety();
+        }
+        if !needed {
             return quit::Decision::Wait;
         }
-        let safe = notes_are_safe(
-            &self.display,
-            &self.drafts,
-            &self.recovered,
-            self.saving_recovery,
-        );
-        let decision = self.exit.poll(&self.display, disconnected, safe);
+        let decision = self
+            .exit
+            .poll(&self.display, disconnected, quit::notes_safe());
         if decision == quit::Decision::QuitApplication {
             self.editing = None;
             self.edit_subscription = None;
@@ -259,6 +259,15 @@ impl PlayerWindow {
         };
         cx.notify();
         decision
+    }
+
+    fn refresh_quit_safety(&self) {
+        quit::publish_notes(notes_are_safe(
+            &self.display,
+            &self.drafts,
+            &self.recovered,
+            self.saving_recovery,
+        ));
     }
 
     fn footer_end(&self) -> usize {
@@ -287,6 +296,7 @@ impl PlayerWindow {
         if self.saving_recovery {
             return;
         }
+        quit::invalidate_notes();
         self.saving_recovery = true;
         self.exit_check = true;
         let directory = self
@@ -318,6 +328,7 @@ impl PlayerWindow {
                     Some(Err(error)) => view.close_error = Some(error),
                     None => {}
                 }
+                view.refresh_quit_safety();
                 cx.notify();
             });
         }).detach();
@@ -352,6 +363,9 @@ impl PlayerWindow {
     }
 
     fn send(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
+        if matches!(&command, Command::Mark { .. } | Command::Note { .. }) {
+            quit::invalidate_notes();
+        }
         self.exit_check |= matches!(
             &command,
             Command::Flush
@@ -547,6 +561,7 @@ impl PlayerWindow {
                 marker.note = change.0.clone();
                 view.drafts
                     .insert((save_path.clone(), id), (revision, marker));
+                view.refresh_quit_safety();
             },
         ));
         let focus = editor.read(cx).focus.clone();
@@ -592,6 +607,7 @@ impl PlayerWindow {
             u64::MAX
         };
         self.drafts.insert((save_path, id), (revision, marker));
+        self.refresh_quit_safety();
         if pause {
             self.display.state = State::Paused;
             self.edit(id, String::new(), window, cx);

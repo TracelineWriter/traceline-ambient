@@ -61,6 +61,7 @@ impl Comment {
         cx: &mut Context<Self>,
     ) {
         let text = text.replace(['\n', '\r'], " ");
+        crate::quit::invalidate_notes();
         self.text.replace_range(range.clone(), &text);
         let end = range.start + text.len();
         self.selection = end..end;

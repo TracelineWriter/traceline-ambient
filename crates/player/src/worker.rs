@@ -509,6 +509,111 @@ mod tests {
     }
 
     #[test]
+    fn native_termination_permission_tracks_latest_local_notes_and_recovery() {
+        let safety = crate::quit::Safety::new();
+        assert!(safety.allows_termination());
+        let scratch = crate::marker_tests::Scratch::new();
+        let mut worker = Worker::start_with_store(Store::at(scratch.0.join("data"))).unwrap();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../ambient/pieces/nebula-7.txt")
+            .canonicalize()
+            .unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        until(&worker, |display| display.state == State::Ready);
+        let marker = crate::marker_tests::capture(&Score::read(&path).unwrap());
+        let id = marker.id;
+        worker
+            .send(Command::Mark {
+                path: path.clone(),
+                marker,
+                pause: false,
+            })
+            .unwrap();
+        let saved = until(&worker, |display| !display.ledger.markers.is_empty());
+        let mut drafts = crate::Drafts::new();
+        let mut recovered = crate::markers::Notes::new();
+        safety.publish(crate::notes_are_safe(&saved, &drafts, &recovered, false));
+        assert!(safety.allows_termination());
+
+        safety.invalidate();
+        assert!(!safety.allows_termination());
+        let mut edited = saved.ledger.markers[0].clone();
+        edited.note = "Keep the latest input, not the saved reading".into();
+        let revision = worker
+            .send(Command::Note {
+                path: path.clone(),
+                id,
+                text: edited.note.clone(),
+            })
+            .unwrap();
+        drafts.insert((path.clone(), id), (revision, edited.clone()));
+        safety.publish(crate::notes_are_safe(&saved, &drafts, &recovered, false));
+        assert!(!safety.allows_termination());
+        let confirmed = until(&worker, |display| display.revision >= revision);
+        drafts.retain(|_, (revision, _)| *revision > confirmed.revision);
+        safety.publish(crate::notes_are_safe(
+            &confirmed, &drafts, &recovered, false,
+        ));
+        assert!(safety.allows_termination());
+        drain_before_exit(&worker.commands, worker.thread.take());
+
+        safety.invalidate();
+        edited.note = "Also retain input rejected by the disconnected worker".into();
+        assert!(
+            worker
+                .send(Command::Note {
+                    path: path.clone(),
+                    id,
+                    text: edited.note.clone()
+                })
+                .is_err()
+        );
+        drafts.insert((path.clone(), id), (u64::MAX, edited.clone()));
+        safety.publish(crate::notes_are_safe(
+            &confirmed, &drafts, &recovered, false,
+        ));
+        assert!(!safety.allows_termination());
+        let notes = crate::pending_notes(&confirmed, &drafts);
+        Store::recover(&scratch.0.join("recovery.txt"), &notes).unwrap();
+        recovered.extend(notes);
+        safety.publish(crate::notes_are_safe(
+            &confirmed, &drafts, &recovered, false,
+        ));
+        assert!(safety.allows_termination());
+
+        safety.invalidate();
+        assert!(!safety.allows_termination());
+        let notes = crate::pending_notes(&confirmed, &drafts);
+        let (release, blocked) = mpsc::channel();
+        let recovery_path = scratch.0.join("second-recovery.txt");
+        let writing = std::thread::spawn(move || {
+            blocked.recv().unwrap();
+            Store::recover(&recovery_path, &notes).unwrap();
+        });
+        safety.publish(crate::notes_are_safe(
+            &confirmed,
+            &drafts,
+            &recovered,
+            !writing.is_finished(),
+        ));
+        assert!(!safety.allows_termination());
+        release.send(()).unwrap();
+        writing.join().unwrap();
+        safety.publish(crate::notes_are_safe(
+            &confirmed, &drafts, &recovered, false,
+        ));
+        assert!(safety.allows_termination());
+
+        safety.invalidate();
+        edited.note = "A clean permit must not survive a later edit".into();
+        drafts.insert((path, id), (u64::MAX, edited));
+        safety.publish(crate::notes_are_safe(
+            &confirmed, &drafts, &recovered, false,
+        ));
+        assert!(!safety.allows_termination());
+    }
+
+    #[test]
     fn accepted_flush_finishes_on_drained_disconnect_and_keeps_recovery_guarded() {
         let scratch = crate::marker_tests::Scratch::new();
         let blocked = scratch.0.join("blocked");

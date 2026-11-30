@@ -109,6 +109,42 @@ impl Gate {
     }
 }
 
+pub struct Safety(std::sync::atomic::AtomicBool);
+
+impl Safety {
+    pub const fn new() -> Self {
+        Self(std::sync::atomic::AtomicBool::new(true))
+    }
+
+    pub fn invalidate(&self) {
+        self.publish(false);
+    }
+
+    pub fn publish(&self, safe: bool) {
+        self.0.store(safe, std::sync::atomic::Ordering::Release);
+    }
+
+    pub fn allows_termination(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire)
+    }
+}
+
+// AppKit can enter while GPUI is borrowed. Input invalidates this permit;
+// only the window's complete note-safety check may publish its replacement.
+static NOTES: Safety = Safety::new();
+
+pub fn invalidate_notes() {
+    NOTES.invalidate();
+}
+
+pub fn publish_notes(safe: bool) {
+    NOTES.publish(safe);
+}
+
+pub fn notes_safe() -> bool {
+    NOTES.allows_termination()
+}
+
 #[cfg(target_os = "macos")]
 mod native {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -116,7 +152,10 @@ mod native {
     static REQUESTED: AtomicBool = AtomicBool::new(false);
 
     unsafe extern "C" {
-        fn traceline_quit_install(request: extern "C" fn()) -> bool;
+        fn traceline_quit_install(
+            request: extern "C" fn(),
+            notes_safe: extern "C" fn() -> bool,
+        ) -> bool;
         fn traceline_quit_reply(allow: bool);
     }
 
@@ -125,8 +164,13 @@ mod native {
         REQUESTED.store(true, Ordering::Release);
     }
 
+    extern "C" fn notes_safe() -> bool {
+        // Local input invalidates this before GPUI emits its deferred change event.
+        super::notes_safe()
+    }
+
     pub fn install() -> Result<(), &'static str> {
-        if unsafe { traceline_quit_install(request) } {
+        if unsafe { traceline_quit_install(request, notes_safe) } {
             Ok(())
         } else {
             Err("Could not install safe application Quit. The player has not opened any notes.")
