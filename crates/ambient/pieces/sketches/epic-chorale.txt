@@ -1,0 +1,193 @@
+# A sketch, to judge by ear: the engine as it is, asked for a chorale of
+# brass. One of three that put the same theme, « the oath » of
+# epic-album.txt, three ways; the others are epic-march.txt and
+# epic-wall.txt. The question is not whether the theme is good but what
+# is heard to be missing: see the album.
+#
+# This one is the side of such music that stands still and grows. The
+# theme is said three times, each louder than the last, and then the
+# sixth, the seventh and the tonic, which is major.
+#
+#   alone   the horns, the theme by itself
+#   four    four voices: trumpet, horns, trombones, tuba
+#   full    the same notes struck harder, with a choir, timpani and bells
+#   amen    the sixth degree, the seventh, and home on a major chord
+#
+# What it runs into, written here so that the ear knows what it is
+# hearing:
+#
+# - Chords cannot be given to a recorded instrument, so the chorale is
+#   written voice by voice on four lines of single notes, and the fifth
+#   line is the timpani. Nothing is left for anything else.
+# - Of those lines only the two leads hold a note for all its length. A
+#   note of a sequence is let go at three quarters of it, on an instrument
+#   too: the trombones, who have that line, breathe after every note. The
+#   last chord is written short for the others so that all four leave it
+#   together.
+# - Louder is one thing only: a note struck harder. « full » is « four »
+#   with every level raised, and the engine strikes no harder than it
+#   does at the end of it. A note cannot grow once it has begun.
+#
+# The levels are set by measure, not by ear. The trombones are the loudest
+# of the four in the bank, and are held 3 dB under the trumpet. From the
+# horns alone to the last chord the piece rises by 14 dB, and over three
+# seeds no peak reaches the engine's limiter.
+#
+# It wants a general bank, for the trombones, the tuba and the timpani
+# that ours does not take, and plays without one: each line then falls on
+# its synthesiser, and the bells on a singing bowl.
+#
+# Play it:
+#   cargo run -p traceline-ambient --release --features playback,soundfont \
+#       --example play -- \
+#       --piece crates/ambient/pieces/sketches/epic-chorale.txt \
+#       --soundfont target/ambient/bank-sources/MuseScore_General.sf2
+#
+# Add « --from full » to start at the loudest statement.
+
+format 1
+title Epic sketch: the chorale
+tempo 63
+key d minor
+album epic-album.txt
+# Recorded instruments leave the top of the sound empty: the bed of air
+# would be heard alone there, as hiss.
+air 0.1
+level 0.6
+play alone four full amen
+
+# A bell on a bar line, now and then, once the choir is in.
+[part bells]
+instrument sampled tubular-bells or bowl
+loops 2
+grid 16
+register d4 d5
+level 0.1
+loop 19 27
+hold 5 8
+release 1 1.5
+
+# The top voice: the trumpet of the bank. Without one, the synthesiser
+# this block sets: a sawtooth whose filter swells open, as a brass note
+# does.
+[sound lead]
+instrument sampled trumpet
+wave saw
+cutoff 1100
+opening 1.8
+rising 0.07
+closing 0.8
+attack 0.04
+release 0.3
+detune 9
+vibrato 0
+echo 0
+reverb 1.3
+level 0.9
+
+# The second voice: the horns. The second lead takes what the piece makes
+# of the first and changes what it says.
+[sound lead2]
+instrument sampled horn
+level 0.85
+
+# The third voice: the trombones, number 57 of a general bank. Without
+# one, the sequence set to hold its notes.
+[sound sequence]
+instrument sampled 57
+cutoff 900
+opening 1.6
+rising 0.08
+closing 1
+attack 0.04
+release 0.3
+echo 0
+reverb 1.3
+level 0.6
+
+# The timpani, number 47 of a general bank. Without one, a low thump.
+[sound sequence2]
+instrument sampled 47
+wave triangle
+cutoff 160
+opening 5
+rising 0
+closing 0.25
+attack 0.002
+release 0.35
+reverb 1
+level 0.8
+
+# The bottom voice: the tuba, number 58 of a general bank.
+[sound bass]
+instrument sampled 58
+wave saw
+cutoff 300
+opening 1.5
+rising 0.08
+closing 0.8
+attack 0.03
+release 0.25
+sub 0.3
+reverb 1
+level 0.8
+
+# The string machine as a choir, on « a ».
+[sound strings]
+tone 2200
+vowel a
+level 1.2
+
+# The horns alone, an octave under where the theme is written, and soft.
+[alone]
+bars 8
+wind: 0.5 > 0.2
+parts none
+lead2: oath down 7
+lead2.level: 0.75 > 0.75
+lead2.reverb: 1.8 > 1.8
+
+# Four voices. The trumpet has the theme. The horns go with it, a third
+# or a sixth under; the trombones hold a note of the chord, twice to the
+# bar; the tuba has the root.
+[four]
+bars 8
+wind 0.1
+parts none
+lead: oath
+lead2: a3:6 a3:2 d4:4 f4:4 | f4:16 | f4:8 a4:4 f4:4 | e4:12 -:4 |
+lead2: a3:6 a3:2 d4:4 f4:4 | d4:8 f4:8 | e4:8 g4:8 | f4:12 -:4 |
+sequence: f3:8 a3:8 | d4:8 d4:8 | c4:8 c4:8 | c4:8 g3:8 |
+sequence: f3:8 a3:8 | bb3:8 bb3:8 | c4:8 c4:8 | a3:16 |
+bass: d2:16 | bb1:16 | f2:16 | c2:16 | d2:16 | bb1:16 | c2:16 | d2:14 -:2 |
+
+# The same four, struck harder as they go, over a choir; the timpani are
+# on the roots and the bells come in.
+[full]
+like four
+wind 0.05
+parts bells
+strings: [d3 a3 d4 f4]:16 [bb2 f3 bb3 d4]:16 [f3 a3 c4 f4]:16 [c3 g3 c4 e4]:16 [d3 a3 d4 f4]:16 [bb2 f3 bb3 d4]:16 [c3 g3 c4 e4]:16 [d3 a3 d4 f4]:16
+sequence2: d3:12 a2:2 a2:2 | bb2:16 | f2:12 f2:2 f2:2 | c3:16 | d3:12 a2:2 a2:2 | bb2:8 bb2:8 | c3:8 c3:4 c3:2 c3:2 | d3:16 |
+lead.level: 1.1 > 1.25
+lead2.level: 1.05 > 1.2
+sequence.level: 0.75 > 0.9
+bass.level: 1 > 1.2
+
+# The sixth degree, the seventh, and the tonic with its major third: every
+# voice a step up, and another. The last chord is two bars, and all four
+# leave it half-way through the second.
+[amen]
+bars 4
+wind: 0.05 > 0.4
+parts bells
+strings: [bb2 f3 bb3 d4]:16 [c3 g3 c4 e4]:16 [d3 a3 d4 f#4]:32
+lead: d5:16 e5:16 f#5:24 -:8
+lead2: f4:16 g4:16 a4:24 -:8
+sequence: bb3:16 c4:16 d4:32
+bass: bb1:16 c2:16 d2:26 -:6
+sequence2: bb2:16 | c3:8 c3:4 a2:2 a2:2! | d2:16! | -:16 |
+lead.level: 1.25 > 1.25
+lead2.level: 1.2 > 1.2
+sequence.level: 0.9 > 0.9
+bass.level: 1.2 > 1.2
