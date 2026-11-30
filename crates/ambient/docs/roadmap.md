@@ -12,7 +12,7 @@ Last gone through on 2026-11-28, against the commits of that day.
 ## Where things stand
 
 - **Three kinds of piece in one notation**, written, generated and groove,
-  and pieces that mix them. Twenty-five shipped pieces, an album of eight
+  and pieces that mix them. Twenty-six shipped pieces, an album of eight
   and a smaller one of three among them, and four playlists.
 - **A player** that plays a piece or a playlist, reloads a file as it is
   saved, and places the sound for headphones or loudspeakers by itself.
@@ -160,7 +160,7 @@ What is left:
   open on their own chords are worth a harmony that comes round the same
   every 104 seconds, found it convincing. Measured: 58 renders, of the
   shipped pieces, two sketches and the two styles, are the same to the
-  bit before and after, and no shipped piece writes a degree. The two
+  bit before and after, and no shipped piece wrote a degree then. The two
   sketches beside it, spelled chords and chord names, are not built.
   Whether Attic itself takes a grid is not said. Left: a chord outside
   the key, a chord shorter than a bar, and a bass on another note than
@@ -172,8 +172,8 @@ What is left:
   same four bars and another close. Heard: the author listened that day
   to an excerpt holding both, then to *endings* as it plays, and kept
   *endings*. Measured: at three seeds, the band is on the degree written
-  for the section played on each of their first 113 bars. No shipped
-  piece is written this way. Found on the way, at three seeds: a phrase the
+  for the section played on each of their first 113 bars. Landing is
+  written this way. Found on the way, at three seeds: a phrase the
   band draws is at least its bars, not exactly, so Attic's `phrase 8`
   does not keep its chords in step with its sections for long.
 - **A phrase of chords that is its bars and no more.** Built on
@@ -197,6 +197,22 @@ What is left:
   its default seed, as it was and then as it is. Not heard: Attic
   further on, and in the two playlists. Left: the lofi style, whose
   phrases run over one time in two, does not write the word.
+- **A piece written on a grid.** Proposed on 2026-11-30, as three
+  sketches to choose from by ear: `landing-major`, `landing-minor` and
+  `landing-lydian`, one lofi piece on the same band, tempo, form and
+  seven notes, at home on F, on D or on B flat. Every section writes its
+  chords as degrees and closes two ways. Nothing was built for them.
+  Heard: the author listened that day to the first 1:48 of each, and to
+  *major* as it plays, and kept *major*. Measured: the band is on the
+  degree written on each bar looked at, and `check` marks none. By
+  reading, each wanted one of the things left above: *minor* a chord
+  outside the key, *lydian* a bass on another note than the root, *major*
+  a chord shorter than a bar. *Major* ships since that day as
+  `pieces/landing.txt`, on the author's word and under the title the
+  sketches had: the same music, to the bit, as the 1:48 that was heard.
+  `check` does not mark it: 5.2 dB. Not heard: Landing past its first
+  chorus, at another seed, or at another tempo than the three sketches
+  shared. No playlist plays it.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
