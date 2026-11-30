@@ -2,13 +2,17 @@
 
     python3 tools/piano-model/table.py
 
-After `laws.py`. The piano written down is `h-laws-faint`, the sketch
+After `laws.py`. The piano written down is `i-laws-hammer`, the sketch
 kept by ear over the others played from the laws. For each of the 88
 keys the table holds each partial as that sketch plays it at a medium
 strength, as one tone or two, and how its level answers to the strength:
 all a note needs to be played without working anything out. It is
 written to `target/ambient/piano-model/piano.txt`, which `play` and
 `render` take with `--piano`.
+
+A table holds the level of a partial as a slope and a bend in the
+strength, which is what the hammer's law comes to between a soft blow
+and a firm one.
 
 The laws hold the piano in some thirteen hundred numbers; the table is
 those laws read out key by key, and is some ten times as long.
@@ -142,7 +146,8 @@ def one_key(key):
     sketch at the medium strength, each with how its level bends with
     the strength, and without those that are not heard."""
     soft, medium, firm, firmest = (
-        fall_partials(key, strength, True, True) for strength in (MEDIUM - STEP, MEDIUM, MEDIUM + STEP, FIRMEST)
+        fall_partials(key, strength, True, hammer=True)
+        for strength in (MEDIUM - STEP, MEDIUM, MEDIUM + STEP, FIRMEST)
     )
     heard = max(partial["level"] for partial in firmest) - KEEP
     kept = []
@@ -280,7 +285,7 @@ if __name__ == "__main__":
     notes = sorted({(key_of(name), strength) for _, name, strength, _ in PHRASE})
     cut, moved = [], []
     for key, strength in notes:
-        whole = fall_partials(key, strength, True, True)
+        whole = fall_partials(key, strength, True, hammer=True)
         sketch = play(tones_of(whole), 3.0)
         # The same partials as the sketch has them, less those left out.
         names = {partial["n"] for partial in keys[key]}

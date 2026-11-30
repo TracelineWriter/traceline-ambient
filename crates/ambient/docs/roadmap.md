@@ -847,19 +847,21 @@ What is left, by what each would open:
   asks for a sampled piano is then played from it by the engine itself,
   in place of the bank's: no feature, any sample rate, and none of the
   recording. A piece given no table plays as it did, to the bit.
-  By ear, on the workbench and on one phrase, the sketch the table
-  writes down is the one kept of those played from the laws: it holds
-  beside the recording, its notes ring on as they do there, and it is
-  not too bright as the one before it was. In the engine it was heard
-  on two minutes of `sketches/piano.txt`, after the same piece on the
-  bank's piano, and holds beside it (2026-11-30). Measured, it is note
-  for note within 0.1 dB of that sketch once the note has settled, and
-  as loud as the bank's piano in the middle of the moments of that
-  piece. Measured against that piano an octave of the
-  keyboard at a time, it is within three decibels of it; and octave by
-  octave of the sound, some 3 dB from it at the most but between 2 and
-  4 kHz, 9 dB under, which is the high partials of its low notes, too
-  faint at a firm blow. Left: only the left side of the piano was
+  By ear, the sketch the table writes down is the one kept of those
+  played from the laws. On the workbench and on one phrase, the ones
+  before it were heard to hold beside the recording, to ring on as its
+  notes do, and not to be too bright. In the engine, on two minutes of
+  `sketches/piano.txt`, the one before it held beside the same piece on
+  the bank's piano, and this one was then kept over it (2026-11-30): in
+  it the strength acts as a hammer does, a gain for the whole note and
+  a blow that lets more through as it gets harder. Measured, the engine
+  plays it note for note within 0.1 dB of the sketch once the note has
+  settled, and as loud as the bank's piano in the middle of the moments
+  of that piece. Against that piano it is within four decibels an
+  octave of the keyboard at a time, and within four an octave of the
+  sound at a time: 4 dB under between 2 and 4 kHz, 3 dB over between 4
+  and 8 kHz, and brighter than the bank's in the upper half of the
+  keyboard. Left: only the left side of the piano was
   measured, so it sits in the middle with no breadth of its own, each
   partial as loud as the two sides of the recording hold it together,
   where the bank's is wide; nothing above a firm blow was measured, and

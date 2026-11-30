@@ -1,4 +1,4 @@
-"""Plays the measured piano back, eight ways, beside its recording.
+"""Plays the measured piano back, nine ways, beside its recording.
 
 Every sketch plays the same notes, on one side only and with no room
 added, so that what differs is the piano and nothing else:
@@ -18,13 +18,18 @@ added, so that what differs is the piano and nothing else:
                      falling a little faster or slower than the laws say
     h-laws-faint     the same, from laws fitted again so that a faint
                      partial is not taken for a louder or a longer one
+    i-laws-hammer    the same, where the strength acts as a hammer does:
+                     a gain for the whole note, and a blow that lets
+                     more through above its corner as it gets harder
 
 `d-laws` was heard to hold beside the recording, with some notes dying
 away sooner than they do there. It is kept as it was heard; `f` and `g`
 are two answers to that, and of the two `g` was heard to follow the
 recording as its notes ring on. Measured, `g` is too bright; `h` is the
-answer to that, and heard after `g` it is the one kept: `table.py` writes
-it down for the engine.
+answer to that, and heard after `g` it was the one kept. Measured in the
+engine, the high partials of its low notes are too faint at a firm blow;
+`i` is the answer to that, and heard after `h` it is the one kept:
+`table.py` writes it down for the engine.
 
     python3 tools/piano-model/piano.py
 
@@ -42,7 +47,18 @@ import zlib
 import numpy as np
 
 from card import PHRASE
-from laws import FIRST, GONE, MOMENTS, STRENGTH, STRUCK_AT, comb, fall_design, level_design, rate_design
+from laws import (
+    FIRST,
+    GONE,
+    MOMENTS,
+    STRENGTH,
+    STRUCK_AT,
+    comb,
+    fall_design,
+    hammer_level,
+    level_design,
+    rate_design,
+)
 from measure import WORK, key_of, name_of, recording, write_wav
 from reduce import level_at, load, tidy
 
@@ -57,6 +73,7 @@ SKETCHES = [
     "f-laws-first",
     "g-laws-strings",
     "h-laws-faint",
+    "i-laws-hammer",
 ]
 # A decibel a second is this many nepers a second.
 NEPER = math.log(10) / 20
@@ -198,7 +215,7 @@ def nearest(fallen, told):
     return at, far_off[np.arange(len(fallen)), at]
 
 
-def fall_partials(key, strength, own, faint=False):
+def fall_partials(key, strength, own, faint=False, hammer=False):
     """The partials of a key from the laws, each falling as the law of
     falls says: where it sits, how loud it starts in dB, and the one tone
     or the two that come nearest to where the law puts it at each moment.
@@ -212,8 +229,11 @@ def fall_partials(key, strength, own, faint=False):
     turn before or after it, as `turn` says.
 
     With `faint`, the laws are those fitted so that the faint partials
-    are right too: see `fit_faint` in `laws.py`.
+    are right too: see `fit_faint` in `laws.py`. With `hammer` they are
+    those too, but for the level, where the strength acts as a hammer
+    does: see `fit_hammer`.
     """
+    faint = faint or hammer
     laws = LAWS["faint"] if faint else LAWS
     f0, stiffness = where(key)
     n = np.arange(1, 161, dtype=float)
@@ -221,14 +241,18 @@ def fall_partials(key, strength, own, faint=False):
     n, frequency = n[frequency < 0.45 * RATE], frequency[frequency < 0.45 * RATE]
     keys = np.full(len(n), float(key))
     reach = np.full(len(n), float(strength))
-    level = level_design(keys, reach, n, frequency) @ np.array(laws["level"]["law"]) + comb(n, STRUCK_AT)
+    if hammer:
+        level = hammer_level(keys, reach, n, frequency, LAWS["hammer"]) + comb(n, STRUCK_AT)
+    else:
+        level = level_design(keys, reach, n, frequency) @ np.array(laws["level"]["law"]) + comb(n, STRUCK_AT)
     design = fall_design(keys, n, reach, faint)
     fallen = np.stack([design @ np.array(law["law"]) for law in laws["falls"]], 1)
     if own:
         kept = laws["strings"]
         string = kept["keys"].index(recorded_key(key))
+        louder = LAWS["hammer"]["strings"][string] if hammer else kept["level"][string]
         for one in range(1, FIRST + 1):
-            level[n == one] += kept["level"][string][one - 1]
+            level[n == one] += louder[one - 1]
             fallen[n == one] += np.array(kept["falls"][string][one - 1])
     # A partial does not come back: at each moment it has fallen at
     # least as far as at the one before.
@@ -290,8 +314,8 @@ def tones_of(partials):
     return tones
 
 
-def fall_tones(key, strength, own, faint=False):
-    return tones_of(fall_partials(key, strength, own, faint))
+def fall_tones(key, strength, own, faint=False, hammer=False):
+    return tones_of(fall_partials(key, strength, own, faint, hammer))
 
 
 def play(tones, seconds):
@@ -380,6 +404,8 @@ def note(sketch, key, strength, seconds):
         return play(fall_tones(key, strength, True), seconds) + blow(key, strength, seconds)
     if sketch == "h-laws-faint":
         return play(fall_tones(key, strength, True, faint=True), seconds) + blow(key, strength, seconds)
+    if sketch == "i-laws-hammer":
+        return play(fall_tones(key, strength, True, hammer=True), seconds) + blow(key, strength, seconds)
     raise ValueError(sketch)
 
 

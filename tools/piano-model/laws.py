@@ -368,6 +368,7 @@ def fit_all():
         out["falls"].append({"after": moment, "law": found.tolist(), "spread": spread})
     out["strings"] = strings(d, np.array(out["level"]["law"]), out["falls"])
     out["faint"] = fit_faint(d, np.array(out["level"]["law"]))
+    out["hammer"] = fit_hammer(d, out["faint"])
     out["knock"] = fit_blow()
     return out
 
@@ -473,6 +474,176 @@ def fit_faint(d, first):
     return out
 
 
+def still_design(key, n, frequency):
+    """The columns of what a partial's level owes to its key and to
+    itself, whatever the strength: a curve along the keyboard for each
+    of the first partials; a curve, a slope and a bend for those above;
+    and the body, the same for every note, whose columns come last.
+    """
+    along = hats(key, KNOTS)
+    order = np.log2(n)
+    body = hats(np.log2(np.clip(frequency, BODY[0], BODY[-1])), np.log2(BODY))
+    columns = [along * (n == one)[:, None] for one in range(1, FIRST + 1)]
+    above = (n > FIRST)[:, None]
+    columns += [along * above, along * order[:, None] * above, along * (order**2)[:, None] * above, body]
+    return np.concatenate(columns, 1)
+
+
+def hammer_shape(key, strength, frequency, blow):
+    """What the hammer's blow lets through at a frequency, in dB. The
+    hammer pushes on the string for a moment, and a push that lasts lets
+    little through above a corner, which is about one over how long it
+    lasts. A harder blow is a shorter one, and a hammer high on the
+    keyboard is a lighter one that leaves the string sooner: the corner
+    climbs with the strength and with the key. `blow` is the logarithm
+    of the corner at middle C and at the medium strength, what an octave
+    up adds to it, what a step of strength adds and how that bends, and
+    how steep the fall above the corner is: 1 is 6 dB an octave.
+    """
+    reach = (np.asarray(strength, dtype=float) - 48) / 24
+    at_c, octave, quicker, bend, steep = blow
+    corner = np.exp(at_c + octave * (np.asarray(key, dtype=float) - 60) / 12 + quicker * reach + bend * reach**2)
+    return -10 * np.log10(1 + (np.asarray(frequency) / corner) ** (2 * steep))
+
+
+def hammer_level(key, strength, n, frequency, law):
+    """The level of a partial where the strength acts as a hammer does:
+    what the partial owes to its key and to itself, a gain for the whole
+    note that the strength sets, and what the blow lets through."""
+    reach = (np.asarray(strength, dtype=float) - 48) / 24
+    along = hats(key, KNOTS)
+    level = still_design(key, n, frequency) @ np.array(law["still"])
+    level += (along @ np.array(law["louder"])) * reach + (along @ np.array(law["bend"])) * reach**2
+    return level + hammer_shape(key, strength, frequency, law["blow"])
+
+
+def fit_hammer(d, faint):
+    """The law of levels once more, with the strength acting as a
+    hammer does. The laws above give each partial a slope and a bend of
+    its own in the strength: curves, which say nothing of a partial that
+    was seldom found, and the high partials of the low notes are found
+    at the firm strengths alone. Measured, those come out too faint.
+
+    Here the strength does two things only. It makes the whole note
+    louder, by a gain that changes along the keyboard. And it moves the
+    corner above which the hammer's blow lets little through: five
+    numbers for the whole piano, in `hammer_shape`. The same partial is
+    measured to grow by some ten decibels from a soft blow to a firm one
+    under the corner, and by thirty to forty above it.
+
+    What is not found counts as in `fit_faint`, and a partial counts by
+    the level the laws of `faint` give it. And as for the falls there,
+    the law is then moved, for the partials above the first few, from
+    the level of the one in the middle to the level they hold together:
+    an octave full of partials is heard as their sum, which the loudest
+    carry. That is where the low notes were short: they have the most
+    partials to an octave.
+    """
+    key, strength, n, frequency = d["key"], d["strength"], d["n"], d["frequency"]
+    found = (d["start"] > -100) & (key <= 96)
+    missing = unfound()
+    there = missing["key"] <= 96
+    keys = np.concatenate([key[found], missing["key"][there]])
+    strengths = np.concatenate([strength[found], missing["strength"][there]])
+    numbers = np.concatenate([n[found], missing["n"][there]])
+    hertz = np.concatenate([frequency[found], missing["frequency"][there]])
+    count = int(found.sum())
+    struck = comb(numbers, STRUCK_AT)
+    measured = d["start"][found] - struck[:count]
+    cap = missing["cap"][there] - struck[count:]
+    before = level_design(keys, strengths, numbers, hertz) @ np.array(faint["level"]["law"])
+    counts = heard(before + struck)
+
+    reach = (strengths - 48) / 24
+    along = hats(keys, KNOTS)
+    still = still_design(keys, numbers, hertz)
+    body = still.shape[1] - len(BODY)
+    # The body's columns last, where they are held near nothing.
+    design = np.concatenate([still[:, :body], along * reach[:, None], along * (reach**2)[:, None], still[:, body:]], 1)
+    ridge_from = design.shape[1] - len(BODY)
+    root = np.sqrt(counts)
+    held = np.zeros((len(BODY), design.shape[1]))
+    held[np.arange(len(BODY)), ridge_from + np.arange(len(BODY))] = 3.0
+    weighted = np.concatenate([design * root[:, None], held])
+
+    def fit(blow, told, turns):
+        """The rest of the law for a blow, from where it was, and how
+        far the whole then is from the measures: no partial counts for
+        more than fifteen decibels off."""
+        shape = hammer_shape(keys, strengths, hertz, blow)
+        for _ in range(turns):
+            target = np.concatenate([measured - shape[:count], np.minimum(told[count:], cap - shape[count:])])
+            law, *_ = np.linalg.lstsq(weighted, np.concatenate([target * root, np.zeros(len(BODY))]), rcond=None)
+            told = design @ law
+        off = np.concatenate(
+            [measured - shape[:count] - told[:count], np.minimum(cap - shape[count:] - told[count:], 0.0)]
+        )
+        return float(np.sum(counts * np.minimum(off**2, 15.0**2))), law, told
+
+    # The five numbers of the blow are looked for one at a time, by
+    # steps that halve when none of them helps any more.
+    blow = np.array([math.log(1500.0), 0.3, 0.3, 0.0, 3.0])
+    steps = np.array([0.3, 0.15, 0.1, 0.05, 0.5])
+    best, law, told = fit(blow, before - hammer_shape(keys, strengths, hertz, blow), 4)
+    for _ in range(18):
+        moved = False
+        for at in range(len(blow)):
+            for way in (1.0, -1.0):
+                trial = blow.copy()
+                trial[at] += way * steps[at]
+                if not 1.0 <= trial[4] <= 8.0:
+                    continue
+                off, trial_law, trial_told = fit(trial, told, 2)
+                if off < best * (1 - 1e-5):
+                    best, blow, law, told, moved = off, trial, trial_law, trial_told, True
+                    break
+        if not moved:
+            steps = steps / 2
+
+    shape = hammer_shape(keys, strengths, hertz, blow)
+    for _ in range(4):
+        target = np.concatenate([measured - shape[:count], np.minimum(told[count:], cap - shape[count:])])
+        law, _ = solve(design, target, ridge_from=ridge_from, ridge=3.0, counts=counts)
+        told = design @ law
+    # What the law leaves, on the partials that were found.
+    spread = float(1.4826 * np.median(np.abs(measured - shape[:count] - told[:count])))
+    knots = len(KNOTS)
+    # How far over the law each partial sits, held to twice what the law
+    # usually leaves; one that was not found is taken to be where the
+    # law puts it.
+    over = np.concatenate([np.clip(measured - shape[:count] - told[:count], -2 * spread, 2 * spread), np.zeros(len(cap))])
+    order = np.log2(numbers)
+    where, louder, weight = [], [], []
+    for low, high in ((FIRST, 8), (8, 16), (16, 32), (32, MOST)):
+        group = (numbers > low) & (numbers <= high)
+        where.append(float(np.sum(counts[group] * order[group]) / np.sum(counts[group])))
+        louder.append(10 * math.log10(float(np.sum(counts[group] * 10 ** (over[group] / 10)) / np.sum(counts[group]))))
+        weight.append(float(np.sum(counts[group])))
+    # A straight line through what each group holds over the one in the
+    # middle, added to the curve and the slope those partials share.
+    more, base = np.polyfit(where, louder, 1, w=np.sqrt(weight))
+    law[FIRST * knots : (FIRST + 1) * knots] += base
+    law[(FIRST + 1) * knots : (FIRST + 2) * knots] += more
+    out = {
+        "still": np.concatenate([law[:body], law[ridge_from:]]).tolist(),
+        "louder": law[body : body + knots].tolist(),
+        "bend": law[body + knots : body + 2 * knots].tolist(),
+        "blow": blow.tolist(),
+        "spread": spread,
+        "together": [float(base + more * math.log2(at)) for at in (6, 12, 24, 48)],
+    }
+    # What each string keeps to itself against this law, in level: its
+    # falls are those of `faint`.
+    left = d["start"] - comb(n, STRUCK_AT) - hammer_level(key, strength, n, frequency, out)
+    out["strings"] = []
+    for one_key in sorted(set(key)):
+        out["strings"].append([])
+        for one in range(1, FIRST + 1):
+            pick = (key == one_key) & (n == one) & (d["start"] > -85)
+            out["strings"][-1].append(float(np.median(left[pick])) if pick.any() else 0.0)
+    return out
+
+
 def fit_blow():
     """The law of the blow: for each band, how loud it is at middle C,
     how that changes along the keyboard and with the strength, and how
@@ -562,6 +733,19 @@ if __name__ == "__main__":
         % (
             float(np.median(np.abs(laws["strings"]["level"]))),
             float(np.median(np.abs(left[:, :, MOMENTS.index(1.0)]))),
+        )
+    )
+    blow = laws["hammer"]["blow"]
+    print(
+        "hammer       lets little through above %.0f Hz at middle C and a medium blow, x %.2f an octave up;"
+        " x %.2f a step of strength firmer and x %.2f softer; %.0f dB an octave above it; left: %.1f dB"
+        % (
+            math.exp(blow[0]),
+            math.exp(blow[1]),
+            math.exp(blow[2] + blow[3]),
+            math.exp(-blow[2] + blow[3]),
+            6 * blow[4],
+            laws["hammer"]["spread"],
         )
     )
     for band in laws["knock"]:

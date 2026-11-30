@@ -10,8 +10,8 @@ Nothing here is part of the crate. What the engine takes from it is one
 file, the table `table.py` writes: `play` and `render` are given it with
 `--piano`, and then play a piano from it in place of the bank's.
 
-**Where it stands.** Four things have been heard on the phrase, and a
-fifth in a piece. The first version crackled in its short notes, and
+**Where it stands.** Four things have been heard on the phrase, and two
+more in a piece. The first version crackled in its short notes, and
 `c-tables-blow` no longer does since the blow is measured between the
 partials (see `knock.py`). And `d-laws`, the piano played from the laws
 alone, holds beside the recording, though some of its notes die away
@@ -46,20 +46,36 @@ Measured, the excess is gone and it is now a little dull: 4 dB under
 between 2 and 4 kHz at the blow, 2 to 4 dB under above 2 kHz once the note
 rings. Its notes ring on nearer the recording than those of `g`, 1 dB from
 it where `g` is 2. By the distance printed with the sketches it is no
-nearer than `g`. Heard after `g`, `h` is the one kept: the fourth thing
-heard, and the piano the engine is given.
+nearer than `g`. Heard after `g`, `h` was the one kept: the fourth thing
+heard.
 
-In the engine it is a trial, measured, and heard once: on two minutes of
-`sketches/piano.txt`, after the same piece on the bank's piano, it holds
-beside it (2026-11-30), which is the fifth thing heard. The table writes
-`h-laws-faint` down for the 88 keys, and the engine plays it note for note
-within 0.1 dB of what this workbench works out from the same table, once a
-note has settled. Four
+In the engine it is a trial, measured and heard: on two minutes of
+`sketches/piano.txt`, after the same piece on the bank's piano, the table
+of `h` holds beside it (2026-11-30), which is the fifth thing heard. The
+table now writes `i-laws-hammer` down for the 88 keys, and the engine
+plays it note for note within 0.1 dB of what this workbench works out from
+the same table, once a note has settled. Four
 things are not the sketch that was heard: a note let go falls as fast as
 the bank lets it fall, twice as fast as in the sketches; each key is tuned
 as the bank tunes it; the hammer's blow is the engine's own noise, as loud
 in each band; and each partial is as loud as the two sides of the
 recording hold it together. See *Hearing it in a piece*.
+
+Measured in the engine, the high partials of the low notes of `h` are too
+faint at a firm blow: a piece is 9 dB under the bank's piano between 2 and
+4 kHz. `i-laws-hammer` is `h` where the strength acts as a hammer does
+(see `fit_hammer` in `laws.py`). It makes the whole note louder, and it
+moves the corner above which the blow lets little through: 1 470 Hz at
+middle C for a medium blow, a sixth higher for a step of strength firmer
+and a third lower for a step softer. That is five numbers for the whole
+piano, where each partial had a slope and a bend of its own, and 1 280 in
+all. Its law is also moved to the level the partials above the first few
+hold together, which is where the low notes were short. Measured in the
+same piece it is 4 dB under the bank's piano between 2 and 4 kHz, and 3 dB
+over it between 4 and 8 kHz where `h` is 2 dB under: every octave within
+4 dB. Its notes ring on as those of `h` do, a decibel or two from the
+recording. Heard after `h`, `i` is the one kept (2026-11-30): the sixth
+thing heard, and the piano the engine is given.
 
 What the phrase lets an ear judge is narrow: one side of the piano, from A1
 to E5, at strengths from 40 to 76, without the pedal, each note let go by
@@ -88,8 +104,8 @@ says what it does and why.
 | --- | --- | --- |
 | `grid.py` | `measures/`: the partials of 30 keys at 6 strengths, each as tones that die away | two minutes |
 | `knock.py` | `knocks.json`: the hammer's blow, which the partials do not tell | seconds |
-| `laws.py` | `laws.json`: stiffness, levels, how partials fall, the blow, as curves along the keyboard, and what each string keeps to itself | seconds |
-| `piano.py` | `listen/`: the recording and eight sketches, as notes alone and as a phrase | a minute |
+| `laws.py` | `laws.json`: stiffness, levels, how partials fall, the blow, as curves along the keyboard, and what each string keeps to itself | two minutes |
+| `piano.py` | `listen/`: the recording and nine sketches, as notes alone and as a phrase | a minute |
 | `table.py` | `piano.txt`: the piano as the table the engine plays from, key by key | ten seconds |
 
 `measure.py` measures the notes it is given, and holds what the others
@@ -107,7 +123,7 @@ each partial as one tone or two, how its level answers to the strength,
 and the hammer's blow. It is some ten times as long as the laws it is read
 out of, so that the engine has nothing to work out when a key is struck.
 It carries the credit of the piano it was measured on, which goes where
-the table goes. The piano it writes down is `h-laws-faint`, the sketch
+the table goes. The piano it writes down is `i-laws-hammer`, the sketch
 kept by ear.
 
 The same piece on the bank's piano and on the table, from the root of the
@@ -132,9 +148,10 @@ that blow made louder.
 
 Measured in that piece against the bank's piano, the table is as loud in
 the middle of its moments, which is what the engine's level was set for,
-and octave by octave some 3 dB from it at the most but in one place: 9 dB
-under between 2 and 4 kHz. That is the low notes, whose high partials are too
-faint at a firm blow.
+and octave by octave within 4 dB of it: 4 dB under between 2 and 4 kHz,
+3 dB over between 4 and 8 kHz. An octave of the keyboard at a time, it is
+within 4 dB too, and brighter than the bank's in the upper half: 5 to 7 dB
+over above 2 kHz.
 
 ## The test cards
 
