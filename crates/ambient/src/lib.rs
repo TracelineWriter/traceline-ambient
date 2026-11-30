@@ -30,7 +30,7 @@
 //! | chords, drum patterns, melody, tempo | `groove`, `styles/lofi.txt` | how a groove is played; the lofi style's tables are that file |
 //! | what each instrument of a part is made of | `instrument` | the palette, as a table |
 //! | who plays a part that is not played by a voice, or a written line given an instrument | `outboard` | the recorded piano, the string machine, a synthesiser, a struck or a sampled instrument |
-//! | sampled instruments, read from a SoundFont | `soundfont` | the bank, the names, and the stand-in for each when there is no bank |
+//! | sampled instruments, read from a SoundFont | `soundfont` | the bank, the names, the stand-in for each when there is no bank, and the measured piano a bank may hold |
 //! | making a bank of our own from several SoundFonts | `bank`, `bank/recipe.txt` | what is taken from where, and the tool that assembles it |
 //! | pieces that follow one another without a seam | `playlist` | the playlist file, and the fade from one piece to the next |
 //! | a piece set down note by note | `piece`, `notation` | the written score, and the text it is read from |
@@ -46,6 +46,7 @@
 //! | `band`, `sample` | the lofi instruments: recorded electric piano and drums, a bass |
 //! | `wear` | what a recording is heard through: a tape's wobble, dulled top, squeeze and hiss, a record's crackle |
 //! | `machines` | a written piece's instruments: string ensemble and phaser, synthesisers, rhythm box, wind, tape echo |
+//! | `piano` | the measured piano: a grand played from a table of its partials, which `tools/piano-model` writes |
 //! | `place` | rain, air, fire, drips and birdsong, from noise |
 //! | `reverb` | the space |
 //! | `spatial` | placement around the head, for headphones |
@@ -100,6 +101,7 @@ mod machines;
 mod modal;
 mod notation;
 mod outboard;
+mod piano;
 mod piece;
 mod place;
 #[cfg(feature = "playback")]

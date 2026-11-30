@@ -839,6 +839,38 @@ What is left, by what each would open:
   tone bends itself; the level of a held note falls only if its filter closes
   onto it; the band of a groove still plays the recording.
 
+- **A piano from a table of its partials.** Built on 2026-11-30 as a
+  trial, and heard once in a piece. `tools/piano-model` measures the
+  piano of the detailed bank note by note, finds the laws under what it
+  measured, some thirteen hundred numbers, and writes them out as a
+  table; `--piano` hands that table to `play` or `render`, and a part that
+  asks for a sampled piano is then played from it by the engine itself,
+  in place of the bank's: no feature, any sample rate, and none of the
+  recording. A piece given no table plays as it did, to the bit.
+  By ear, on the workbench and on one phrase, the sketch the table
+  writes down is the one kept of those played from the laws: it holds
+  beside the recording, its notes ring on as they do there, and it is
+  not too bright as the one before it was. In the engine it was heard
+  on two minutes of `sketches/piano.txt`, after the same piece on the
+  bank's piano, and holds beside it (2026-11-30). Measured, it is note
+  for note within 0.1 dB of that sketch once the note has settled, and
+  as loud as the bank's piano in the middle of the moments of that
+  piece. Measured against that piano an octave of the
+  keyboard at a time, it is within three decibels of it; and octave by
+  octave of the sound, some 3 dB from it at the most but between 2 and
+  4 kHz, 9 dB under, which is the high partials of its low notes, too
+  faint at a firm blow. Left: only the left side of the piano was
+  measured, so it sits in the middle with no breadth of its own, each
+  partial as loud as the two sides of the recording hold it together,
+  where the bank's is wide; nothing above a firm blow was measured, and
+  a harder one is that blow made louder; the pedal, the strings that
+  answer one another and the sound of a key let go are not there; some
+  of its notes fall and come back, as often as those of the recording
+  do and not always the same ones; the table is built, not shipped, and
+  carries the credit of the piano it was measured on. Whether it should
+  stand in for a piano without a bank, where the keys do now, is not
+  decided.
+
 - **A held note that comes back.** Heard (2026-11-29) on the line of
   Veranda and on those of the widow and the lion in Solstice: a long
   note takes a little strength back before its end, as if it were
