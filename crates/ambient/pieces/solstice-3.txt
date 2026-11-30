@@ -286,13 +286,16 @@ lead: d5:11 -:1 f5:4 e5:12 -:4
 
 # The close once more, twice as slowly, the widow on F and the lion on D
 # over B flat. No loop begins here: whatever sings is what was already
-# singing, and dies.
+# singing, and dies. The drone steps out: its E stood a semitone under
+# the F of the chord and of the widow, and the end grated a little. It
+# comes back on the E of `alone`. Chosen by ear on 2026-11-30, over the
+# drone held through, out of `alone` instead, and out of both.
 [close]
 bars 2
 echo 6
 wind 0.1
 parts none
-drone 1
+drone 0
 strings: [bb2 f3 bb3 d4]:32
 bass: bb1:30? -:2
 lead: -:8 f5:24

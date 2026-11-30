@@ -240,7 +240,25 @@ What is left:
   and settled with those notes missing, and so was the march.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
-  be silenced, not carried there.
+  be silenced, not carried there. Measured on 2026-11-30 in the three
+  parts of Solstice: where a note of the drone stands a semitone from
+  the written chord. Two of those places were heard by the author, each
+  with the drone and without it. In the storm of the first part the A is
+  held twice for 32 s under the chord of B flat, at its loudest: it does
+  not rub, and stays. By measure that chord hardly sounds: it is written
+  on a silent track, and only the flame plays its B flat, 20 dB under
+  the drone. In the finale the drone is on E, and in `close` it stood
+  under the F of the chord and of the widow: the end grated a little and
+  was better without it. Of four versions of the ending the author kept
+  the one where the drone steps out of `close` and comes back on the E
+  of `alone`, over the drone held through, out of `alone` instead, and
+  out of both. It changes the last half minute of the album and nothing
+  before. Not listened to for this: the short stretches of the first
+  part, where by measure the drone is 7 to 16 dB under the rest, and the
+  three chords with an F in the finale's `meeting` and in its `answer`,
+  3.6 s each, where it is 5 and 12 to 15 dB under. The measure took the
+  drone for the tonic at first, and so missed that the finale's is on E:
+  it now reads the notes the drone's layers hold.
 - **A loop reads the chords ahead.** Built on 2026-11-29: a loop that
   comes round on a written chord takes, among its notes, one that will
   not come to stand a semitone from a chord it is held over. Found by
