@@ -264,7 +264,8 @@ is on the other side, what may be named and changed.
 - Ranks beside degrees, once a place takes both.
 - Whether the name of a section should go on feeding its takes, or the
   section be given a word of its own for that.
-- A lot, written out on a piece that uses `like`. Solstice does, in two of
-  its three parts; no sketch of the notation has tried it.
+- A lot taken by an album. `notation-solstice-sounds.txt` writes one for
+  the first part of Solstice, and it unfolds into the piece; the backing
+  that nine pieces of Nebula share has not been tried.
 - Which word changes where one word is two things: see
   `notation-settings.md`.
