@@ -95,6 +95,33 @@ Il joue deux mesures d'un accord de do majeur aux cordes, indéfiniment.
 
 ## Le fichier
 
+Nommez les nouveaux morceaux autonomes `mon-morceau.tlambient`. Ils restent
+du texte UTF-8 avec `format 1` ; l'extension ne change ni la notation ni la
+musique. Les morceaux `.txt` s'ouvrent toujours, et le dialogue Open du
+lecteur de bureau comme les outils en ligne de commande acceptent toute
+extension. Gardez les noms fournis et les références aux albums inchangés.
+Renommer ou déplacer un morceau le sépare de ses notes d'écoute existantes
+dans le lecteur de bureau. Les playlists, albums compagnons, styles,
+recettes de banques et fichiers de récupération des notes gardent `.txt`.
+
+Utilisez **Ouvrir** ou **Ouvrir avec** dans votre éditeur de texte pour
+modifier un fichier `.tlambient`. L'extension n'apporte ni coloration
+syntaxique ni lecture par double-clic. Vous pouvez associer uniquement
+`*.tlambient` au texte brut dans les réglages du projet de votre éditeur.
+Par exemple, ajoutez cette entrée au réglage `files.associations` d'un
+espace de travail VS Code (pas aux réglages globaux pour `.tla`, également
+utilisé par TLA+) :
+
+```json
+"files.associations": {
+  "*.tlambient": "plaintext"
+}
+```
+
+Le lecteur de bureau ne crée ni n'enregistre de morceaux. Une future
+fonction de création ou Enregistrer sous devrait proposer `.tlambient`
+pour les nouveaux morceaux et conserver les noms existants.
+
 Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 
 | Ligne | Sens |

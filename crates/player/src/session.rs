@@ -238,6 +238,34 @@ mod tests {
     }
 
     #[test]
+    fn score_filenames_accept_tlambient_txt_and_unrestricted_paths() {
+        // Approved naming convention: suffixes must not change a score's title or sections.
+        struct Copies(PathBuf);
+        impl Drop for Copies {
+            fn drop(&mut self) {
+                std::fs::remove_dir_all(&self.0).unwrap();
+            }
+        }
+        let directory =
+            std::env::temp_dir().join(format!("traceline-score-suffixes-{}", std::process::id()));
+        std::fs::create_dir(&directory).unwrap();
+        let copies = Copies(directory);
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces/attic.txt");
+        for filename in ["attic.txt", "attic.tlambient", "attic.tla", "attic"] {
+            let path = copies.0.join(filename);
+            std::fs::copy(&source, &path).unwrap();
+            let score = Score::read(&path).unwrap();
+            assert_eq!(score.title, "Attic", "{filename}");
+            assert_eq!(
+                score.sections,
+                ["alone", "join", "full", "air"],
+                "{filename}"
+            );
+            assert_eq!(score.path.file_name(), path.file_name());
+        }
+    }
+
+    #[test]
     fn failed_open_preserves_the_playable_score_and_position() {
         // Approved player scope: a bad file must not replace or stop the current piece.
         let mut session = Session::new();
