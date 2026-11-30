@@ -1170,8 +1170,9 @@ What is left, by what each would open:
   0.1 to 1.5 dB, and 2.7 for the long note of the finale, where it gave
   6 to 7. Heard since (2026-11-30), on headphones: part one from where
   the widow sings, on its synthesisers and then with the bank, its
-  lines on the recorded viola, and found good. Not heard against the
-  parts as they were, and nothing is said here of parts two and three.
+  lines on the recorded viola, and found good. The author then said of
+  Solstice as a whole that it is much better than it was. Not heard
+  side by side with the parts as they were.
 
 In this order: granular last, the largest piece of work.
 
