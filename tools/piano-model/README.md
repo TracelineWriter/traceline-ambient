@@ -10,7 +10,7 @@ Nothing here is part of the crate. What the engine takes from it is one
 file, the table `table.py` writes: `play` and `render` are given it with
 `--piano`, and then play a piano from it in place of the bank's.
 
-**Where it stands.** Four things have been heard on the phrase, and two
+**Where it stands.** Four things have been heard on the phrase, and three
 more in a piece. The first version crackled in its short notes, and
 `c-tables-blow` no longer does since the blow is measured between the
 partials (see `knock.py`). And `d-laws`, the piano played from the laws
@@ -54,12 +54,11 @@ In the engine it is a trial, measured and heard: on two minutes of
 of `h` holds beside it (2026-11-30), which is the fifth thing heard. The
 table now writes `i-laws-hammer` down for the 88 keys, and the engine
 plays it note for note within 0.1 dB of what this workbench works out from
-the same table, once a note has settled. Four
-things are not the sketch that was heard: a note let go falls as fast as
-the bank lets it fall, twice as fast as in the sketches; each key is tuned
-as the bank tunes it; the hammer's blow is the engine's own noise, as loud
-in each band; and each partial is as loud as the two sides of the
-recording hold it together. See *Hearing it in a piece*.
+the same table, once a note has settled. Three things are not the sketch
+that was heard: a note let go falls as fast as the bank lets it fall,
+twice as fast as in the sketches; each key is tuned as the bank tunes it;
+and the hammer's blow is the engine's own noise, as loud in each band. See
+*Hearing it in a piece*.
 
 Measured in the engine, the high partials of the low notes of `h` are too
 faint at a firm blow: a piece is 9 dB under the bank's piano between 2 and
@@ -77,13 +76,34 @@ over it between 4 and 8 kHz where `h` is 2 dB under: every octave within
 recording. Heard after `h`, `i` is the one kept (2026-11-30): the sixth
 thing heard, and the piano the engine is given.
 
+Every sketch so far is one side of the piano, its left. `j-two-sides` is
+`i` on both. The right side was not measured into tones of its own: a
+microphone does not change how a string rings, so the right side is the
+left's tones, each as much louder there and as far ahead in its swing as
+the recording has it (see `sides.py`). That place is the same at every
+strength, within 2 dB and three hundredths of a turn, and far from the
+same from one partial to the next: from 13 dB softer on the right to 8 dB
+louder, and turned any way. The first eight partials of each recorded key
+have their place told one by one, as has their tone that lingers, which
+does not sit where the first does; those above take the place of their
+octave, a little off it, and a turn of their own: 950 numbers, which
+makes 2 230 in all. On the phrase it has not been heard. Measured there,
+its two sides share as little as the recording's: what they do not share
+is 1.8 dB under what they do, for 2.2 dB there. A note sits within a
+decibel of where the recording has it between the two sides, 3 at the
+worst, and the right side follows the recording's 2 to 4 dB away as a note
+rings on, where the left is 1 to 2 away. In the engine it has been heard:
+on the same two minutes of `sketches/piano.txt`, after the bank's piano,
+the table on two sides holds beside it (2026-11-30), the seventh thing
+heard.
+
 What the phrase lets an ear judge is narrow: one side of the piano, from A1
 to E5, at strengths from 40 to 76, without the pedal, each note let go by
-the same fall whatever plays it. Nothing else has been heard: not the notes
-alone, not `e-laws-drawn`, and no ear has ranked the sketches, which a
-distance to the recording does without saying how they sound. The cards
-have been played by the piano of the bank only, never by a player piano nor
-by a generator.
+the same fall whatever plays it. Nothing else has been heard there: not the
+notes alone, not `e-laws-drawn`, not `j-two-sides`, and no ear has ranked
+the sketches, which a distance to the recording does without saying how
+they sound. The cards have been played by the piano of the bank only, never
+by a player piano nor by a generator.
 
 ## What it needs
 
@@ -104,8 +124,9 @@ says what it does and why.
 | --- | --- | --- |
 | `grid.py` | `measures/`: the partials of 30 keys at 6 strengths, each as tones that die away | two minutes |
 | `knock.py` | `knocks.json`: the hammer's blow, which the partials do not tell | seconds |
+| `sides.py` | `sides.json`: the right side against the left, tone by tone | ten seconds |
 | `laws.py` | `laws.json`: stiffness, levels, how partials fall, the blow, as curves along the keyboard, and what each string keeps to itself | two minutes |
-| `piano.py` | `listen/`: the recording and nine sketches, as notes alone and as a phrase | a minute |
+| `piano.py` | `listen/`: the recording and nine sketches, as notes alone and as a phrase, and the recording and a tenth on two sides | two minutes |
 | `table.py` | `piano.txt`: the piano as the table the engine plays from, key by key | ten seconds |
 
 `measure.py` measures the notes it is given, and holds what the others
@@ -138,20 +159,20 @@ cargo run -p traceline-ambient --release --features playback,soundfont --example
 ```
 
 As it starts, `play` says that a piano is played from the measured one.
-Only the left side of the piano was measured, and the recording's two
-sides are far from alike: the low strings are louder on the left and the
-high ones on the right, by 13 dB for one key. The engine plays the one
-side it knows in the middle, each partial as loud as the two sides of the
-recording hold it together: the piano has no breadth of its own, where
-the bank's is wide. It was measured up to a firm blow, and a harder one is
-that blow made louder.
+The table holds the piano's two sides, as `j-two-sides` plays them: the
+tones of the left side, and for each its place on the right. It was
+measured up to a firm blow, and a harder one is that blow made louder.
 
 Measured in that piece against the bank's piano, the table is as loud in
 the middle of its moments, which is what the engine's level was set for,
-and octave by octave within 4 dB of it: 4 dB under between 2 and 4 kHz,
-3 dB over between 4 and 8 kHz. An octave of the keyboard at a time, it is
-within 4 dB too, and brighter than the bank's in the upper half: 5 to 7 dB
-over above 2 kHz.
+and each of its sides within half a decibel of the bank's same side. Its
+two sides share as little as the bank's: what they do not share is 1.4 dB
+under what they do, for 0.9 dB there, and 4.1 dB for the same piano played
+in the middle, which is what the engine's own widening made of it. Octave
+by octave each side is within 5 dB of the bank's: 4 over under 125 Hz, 2
+to 3 under between 2 and 4 kHz. An octave of the keyboard at a time it is
+within 4 dB, and leans as the bank's does: the low notes louder on the
+left, the high ones on the right.
 
 ## The test cards
 

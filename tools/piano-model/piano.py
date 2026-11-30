@@ -21,6 +21,9 @@ added, so that what differs is the piano and nothing else:
     i-laws-hammer    the same, where the strength acts as a hammer does:
                      a gain for the whole note, and a blow that lets
                      more through above its corner as it gets harder
+    j-two-sides      `i` on the piano's two sides: on the right each
+                     tone is as much louder, and as far ahead, as the
+                     recording's right side has it
 
 `d-laws` was heard to hold beside the recording, with some notes dying
 away sooner than they do there. It is kept as it was heard; `f` and `g`
@@ -28,14 +31,18 @@ are two answers to that, and of the two `g` was heard to follow the
 recording as its notes ring on. Measured, `g` is too bright; `h` is the
 answer to that, and heard after `g` it was the one kept. Measured in the
 engine, the high partials of its low notes are too faint at a firm blow;
-`i` is the answer to that, and heard after `h` it is the one kept:
-`table.py` writes it down for the engine.
+`i` is the answer to that, and heard after `h` it is the one kept. `j` is
+`i` with the right side beside the left, which is what `table.py` writes
+down for the engine. On the phrase it has not been heard; played by the
+engine from that table, it was heard to hold beside the bank's piano.
 
     python3 tools/piano-model/piano.py
 
 After `laws.py`. It writes `target/ambient/piano-model/listen/*.wav`,
 each sketch as notes alone and as the phrase of the test card, and one
-file of what the partials leave out. It prints how far each sketch is
+file of what the partials leave out. The files named `two-sides` hold
+the recording and `j` on both sides, where every other file is the left
+side alone. It prints how far each sketch is
 from the recording: a measure, which says nothing of how it sounds.
 """
 
@@ -47,10 +54,13 @@ import zlib
 import numpy as np
 
 from card import PHRASE
+from knock import EDGES
 from laws import (
     FIRST,
     GONE,
     MOMENTS,
+    NEAR,
+    SIDE_OCTAVES,
     STRENGTH,
     STRUCK_AT,
     comb,
@@ -286,19 +296,75 @@ def fall_partials(key, strength, own, faint=False, hammer=False):
     return partials
 
 
-def tones_of(partials):
-    """The tones a list of partials is played as."""
+def side_chance(key, n):
+    """The same draws for where a partial of a recorded key sits between
+    the two sides, whenever it is asked."""
+    return np.random.default_rng(zlib.crc32(b"sides %d %d" % (key, n)))
+
+
+def with_sides(key, partials):
+    """The same partials, each with its place between the two sides:
+    `right` is how much louder its first tone is on the right, in dB,
+    and `ahead` the share of a turn it is ahead there; `right_lingers`
+    and `ahead_lingers` say the same of its tone that lingers. A key
+    that was not recorded sits where the recorded one the bank plays it
+    from does, partial for partial. See `fit_sides` in `laws.py`.
+    """
+    told = LAWS["sides"]
+    root = recorded_key(key)
+    string = told["keys"].index(root)
+    placed = []
+    for partial in partials:
+        n = partial["n"]
+        draw = side_chance(root, n)
+        # The octave the partial sits in on the recording of its key.
+        recorded = partial["frequency"] * 2 ** ((root - key) / 12)
+        octave = int(np.clip(np.searchsorted(SIDE_OCTAVES, recorded, side="right") - 1, 0, len(SIDE_OCTAVES) - 2))
+        drawn = []
+        for _ in range(2):
+            stray = float(np.clip(draw.standard_normal(), -2, 2))
+            louder = told["octaves"][string][octave] + told["spread"] * stray - told["over"]
+            drawn.append([louder, float(draw.random())])
+        first = told["first"][string][n - 1] if n <= NEAR else None
+        slow = told["lingers"][string][n - 1] if n <= NEAR else None
+        if first is None:
+            first, slow = drawn
+        elif slow is None:
+            slow = first
+        one = dict(partial)
+        one["right"], one["ahead"] = first
+        one["right_lingers"], one["ahead_lingers"] = slow
+        placed.append(one)
+    return placed
+
+
+def tones_of(partials, right=False):
+    """The tones a list of partials is played as: on the left, or with
+    `right` on the right, where each tone is as much louder and as far
+    ahead as its partial's place says (see `with_sides`)."""
     tones = []
     for partial in partials:
         if partial["level"] < -100:
             continue
         amplitude = 10 ** (partial["level"] / 20)
+        louder = lingers = 1.0
+        ahead = lingers_ahead = 0.0
+        if right:
+            louder = 10 ** (partial["right"] / 20)
+            ahead = 2 * math.pi * partial["ahead"]
+            lingers = 10 ** (partial["right_lingers"] / 20)
+            lingers_ahead = 2 * math.pi * partial["ahead_lingers"]
         if "under" not in partial:
-            tones.append((partial["frequency"], partial["pace"] * NEPER, amplitude, -math.pi / 2))
+            tones.append((partial["frequency"], partial["pace"] * NEPER, amplitude * louder, -math.pi / 2 + ahead))
             continue
         share = 10 ** (-partial["under"] / 10)
         tones.append(
-            (partial["frequency"], partial["pace"] * NEPER, amplitude * math.sqrt(1 - share), -math.pi / 2)
+            (
+                partial["frequency"],
+                partial["pace"] * NEPER,
+                amplitude * math.sqrt(1 - share) * louder,
+                -math.pi / 2 + ahead,
+            )
         )
         # The lingering tone starts a quarter turn from the other: the
         # two together then start as loud as the law says, whichever way
@@ -307,8 +373,8 @@ def tones_of(partials):
             (
                 partial["frequency"] + partial["apart"],
                 partial["lingers"] * NEPER,
-                amplitude * math.sqrt(share),
-                -math.pi / 2 + partial["turn"] * math.pi / 2,
+                amplitude * math.sqrt(share) * lingers,
+                -math.pi / 2 + partial["turn"] * math.pi / 2 + lingers_ahead,
             )
         )
     return tones
@@ -333,13 +399,19 @@ def play(tones, seconds):
     return out
 
 
-def blow(key, strength, seconds):
+def blow(key, strength, seconds, right=False):
     """The hammer's blow from its law: noise in a few bands, each as
     loud as measured and falling as fast. The noise of a key is always
-    the same noise."""
+    the same noise. With `right` it is the blow as the right side has
+    it: each band a little louder or softer, and made of the left's
+    noise for the share the two sides were measured to share, of another
+    noise for the rest."""
     count = int(min(seconds, 1.5) * RATE)
     noise = np.random.default_rng(zlib.crc32(b"blow %d" % key)).standard_normal(count)
     spectrum = np.fft.rfft(noise)
+    if right:
+        another = np.random.default_rng(zlib.crc32(b"blow right %d" % key)).standard_normal(count)
+        another = np.fft.rfft(another)
     hertz = np.fft.rfftfreq(count, 1 / RATE)
     time = np.arange(count) / RATE
     out = np.zeros(int(seconds * RATE))
@@ -352,6 +424,12 @@ def blow(key, strength, seconds):
             + band["bend"] * reach**2
         )
         inside = np.where((hertz >= band["from"]) & (hertz < band["to"]), spectrum, 0)
+        if right:
+            at = EDGES.index(band["from"])
+            level += LAWS["sides"]["blow"]["louder"][at]
+            shared = LAWS["sides"]["blow"]["shared"][at]
+            rest = np.where((hertz >= band["from"]) & (hertz < band["to"]), another, 0)
+            inside = shared * inside + math.sqrt(1 - shared**2) * rest
         sound = np.fft.irfft(inside, count)
         sound /= math.sqrt(float(np.mean(sound**2))) + 1e-30
         shape = 10 ** ((level - band["falls"] * time) / 20)
@@ -373,12 +451,12 @@ def moved(sound, ratio):
     return b + 0.5 * part * (c - a + part * (2 * a - 5 * b + 4 * c - d + part * (3 * (b - c) + d - a)))
 
 
-def reference(key, strength, seconds):
+def reference(key, strength, seconds, right=False):
     root = recorded_key(key)
     note = "%sv%d" % (name_of(root), LAYER_OF[strength])
-    left, _, rate = recording(note)
+    left, other, rate = recording(note)
     onset = tidy(load(note))["onset"]
-    sound = moved(left[onset:], 2 ** ((key - root) / 12))
+    sound = moved((other if right else left)[onset:], 2 ** ((key - root) / 12))
     out = np.zeros(int(seconds * RATE))
     count = min(len(out), len(sound))
     out[:count] = sound[:count]
@@ -452,6 +530,47 @@ def phrase(sketch):
     return out
 
 
+def both_sides(sketch, key, strength, seconds):
+    """A note on its two sides: the recording's, or the sketch `j`'s."""
+    if sketch == "reference":
+        return reference(key, strength, seconds), reference(key, strength, seconds, right=True)
+    partials = with_sides(key, fall_partials(key, strength, True, hammer=True))
+    return (
+        play(tones_of(partials), seconds) + blow(key, strength, seconds),
+        play(tones_of(partials, right=True), seconds) + blow(key, strength, seconds, right=True),
+    )
+
+
+def alone_sides(sketch):
+    """The notes of `alone` on two sides: one column a side."""
+    parts = []
+    for name, strength, hold in ALONE:
+        sides = both_sides(sketch, key_of(name), strength, hold + 2.0)
+        parts += [np.stack([held(side, hold) for side in sides], 1), np.zeros((int(0.4 * RATE), 2))]
+    return np.concatenate(parts)
+
+
+def phrase_sides(sketch):
+    """The phrase on two sides: one column a side."""
+    seconds = max(when + hold for when, _, _, hold in PHRASE) + 3.0
+    out = np.zeros((int(seconds * RATE), 2))
+    for when, name, strength, hold in PHRASE:
+        sides = both_sides(sketch, key_of(name), strength, hold + 2.5)
+        sound = np.stack([held(side, hold) for side in sides], 1)
+        at = int(when * RATE)
+        out[at : at + len(sound)] += sound[: len(out) - at]
+    return out
+
+
+def breadth(sound):
+    """How much the two sides of a sound do not share, against what they
+    do, in dB: nothing shared apart is a sound in the middle, as much
+    apart as shared is two sides with nothing in common."""
+    middle = 0.5 * (sound[:, 0] + sound[:, 1])
+    apart = 0.5 * (sound[:, 0] - sound[:, 1])
+    return 10 * math.log10(float(np.mean(apart**2)) / float(np.mean(middle**2)))
+
+
 def bands(x):
     """Level in dB in forty bands from 40 Hz to 16 kHz, frame by frame."""
     size, hop = 4096, 1024
@@ -498,3 +617,17 @@ if __name__ == "__main__":
     # sketch b, note by note, at the same gain.
     rest = made["reference"][0] - made["b-tables"][0]
     write_wav(os.path.join(WORK, "listen", "alone-what-is-left.wav"), rest * gain, RATE)
+    # The two sides: the recording's, and the sketch j's. One gain for
+    # the four files, no louder than the others': a side may be louder
+    # than the left alone.
+    sided = {sketch: (alone_sides(sketch), phrase_sides(sketch)) for sketch in ("reference", "j")}
+    top = max(float(np.abs(sound).max()) for pair in sided.values() for sound in pair)
+    both = min(gain, 0.89 / top)
+    print("gain given to the files on two sides: %+.1f dB" % (20 * math.log10(both)))
+    print("the two sides: what they do not share against what they do, and the right against the left, dB")
+    for sketch, name in (("reference", "reference"), ("j", "j")):
+        notes, music = sided[sketch]
+        write_wav(os.path.join(WORK, "listen", "alone-%s-two-sides.wav" % name), notes * both, RATE)
+        write_wav(os.path.join(WORK, "listen", "phrase-%s-two-sides.wav" % name), music * both, RATE)
+        right = 10 * math.log10(float(np.mean(music[:, 1] ** 2)) / float(np.mean(music[:, 0] ** 2)))
+        print("%-16s apart %+5.1f, right %+5.1f" % (name, breadth(music), right))

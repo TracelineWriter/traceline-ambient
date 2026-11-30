@@ -14,7 +14,7 @@ A table holds the level of a partial as a slope and a bend in the
 strength, which is what the hammer's law comes to between a soft blow
 and a firm one.
 
-The laws hold the piano in some thirteen hundred numbers; the table is
+The laws hold the piano in some twenty-two hundred numbers; the table is
 those laws read out key by key, and is some ten times as long.
 
 Two things are set as the bank sets them, so that the two pianos can be
@@ -22,21 +22,12 @@ heard one against the other in the same piece: each key is tuned as the
 SoundFont tunes its recording, and a note let go falls as fast as the
 SoundFont lets it fall.
 
-Only the left side of the piano was measured, and the recording's two
-sides are far from alike: the low strings are louder on the left, the
-high ones on the right, by more than ten decibels for some keys. That
-is so where a note is loudest, near its first partials, and not up
-where it is bright: there the two sides are much alike. The engine
-plays the one side it knows in the middle, the same on both sides, so
-each partial is written as loud as the two sides of the recording hold
-it together: by how much louder the octave it sits in was on the right,
-on the recording of its key. The piano then has no breadth of its own,
-and each key is as loud as the bank's.
-
-Placing each partial by its level, louder on one side, was tried and
-taken out: the engine widens what is narrow by turning up what its two
-sides do not share, and a sound spread that way came out of it six
-decibels off in some octaves.
+The piano is written down with its two sides, as `j-two-sides` plays
+it. The tones are those of the left side. The right side is the same
+tones, since a microphone does not change how a string rings: each is
+written with how much louder it is on the right and by what share of a
+turn it is ahead there, and the blow with how much louder it is on the
+right and how much of it the two sides share. See `sides.py`.
 
 Three things differ from the sketch, and the last lines printed say by
 how much. Partials too far under the loudest of their key to be heard
@@ -52,10 +43,9 @@ from multiprocessing import Pool
 import numpy as np
 
 from card import PHRASE
-from grid import LAYERS, NOTES
-from measure import SOURCE, WORK, key_of, recording
-from piano import LAWS, RATE, fall_partials, play, recorded_key, tones_of
-from reduce import load
+from knock import EDGES
+from measure import SOURCE, WORK, key_of
+from piano import LAWS, RATE, fall_partials, play, tones_of, with_sides
 from sf2 import SoundFont
 
 OUT = os.path.join(WORK, "piano.txt")
@@ -70,8 +60,6 @@ KEEP = 70.0
 # The player of a SoundFont lets a note fall by this many dB over the
 # time the SoundFont gives for letting it go.
 LET_GO = 20 * 9.226 / math.log(10)
-# The octaves the two sides of a note are set against each other in.
-OCTAVES = [31.5, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0]
 
 
 def as_the_bank(font):
@@ -89,48 +77,6 @@ def as_the_bank(font):
     return by_key
 
 
-def right_side(name):
-    """How much louder the right side of a recorded key is than its left,
-    in dB: over the first three seconds of the note, in the middle of the
-    strengths it was recorded at. For the whole note, with how much that
-    moves from one strength to another, then octave by octave. An octave
-    in which the note holds next to nothing takes what the nearest one
-    that holds something says."""
-    louder, by_octave = [], []
-    for layer in LAYERS:
-        note = "%sv%d" % (name, layer)
-        left, right, rate = recording(note)
-        onset = load(note)["onset"]
-        span = slice(onset, onset + 3 * rate)
-        louder.append(10 * math.log10(float(np.mean(right[span] ** 2)) / float(np.mean(left[span] ** 2))))
-        sides = [np.abs(np.fft.rfft(side[span])) ** 2 for side in (left, right)]
-        # A high note may be over before three seconds are.
-        hertz = np.fft.rfftfreq(len(left[span]), 1 / rate)
-        held = [
-            [float(side[(hertz >= low) & (hertz < high)].sum()) for low, high in zip(OCTAVES, OCTAVES[1:])]
-            for side in sides
-        ]
-        whole = float(sides[0].sum())
-        by_octave.append(
-            [
-                10 * math.log10(there / here) if here > 1e-6 * whole and there > 0 else float("nan")
-                for here, there in zip(*held)
-            ]
-        )
-    by_octave = np.array(by_octave)
-    octaves = np.array([np.nanmedian(column) if np.isfinite(column).any() else np.nan for column in by_octave.T])
-    known = np.nonzero(np.isfinite(octaves))[0]
-    octaves = np.array([octaves[known[np.argmin(np.abs(known - at))]] for at in range(len(octaves))])
-    return key_of(name), (float(np.median(louder)), float(np.max(louder) - np.min(louder)), octaves.tolist())
-
-
-def on_the_right(sides, hertz):
-    """How much louder a partial at `hertz` on the recording is on its
-    right side: what the octave it sits in says."""
-    at = int(np.clip(np.searchsorted(OCTAVES, hertz, side="right") - 1, 0, len(OCTAVES) - 2))
-    return sides[2][at]
-
-
 def firmer():
     """By how many dB/s every tone falls faster for a step of strength:
     the one pace that comes nearest to what the law of falls adds at
@@ -144,14 +90,15 @@ def firmer():
 def one_key(key):
     """The partials of a key as the table holds them: those of the
     sketch at the medium strength, each with how its level bends with
-    the strength, and without those that are not heard."""
+    the strength and with its place between the two sides, which no
+    strength moves; and without those that are not heard."""
     soft, medium, firm, firmest = (
         fall_partials(key, strength, True, hammer=True)
         for strength in (MEDIUM - STEP, MEDIUM, MEDIUM + STEP, FIRMEST)
     )
     heard = max(partial["level"] for partial in firmest) - KEEP
     kept = []
-    for low, partial, high, top in zip(soft, medium, firm, firmest):
+    for low, partial, high, top in zip(soft, with_sides(key, medium), firm, firmest):
         if top["level"] < heard:
             continue
         told = dict(partial)
@@ -196,7 +143,6 @@ if __name__ == "__main__":
     faster = firmer()
     with Pool(8) as pool:
         keys = dict(pool.imap(one_key, range(21, 109)))
-        sides = dict(pool.imap(right_side, NOTES))
 
     lines = [
         "measured-piano 1",
@@ -214,31 +160,28 @@ if __name__ == "__main__":
         "firmer %s" % number(faster),
         "# blow: a band of the hammer's noise, from and to in hertz; its level",
         "# in dB at middle C, per octave up, per step of strength and its bend;",
-        "# how fast it falls in dB/s.",
+        "# how fast it falls in dB/s; and for its two sides, how much louder it",
+        "# is on the right in dB, and how much of it they share, from 0 to 1.",
     ]
+    sides = LAWS["sides"]["blow"]
     for band in LAWS["knock"]:
-        lines.append(
-            "blow "
-            + " ".join(
-                number(band[name]) for name in ("from", "to", "level", "octave", "strength", "bend", "falls")
-            )
-        )
+        at = EDGES.index(band["from"])
+        told = [band[name] for name in ("from", "to", "level", "octave", "strength", "bend", "falls")]
+        lines.append("blow " + " ".join(number(value) for value in told + [sides["louder"][at], sides["shared"][at]]))
     lines += [
         "# key: its number, 60 being middle C, and how fast a note let go",
-        "# falls, in dB/s. Then a line a partial: hertz, level in dB, its rise",
-        "# per step of strength and its bend, how fast it falls in dB/s; and",
-        "# where a second tone lingers, how far under the partial it starts in",
-        "# dB, how fast it falls, how many hertz from the first it sits, and",
-        "# whether it starts a quarter turn after it (1) or before (-1). The",
-        "# level is that of the two sides of the piano together, for a piano",
-        "# played in the middle.",
+        "# falls, in dB/s. Then a line a partial, as the left side has it:",
+        "# hertz, level in dB, its rise per step of strength and its bend, how",
+        "# fast it falls in dB/s; then its place on the right, how much louder",
+        "# in dB and by what share of a turn ahead. Where a second tone",
+        "# lingers: how far under the partial it starts in dB, how fast it",
+        "# falls, how many hertz from the first it sits, whether it starts a",
+        "# quarter turn after it (1) or before (-1); and its own place on the",
+        "# right, as for the first.",
     ]
     count = pairs = 0
     for key in range(21, 109):
         cents, seconds = bank[key]
-        # A key that was not recorded sits where the recorded one the
-        # bank plays it from does.
-        side = sides[recorded_key(key)]
         lines.append("key %d %s" % (key, number(LET_GO / seconds)))
         for partial in keys[key]:
             told = [
@@ -247,16 +190,13 @@ if __name__ == "__main__":
                 partial["rise"],
                 partial["bend"],
                 partial["pace"],
+                round(partial["right"], 2),
+                round(partial["ahead"], 3),
             ]
             if "under" in partial:
                 told += [partial["under"], partial["lingers"], partial["apart"], partial["turn"]]
+                told += [round(partial["right_lingers"], 2), round(partial["ahead_lingers"], 3)]
                 pairs += 1
-            # In the middle, as loud as the two sides together hold it:
-            # by the octave the partial sits in on the recording, which
-            # for a key that was not recorded is that of its neighbour,
-            # a semitone off.
-            recorded = partial["frequency"] * 2 ** ((recorded_key(key) - key) / 12)
-            told[1] += 10 * math.log10((1 + 10 ** (on_the_right(side, recorded) / 10)) / 2)
             lines.append(" ".join(number(value) for value in told))
             count += 1
     with open(OUT, "w") as out:
@@ -266,19 +206,6 @@ if __name__ == "__main__":
         % (os.path.relpath(OUT), count, pairs, os.path.getsize(OUT) // 1000)
     )
     print("a firmer note falls faster by %.2f dB/s a step of strength" % faster)
-    print(
-        "the right side against the left, from the lowest recorded key up, in dB: "
-        + " ".join("%+.0f" % sides[key][0] for key in sorted(sides))
-    )
-    print(
-        "  from one strength to another that moves by %.1f dB in the middle of the keys, %.1f at the most"
-        % (float(np.median([side[1] for side in sides.values()])), max(side[1] for side in sides.values()))
-    )
-    octaves = np.array([side[2] for side in sides.values()])
-    print(
-        "  octave by octave from %g Hz up, in the middle of the keys: " % OCTAVES[0]
-        + " ".join("%+.0f" % value for value in np.median(octaves, axis=0))
-    )
 
     # How far the table is from the sketch it writes down, on the notes
     # of the phrase: a measure, not a judgement.

@@ -12,12 +12,16 @@
 //! ([`crate::SoundBank::measured_piano`]): a part that asks for a sampled
 //! piano is then played from it. Nothing here is used without one.
 //!
-//! It is one side of a piano only, so it sits in the middle, the same on
-//! both sides: the engine widens what is narrow by taking apart what its
-//! two sides do not share, and a piano spread by making each partial
-//! louder on one side comes out of that misshapen. And it was measured up
-//! to a firm blow, not a hard one: a harder one is that firm blow made
-//! louder, which is also what the bank does with its own.
+//! The piano has two sides, as the recording it was measured on has. A
+//! microphone does not change how a string rings: the right side is the
+//! same tones, each as much louder there and as far ahead in its swing
+//! as the table says, and those places are far from the same from one
+//! tone to the next, which is what the breadth of a recorded piano is
+//! made of. A table that says nothing of them is a piano in the middle.
+//!
+//! It was measured up to a firm blow, not a hard one: a harder one is
+//! that firm blow made louder, which is also what the bank does with its
+//! own.
 
 use crate::dsp::{Filter, Noise};
 use crate::rng::Rng;
@@ -50,6 +54,15 @@ const UNHEARD: f32 = -100.0;
 /// The slowest a tone may fall, in decibels a second.
 const SLOWEST: f32 = 0.05;
 
+/// Where a tone sits between the two sides: how much louder it is on the
+/// right than on the left, in decibels, and by what share of a turn it is
+/// ahead there. A tone told with neither is the same on both.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Place {
+    right: f32,
+    ahead: f32,
+}
+
 /// One tone of a partial that lingers after the first.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Linger {
@@ -61,6 +74,7 @@ struct Linger {
     apart: f32,
     /// Whether it starts a quarter turn after the first (`1`) or before.
     turn: f32,
+    place: Place,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,6 +87,8 @@ struct Partial {
     bend: f32,
     /// How fast it falls, in decibels a second.
     pace: f32,
+    /// Where its first tone sits between the two sides.
+    place: Place,
     linger: Option<Linger>,
 }
 
@@ -89,6 +105,10 @@ struct Band {
     bend: f32,
     /// How fast it falls, in decibels a second.
     falls: f32,
+    /// How much louder it is on the right, in decibels, and how much of
+    /// it the two sides share: `1` is the same noise on both.
+    right: f32,
+    shared: f32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -164,11 +184,29 @@ impl Table {
                 }
                 "blow" => {
                     let values = numbers(words)?;
-                    let [from, to, level, octave, strength, bend, falls] = values[..] else {
-                        return Err(format!(
-                            "line {number}: « blow » is followed by seven numbers: from and to in hertz, its level, what an octave and a step of strength add, the bend, and how fast it falls"
-                        ));
+                    // A blow that says nothing of its two sides is the
+                    // same on both.
+                    let (band, right, shared) = match values[..] {
+                        [from, to, level, octave, strength, bend, falls] => {
+                            ((from, to, level, octave, strength, bend, falls), 0.0, 1.0)
+                        }
+                        [from, to, level, octave, strength, bend, falls, right, shared] => (
+                            (from, to, level, octave, strength, bend, falls),
+                            right,
+                            shared,
+                        ),
+                        _ => {
+                            return Err(format!(
+                                "line {number}: « blow » is followed by seven numbers: from and to in hertz, its level, what an octave and a step of strength add, the bend, and how fast it falls; and by two more for its two sides, how much louder on the right and how much of it they share"
+                            ));
+                        }
                     };
+                    let (from, to, level, octave, strength, bend, falls) = band;
+                    if !(0.0..=1.0).contains(&shared) {
+                        return Err(format!(
+                            "line {number}: the two sides of a blow share from nothing of it to all of it: write that from 0 to 1"
+                        ));
+                    }
                     if from <= 0.0 || to <= from || falls <= 0.0 {
                         return Err(format!(
                             "line {number}: a band of the blow goes from a frequency up to a higher one, and falls: write them in hertz and in decibels a second, above zero"
@@ -187,6 +225,8 @@ impl Table {
                         strength,
                         bend,
                         falls,
+                        right,
+                        shared,
                     });
                 }
                 "key" => {
@@ -223,22 +263,48 @@ impl Table {
                             "line {number}: a partial belongs to a key: write « key », its number and how fast it is let go before its partials"
                         ));
                     };
-                    let (partial, linger) = match values[..] {
+                    // Five numbers or nine tell a partial in the middle;
+                    // seven or thirteen give each of its tones a place
+                    // between the two sides.
+                    let (partial, place, linger) = match values[..] {
                         [hertz, level, rise, bend, pace] => {
-                            ((hertz, level, rise, bend, pace), None)
+                            ((hertz, level, rise, bend, pace), Place::default(), None)
                         }
+                        [hertz, level, rise, bend, pace, right, ahead] => (
+                            (hertz, level, rise, bend, pace),
+                            Place { right, ahead },
+                            None,
+                        ),
                         [hertz, level, rise, bend, pace, under, slow, apart, turn] => (
                             (hertz, level, rise, bend, pace),
+                            Place::default(),
                             Some(Linger {
                                 under,
                                 pace: slow,
                                 apart,
                                 turn,
+                                place: Place::default(),
                             }),
                         ),
+                        [hertz, level, rise, bend, pace, right, ahead, under, slow, apart, turn, slow_right, slow_ahead] => {
+                            (
+                                (hertz, level, rise, bend, pace),
+                                Place { right, ahead },
+                                Some(Linger {
+                                    under,
+                                    pace: slow,
+                                    apart,
+                                    turn,
+                                    place: Place {
+                                        right: slow_right,
+                                        ahead: slow_ahead,
+                                    },
+                                }),
+                            )
+                        }
                         _ => {
                             return Err(format!(
-                                "line {number}: a partial is five numbers, or nine where a second tone lingers; this line has {}",
+                                "line {number}: a partial is five numbers, or nine where a second tone lingers, and seven or thirteen with the place of each tone between the two sides; this line has {}",
                                 values.len()
                             ));
                         }
@@ -267,6 +333,7 @@ impl Table {
                         rise,
                         bend,
                         pace,
+                        place,
                         linger,
                     });
                 }
@@ -296,7 +363,7 @@ const TONES: usize = 2 * PARTIALS;
 /// of the bank's piano at the level the bank's had. Set by measurement:
 /// `pieces/sketches/piano.txt` is as loud played from the table as from
 /// the bank the table was measured on.
-const LEVEL: f32 = 0.94;
+const LEVEL: f32 = 0.98;
 
 /// Seconds over which a note's tones come in, and its blow: a string
 /// does not start from nothing in no time.
@@ -332,10 +399,15 @@ struct Note {
     /// What a frame turns each tone by, and shrinks it by.
     cos: [f64; TONES],
     sin: [f64; TONES],
+    /// What each tone is on the right: so much of where its point is
+    /// across, and so much of where it is up or down.
+    across: [f64; TONES],
+    up: [f64; TONES],
     tones: usize,
-    /// Each band of the blow: how loud it is now, and what a frame leaves
-    /// of it.
+    /// Each band of the blow: how loud it is now, on the left and on the
+    /// right, and what a frame leaves of it.
     band: [f32; BANDS],
+    band_right: [f32; BANDS],
     fall: [f32; BANDS],
     /// Where in the noise the blow is, and how many frames of it are left.
     grain: usize,
@@ -358,8 +430,11 @@ impl Note {
             im: [0.0; TONES],
             cos: [0.0; TONES],
             sin: [0.0; TONES],
+            across: [1.0; TONES],
+            up: [0.0; TONES],
             tones: 0,
             band: [0.0; BANDS],
+            band_right: [0.0; BANDS],
             fall: [0.0; BANDS],
             grain: 0,
             blow_left: 0,
@@ -371,12 +446,29 @@ impl Note {
         }
     }
 
-    /// Adds the next block of the note to `out`.
-    fn render(&mut self, out: &mut [f32; BLOCK], noise: &Grain, tones_in: usize, blow_in: usize) {
+    /// Adds the next block of the note to `out`, its left side and its
+    /// right. `mix` says, for each band of the blow, how much of the
+    /// right's noise is the left's and how much is another.
+    fn render(
+        &mut self,
+        out: &mut [[f32; BLOCK]; 2],
+        noise: &Grain,
+        mix: &[(f32, f32); BANDS],
+        tones_in: usize,
+        blow_in: usize,
+    ) {
         let count = self.tones;
-        let mut tones = [0.0f64; BLOCK];
+        let mut tones = [(0.0f64, 0.0f64); BLOCK];
         for sum in &mut tones {
-            *sum = self.re[..count].iter().sum();
+            let points = self.re[..count].iter().zip(&self.im[..count]);
+            let sides = self.across[..count].iter().zip(&self.up[..count]);
+            *sum = (
+                self.re[..count].iter().sum(),
+                points
+                    .zip(sides)
+                    .map(|((re, im), (across, up))| across * re + up * im)
+                    .sum(),
+            );
             let turning = self.re[..count]
                 .iter_mut()
                 .zip(&mut self.im[..count])
@@ -387,21 +479,32 @@ impl Note {
                 *re = turned;
             }
         }
-        for (frame, sum) in out.iter_mut().zip(tones) {
-            let mut value = sum as f32;
+        let [left, right] = out;
+        for ((left, right), sum) in left.iter_mut().zip(right).zip(tones) {
+            let mut value = (sum.0 as f32, sum.1 as f32);
             if self.age < tones_in {
-                value *= come_in(self.age, tones_in);
+                let coming = come_in(self.age, tones_in);
+                value = (coming * value.0, coming * value.1);
             }
             if self.blow_left > 0 {
-                let mut blow = 0.0;
-                for (band, (level, fall)) in self.band.iter_mut().zip(self.fall).enumerate() {
-                    blow += *level * noise.at(band, self.grain);
+                // The right's other noise is the same noise, half its
+                // length further on.
+                let other = (self.grain + noise.frames / 2) % noise.frames;
+                let mut blow = (0.0, 0.0);
+                let bands = self.band.iter_mut().zip(&mut self.band_right);
+                for (band, ((level, level_right), fall)) in bands.zip(self.fall).enumerate() {
+                    let here = noise.at(band, self.grain);
+                    let (shared, rest) = mix[band];
+                    blow.0 += *level * here;
+                    blow.1 += *level_right * (shared * here + rest * noise.at(band, other));
                     *level *= fall;
+                    *level_right *= fall;
                 }
                 if self.age < blow_in {
-                    blow *= come_in(self.age, blow_in);
+                    let coming = come_in(self.age, blow_in);
+                    blow = (coming * blow.0, coming * blow.1);
                 }
-                value += blow;
+                value = (value.0 + blow.0, value.1 + blow.1);
                 self.grain = (self.grain + 1) % noise.frames;
                 self.blow_left -= 1;
             }
@@ -410,7 +513,8 @@ impl Note {
             } else {
                 self.remains *= self.let_go;
             }
-            *frame += self.remains * value;
+            *left += self.remains * value.0;
+            *right += self.remains * value.1;
             self.age += 1;
         }
         // Take away the tones that are gone, the last in the place of each.
@@ -423,6 +527,8 @@ impl Note {
                 self.im[index] = self.im[last];
                 self.cos[index] = self.cos[last];
                 self.sin[index] = self.sin[last];
+                self.across[index] = self.across[last];
+                self.up[index] = self.up[last];
             } else {
                 index += 1;
             }
@@ -517,7 +623,11 @@ pub(crate) struct Piano {
     table: Arc<Table>,
     notes: Vec<Note>,
     grain: Grain,
-    out: [f32; BLOCK],
+    /// For each band of the blow, how much of the right's noise is the
+    /// left's, and how much is another.
+    mix: [(f32, f32); BANDS],
+    /// The block being read: the left side and the right.
+    out: [[f32; BLOCK]; 2],
     at: usize,
     sample_rate: f64,
     tones_in: usize,
@@ -527,11 +637,19 @@ pub(crate) struct Piano {
 impl Piano {
     pub(crate) fn new(table: Arc<Table>, sample_rate: f64) -> Self {
         let grain = Grain::new(&table.blow, sample_rate);
+        let mut mix = [(1.0, 0.0); BANDS];
+        for (mix, band) in mix.iter_mut().zip(&table.blow) {
+            *mix = (
+                band.shared,
+                (1.0 - band.shared * band.shared).max(0.0).sqrt(),
+            );
+        }
         Self {
             table,
             notes: (0..NOTES).map(|_| Note::silent()).collect(),
             grain,
-            out: [0.0; BLOCK],
+            mix,
+            out: [[0.0; BLOCK]; 2],
             at: BLOCK,
             sample_rate,
             tones_in: ((TONES_IN * sample_rate) as usize).max(1),
@@ -563,9 +681,15 @@ impl Piano {
                 continue;
             }
             let loud = f64::from(louder) * 10f64.powf(f64::from(level) / 20.0);
-            let mut tone = |hertz: f64, pace: f32, re: f64, im: f64| {
+            let mut tone = |hertz: f64, pace: f32, re: f64, im: f64, side: Place| {
                 let shrink = (-NEPER * f64::from(pace.max(SLOWEST)) / rate).exp();
                 let turn = TAU * hertz / rate;
+                // On the right the tone is as much louder as its place
+                // says, and that share of a turn ahead.
+                let louder = 10f64.powf(f64::from(side.right) / 20.0);
+                let ahead = TAU * f64::from(side.ahead);
+                place.across[tones] = louder * ahead.cos();
+                place.up[tones] = -louder * ahead.sin();
                 place.re[tones] = re;
                 place.im[tones] = im;
                 place.cos[tones] = shrink * turn.cos();
@@ -574,7 +698,13 @@ impl Piano {
             };
             // The first tone starts from nothing, on its way up.
             match partial.linger {
-                None => tone(f64::from(partial.hertz), partial.pace + faster, 0.0, -loud),
+                None => tone(
+                    f64::from(partial.hertz),
+                    partial.pace + faster,
+                    0.0,
+                    -loud,
+                    partial.place,
+                ),
                 Some(linger) => {
                     let share = 10f64.powf(-f64::from(linger.under) / 10.0);
                     tone(
@@ -582,6 +712,7 @@ impl Piano {
                         partial.pace + faster,
                         0.0,
                         -loud * (1.0 - share).max(0.0).sqrt(),
+                        partial.place,
                     );
                     // The one that lingers starts a quarter turn from
                     // it: the two together start as loud as the table
@@ -591,6 +722,7 @@ impl Piano {
                         linger.pace + faster,
                         f64::from(linger.turn) * loud * share.sqrt(),
                         0.0,
+                        linger.place,
                     );
                 }
             }
@@ -598,6 +730,7 @@ impl Piano {
         place.tones = tones;
         let octaves = (key - 60) as f32 / 12.0;
         place.band = [0.0; BANDS];
+        place.band_right = [0.0; BANDS];
         place.fall = [0.0; BANDS];
         for (index, band) in self.table.blow.iter().enumerate() {
             let level = band.level
@@ -605,6 +738,7 @@ impl Piano {
                 + band.strength * reach
                 + band.bend * reach * reach;
             place.band[index] = louder * 10f32.powf(level / 20.0);
+            place.band_right[index] = louder * 10f32.powf((level + band.right) / 20.0);
             place.fall[index] = 10f32.powf(-band.falls / 20.0 / rate as f32);
         }
         // Each key has a stretch of the noise of its own.
@@ -623,9 +757,15 @@ impl Piano {
 
     /// Renders the next block. To be called once every [`BLOCK`] frames.
     pub(crate) fn control(&mut self) {
-        self.out = [0.0; BLOCK];
+        self.out = [[0.0; BLOCK]; 2];
         for note in self.notes.iter_mut().filter(|note| note.live) {
-            note.render(&mut self.out, &self.grain, self.tones_in, self.blow_in);
+            note.render(
+                &mut self.out,
+                &self.grain,
+                &self.mix,
+                self.tones_in,
+                self.blow_in,
+            );
         }
         self.at = 0;
     }
@@ -634,22 +774,24 @@ impl Piano {
         if self.at >= BLOCK {
             return (0.0, 0.0);
         }
-        let value = LEVEL * self.out[self.at];
+        let frame = (LEVEL * self.out[0][self.at], LEVEL * self.out[1][self.at]);
         self.at += 1;
-        (value, value)
+        frame
     }
 }
 
 /// A table small enough to read, for the tests here and elsewhere: every
-/// key with two partials, the second as two tones, and one band of blow.
+/// key with two partials, the second as two tones, and one band of blow,
+/// each with its place between the two sides.
 #[cfg(test)]
 pub(crate) fn small_table() -> String {
-    let mut text =
-        format!("{HEADING}\n# A table for the tests.\nfirmer 1\nblow 315 630 -40 0 6 0 60\n");
+    let mut text = format!(
+        "{HEADING}\n# A table for the tests.\nfirmer 1\nblow 315 630 -40 0 6 0 60 -2 0.5\n"
+    );
     for key in LOWEST..LOWEST + KEYS as i32 {
         let hertz = 440.0 * 2f64.powf(f64::from(key - 69) / 12.0);
         text += &format!(
-            "key {key} 80\n{hertz} -20 6 -1 4\n{} -30 8 0 20 10 2 0.5 1\n",
+            "key {key} 80\n{hertz} -20 6 -1 4 3 0.25\n{} -30 8 0 20 -6 0.1 10 2 0.5 1 4 0.6\n",
             2.0 * hertz
         );
     }
@@ -662,8 +804,20 @@ mod tests {
 
     const RATE: f64 = 48_000.0;
 
-    /// `seconds` of a piano, from a note struck at its start.
+    /// `seconds` of a piano, from a note struck at its start: its left
+    /// side.
     fn played(table: &str, note: i32, velocity: f32, hold: f64, seconds: f64) -> Vec<f32> {
+        both(table, note, velocity, hold, seconds).0
+    }
+
+    /// The same, on its two sides.
+    fn both(
+        table: &str,
+        note: i32,
+        velocity: f32,
+        hold: f64,
+        seconds: f64,
+    ) -> (Vec<f32>, Vec<f32>) {
         let table = Arc::new(Table::read(table).expect("a table"));
         let mut piano = Piano::new(table, RATE);
         piano.play(note, velocity, hold);
@@ -672,9 +826,9 @@ mod tests {
                 if frame % BLOCK == 0 {
                     piano.control();
                 }
-                piano.tick().0
+                piano.tick()
             })
-            .collect()
+            .unzip()
     }
 
     fn decibels(sound: &[f32]) -> f64 {
@@ -693,14 +847,36 @@ mod tests {
         assert_eq!(a4.partials[0].hertz, 440.0);
         assert_eq!(a4.partials[0].linger, None);
         assert_eq!(
+            a4.partials[0].place,
+            Place {
+                right: 3.0,
+                ahead: 0.25
+            }
+        );
+        assert_eq!(
             a4.partials[1].linger,
             Some(Linger {
                 under: 10.0,
                 pace: 2.0,
                 apart: 0.5,
-                turn: 1.0
+                turn: 1.0,
+                place: Place {
+                    right: 4.0,
+                    ahead: 0.6
+                }
             })
         );
+        assert_eq!((table.blow[0].right, table.blow[0].shared), (-2.0, 0.5));
+        // A table that says nothing of the two sides is a piano in the
+        // middle.
+        let middle = Table::read("measured-piano 1\nblow 315 630 -40 0 6 0 60\nkey 60 80\n440 -20 6 -1 4\n880 -30 8 0 20 10 2 0.5 1\n").expect("a table");
+        let c4 = &middle.keys[(60 - LOWEST) as usize];
+        assert_eq!(c4.partials[0].place, Place::default());
+        assert_eq!(
+            c4.partials[1].linger.map(|linger| linger.place),
+            Some(Place::default())
+        );
+        assert_eq!((middle.blow[0].right, middle.blow[0].shared), (0.0, 1.0));
         // Comments and empty lines are skipped, and still counted.
         for (text, line, about) in [
             ("", "", "empty file"),
@@ -724,9 +900,14 @@ mod tests {
                 "this line has 3",
             ),
             (
-                "measured-piano 1\nkey 60 80\n440 -20 6 -1 4 10 2\n",
+                "measured-piano 1\nkey 60 80\n440 -20 6 -1 4 10\n",
                 "line 3",
-                "this line has 7",
+                "this line has 6",
+            ),
+            (
+                "measured-piano 1\nblow 315 630 -40 0 6 0 60 0 2\n",
+                "line 2",
+                "from 0 to 1",
             ),
             (
                 "measured-piano 1\nkey 60 80\n440 -20 six -1 4\n",
@@ -756,49 +937,86 @@ mod tests {
     #[test]
     fn a_note_is_the_tones_its_table_tells_to_the_sample() {
         // No blow: the tones alone, against what the table says of them
-        // worked out another way.
-        let table =
-            "measured-piano 1\nfirmer 1\nkey 69 80\n440 -20 6 -1 4\n880 -30 8 0 20 10 2 0.5 1\n";
+        // worked out another way. On the right the first partial is 3 dB
+        // louder and a quarter turn ahead; the second 6 dB softer and a
+        // tenth ahead, and its tone that lingers 4 dB louder and six
+        // tenths ahead.
+        let table = "measured-piano 1\nfirmer 1\nkey 69 80\n440 -20 6 -1 4 3 0.25\n880 -30 8 0 20 -6 0.1 10 2 0.5 1 4 0.6\n";
         let hold = 0.25;
         for velocity in [30.0f32, 48.0, 72.0, 100.0] {
-            let sound = played(table, 69, velocity, hold, 0.5);
+            let (left, right) = both(table, 69, velocity, hold, 0.5);
             // A blow harder than the firmest measured is that one, louder.
             let reach = f64::from((velocity.min(FIRMEST) - MEDIUM) / STEP);
             let louder = f64::from(LEVEL) * f64::from(velocity / 127.0).powi(2);
-            let tone = |level: f64, pace: f64, hertz: f64, quarter: f64, seconds: f64| {
-                louder
-                    * 10f64.powf(level / 20.0)
-                    * (-NEPER * pace * seconds).exp()
-                    * (TAU * hertz * seconds - TAU / 4.0 + quarter * TAU / 4.0).cos()
-            };
+            // A tone at a level, a pace and a pitch, so many quarter
+            // turns from the first and so much of a turn ahead.
+            let tone =
+                |level: f64, pace: f64, hertz: f64, quarter: f64, ahead: f64, seconds: f64| {
+                    louder
+                        * 10f64.powf(level / 20.0)
+                        * (-NEPER * pace * seconds).exp()
+                        * (TAU * hertz * seconds - TAU / 4.0 + quarter * TAU / 4.0 + ahead * TAU)
+                            .cos()
+                };
             let share = 10f64.powf(-1.0);
             let held = (hold * RATE) as usize;
-            let mut worst = 0.0f64;
-            let mut loudest = 0.0f64;
-            for (frame, heard) in sound.iter().enumerate() {
-                let seconds = frame as f64 / RATE;
-                let first = -20.0 + 6.0 * reach - reach * reach;
-                let second = -30.0 + 8.0 * reach;
-                let mut told = tone(first, 4.0 + reach, 440.0, 0.0, seconds)
-                    + (1.0 - share).sqrt() * tone(second, 20.0 + reach, 880.0, 0.0, seconds)
-                    + share.sqrt() * tone(second, 2.0 + reach, 880.5, 1.0, seconds);
-                // It comes in over two milliseconds, and once let go
-                // falls by eighty decibels a second.
-                let coming = (TONES_IN * RATE) as usize;
-                if frame < coming {
-                    told *= 0.5 - 0.5 * (std::f64::consts::PI * frame as f64 / coming as f64).cos();
+            let first = -20.0 + 6.0 * reach - reach * reach;
+            let second = -30.0 + 8.0 * reach;
+            for (side, heard) in [left, right].iter().enumerate() {
+                // Where the three tones sit on this side.
+                let places = if side == 0 {
+                    [(0.0, 0.0); 3]
+                } else {
+                    [(3.0, 0.25), (-6.0, 0.1), (4.0, 0.6)]
+                };
+                let mut worst = 0.0f64;
+                let mut loudest = 0.0f64;
+                for (frame, heard) in heard.iter().enumerate() {
+                    let seconds = frame as f64 / RATE;
+                    let mut told = tone(
+                        first + places[0].0,
+                        4.0 + reach,
+                        440.0,
+                        0.0,
+                        places[0].1,
+                        seconds,
+                    ) + (1.0 - share).sqrt()
+                        * tone(
+                            second + places[1].0,
+                            20.0 + reach,
+                            880.0,
+                            0.0,
+                            places[1].1,
+                            seconds,
+                        )
+                        + share.sqrt()
+                            * tone(
+                                second + places[2].0,
+                                2.0 + reach,
+                                880.5,
+                                1.0,
+                                places[2].1,
+                                seconds,
+                            );
+                    // It comes in over two milliseconds, and once let go
+                    // falls by eighty decibels a second.
+                    let coming = (TONES_IN * RATE) as usize;
+                    if frame < coming {
+                        told *=
+                            0.5 - 0.5 * (std::f64::consts::PI * frame as f64 / coming as f64).cos();
+                    }
+                    if frame >= held {
+                        told *= 10f64.powf(-80.0 / 20.0 / RATE * (frame - held + 1) as f64);
+                    }
+                    worst = worst.max((f64::from(*heard) - told).abs());
+                    loudest = loudest.max(told.abs());
                 }
-                if frame >= held {
-                    told *= 10f64.powf(-80.0 / 20.0 / RATE * (frame - held + 1) as f64);
-                }
-                worst = worst.max((f64::from(*heard) - told).abs());
-                loudest = loudest.max(told.abs());
+                assert!(loudest > 1e-3, "{velocity}, side {side}: nothing told");
+                assert!(
+                    worst < 1e-4 * loudest,
+                    "{velocity}, side {side}: off by {worst} of {loudest}"
+                );
             }
-            assert!(loudest > 1e-3, "{velocity}: nothing told");
-            assert!(
-                worst < 1e-4 * loudest,
-                "{velocity}: off by {worst} of {loudest}"
-            );
         }
     }
 
@@ -835,6 +1053,41 @@ mod tests {
         let more = decibels(&firm[from..to]) - heard;
         let told = 6.0 + 40.0 * f64::from(72.0f32 / 48.0).log10();
         assert!((more - told).abs() < 0.01, "{more} against {told}");
+        // A blow that says nothing of its two sides is the same on both.
+        let (left, right) = both(table, 60, 48.0, 2.0, 0.5);
+        assert_eq!(left, right);
+    }
+
+    #[test]
+    fn the_two_sides_of_a_blow_share_what_the_table_says() {
+        // How alike two sounds are: 1 the same, 0 nothing in common.
+        let alike = |a: &[f32], b: &[f32]| {
+            let dot = |a: &[f32], b: &[f32]| {
+                a.iter()
+                    .zip(b)
+                    .map(|(a, b)| f64::from(*a) * f64::from(*b))
+                    .sum::<f64>()
+            };
+            dot(a, b) / (dot(a, a) * dot(b, b)).sqrt()
+        };
+        let (from, to) = ((0.01 * RATE) as usize, (0.21 * RATE) as usize);
+        for (shared, louder) in [(1.0, 6.0), (0.5, -3.0), (0.0, 0.0)] {
+            let table = format!(
+                "measured-piano 1\nblow 315 630 -40 0 6 0 60 {louder} {shared}\nkey 60 80\n"
+            );
+            let (left, right) = both(&table, 60, 48.0, 2.0, 0.5);
+            let (left, right) = (&left[from..to], &right[from..to]);
+            // As much louder on the right as the table says.
+            let more = decibels(right) - decibels(left);
+            assert!(
+                (more - louder).abs() < 1.0,
+                "{shared}: {more} against {louder}"
+            );
+            // And as much of it shared: all of it is the same noise, none
+            // of it another stretch of that noise.
+            let both = alike(left, right);
+            assert!((both - shared).abs() < 0.15, "{both} against {shared}");
+        }
     }
 
     #[test]

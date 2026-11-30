@@ -3,8 +3,9 @@ keyboard and across the strengths, in place of a table a note.
 
     python3 tools/piano-model/laws.py
 
-After `grid.py` and `knock.py`. It fits, prints how well, and writes
-`target/ambient/piano-model/laws.json`, which the sketches play from.
+After `grid.py`, `knock.py` and `sides.py`. It fits, prints how well, and
+writes `target/ambient/piano-model/laws.json`, which the sketches play
+from.
 """
 
 import json
@@ -28,6 +29,9 @@ MOMENTS = [0.25, 0.5, 1.0, 2.0, 4.0]
 SILENCE = -90.0
 # No fall is told beyond this: further down a partial is gone either way.
 GONE = 60.0
+# The octaves the two sides of a note are set against each other in: as
+# in `sides.py`, which measures them.
+SIDE_OCTAVES = [31.5, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0]
 # The partials a note is played with: no more than this many, and none
 # above this frequency.
 MOST = 160
@@ -369,6 +373,7 @@ def fit_all():
     out["strings"] = strings(d, np.array(out["level"]["law"]), out["falls"])
     out["faint"] = fit_faint(d, np.array(out["level"]["law"]))
     out["hammer"] = fit_hammer(d, out["faint"])
+    out["sides"] = fit_sides()
     out["knock"] = fit_blow()
     return out
 
@@ -644,6 +649,96 @@ def fit_hammer(d, faint):
     return out
 
 
+# The partials of a key whose place between the two sides is told one by
+# one: those above take the place of their octave, a little off it.
+NEAR = 8
+
+
+def fit_sides():
+    """What each recorded string's two sides hold apart, from what
+    `sides.py` measured: a partial is not as loud on the right as on the
+    left, nor at the same point of its swing, and that is the same at
+    every strength, so the middle of the strengths is kept.
+
+    For each recorded key, each of its first partials has its place told:
+    how much louder on the right, and by what share of a turn ahead; and
+    again for its tone that lingers, which does not sit where the first
+    does. The partials above are too many to tell one by one, and what
+    matters of them is that they do not sit together: each takes how much
+    louder its octave is on the right, a little off it by as much as the
+    measured ones stray, and a turn of its own. The blow has, band by
+    band, how much louder it is on the right and how much of it the two
+    sides share.
+    """
+    path = os.path.join(WORK, "sides.json")
+    if not os.path.exists(path):
+        raise SystemExit("the right side was not measured: run tools/piano-model/sides.py first")
+    with open(path) as source:
+        sides = json.load(source)
+
+    def middle(told):
+        """The middle of a place told at several strengths: of how much
+        louder, and of the turn, which goes round."""
+        if len(told) < 2:
+            return None
+        turns = np.exp(2j * math.pi * np.array([one[1] for one in told]))
+        return [
+            float(np.median([one[0] for one in told])),
+            float((np.angle(np.mean(turns)) / (2 * math.pi)) % 1.0),
+        ]
+
+    keys, first, lingers, octaves, strays = [], [], [], [], []
+    for name in NOTES:
+        notes = [sides["%sv%d" % (name, layer)] for layer in LAYERS]
+        keys.append(key_of(name))
+        by_octave = np.array([[np.nan if value is None else value for value in note["octaves"]] for note in notes])
+        known = np.array([np.nanmedian(column) if np.isfinite(column).any() else np.nan for column in by_octave.T])
+        there = np.nonzero(np.isfinite(known))[0]
+        octave = [float(known[there[np.argmin(np.abs(there - at))]]) for at in range(len(known))]
+        octaves.append(octave)
+        told, slow = {}, {}
+        for note in notes:
+            for partial in note["partials"]:
+                # A band the left's tones tell badly on the right says
+                # little of where they sit there.
+                if partial["untold"] > 0.25:
+                    continue
+                told.setdefault(partial["n"], []).append(partial["first"])
+                if partial["lingers"] is not None:
+                    slow.setdefault(partial["n"], []).append(partial["lingers"])
+                if partial["n"] > NEAR:
+                    at = int(np.clip(np.searchsorted(SIDE_OCTAVES, partial["frequency"], side="right") - 1, 0, 8))
+                    strays.append(partial["first"][0] - octave[at])
+        first.append([middle(told.get(n, [])) for n in range(1, NEAR + 1)])
+        lingers.append([middle(slow.get(n, [])) for n in range(1, NEAR + 1)])
+    spread = float(1.4826 * np.median(np.abs(np.array(strays) - np.median(strays))))
+    # A partial set off its octave's place by chance, never further than
+    # twice what the measured ones stray, holds more on average than one
+    # that sits on it: that much is taken off, so that an octave is as
+    # loud on the right as it was measured.
+    chance = np.clip(np.random.default_rng(0).standard_normal(100000), -2, 2)
+    over = float(10 * math.log10(np.mean(10 ** (spread * chance / 10))))
+
+    louder, alike = [], []
+    for at in range(len(EDGES) - 1):
+        told = [note["blow"][at] for note in sides.values() if note["blow"][at] is not None]
+        both = [note["shared"][at] for note in sides.values() if note["shared"][at] is not None]
+        louder.append(float(np.median(told)) if len(told) >= 30 else 0.0)
+        alike.append(float(np.median(both)) if len(both) >= 30 else None)
+    # A band too narrow for the look to say takes what the nearest says.
+    known = [at for at, value in enumerate(alike) if value is not None]
+    alike = [alike[min(known, key=lambda other: abs(other - at))] for at in range(len(alike))]
+    return {
+        "keys": keys,
+        "octaves": octaves,
+        "first": first,
+        "lingers": lingers,
+        "spread": spread,
+        "over": over,
+        "blow": {"louder": louder, "shared": alike},
+    }
+
+
 def fit_blow():
     """The law of the blow: for each band, how loud it is at middle C,
     how that changes along the keyboard and with the strength, and how
@@ -746,6 +841,19 @@ if __name__ == "__main__":
             math.exp(-blow[2] + blow[3]),
             6 * blow[4],
             laws["hammer"]["spread"],
+        )
+    )
+    sides = laws["sides"]
+    told = [place for key in sides["first"] for place in key if place is not None]
+    print(
+        "sides        %d first partials told one by one, from %.0f dB softer on the right to %.0f dB louder;"
+        " above them a partial strays %.1f dB from its octave; the blow shares %s of itself, band by band"
+        % (
+            len(told),
+            -min(place[0] for place in told),
+            max(place[0] for place in told),
+            sides["spread"],
+            " ".join("%.1f" % value for value in sides["blow"]["shared"]),
         )
     )
     for band in laws["knock"]:

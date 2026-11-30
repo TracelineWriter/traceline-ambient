@@ -840,9 +840,9 @@ What is left, by what each would open:
   onto it; the band of a groove still plays the recording.
 
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
-  trial, and heard once in a piece. `tools/piano-model` measures the
+  trial, and heard in a piece. `tools/piano-model` measures the
   piano of the detailed bank note by note, finds the laws under what it
-  measured, some thirteen hundred numbers, and writes them out as a
+  measured, some twenty-two hundred numbers, and writes them out as a
   table; `--piano` hands that table to `play` or `render`, and a part that
   asks for a sampled piano is then played from it by the engine itself,
   in place of the bank's: no feature, any sample rate, and none of the
@@ -861,10 +861,13 @@ What is left, by what each would open:
   octave of the keyboard at a time, and within four an octave of the
   sound at a time: 4 dB under between 2 and 4 kHz, 3 dB over between 4
   and 8 kHz, and brighter than the bank's in the upper half of the
-  keyboard. Left: only the left side of the piano was
-  measured, so it sits in the middle with no breadth of its own, each
-  partial as loud as the two sides of the recording hold it together,
-  where the bank's is wide; nothing above a firm blow was measured, and
+  keyboard. It has two sides since: the right side is the left's tones,
+  each as much louder there and as far ahead in its swing as the
+  recording has it. Heard on the same two minutes after the bank's
+  piano, the piano on two sides holds beside it (2026-11-30). Measured
+  on that piece, its two sides share as little as the bank's, 1.4 dB
+  under what they share for 0.9 there, each within half a decibel of
+  the bank's same side. Left: nothing above a firm blow was measured, and
   a harder one is that blow made louder; the pedal, the strings that
   answer one another and the sound of a key let go are not there; some
   of its notes fall and come back, as often as those of the recording
