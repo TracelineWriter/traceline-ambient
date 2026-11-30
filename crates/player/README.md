@@ -163,7 +163,7 @@ doing anything, and the command comes last:
 ```text
 : 'Nebula VII'
 : '01:42.250 · theme · bar 5'
-: 'm: the slide'\''s last note is held back'
+: 'm: the slideʼs last note is held back'
 : 'frames=4908000 rate=48000 seed=1 placement=stereo volume=35%'
 : 'engine=…'
 : 'sources=…'
@@ -171,14 +171,26 @@ doing anything, and the command comes last:
 mkdir -p target/ambient && … --piece '/scores/nebula-7.txt' …
 ```
 
-A quote in the text is written `'\''`. A control character becomes a
-space, because a terminal acts on it as it is pasted, before the shell
-reads any quote. A score whose path holds one gets a line that says so in
-place of the command. A marker without a comment has an empty line there.
-**Copy unsaved** and **Save recovery…** write each marker the same way.
-One case is known not to hold: an old bash started without a UTF-8
-locale, seen with bash 3.2, takes accented letters for editing keys, so
-no text with accents can be pasted safely there, a marker included.
+These lines are read and never used, so they are not the text to the
+letter. Shells do not agree on how a quote is written between quotes, nor
+on what a backslash does there, and PowerShell takes the curled single
+quotes for straight ones: a quote becomes `ʼ` and a backslash `∖`, which
+mean nothing to any of them. A control character becomes a space, because
+a terminal acts on it as it is pasted, before the shell reads any quote.
+
+The path of the score has to stay exact. It is written between single
+quotes, or between double quotes when it holds a single one. A path that
+neither can hold unchanged, or that holds a control character, gets a
+line that says so in place of the command. A marker without a comment has
+an empty line there. **Copy unsaved** and **Save recovery…** write each
+marker the same way.
+
+Pasting was checked in zsh and bash. For fish and PowerShell the lines
+follow the quoting rules their documentation gives, and neither was run;
+the command itself still needs a POSIX shell. One case is known not to
+hold: an old bash started without a UTF-8 locale, seen with bash 3.2,
+takes accented letters for editing keys, so no text with accents can be
+pasted safely there, a marker included.
 
 Notes stay local, separate from score files, in the application's data folder
 (`~/Library/Application Support/Traceline Ambient` on macOS,
@@ -245,7 +257,8 @@ context, local note retention, score separation, album changes, copied
 context and recovery after write failure. They also preserve an unreadable
 notes file rather than silently replacing it. On Unix, they give `sh` a
 copied marker whose title, section and comment hold shell syntax and
-control characters, and check that only its command ran.
+control characters, and check that only its command ran, with the path
+it was given.
 The ignored playback probe requires a usable default output:
 
 ```sh

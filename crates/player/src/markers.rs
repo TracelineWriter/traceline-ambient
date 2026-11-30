@@ -111,19 +111,16 @@ impl Marker {
     /// that may be someone else's: only the command may do anything.
     pub fn copied(&self, path: &Path) -> String {
         let path = path.to_string_lossy();
-        // A path cannot lose a character and still name its file.
-        let command = if path.contains(char::is_control) {
-            aside(&format!(
-                "No command: the path of the score holds a control character, which a terminal would act on as it is pasted. The path, with a space for each: {path}"
-            ))
-        } else {
-            format!(
-                "mkdir -p target/ambient && excerpt=$(mktemp -d target/ambient/marker-XXXXXX) && cargo run -p traceline-ambient --release --example render -- --piece {} --seed {} --rate {} --from {:.9} --minutes 0.25 --out \"$excerpt/excerpt.wav\"",
-                quoted(&path),
+        let command = match word(&path) {
+            Some(piece) => format!(
+                "mkdir -p target/ambient && excerpt=$(mktemp -d target/ambient/marker-XXXXXX) && cargo run -p traceline-ambient --release --example render -- --piece {piece} --seed {} --rate {} --from {:.9} --minutes 0.25 --out \"$excerpt/excerpt.wav\"",
                 self.seed,
                 self.rate,
                 self.replay_seconds()
-            )
+            ),
+            None => aside(&format!(
+                "No command: the path of the score holds a character that a terminal would act on, or that shells do not read alike. The path, to read and not to paste: {path}"
+            )),
         };
         let note = if self.note.is_empty() {
             String::new()
@@ -147,23 +144,52 @@ impl Marker {
 }
 
 /// A line of a mark that is only there to be read. A shell runs `:`, which
-/// does nothing, with the text as its one word. A comment would not do: an
-/// interactive shell does not always take `#` for one.
+/// does nothing, with the text as its one word, between single quotes. A
+/// comment would not do: an interactive shell does not always take `#` for
+/// one.
+///
+/// The line is not the text to the letter, since it is read and never
+/// used. Shells do not agree on how a quote is written between quotes, nor
+/// on what a backslash does there, and one takes the curled single quotes
+/// for straight ones: each of these becomes a character that looks like it
+/// and means nothing to any of them. A control character becomes a space,
+/// because a terminal acts on it as it is pasted, before the shell reads
+/// any quote: a newline ends the line, and an escape can end the paste.
 fn aside(text: &str) -> String {
-    format!(": {}", quoted(text))
-}
-
-/// The text as one word that a shell reads without acting on it: nothing is
-/// expanded between single quotes, and a quote among them is written
-/// `'\''`. A control character becomes a space first, because a terminal
-/// acts on it as it is pasted, before the shell reads any quote: a newline
-/// ends the line, and an escape can end the paste.
-fn quoted(text: &str) -> String {
     let plain: String = text
         .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
+        .map(|c| match c {
+            c if c.is_control() => ' ',
+            c if single_quote(c) => '\u{02bc}',
+            '\\' => '\u{2216}',
+            c => c,
+        })
         .collect();
-    format!("'{}'", plain.replace('\'', "'\\''"))
+    format!(": '{plain}'")
+}
+
+/// The path of the score as one word of the command, or nothing. A path
+/// cannot lose a character and still name its file, so it is given only
+/// when it can be written between quotes that hold nothing a shell or a
+/// terminal acts on: between single quotes, or between double quotes when
+/// it holds a single one. A backslash is what parts the folders of a path
+/// on Windows, where every shell leaves it alone between single quotes.
+fn word(path: &str) -> Option<String> {
+    if path.contains(char::is_control) {
+        None
+    } else if !path.contains(single_quote) && (cfg!(windows) || !path.contains('\\')) {
+        Some(format!("'{path}'"))
+    } else if !path.contains(['$', '`', '\\', '!', '"', '\u{201c}', '\u{201d}', '\u{201e}']) {
+        Some(format!("\"{path}\""))
+    } else {
+        None
+    }
+}
+
+/// The straight single quote, and the curled ones that a shell may take for
+/// it.
+fn single_quote(c: char) -> bool {
+    matches!(c, '\'' | '\u{2018}'..='\u{201b}')
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
