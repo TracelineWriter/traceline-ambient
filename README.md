@@ -188,7 +188,7 @@ The crate is not published on crates.io yet.
 | --- | --- |
 | `play` | plays a piece or a playlist, with the mood under your fingers |
 | `render` | writes a piece or a whole playlist to a WAV file |
-| `check` | says whether some stretch of a piece stands far above the rest |
+| `check` | says whether some stretch of a piece stands far above the rest, whether a held note comes back, and where to listen in its harmony |
 | `analyze` | measures WAV files side by side |
 | `bank` | builds a bank of sampled instruments from its recipe |
 

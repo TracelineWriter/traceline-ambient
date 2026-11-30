@@ -176,8 +176,10 @@ cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
   and pass by doing nothing without it. Name one with `AMBIENT_SOUNDFONT`,
   as in `AMBIENT_SOUNDFONT=target/ambient/bank-sources/MuseScore_General.sf2`.
 - `check` says whether a piece has a stretch standing far above the rest,
-  and whether a held note of one of its lines falls and comes back, as
-  two tones nearly alike do: run it on a piece you changed.
+  whether a held note of one of its lines falls and comes back, as two
+  tones nearly alike do, and where to listen in its harmony: a chord
+  that starts over a bass note it lacks, a note a take adds a semitone
+  from another. Run it on a piece you changed.
 - Pull requests run the engine tests and the desktop player's unit tests.
   The player also runs clippy; its native playback probe is run by hand.
   See `crates/player/README.md` for its gate and native window journey.

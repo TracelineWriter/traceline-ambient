@@ -182,6 +182,23 @@ What is left:
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album.
+- **What a take adds, read and not heard.** Built on 2026-11-30: `check`
+  reads the harmony of what is written, without rendering it. It says
+  where a chord starts over a bass note it does not have, and what the
+  takes of a varied line add a semitone from a note another track plays
+  with it. Run on every shipped piece: the bass is on the chord at each
+  of the 255 places a chord starts over it, and still at each of 479
+  when the takes of a varied bass are counted, which the tool does not
+  read. Four notes are added for a beat or more: two in Mirage, where
+  the line as written holds the same two notes, one in Nebula V and one
+  in Nebula VI. All of it is measured and none of it heard. The two
+  Nebula takes are written out to be heard, in
+  `pieces/sketches/check-harmony-horizon.txt` and `-joy.txt`, and
+  `check-harmony.md` beside them has the counts, with three other things
+  `check` could say and why they were left. Left: an ear on those two.
+  In Nebula VI the take draws a G natural from the key the piece names,
+  A minor, in a section that is in A major. If it is wanted sharp, a
+  section needs a key of its own, which the notation lacks.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without
