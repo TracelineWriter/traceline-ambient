@@ -163,9 +163,17 @@ What is left:
   bit before and after, and no shipped piece writes a degree. The two
   sketches beside it, spelled chords and chord names, are not built.
   Whether Attic itself takes a grid is not said. Left: a chord outside
-  the key, a chord shorter than a bar, a bass on another note than the
-  root, and chords that vary from one pass to the next, as drawn ones do
-  and written ones do not. Found on the way, at three seeds: a phrase the
+  the key, a chord shorter than a bar, and a bass on another note than
+  the root. Chords that change from one pass to the next need nothing
+  built: a second section, `like` the first with other chords, and a
+  choice in the `play` line. Two sketches of Attic do it, proposed on
+  2026-11-30: `attic-chords-vary-whole`, where the second section has
+  another progression, and `attic-chords-vary-endings`, where it has the
+  same four bars and another close. Heard: the author listened that day
+  to an excerpt holding both, then to *endings* as it plays, and kept
+  *endings*. Measured: at three seeds, the band is on the degree written
+  for the section played on each of their first 113 bars. No shipped
+  piece is written this way. Found on the way, at three seeds: a phrase the
   band draws is at least its bars, not exactly, so Attic's `phrase 8`
   does not keep its chords in step with its sections for long.
 - **A phrase of chords that is its bars and no more.** Built on

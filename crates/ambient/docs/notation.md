@@ -2280,8 +2280,10 @@ are not forgotten and so that a writer does not look for what is not there.
   band a chord outside the key, other notes than the scale stacks on a
   degree, or another note than the root for the bass; and a chord for the
   band lasts whole bars. Written chords are the same each time their
-  section is played, a `chords` track having one version. Nothing writes
-  notes for the electric piano.
+  section is played, a `chords` track having one version: for chords that
+  change from one pass to the next, write a second section, `like` the
+  first, with other chords, and let the `play` line choose between the
+  two. Nothing writes notes for the electric piano.
 - A section sets the level of a player, not what it plays: the keys cannot
   be told to strike rather than walk here, nor the drums to play half-time.
 - The band's rules, like the parts, are not reloaded while the piece plays.
