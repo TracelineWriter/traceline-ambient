@@ -4,6 +4,24 @@ An old-school desktop window for playing local Traceline Ambient scores.
 The charcoal panel, green display and square controls have no animation or
 flicker. This is a player, not a score editor.
 
+## Score filenames
+
+Use `.tlambient` for new standalone scores, such as `my-piece.tlambient`.
+They are plain UTF-8 text with the same `format 1` notation. **Open…**
+accepts `.tlambient`, existing `.txt` scores and other suffixes without a
+filter. Opening does not convert or rename a file. Keep existing names:
+renaming or moving a score separates it from its saved listening notes.
+
+The player does not create or save scores. A future score-creation or
+Save As feature should suggest `.tlambient` for new scores and preserve
+existing filenames; **Save recovery…** saves notes, not music, as `.txt`.
+Playlists, companion albums, styles and bank recipes also stay `.txt`.
+
+To edit a score, use your text editor's **Open** or **Open With**. Optional
+[plain-text mapping](../ambient/docs/notation.md#the-file) applies only to
+`.tlambient`; the suffix adds no highlighting or double-click playback.
+No file associations or icons are installed.
+
 ## Install on macOS
 
 From the project root, run:

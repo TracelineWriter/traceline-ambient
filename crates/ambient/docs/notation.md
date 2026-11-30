@@ -92,6 +92,32 @@ It plays two bars of a C major chord on the strings, again and again.
 
 ## The file
 
+Name new standalone scores `my-piece.tlambient`. They remain plain UTF-8
+text with `format 1`; the suffix changes neither the notation nor the
+music. Existing `.txt` scores still open, and both the desktop player's
+Open dialog and the command-line tools accept any suffix. Keep shipped
+filenames and album references unchanged. Renaming or moving a score
+separates it from the desktop player's existing listening notes.
+Playlists, companion albums, styles, bank recipes and note recovery files
+keep `.txt`.
+
+Use your text editor's **Open** or **Open With** to edit `.tlambient`
+files. No highlighting or double-click playback comes with the suffix.
+Optionally map only `*.tlambient` to plain text in your editor's project
+settings. For example, merge this entry into a VS Code workspace's
+`files.associations` setting (not into global settings for `.tla`, which
+is also used by TLA+):
+
+```json
+"files.associations": {
+  "*.tlambient": "plaintext"
+}
+```
+
+The desktop player does not create or save scores. Any future score
+creation or Save As feature should suggest `.tlambient` for new scores
+and preserve existing filenames.
+
 A piece is read line by line. Each line is one of:
 
 | Line | Meaning |
