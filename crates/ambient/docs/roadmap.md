@@ -986,7 +986,10 @@ What is left, by what each would open:
   render as the sketches did, to the bit, and the sketches are gone;
   what the parts were is in the history. `check` now gives their lines
   0.1 to 1.5 dB, and 2.7 for the long note of the finale, where it gave
-  6 to 7. Not heard since against the parts as they were.
+  6 to 7. Heard since (2026-11-30), on headphones: part one from where
+  the widow sings, on its synthesisers and then with the bank, its
+  lines on the recorded viola, and found good. Not heard against the
+  parts as they were, and nothing is said here of parts two and three.
 
 In this order: granular last, the largest piece of work.
 
