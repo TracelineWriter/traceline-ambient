@@ -410,8 +410,8 @@ What is left:
   starts: until it is 40 dB under the loudness of the whole for good, as
   a number with no mark.
 
-  Counted on the 86 files of `pieces/` and `pieces/sketches/` that read
-  as pieces, 25 shipped and 61 sketches. No track is cut short. One
+  Counted on the 95 files of `pieces/` and `pieces/sketches/` that read
+  as pieces, 26 shipped and 69 sketches. No track is cut short. One
   comes round with nothing else left to start: the hat of Shore's
   `drift`, a pattern of one bar in a section of sixteen, whose last bar
   falls where the bass rests. A row says how long the track is beside
@@ -421,12 +421,13 @@ What is left:
   is why the other tracks are counted where they start their last note
   and not where it ends: counted where they end, the same one hat is
   marked, and a slip under a chord held to the end is not. Counted note
-  by note rather than pass by pass, 38 tracks in 21 files were marked,
-  which is no reading at all.
+  by note rather than pass by pass, on the 86 files there were when it
+  was tried, 38 tracks in 21 files were marked, which is no reading at
+  all.
 
   The ringing, at the default seed. Solstice rings 21.0 s after the last
   note of its `alone`, which starts 21.8 s before the end; Nebula 2.8 s
-  after the last chord of its `fade`, 4.1 s before the end. Of the 77
+  after the last chord of its `fade`, 4.1 s before the end. Of the 80
   pieces that write a last note, none played alone has a number: each
   is still above 40 dB under itself at its end, where it is cut. On the
   last part of the draft, which is not shipped, the sound falls to its
