@@ -39,6 +39,9 @@ What a day of listening settled, and should not be undone without an ear:
   ear; slides are used sparingly in them.
 - What plays behind a melody must vary from piece to piece in what it
   plays, not only in its sound.
+- An album ends without a tail: after its last chord the sound dies in
+  a few seconds, and nothing comes up over it, the wind least of all. A
+  wind coming up is for leaving a part that another follows.
 
 Read on 2026-11-29 against what a tool for making records is asked for,
 which this is not yet. Four entries came of it: a way in and a way out, a
@@ -377,9 +380,42 @@ heard only where a line says so:
   the four eighth notes it took the place of. The march was turned down
   as a whole by a little over a decibel, its level from 0.7 to 0.6: on
   one seed in five its last chord reached the limiter.
+- **Every track of a section is played.** Found on 2026-11-30, writing
+  the album below: a section may hold ten tracks, the strings, the pad,
+  five lines and three drums, and a playhead kept a place for eight. The
+  ninth and the tenth went unplayed without a word. It keeps ten, and a
+  section with more tracks than there are places is now refused as it is
+  read, which none can be while every kind of track has its place: a
+  test counts the kinds against the places. No shipped piece had more
+  than eight: every piece and sketch that was there renders as it did,
+  to the bit, on a hundred and thirty renders. The epic sketches had a
+  snare written ninth under their fullest sections, which the author
+  therefore never heard: it is taken out of those already listened to,
+  so that they stay what was heard.
+- **An album of four themes, in draft.** The author heard four themes
+  written over the march's ground on 2026-11-30,
+  `pieces/sketches/epic-theme-*.txt`, and kept all four; heard the four
+  at once, which was too loaded; and kept, of three lighter ways for
+  them to meet, two at a time, `epic-finale-pairs.txt`. A first draft of
+  the album is beside them, `blazing-rides-*.txt` and a playlist, four
+  parts of six and a half minutes in all, under a working title: a
+  march, a gallop, a chorale and a last part that ends on the two pairs.
+  The author heard it through once that day and said two things, both
+  of its last seconds: three strokes of the kick came round again under
+  the choir as it died, a grid written shorter than its section, which
+  is corrected; and the choir took too long to die under a wind coming
+  up, so it is let go soon after the brass and the wind stays down,
+  which the author heard and kept. Of the parts themselves nothing has
+  been said yet. Its levels are a measure's.
 
 What is left, in the order proposed:
 
+- **The author's word on the album's four parts.** Left with it: its
+  brass is tongued, each note let go at nine tenths, because a note said
+  again on a recorded line was silenced by the end of the one before; and
+  `check` still marks four held notes in it, since it reads a held note
+  with the settings of its sound and not with a section's curve, which
+  is how those notes are sent to the room that holds still.
 - **Of notes shorter than a step**: a drum grid is still a character a
   step, so a snare cannot roll; a motif played `varied` must be in whole
   steps; a step is cut in 2, 3, 4, 6 or 12, with no five to a beat; and
