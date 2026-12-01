@@ -421,8 +421,9 @@ What is left:
   that wrote that figure out: taken by the word, each renders as it did,
   to the bit. Not tried on the three pieces, which still write theirs
   out. Left: the scale changes and not the tonic, so a motif is not
-  played in another key for a passage; and the scale asked for has as
-  many notes as the key's.
+  played in another key for a passage, though a whole section now is,
+  under *Music that marches and rises* below; and the scale asked for
+  has as many notes as the key's.
 - **What a take adds, read and not heard.** Built on 2026-11-30: `check`
   reads the harmony of what is written, without rendering it. It says
   where a chord starts over a bass note it does not have, and what the
@@ -649,6 +650,24 @@ heard only where a line says so:
   listener. Its levels are a measure's. It was first called a small
   album: on 2026-12-01 the author said that, if it is published, it will
   be as a piece, because of its length.
+- **A section in another key.** Asked for on 2026-12-01, once the piece
+  above had been heard. A key is said once, for the piece, and a motif
+  moves by degrees: the lift a theme is given the last time it comes
+  round could not be written, and the second and third parts of the
+  piece each write the ground out again, a fifth away. The author chose
+  how it is written that day, among three wordings of one passage: a
+  section says how far it sounds from where it is written, `higher 2`
+  or `lower 7`, in semitones, rather than its key, or a key for each of
+  its motifs. Every pitch of the section is moved, what it takes with
+  `like` as well, and its mode is not. Every piece and sketch there was
+  renders as it did, to the bit, on a hundred and fifty-one renders.
+  `pieces/sketches/epic-lift.txt` plays the end of the piece as it is
+  and then with its second pair of themes and its close a tone higher,
+  two sections of two lines each: **the author heard it on 2026-12-01
+  and said the lift holds**. The piece itself is not changed by it and
+  still ends in D minor. Measured: where D and A stood out in the first,
+  E and B do in the second, by 8 dB at least, and `check` finds the bass
+  on its chord at every place a chord starts.
 
 What is left, in the order proposed:
 
@@ -671,9 +690,16 @@ What is left, in the order proposed:
   would be played for ours. The bank has no recording of a tremolo
   either: its « Strings Tremolo » is the same section with its level and
   brightness wavered eleven to fourteen times a second.
+- **Of a section in another key**: the loops, the drone and the band
+  stay in the key of the piece, so a moved section must be without them
+  and is refused otherwise; its mode cannot change; a passage shorter
+  than a section is not moved; and nothing prepares a lift but what the
+  piece writes before it.
 - Beyond these: chords on a recorded instrument, more than five lines,
-  drums other than the three of one kit, and a room shorter than the one
-  there is. The first two are the entry on the desk.
+  drums other than the three of one kit, a room shorter than the one
+  there is, and a tempo that broadens or presses, which jumps from one
+  section to the next and cannot glide. The first two are the entry on
+  the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 

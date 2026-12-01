@@ -315,6 +315,7 @@ start with the word `sound`, `motif`, `part` or `lofi`, nor be `drone`. Its sett
 | `tempo 110` | Beats per minute for this section | 20 to 300 | the piece's `tempo`, or 100 |
 | `wind 0.6` | Level of the wind. `wind: 0.9 > 0.2` makes it move: see [Curves](#curves) | 0 to 1 | 0 |
 | `echo 3` | Time of the tape echo, in steps | 0.25 to 16 | 3 |
+| `higher 2` | The section sounds that many semitones above where it is written, and with `lower 7` that many below: see [Another key for a passage](#another-key-for-a-passage) | 1 to 24 | where it is written |
 
 The header chooses the colour, not the level. `classic`, or no
 `wind-profile` line, keeps the original sweeping wind exactly. `breeze` is
@@ -395,6 +396,44 @@ It holds whatever a section holds, is taken with `like floor` or
 `kick: as floor`, and cannot be named in a `play` line. A backing and a
 section cannot share a name. An [album](#an-album) may hold backings, which
 is how the parts of an album share their chords and their drums.
+
+### Another key for a passage
+
+A section may sound higher or lower than it is written. `higher 2` moves
+everything it plays two semitones up, a tone, and `lower 7` seven down, a
+fifth. With `like`, a theme is lifted the last time it comes round in two
+lines:
+
+```text
+[last]
+like theme
+higher 2
+```
+
+Every pitch of the section is moved: its notes and its motifs, its chords,
+its bass, and the chords its arpeggiator reads. The drums are not, and the
+mode is not: a section in D minor moved two semitones up is in E minor.
+The number counts semitones, from 1 to 24, and a section says it once.
+
+| Written | Where the section sounds |
+| --- | --- |
+| `higher 2` | A tone above where it is written |
+| `lower 7` | A fifth below |
+| `like dawn`, when `dawn` says `higher 2` | Where `dawn` sounds: a section taken with `like` comes with how far it is moved |
+| `like dawn` then `higher 3` | Three semitones above where `dawn` sounds, five above where it is written |
+| `like dawn` then `lower 2` | Where `dawn` is written |
+| `bass: as dawn` | As `dawn` writes its bass: one track taken alone is not moved with the section it comes from, and the section that takes it says where it sounds |
+
+The line comes anywhere in its section after `like`: what is written
+before it and what is written after it are moved alike. A backing may be
+moved, and every section like it starts from there.
+
+A note moved outside the range c0 to c9 is refused. So is a moved section
+that would leave behind what the engine makes up as it plays, which stays
+in the key of the piece: with
+[parts](#loops-beside-written-sections), a drone or a
+[band](#a-band-under-written-sections), the section says `parts none`,
+`drone 0` or `band none`. A `tuning` stays built on the note it names.
 
 ## Tracks
 
@@ -2216,7 +2255,8 @@ are not forgotten and so that a writer does not look for what is not there.
   one.
 - A motif is moved by degrees only, not by semitones, and it cannot be
   played louder or softer than it is written. `in` changes its scale and
-  not its tonic: a motif cannot be played in another key for a passage.
+  not its tonic: only a whole section is played in another key, with
+  `higher` or `lower`, and never one motif of it.
 - A motif is turned over around its first note only: `mirror` cannot be
   given another note to turn around.
 - A choice in the `play` line is between whole sections: places cannot be
@@ -2226,7 +2266,11 @@ are not forgotten and so that a writer does not look for what is not there.
 - A version is picked for a whole pass of its section, not bar by bar.
 - No chord names: `Dm` must be spelled `[d3 a3 d4 f4]`, or written as its
   degree on the `chords` track.
-- A passage that is not a motif cannot be transposed.
+- A passage that is not a motif is transposed as a whole section or not
+  at all. A section moved with `higher` or `lower` keeps its mode, and
+  the loops, the drone and the band do not follow it: it must be without
+  them. Nothing else puts a passage in another key: `key` is said once,
+  for the piece.
 - A note cannot be tied across the end of a section.
 - Bar lines are not checked in drum grids.
 
