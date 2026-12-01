@@ -946,6 +946,7 @@ filter that opens when a note starts and closes as it dies.
 | `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
 | `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
 | `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
+| `turn` | How many steps the slow oscillator takes to go round once, in place of `rate`: it then keeps time with the piece. 2 is twice a beat, 4 once a beat, 16 once a bar. 0 leaves its pace to `rate` | 0 to 64 | 0 | 0 | 0 |
 | `depth` | How far the slow oscillator moves what it moves | 0 to 1 | 0.5 | 0.5 | 0.5 |
 | `drive` | How hard the sound is driven after its filter: it thickens, then growls. 0 is clean | 0 to 1 | 0 | 0 | 0 |
 | `chorus` | How much of a chorus it is given: copies of the sound that drift a little, either side of it | 0 to 1 | 0 | 0 | 0 |
@@ -1135,6 +1136,50 @@ That sequence opens and closes once every twenty seconds. The oscillator
 does not start again with each note or each section, so a short motif
 played round and round is never twice at the same place in it: the notes
 repeat and the sound does not. `pieces/drift.txt` is a study of it.
+
+The path it takes as it goes round is its **shape**, `lfo_shape`:
+
+| `lfo_shape` | How it goes round | What it sounds like |
+| --- | --- | --- |
+| `sine` | round, with no corner: it rises and falls as a pendulum does. The default | a sway |
+| `square` | at the top for half a turn, then at the bottom for the other | on the level, a sound let through and shut; on the filter, bright then dark; on the pitch, two notes in turn |
+| `fall` | it jumps to the top and falls from there to the bottom | on the filter, a pluck said again every turn; on the level, a note struck and dying every turn |
+| `rise` | it drops to the bottom and climbs from there to the top | on the level, a sound that gives way and comes back, as under a kick; on the filter, a sweep that starts over |
+| `random` | a new place every turn, held for the turn | steps that lead nowhere: on the filter, a machine's chatter; on the pitch, a tune nobody wrote |
+
+It is a choice, so no curve moves it. A shape with a corner is come round
+over a few thousandths of a second, so that a level moved by it does not
+click: the sound is brought down, not cut. What `random` draws is the
+piece's own chance: the same piece steps the same way every time it is
+played, and two synthesisers of it do not step alike.
+
+`turn` counts the oscillator's pace in steps, in place of the turns a
+second of `rate`: `turn 2` goes round twice a beat, `turn 4` once a beat,
+`turn 16` once a bar, and `turn 3` every three sixteenths, across the
+beat. It then **keeps time** with the piece, whatever the tempo, in a
+section that has another tempo as well. And it no longer turns whatever
+the sections do: it starts its turn again with each pass of a section, so
+that the first step of a section finds it where the last pass did. A
+`sine` is then at its top a quarter of a turn in; a `square` and a `fall`
+are there at once.
+
+```text
+[sound bass]
+lfo cutoff
+lfo_shape fall
+turn 2
+depth 0.7
+```
+
+That bass is struck open twice a beat and closes each time, at any tempo.
+
+`turn` is a number, and a curve moves it: `bass.turn: 4 > 0.5` has the
+bass open faster and faster through a section, from once a beat to twice
+a step. A curve holds for its section, so it is also how one section goes
+round at another pace than the rest, `bass.turn: 2 > 2`, and how one
+section alone keeps time in a piece whose oscillator otherwise keeps to
+its `rate`. `turn 0`, the default, leaves the pace to `rate`, and nothing
+goes round faster than four times a step.
 
 Four settings are **effects**, and each synthesiser has its own:
 
@@ -2201,10 +2246,14 @@ are not forgotten and so that a writer does not look for what is not there.
 - Curves are straight lines between evenly spaced values: no smooth bends,
   and no value placed at a chosen bar.
 - A curve cannot run across two sections; it is written again in the next.
-- A synthesiser has one slow oscillator, which moves one thing, as a
-  sine: not two things at once, and not in steps or at random. Its pace
-  is in turns a second, not in beats, so it does not keep time with the
-  tempo. The strings and the drums have none.
+- A synthesiser has one slow oscillator, which moves one thing: not two
+  things at once. Its shapes are the engine's five: none can be drawn,
+  and a `square` is up for half its turn, no more and no less. Counted
+  in steps, with `turn`, it starts again with each pass of a section and
+  cannot run on across two; it counts even steps, and does not swing
+  with the notes. A generated part that plays a synthesiser is not told
+  the steps: its oscillator keeps to its `rate`. The strings and the
+  drums have none.
 - The tempo and the echo cannot follow a curve.
 
 **Writing**

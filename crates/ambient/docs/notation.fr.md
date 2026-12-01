@@ -1001,6 +1001,7 @@ qu'elle s'éteint.
 | `interval` | Le nombre de demi-tons dont le second oscillateur est accordé au-dessus du premier : 12 une octave, 7 une quinte, -12 une octave en dessous. Toute valeur autre que 0 fait entrer le second | -24 à 24 | 0 | 0 | 0 |
 | `noise` | La part de bruit mélangée avant le filtre : le souffle dans un son | 0 à 1 | 0 | 0 | 0 |
 | `rate` | Le nombre de tours par seconde de l'oscillateur lent, une fois que `lfo` a dit ce qu'il fait bouger. 0.05 fait un tour toutes les vingt secondes ; 5 est un trémolo | 0.005 à 20 | 0.25 | 0.25 | 0.25 |
+| `turn` | Le nombre de pas que l'oscillateur lent met à faire un tour, à la place de `rate` : il suit alors la mesure du morceau. 2 fait deux tours par temps, 4 un tour par temps, 16 un tour par mesure. 0 laisse son allure à `rate` | 0 à 64 | 0 | 0 | 0 |
 | `depth` | L'ampleur du mouvement que donne l'oscillateur lent | 0 à 1 | 0.5 | 0.5 | 0.5 |
 | `drive` | La force avec laquelle le son est poussé après son filtre : il s'épaissit, puis il gronde. 0 est propre | 0 à 1 | 0 | 0 | 0 |
 | `chorus` | La part de chorus qu'il reçoit : des copies du son qui dérivent un peu, de chaque côté | 0 à 1 | 0 | 0 | 0 |
@@ -1198,6 +1199,52 @@ Cette séquence s'ouvre et se referme une fois toutes les vingt secondes.
 L'oscillateur ne repart pas à chaque note ni à chaque section : un motif
 court joué en boucle ne s'y trouve donc jamais deux fois au même endroit.
 Les notes se répètent, le son non. `pieces/drift.txt` en est une étude.
+
+Le chemin qu'il suit en faisant son tour est sa **forme**, `lfo_shape` :
+
+| `lfo_shape` | Comment il tourne | Ce que ça donne |
+| --- | --- | --- |
+| `sine` | rond, sans angle : il monte et descend comme un pendule. Par défaut | un balancement |
+| `square` | en haut pendant un demi-tour, puis en bas pendant l'autre | sur le volume, un son qu'on laisse passer puis qu'on ferme ; sur le filtre, clair puis sombre ; sur la hauteur, deux notes tour à tour |
+| `fall` | il saute en haut et descend de là jusqu'en bas | sur le filtre, un pincé redit à chaque tour ; sur le volume, une note frappée qui s'éteint à chaque tour |
+| `rise` | il tombe en bas et remonte de là jusqu'en haut | sur le volume, un son qui cède et revient, comme sous une grosse caisse ; sur le filtre, un balayage qui recommence |
+| `random` | un nouvel endroit à chaque tour, tenu pendant le tour | des paliers qui ne mènent nulle part : sur le filtre, le bavardage d'une machine ; sur la hauteur, un air que personne n'a écrit |
+
+C'est un choix : aucune courbe ne le déplace. Une forme qui a un angle le
+prend en quelques millièmes de seconde, pour qu'un volume qu'elle déplace
+ne claque pas : le son est baissé, pas coupé. Ce que tire `random` est le
+hasard propre au morceau : le même morceau fait les mêmes paliers chaque
+fois qu'il est joué, et deux de ses synthétiseurs ne font pas les mêmes.
+
+`turn` compte l'allure de l'oscillateur en pas, à la place des tours par
+seconde de `rate` : `turn 2` fait deux tours par temps, `turn 4` un tour
+par temps, `turn 16` un tour par mesure, et `turn 3` un tour toutes les
+trois doubles croches, à cheval sur les temps. Il **suit alors la mesure**
+du morceau, quel que soit le tempo, y compris dans une section qui a le
+sien. Et il ne tourne plus quoi que fassent les sections : il reprend son
+tour à chaque passage d'une section, si bien que le premier pas d'une
+section le trouve là où le passage d'avant l'a trouvé. Un `sine` est alors
+en haut au quart de son tour ; un `square` et un `fall` y sont d'emblée.
+
+```text
+[sound bass]
+lfo cutoff
+lfo_shape fall
+turn 2
+depth 0.7
+```
+
+Cette basse est frappée ouverte deux fois par temps et se referme chaque
+fois, à n'importe quel tempo.
+
+`turn` est un nombre, et une courbe le déplace : `bass.turn: 4 > 0.5` fait
+s'ouvrir la basse de plus en plus vite au fil d'une section, d'une fois
+par temps à deux fois par pas. Une courbe vaut pour sa section : c'est
+donc aussi la façon de faire tourner une section à une autre allure que
+le reste, `bass.turn: 2 > 2`, et de faire suivre la mesure à une seule
+section dans un morceau dont l'oscillateur s'en tient sinon à son `rate`.
+`turn 0`, la valeur par défaut, laisse l'allure à `rate`, et rien ne
+tourne plus vite que quatre fois par pas.
 
 Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
 
@@ -2323,9 +2370,14 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Une courbe ne peut pas s'étendre sur deux sections ; on la réécrit dans la
   suivante.
 - Un synthétiseur n'a qu'un oscillateur lent, qui fait bouger un seul
-  réglage, en sinusoïde : ni deux réglages à la fois, ni par paliers, ni
-  au hasard. Son allure se donne en tours par seconde et non en temps : il
-  ne suit donc pas le tempo. Les cordes et la batterie n'en ont pas.
+  réglage : pas deux à la fois. Ses formes sont les cinq du moteur : on
+  ne peut en dessiner aucune, et un `square` reste en haut la moitié de
+  son tour, ni plus ni moins. Compté en pas, avec `turn`, il repart à
+  chaque passage d'une section et ne peut pas continuer de l'une à
+  l'autre ; il compte des pas égaux, et ne suit pas le swing des notes.
+  Une partie générée jouée par un synthétiseur ne connaît pas les pas :
+  son oscillateur s'en tient à son `rate`. Les cordes et la batterie n'en
+  ont pas.
 - Le tempo et l'écho ne peuvent pas suivre une courbe.
 
 **Écriture**

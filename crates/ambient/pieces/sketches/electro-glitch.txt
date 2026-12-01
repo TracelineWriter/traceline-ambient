@@ -30,10 +30,11 @@
 #   short grains over the half beat where nothing is played.
 # - That half beat is not a silence: the echo and the room ring through
 #   it, and nothing shuts them.
-# - The chords of « drop » are shut between the half beats by a curve of
-#   their level written point by point, sixty-five values for two bars.
-#   Nothing opens and shuts a sound in time by itself, and a level
-#   glides to where it is sent: the chords are brought down, not cut.
+# - The chords of « drop » are shut between the half beats by their slow
+#   oscillator, a square counted in steps. A square is up for half its
+#   turn, no more and no less, and turns the same way all through: the
+#   chords cannot be let through for a quarter of it, nor on a pattern
+#   written out.
 # - Nothing is played backwards, and nothing is taken from a recording:
 #   no scratch, no beat cut in pieces, no word.
 #
@@ -121,6 +122,10 @@ release 0.08
 drive 1
 chorus 0.3
 reverb 0.25
+lfo level
+lfo_shape square
+turn 2
+depth 1
 level 2
 
 # The short notes high up: a narrow pulse.
@@ -179,7 +184,6 @@ echo 3
 sequence: riff turn
 bass: riff down 7 turn down 7
 pad: [g2 d3 g3]:32
-pad.level: 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2 > 2 > 0 > 0 > 2
 kick:  X.....x.......x. X.....x......xx.
 snare: ........X....... ........X......o
 hat:   x.x.x.x.x.x.x.x. x.x.x.x.x.x.xxxx

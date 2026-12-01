@@ -3,9 +3,9 @@
 # others are electro-hook.txt and electro-glitch.txt. The question is
 # not whether the tune is good but what is heard to be missing.
 #
-# This one is the synthesiser in front: an arpeggio, chords that give
-# way under every kick, and a bass whose filter opens and closes in
-# time.
+# This one is the synthesiser in front: an arpeggio whose every note is
+# of another brightness, chords that give way under every kick, and a
+# bass whose filter opens and closes in time.
 #
 #   haze    the chords and a few notes of the arpeggio, breathing with
 #           a kick that is not heard
@@ -19,15 +19,15 @@
 # What it runs into, written here so that the ear knows what it is
 # hearing:
 #
-# - The bass opens and closes on every half beat because its slow
-#   oscillator is set to 4 turns a second and the tempo to 120: the two
-#   agree by arithmetic, not because one follows the other. Change the
-#   tempo and the bass is out of time. In « break » and « out » the pace
-#   moves along a curve, chosen so that a whole number of turns goes by.
-# - That oscillator is a sine: the filter cannot open in steps, nor
-#   snap shut.
-# - The line of « peak » and the arpeggio do not give way under the
-#   kick: only the bass, the chords and the strings do.
+# - Every slow oscillator here is counted in steps, « turn », and keeps
+#   time whatever the tempo: the filter of the bass goes round twice a
+#   beat, that of the arpeggio takes a new place at random on every
+#   step, and the line of « peak » is brought down on every beat and
+#   climbs back. But a synthesiser has one of them and no more: the
+#   arpeggio cannot both step at random and give way, and it does not
+#   give way.
+# - The line gives way on every beat, not under the kick: it does where
+#   the kick is silent, and would where the kick fell elsewhere.
 # - The hat is one sound: there is no open one for the half beats, and
 #   no clap on the snare.
 #
@@ -46,7 +46,8 @@ tempo 120
 key c minor
 play haze floor break peak out
 
-# The arpeggio: a sawtooth struck open and closed at once.
+# The arpeggio: a sawtooth struck open and closed at once, its filter
+# somewhere else on every step.
 [sound sequence]
 wave saw
 cutoff 520
@@ -55,13 +56,16 @@ closing 0.09
 resonance 1.8
 release 0.08
 drive 0.2
+lfo cutoff
+lfo_shape random
+turn 1
+depth 0.5
 echo 0.8
 reverb 0.7
 level 0.6
 
 # The bass: two sawtooths, driven, behind a filter that rings. The slow
-# oscillator opens and closes it four times a second, which at this
-# tempo is twice a beat.
+# oscillator opens and closes it once every two steps: twice a beat.
 [sound bass]
 wave saw
 voices 2
@@ -74,7 +78,7 @@ release 0.12
 drive 0.7
 sub 0.5
 lfo cutoff
-rate 4
+turn 2
 depth 0.7
 length 1
 level 0.7
@@ -95,7 +99,7 @@ chorus 0.4
 reverb 1.1
 level 0.75
 
-# The line: seven more, brighter.
+# The line: seven more, brighter, brought down on every beat.
 [sound lead]
 wave saw
 voices 7
@@ -113,11 +117,17 @@ drive 0.2
 chorus 0.3
 echo 0.7
 reverb 1.1
-level 0.95
+lfo level
+lfo_shape rise
+turn 4
+depth 0.75
+level 1.4
 
 # The noise that climbs: a tone too low for its filter to let through,
-# so that only the noise mixed into it is heard.
+# so that only the noise mixed into it is heard. It starts from the
+# line's sound, and is not brought down on the beat as the line is.
 [sound lead2]
+lfo off
 wave sine
 voices 1
 detune 0
@@ -172,7 +182,7 @@ snare: ....x.......x...
 hat:   ..x...x...x...x.
 
 # No kick. The bass holds one note and opens faster and faster, from
-# twice a second to sixteen times; the noise climbs; the snare fills.
+# once a beat to twice a step; the noise climbs; the snare fills.
 [break]
 bars 2
 echo 3
@@ -183,7 +193,7 @@ arp: 1! 2 3 5 4 3 5 6 1! 3 4 6 5 4 6 7
 arp.octave 1
 arp.fill: 1 > 0.3
 bass: bb1:32
-bass.rate: 2 > 16
+bass.turn: 4 > 0.5
 bass.cutoff: 250 > 700
 lead2: c1:32
 lead2.cutoff: 300 > 7000
@@ -211,5 +221,5 @@ arp: 1! 2 3 5 4 3 5 6 1! 3 4 6 5 4 6 7
 arp.octave 1
 arp.fill: 0.8 > 0.1
 bass: c2:64
-bass.rate: 4 > 1
+bass.turn: 2 > 8
 bass.level: 0.7 > 0

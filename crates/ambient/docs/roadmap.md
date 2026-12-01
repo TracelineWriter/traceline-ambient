@@ -580,6 +580,72 @@ What is left, in the order proposed:
   drums other than the three of one kit, and a room shorter than the one
   there is. The first two are the entry on the desk.
 
+## Electronic music with a beat
+
+Found on 2026-12-01, the same way: three sketches written with what
+existed, `pieces/sketches/electro-*.txt`, each leaning on another side
+of that music. A figure on the piano that never stops, a beat under it
+and a wall of driven chords; a synthesiser in front, with a bass whose
+filter opens in time; and a low figure heard thin, said again shorter
+and shorter, then heavy under chords shut between the half beats. Each
+says at its top what it ran into, and its levels are set by measure.
+None has been judged: the third was played once, and nothing was said
+of it.
+
+What they ran into, by what each would open:
+
+| Missing | What there is | What it would open |
+| --- | --- | --- |
+| A recording played by a piece | no track plays a sound from outside, and the cloud takes only its own synthesiser's last seconds | a beat cut in pieces, a scratch, a sound played backwards, a word |
+| Drums that hit | three drums of one kit at one level, a character a step | a clap, an open hat, a cymbal, toms; a roll; the kick of one kit under the snare of another |
+| A hard saturation | one `drive`, a soft curve after the filter, and no driven guitar in the bank | a bass that bites, a wall of guitars, a sound worn down to a few bits |
+| Cuts | nothing says a slice of the sound again, shuts the echo and the room, or filters a passage as a whole | a stutter, a tape that stops, a passage heard thin and then let open |
+| A cast of one's own | the entry on the desk, below | four or five layers of synthesisers, each in its place |
+
+Built since, on 2026-12-01. Measured, and heard only where a line says
+so:
+
+- **A slow oscillator that keeps time, and its shapes.** `turn`, a
+  setting of a synthesiser's sound, counts the pace of its slow
+  oscillator in steps, in place of turns a second: it then follows the
+  tempo, a section's own included, and starts its turn with each pass
+  of a section. A curve moves it, so one section may go round at a pace
+  of its own, or faster and faster. `lfo_shape` is the path it takes:
+  `sine`, as it always was, `square`, `fall`, `rise`, or `random`, a
+  new place each turn, drawn from the piece's own chance. A shape with
+  a corner is come round in four thousandths of a second, so that a
+  level moved by it does not click. A piece without them renders as it
+  did, to the bit, checked on a hundred renders of ten minutes.
+
+  Measured, in tests: a tremolo counted in steps is at its top a
+  quarter of a turn into each beat and silent three quarters in, at
+  two tempos, a turn of three steps in a bar of sixteen included, and
+  from the first step of a section that alone asks for it; whatever
+  the size of the blocks asked for, the render is the same.
+
+  Two of the sketches use it. In `electro-wobble` the bass was in time
+  by arithmetic, 4 turns a second at 120 to the minute: it now counts
+  two steps. The filter of its arpeggio takes a new place on every
+  step, and its line is brought down on every beat, which the pump
+  does not ask of a lead. In `electro-glitch` the chords were shut by a
+  curve of sixty-five values for two bars, and fell by 15 dB between
+  the half beats: a square shuts them now, by 20 dB and more. Heard the
+  same day, the four bars shut by the curve and then by the square, in
+  one file at one level: asked which to keep, the square if neither
+  stood out, the author said to keep it. Of `electro-wobble` as it is
+  now, nothing has been said.
+
+  Left: a synthesiser has one slow oscillator, which moves one thing.
+  Counted in steps it starts again with each pass of a section and
+  cannot run on across two, and it counts even steps whatever the
+  swing. A `square` is up for half its turn, no more and no less, and
+  no shape can be drawn. A generated part that plays a synthesiser is
+  not told the steps. The strings and the drums have none.
+
+What is left, in the order proposed: a wear of a sound down to a few
+bits, beside `drive`; the drums; a recording played by a piece; the
+cuts; and the cast, which is the entry on the desk.
+
 ## A way in and a way out: MIDI, stems, files to hand on
 
 Found on 2026-11-29, by reading the crate against what a tool for making
@@ -1236,7 +1302,9 @@ What is left, by what each would open:
   bass, the strings and the pad down under each kick, by up to 14 dB,
   and back in a sixth of a second. Left: the time it takes to come back
   is fixed and does not follow the tempo; the sequence and the lead do
-  not give way; the band of a groove is not pumped.
+  not give way; the band of a groove is not pumped. A slow oscillator
+  counted in steps brings a sequence or a lead down on every beat, a
+  `rise` of its level: see *Electronic music with a beat*.
 - **Drums.** A rhythm box, a recorded kit and a hand drum. Two
   variants of the box were built, `kit deep`, long and low, and `kit
   dry`. Heard under the same groove (2026-11-29), the plain box was

@@ -147,9 +147,11 @@ pub(crate) enum Event {
     Wind { level: f32 },
     /// The tape echo's time.
     Echo { seconds: f64 },
-    /// How long a step lasts, in seconds: what a machine's own echo
-    /// counts its time in.
-    Step { seconds: f64 },
+    /// How long a step lasts, in seconds, and how many have gone by in
+    /// this pass of the section, `0` as it begins: what a machine's own
+    /// echo counts its time in, and what a slow oscillator counted in
+    /// steps keeps time by.
+    Step { seconds: f64, into: f64 },
 }
 
 /// The shape of a synthesiser's oscillators, which is most of what it
@@ -306,6 +308,34 @@ impl Lfo {
     ];
 }
 
+/// The path a synthesiser's slow oscillator takes as it goes round, from
+/// the top of its swing to the bottom and back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LfoShape {
+    /// Round, with no corner: it rises and falls as a pendulum does.
+    #[default]
+    Sine,
+    /// At the top for half a turn, then at the bottom: one or the other,
+    /// and nothing between.
+    Square,
+    /// It jumps to the top and falls from there to the bottom.
+    Fall,
+    /// It drops to the bottom and climbs from there to the top.
+    Rise,
+    /// A new place each turn, held for the turn: steps, at random.
+    Random,
+}
+
+impl LfoShape {
+    pub(crate) const NAMED: [(&'static str, Self); 5] = [
+        ("sine", Self::Sine),
+        ("square", Self::Square),
+        ("fall", Self::Fall),
+        ("rise", Self::Rise),
+        ("random", Self::Random),
+    ];
+}
+
 /// How one of the monophonic synthesisers is set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Patch {
@@ -454,10 +484,18 @@ pub struct Patch {
     pub chorus_rate: f32,
     pub chorus_depth: f32,
     /// What its slow oscillator moves, if anything. It turns on its own,
-    /// whatever the notes and the sections do.
+    /// whatever the notes do, and whatever the sections do unless `turn`
+    /// has it keep time with them.
     pub lfo: Lfo,
+    /// The path it takes as it goes round.
+    pub lfo_shape: LfoShape,
     /// How many times a second the slow oscillator goes round.
     pub rate: f32,
+    /// How many steps it takes to go round once, in place of `rate`: it
+    /// then keeps time with the piece, whatever the tempo, and starts
+    /// its turn with each pass of a section. `0` leaves its pace to
+    /// `rate`.
+    pub turn: f32,
     /// How far it moves what it moves, from `0` to `1`: at `1` the filter
     /// two octaves either side, the pitch a semitone either side, the
     /// level down to silence, the width as far as it can go.
@@ -680,6 +718,7 @@ pub(crate) enum Setting {
     ChorusRate,
     ChorusDepth,
     Rate,
+    Turn,
     Depth,
     Sub,
     Level,
@@ -691,7 +730,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 47] = [
+    pub(crate) const NAMED: [(&'static str, Self); 48] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -731,6 +770,7 @@ impl Setting {
         ("chorus_rate", Self::ChorusRate),
         ("chorus_depth", Self::ChorusDepth),
         ("rate", Self::Rate),
+        ("turn", Self::Turn),
         ("depth", Self::Depth),
         ("sub", Self::Sub),
         ("level", Self::Level),
@@ -783,6 +823,7 @@ impl Setting {
             Self::ChorusRate => (0.05, 8.0),
             Self::ChorusDepth => (0.0, 3.0),
             Self::Rate => (0.005, 20.0),
+            Self::Turn => (0.0, 64.0),
             Self::Depth => (0.0, 1.0),
             Self::Sub => (0.0, 1.0),
             Self::Level | Self::Strike => (0.0, 2.0),
@@ -882,6 +923,7 @@ impl Sounds {
             Setting::ChorusRate => &mut patch.chorus_rate,
             Setting::ChorusDepth => &mut patch.chorus_depth,
             Setting::Rate => &mut patch.rate,
+            Setting::Turn => &mut patch.turn,
             Setting::Depth => &mut patch.depth,
             Setting::Sub => &mut patch.sub,
             Setting::Level => &mut patch.level,
@@ -969,7 +1011,9 @@ impl Default for Sounds {
             chorus_rate: 0.4,
             chorus_depth: 1.0,
             lfo: Lfo::Off,
+            lfo_shape: LfoShape::Sine,
             rate: 0.25,
+            turn: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1023,7 +1067,9 @@ impl Default for Sounds {
             chorus_rate: 0.4,
             chorus_depth: 1.0,
             lfo: Lfo::Off,
+            lfo_shape: LfoShape::Sine,
             rate: 0.25,
+            turn: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1081,7 +1127,9 @@ impl Default for Sounds {
                 chorus_rate: 0.4,
                 chorus_depth: 1.0,
                 lfo: Lfo::Off,
+                lfo_shape: LfoShape::Sine,
                 rate: 0.25,
+                turn: 0.0,
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
@@ -1136,7 +1184,9 @@ impl Default for Sounds {
                 chorus_rate: 0.4,
                 chorus_depth: 1.0,
                 lfo: Lfo::Off,
+                lfo_shape: LfoShape::Sine,
                 rate: 0.25,
+                turn: 0.0,
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
@@ -2580,7 +2630,10 @@ impl Playhead {
             out.push(Event::Echo {
                 seconds: section.echo * length,
             });
-            out.push(Event::Step { seconds: length });
+            out.push(Event::Step {
+                seconds: length,
+                into: self.step as f64 / fine as f64,
+            });
         }
         for (line, picked) in section.tracks.iter().zip(self.picked) {
             let track = line.version(picked);
@@ -3026,7 +3079,7 @@ mod tests {
                     match *event {
                         Event::Note { late, seconds, .. } => notes.push((step, late, seconds)),
                         Event::Drum { late, .. } => hits.push((step, late)),
-                        Event::Echo { seconds } | Event::Step { seconds } => echo.push(seconds),
+                        Event::Echo { seconds } | Event::Step { seconds, .. } => echo.push(seconds),
                         _ => {}
                     }
                 }

@@ -72,8 +72,8 @@ use crate::groove::{
 };
 use crate::instrument::Instrument;
 use crate::piece::{
-    Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
-    Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
+    Aim, Arp, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass, Piece, Played,
+    Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2191,6 +2191,28 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .ok_or_else(|| {
                 format!(
                     "« {value} » is not something a slow oscillator moves: it moves cutoff, pitch, level, width or scan, or is off"
+                )
+            })?;
+        return Ok(());
+    }
+    // And the path it takes as it goes round.
+    if name == "lfo_shape" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « lfo_shape »")),
+        };
+        patch.lfo_shape = LfoShape::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, shape)| *shape)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not a way for a slow oscillator to go round: its shape is sine, square, fall, rise or random"
                 )
             })?;
         return Ok(());
@@ -5598,6 +5620,40 @@ kick: as floor
         }
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.depth: 0 > 1").is_ok());
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.lfo: 0 > 1").is_err());
+        // The path it takes is a choice too, and the steps of a turn a
+        // number, which a curve moves. Left unsaid, it goes round as it
+        // always did, at its rate.
+        assert_eq!((plain.lfo_shape, plain.turn), (LfoShape::Sine, 0.0));
+        for (name, shape) in LfoShape::NAMED {
+            let lead = Piece::parse(&piece(&format!("lfo_shape {name}")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(lead.lfo_shape, shape);
+        }
+        let lead = Piece::parse(&piece("lfo cutoff\nlfo_shape fall\nturn 2"))
+            .unwrap()
+            .sounds
+            .lead;
+        assert_eq!((lead.lfo_shape, lead.turn), (LfoShape::Fall, 2.0));
+        for (lines, said) in [
+            (
+                "lfo_shape triangle",
+                "is not a way for a slow oscillator to go round",
+            ),
+            ("turn 100", "turn must be between"),
+            ("turn -1", "turn must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.turn: 4 > 0.5").is_ok());
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.lfo_shape: 0 > 1").is_err());
+        // Only a synthesiser has a slow oscillator.
+        for block in ["[sound strings]\nlfo_shape square", "[sound drums]\nturn 2"] {
+            let error = error(&format!("{block}\n[a]\nbars 1\nlead: a4:16"));
+            assert!(error.message.contains("has no setting called"), "{error}");
+        }
         // A width is a number and can follow a curve; a shape cannot.
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.width: 0.5 > 0.1").is_ok());
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.wave: 0 > 1").is_err());
@@ -6383,6 +6439,12 @@ kick: as floor
                     defaults.sequence.rate,
                     defaults.bass.rate,
                     defaults.lead.rate,
+                ),
+                (
+                    "turn",
+                    defaults.sequence.turn,
+                    defaults.bass.turn,
+                    defaults.lead.turn,
                 ),
                 (
                     "depth",
