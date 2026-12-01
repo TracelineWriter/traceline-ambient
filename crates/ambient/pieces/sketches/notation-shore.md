@@ -34,8 +34,12 @@ would refuse.
 The sketches of Shore, Mirage and Tide, and what was measured of them
 below, are of commit `b0e91b6`. The main branch has moved since: Tide now
 has a `wind-profile gusts` line and Mirage a `tuning just` line that the
-sketches do not have, and the two were not measured again. The sketch of
-Solstice and the two notes are of the main branch at `2c593ea`.
+sketches do not have, and the two were not measured again. The two
+sketches of Solstice and the two notes are of the main branch at
+`2c593ea`. It has moved since as well: the lead of Solstice now has
+`detune 0` and `still 1`, a setting the notes do not count, and its second
+lead a block of its own that says the same two lines. The sketches have
+none of that, and were not measured again.
 
 They answer the roadmap's entry « How a piece is played has no way of its
 own to be said », and two kinds of gap among those `notation.md` lists
