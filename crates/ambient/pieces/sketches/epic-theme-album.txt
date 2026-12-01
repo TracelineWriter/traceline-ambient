@@ -1,13 +1,13 @@
-# What the sketches of an album of four themes share: the themes, and the
+# What the sketches of a piece on four themes share: the themes, and the
 # ground they are heard over. It is not a piece but what
 # epic-theme-oath.txt, epic-theme-ascent.txt, epic-theme-return.txt and
 # epic-theme-riders.txt take, the same in everything but the theme each
 # plays, and the sketches of a finale, epic-finale-*.txt, where the
 # themes meet.
 #
-# The author heard the four on 2026-11-30 and kept them all, for a small
-# album of four parts and a finale. Its working title is « Blazing
-# Rides ».
+# The author heard the four on 2026-11-30 and kept them all, for a piece
+# in four parts whose last ends with the themes meeting. Its working
+# title is « Blazing Rides ».
 #
 # The ground is the march's, epic-march.txt, which the author heard whole
 # on 2026-11-30 and kept the short strings and the timpani's roll of:

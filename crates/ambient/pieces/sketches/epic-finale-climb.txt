@@ -1,7 +1,7 @@
 # A sketch, to be chosen by ear: one theme over a slow line, one of three
-# ways for the four themes to meet in the finale of an album, working
-# title « Blazing Rides ». The others are epic-finale-relay.txt and
-# epic-finale-pairs.txt beside this file. The four themes at once,
+# ways for the four themes to meet at the end of a piece in four parts,
+# working title « Blazing Rides ». The others are epic-finale-relay.txt
+# and epic-finale-pairs.txt beside this file. The four themes at once,
 # epic-finale-together.txt, were heard on 2026-11-30 and were too loaded:
 # each of the three is lighter another way.
 #

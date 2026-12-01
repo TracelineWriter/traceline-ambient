@@ -1,6 +1,6 @@
 # « Blazing Rides », part three of four: the return. A first draft, kept
-# as a sketch until an ear has been through it; the album is
-# blazing-rides-album.txt beside this file.
+# as a sketch until an ear has been through it; what the four parts share
+# is in blazing-rides-album.txt beside this file.
 #
 # The slow one, a chorale in G minor: no figure, no drum but the timpani.
 # A choir, the low brass of the pad and a tuba on the roots, and the
@@ -73,8 +73,9 @@ level 0.87
 tone 1900
 level 1.2
 
-# The ground of the album a fifth lower, under another name since the
-# album has its own: one chord to the bar, and a root under each.
+# The ground the parts share, a fifth lower, under another name since
+# the shared file has its own: one chord to the bar, and a root under
+# each.
 [backing nave]
 bars 8
 strings: [g2 d3 g3 bb3]:16 [eb3 g3 bb3 eb4]:16 [bb2 f3 bb3 d4]:16 [f2 c3 f3 a3]:16 [g2 d3 g3 bb3]:16 [eb3 g3 bb3 eb4]:16 [f2 c3 f3 a3]:16 [g2 d3 g3 bb3]:16

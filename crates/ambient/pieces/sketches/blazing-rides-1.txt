@@ -1,6 +1,6 @@
 # « Blazing Rides », part one of four: the oath. A first draft, kept as a
-# sketch until an ear has been through it; the album is
-# blazing-rides-album.txt beside this file.
+# sketch until an ear has been through it; what the four parts share is
+# in blazing-rides-album.txt beside this file.
 #
 # A march heard from where it passes. It is the march the author heard
 # on 2026-11-30, epic-march.txt, with its short strings and its timpani's

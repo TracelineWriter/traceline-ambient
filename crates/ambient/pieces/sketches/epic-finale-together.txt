@@ -1,7 +1,7 @@
-# A sketch, to judge by ear: the four themes at once. The album they are
-# for, working title « Blazing Rides », gives each theme a part of its own and
-# ends on a finale where they are heard together. This asks whether that
-# holds, before anything is built on it.
+# A sketch, to judge by ear: the four themes at once. The piece they are
+# for, working title « Blazing Rides », gives each theme a part of its
+# own and ends with them heard together. This asks whether that holds,
+# before anything is built on it.
 #
 # The four are written over one ground, epic-theme-album.txt, and every
 # long note of each is a note of the chord under it: on paper they fit.
@@ -65,9 +65,9 @@ instrument sampled trombone
 strike 1.1
 level 0.6
 
-# The trumpet, on the line the timpani have in the album. A sequence
-# lets a note go at three quarters of its length: tongued as the other
-# brass is.
+# The trumpet, on the line the timpani have in the shared file. A
+# sequence lets a note go at three quarters of its length: tongued as the
+# other brass is.
 [sound sequence2]
 instrument sampled trumpet
 wave saw
