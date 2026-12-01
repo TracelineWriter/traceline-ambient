@@ -72,9 +72,9 @@ use crate::groove::{
 };
 use crate::instrument::Instrument;
 use crate::piece::{
-    note_name, Aim, Arp, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass, Piece,
-    Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile,
-    BAR, CHORD, LINES,
+    note_name, Aim, Arp, Bite, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass,
+    Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What,
+    WindProfile, BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2240,7 +2240,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
     };
     let instrument = Instrument::named(asked).filter(takes_a_line).ok_or_else(|| {
         format!(
-            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, keys or ensemble, or « synthesiser » to keep its own"
+            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys or ensemble, or « synthesiser » to keep its own"
         )
     })?;
     let stand_in = match stand_in {
@@ -2252,7 +2252,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
                 .filter(|_| matches!(instrument, Instrument::Sampled(_)))
                 .ok_or_else(|| {
                     format!(
-                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, keys or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
+                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
                     )
                 })?,
         ),
@@ -2312,6 +2312,28 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .map(|(_, pass)| *pass)
             .ok_or_else(|| {
                 format!("« {value} » is not a filter: a synthesiser's is low, band or high")
+            })?;
+        return Ok(());
+    }
+    // And what its drive does to the sound.
+    if name == "bite" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « bite »")),
+        };
+        patch.bite = Bite::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, bite)| *bite)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not what a drive does: a synthesiser's is soft, fuzz or fold"
+                )
             })?;
         return Ok(());
     }
@@ -6279,6 +6301,17 @@ kick: as floor
                 .lead;
             assert_eq!(lead.filter, pass);
         }
+        // So is what the drive does.
+        assert_eq!(plain.bite, Bite::Soft);
+        for (name, bite) in Bite::NAMED {
+            let lead = Piece::parse(&piece(&format!("bite {name}")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(lead.bite, bite);
+        }
+        let wrong = error("[sound lead]\nbite loud\n[a]\nbars 1\nlead: a4:16");
+        assert!(wrong.message.contains("soft, fuzz or fold"), "{wrong}");
         let lead = Piece::parse(&piece("rising 0.15\ntrack 0.5"))
             .unwrap()
             .sounds
@@ -7106,6 +7139,12 @@ kick: as floor
                     defaults.lead.release,
                 ),
                 (
+                    "bend",
+                    defaults.sequence.bend,
+                    defaults.bass.bend,
+                    defaults.lead.bend,
+                ),
+                (
                     "glide",
                     defaults.sequence.glide,
                     defaults.bass.glide,
@@ -7134,6 +7173,24 @@ kick: as floor
                     defaults.sequence.swell,
                     defaults.bass.swell,
                     defaults.lead.swell,
+                ),
+                (
+                    "decay",
+                    defaults.sequence.decay,
+                    defaults.bass.decay,
+                    defaults.lead.decay,
+                ),
+                (
+                    "sustain",
+                    defaults.sequence.sustain,
+                    defaults.bass.sustain,
+                    defaults.lead.sustain,
+                ),
+                (
+                    "pump",
+                    defaults.sequence.pump,
+                    defaults.bass.pump,
+                    defaults.lead.pump,
                 ),
                 (
                     "detune",
@@ -7408,7 +7465,21 @@ kick: as floor
         assert_eq!(played.instrument, Instrument::Sampled(43));
         assert_eq!(played.stand_in, Some(Instrument::Struck(Struck::ALL[3])));
         // One of the engine's own that is a player of its own.
-        for own in ["marimba", "vibes", "kalimba", "bowl", "keys", "ensemble"] {
+        for own in [
+            "marimba",
+            "vibes",
+            "kalimba",
+            "bowl",
+            "tom",
+            "tom-taut",
+            "tom-deep",
+            "snare",
+            "snare-deep",
+            "cymbal",
+            "cymbal-wash",
+            "keys",
+            "ensemble",
+        ] {
             let named = sounds(&format!("[sound sequence]\ninstrument {own}"));
             assert_eq!(
                 named.sequence.played.map(|played| played.instrument),

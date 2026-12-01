@@ -47,11 +47,44 @@ pub(crate) struct Body {
     /// How loud it is against the engine's other instruments at the same
     /// level, set by measuring the same part on each.
     level: f32,
+    /// How far above its pitch it starts, as a share of it: a skin struck
+    /// is stretched by the blow, and comes down to its pitch as it
+    /// settles. A bar or a bowl has none.
+    bend: f32,
+    /// The noise that goes on after the blow: the wires under a snare
+    /// drum, the wash of a cymbal. How much of it there is, how long it
+    /// lasts against the lowest mode, and the hertz under which it is
+    /// taken away. Most bodies have none.
+    hiss: Hiss,
 }
+
+/// The noise that goes on after a blow: how much, how long against the
+/// lowest mode, and from how many hertz up.
+type Hiss = (f32, f32, f32);
+
+const NO_HISS: Hiss = (0.0, 0.0, 0.0);
 
 /// The struck instruments a part can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Struck {
+    /// A tom: a skin under a stick. The note written is the drum, low
+    /// or high.
+    Tom,
+    /// The same skin stretched by the blow: it starts above its pitch
+    /// and comes down to it.
+    TomTaut,
+    /// A deep skin that falls a long way, as the drum machines of the
+    /// 1980s made theirs.
+    TomDeep,
+    /// A snare drum: a skin over wires that rattle.
+    Snare,
+    /// The same drum deeper: longer, its wires looser and darker.
+    SnareDeep,
+    /// A cymbal: a wash of noise with metal standing out of it. Written
+    /// short it is a hat, long a crash.
+    Cymbal,
+    /// The wash nearly alone, and darker.
+    CymbalWash,
     /// Wooden bars under a soft mallet: a round note that is soon gone.
     Marimba,
     /// Metal bars: the same tuning as the marimba, ringing on.
@@ -79,6 +112,8 @@ const MARIMBA: Body = Body {
     slap: 0.0,
     ring: 0.2,
     level: 1.05,
+    bend: 0.0,
+    hiss: NO_HISS,
 };
 
 const VIBES: Body = Body {
@@ -95,6 +130,8 @@ const VIBES: Body = Body {
     slap: 0.0,
     ring: 0.6,
     level: 0.65,
+    bend: 0.0,
+    hiss: NO_HISS,
 };
 
 // A tine held at one end rings far above its note, at ratios nothing
@@ -113,6 +150,8 @@ const KALIMBA: Body = Body {
     slap: 0.0,
     ring: 0.3,
     level: 0.85,
+    bend: 0.0,
+    hiss: NO_HISS,
 };
 
 // Each partial of a bowl is two, a hair apart, since no bowl is perfectly
@@ -131,12 +170,134 @@ const BOWL: Body = Body {
     slap: 0.0,
     ring: 1.6,
     level: 0.36,
+    bend: 0.0,
+    hiss: NO_HISS,
+};
+
+// A tom: the modes of a round skin, the lowest by far the strongest and
+// the others soon gone.
+const TOM: Body = Body {
+    modes: [
+        (1.0, 1.0, 1.0),
+        (1.59, 0.5, 0.5),
+        (2.14, 0.3, 0.35),
+        (2.3, 0.22, 0.35),
+        (2.65, 0.15, 0.25),
+        (2.92, 0.1, 0.25),
+    ],
+    blow: 0.3,
+    rough: 0.2,
+    slap: 0.08,
+    ring: 1.2,
+    level: 1.75,
+    bend: 0.0,
+    hiss: NO_HISS,
+};
+
+const TOM_TAUT: Body = Body { bend: 0.12, ..TOM };
+
+// Three modes only, the lowest nearly alone, and more of the stick.
+const TOM_DEEP: Body = Body {
+    modes: [
+        (1.0, 1.0, 1.0),
+        (1.5, 0.25, 0.3),
+        (2.0, 0.12, 0.2),
+        NO_MODE,
+        NO_MODE,
+        NO_MODE,
+    ],
+    blow: 0.2,
+    rough: 0.35,
+    slap: 0.15,
+    ring: 1.5,
+    level: 2.55,
+    bend: 0.5,
+    hiss: NO_HISS,
+};
+
+// A snare drum: a small skin, struck hard, over wires that rattle against
+// the skin under it for longer than the skin itself rings.
+const SNARE: Body = Body {
+    modes: [
+        (1.0, 1.0, 1.0),
+        (1.59, 0.6, 0.6),
+        (2.14, 0.4, 0.5),
+        (2.3, 0.3, 0.5),
+        (2.65, 0.25, 0.4),
+        (2.92, 0.2, 0.4),
+    ],
+    blow: 0.25,
+    rough: 0.5,
+    slap: 0.25,
+    ring: 0.8,
+    level: 1.5,
+    bend: 0.04,
+    hiss: (0.9, 1.6, 1200.0),
+};
+
+// The same drum deeper in its shell: it rings longer, its wires are
+// looser and darker, and the blow stretches it further.
+const SNARE_DEEP: Body = Body {
+    ring: 1.2,
+    level: 1.0,
+    bend: 0.1,
+    hiss: (1.2, 2.0, 700.0),
+    ..SNARE
+};
+
+// A cymbal: so many modes, so close together, that they are heard as a
+// wash and not as notes. The six here are the ones that stand out of
+// it, at ratios nothing tuned would choose; the wash is the noise.
+const CYMBAL: Body = Body {
+    modes: [
+        (5.9, 0.3, 1.0),
+        (8.8, 0.3, 0.9),
+        (10.7, 0.25, 0.8),
+        (15.1, 0.25, 0.7),
+        (15.6, 0.2, 0.7),
+        (23.1, 0.15, 0.5),
+    ],
+    blow: 0.1,
+    rough: 0.6,
+    slap: 0.3,
+    ring: 0.7,
+    level: 1.4,
+    bend: 0.0,
+    hiss: (1.0, 1.0, 4000.0),
+};
+
+// The wash with next to nothing standing out of it, and darker: a
+// cymbal heard from further off.
+const CYMBAL_WASH: Body = Body {
+    modes: [
+        (5.9, 0.08, 1.0),
+        (8.8, 0.08, 0.9),
+        (10.7, 0.06, 0.8),
+        NO_MODE,
+        NO_MODE,
+        NO_MODE,
+    ],
+    slap: 0.1,
+    hiss: (1.0, 1.0, 2500.0),
+    ..CYMBAL
 };
 
 impl Struck {
     /// All of them, in the order a piece's reference lists them. Their
     /// names are with the other instruments', in `instrument`.
-    pub(crate) const ALL: [Self; 4] = [Self::Marimba, Self::Vibes, Self::Kalimba, Self::Bowl];
+    pub(crate) const ALL: [Self; 11] = [
+        Self::Marimba,
+        Self::Vibes,
+        Self::Kalimba,
+        Self::Bowl,
+        Self::Tom,
+        Self::TomTaut,
+        Self::TomDeep,
+        Self::Snare,
+        Self::SnareDeep,
+        Self::Cymbal,
+        Self::CymbalWash,
+    ];
 
     fn body(self) -> &'static Body {
         match self {
@@ -144,6 +305,13 @@ impl Struck {
             Self::Vibes => &VIBES,
             Self::Kalimba => &KALIMBA,
             Self::Bowl => &BOWL,
+            Self::Tom => &TOM,
+            Self::TomTaut => &TOM_TAUT,
+            Self::TomDeep => &TOM_DEEP,
+            Self::Snare => &SNARE,
+            Self::SnareDeep => &SNARE_DEEP,
+            Self::Cymbal => &CYMBAL,
+            Self::CymbalWash => &CYMBAL_WASH,
         }
     }
 }
@@ -168,6 +336,8 @@ const DOUM: (f32, Body) = (
         slap: 0.04,
         ring: 0.16,
         level: 1.1,
+        bend: 0.0,
+        hiss: NO_HISS,
     },
 );
 
@@ -189,6 +359,8 @@ const TEK: (f32, Body) = (
         slap: 0.3,
         ring: 0.07,
         level: 0.9,
+        bend: 0.0,
+        hiss: NO_HISS,
     },
 );
 
@@ -209,11 +381,17 @@ const KA: (f32, Body) = (
         slap: 0.4,
         ring: 0.03,
         level: 0.8,
+        bend: 0.0,
+        hiss: NO_HISS,
     },
 );
 
 /// How long the slap of a hand lasts, in seconds.
 const SLAP_SECONDS: f32 = 0.006;
+
+/// How long a skin stretched by a blow takes to settle on its pitch, in
+/// seconds: the time to come down to a third of how far it started.
+const BEND_SECONDS: f32 = 0.05;
 
 /// One resonator: a mode ringing.
 #[derive(Clone, Copy, Default)]
@@ -226,6 +404,11 @@ struct Ringing {
     gain: f32,
     /// Its last two values.
     past: [f32; 2],
+    /// Where it rings once settled, as an angle a frame, and how much of
+    /// itself it keeps from one frame to the next: what `turn` is made
+    /// of again while the pitch comes down.
+    angle: f32,
+    keep: f32,
 }
 
 /// One note: a blow, and the modes it woke.
@@ -241,6 +424,17 @@ struct Note {
     /// The slap still heard, and what is left of it a frame later.
     slap: f32,
     slap_fade: f32,
+    /// How far above its pitch the note still is, and what is left of
+    /// that a frame later.
+    bend: f32,
+    bend_fade: f32,
+    /// The noise that goes on after the blow: how loud it still is, what
+    /// is left of it a frame later, and the filter that takes its low
+    /// part away, as how fast it follows and where it has got to.
+    hiss: f32,
+    hiss_fade: f32,
+    hiss_follow: f32,
+    hiss_low: f32,
     /// Frames to wait before the blow lands.
     wait: u32,
     /// Frames until the note is taken for silent, and how loud it is
@@ -280,6 +474,8 @@ impl Note {
                 // whatever its pitch.
                 gain: gain * angle.sin(),
                 past: [0.0; 2],
+                angle,
+                keep,
             };
         }
         // A harder blow is a shorter one: it is brighter, not only louder.
@@ -290,9 +486,17 @@ impl Note {
         self.rough = body.rough;
         self.slap = self.strength * body.slap;
         self.slap_fade = (-1.0 / (SLAP_SECONDS * sample_rate)).exp();
+        // A harder blow stretches the skin further.
+        self.bend = body.bend * strength.min(1.0);
+        self.bend_fade = (-1.0 / (BEND_SECONDS * sample_rate)).exp();
+        let (hiss, share, from) = body.hiss;
+        self.hiss = self.strength * hiss;
+        self.hiss_fade = (-1.0 / (ring * share * sample_rate).max(1.0)).exp();
+        self.hiss_follow = 1.0 - (-TAU * from / sample_rate).exp();
+        self.hiss_low = 0.0;
         self.wait = wait;
         // Seven times that fall is below anything heard.
-        self.span = wait + self.length + (7.0 * ring * sample_rate) as u32;
+        self.span = wait + self.length + (7.0 * ring * share.max(1.0) * sample_rate) as u32;
         self.life = self.span;
     }
 
@@ -321,9 +525,25 @@ impl Note {
             sum += self.slap * noise.white();
             self.slap *= self.slap_fade;
         }
+        // A body with no noise after its blow draws none.
+        if self.hiss > 1e-5 {
+            let white = noise.white();
+            self.hiss_low += (white - self.hiss_low) * self.hiss_follow;
+            sum += self.hiss * (white - self.hiss_low);
+            self.hiss *= self.hiss_fade;
+        }
+        // A note that has settled is asked nothing more: a bar, which
+        // never bends, is played as it always was.
+        let bent = self.bend > 1e-4;
+        if bent {
+            self.bend *= self.bend_fade;
+        }
         for mode in &mut self.modes {
             if mode.gain == 0.0 {
                 continue;
+            }
+            if bent {
+                mode.turn = 2.0 * mode.keep * (mode.angle * (1.0 + self.bend)).cos();
             }
             let value = mode.gain * push + mode.turn * mode.past[0] + mode.fade * mode.past[1];
             mode.past = [value, mode.past[0]];
@@ -501,14 +721,110 @@ mod tests {
         assert!(note > 20.0 * octave, "{note} {octave}");
         assert!(second > 5.0 * octave, "{second} {octave}");
         assert!(note > second);
-        // Every body gives the note asked for before anything else.
+        // Every body gives the note asked for before anything else,
+        // but three kinds: the skin that falls a long way, which passes
+        // through the pitches between on its way down; the snare drums,
+        // whose wires are noise; and the cymbals, which have no note.
         for struck in Struck::ALL {
+            if matches!(
+                struck,
+                Struck::TomDeep
+                    | Struck::Snare
+                    | Struck::SnareDeep
+                    | Struck::Cymbal
+                    | Struck::CymbalWash
+            ) {
+                continue;
+            }
             let sound = played(struck, 60, 0.1, 3.0, 0.4);
             let note = held(&sound, 261.63);
             for other in [200.0, 300.0, 392.0] {
                 assert!(note > 8.0 * held(&sound, other), "{struck:?} at {other}");
             }
         }
+    }
+
+    #[test]
+    fn a_skin_stretched_by_the_blow_comes_down_to_its_pitch() {
+        // The pitch of the lowest mode in a stretch of sound, in hertz:
+        // what is above it is filtered out, and the time from the first
+        // rise through silence to the last is shared among the cycles
+        // between.
+        let pitch = |sound: &[f32]| {
+            let ease = 1.0 - (-TAU * 200.0 / RATE as f32).exp();
+            let (mut once, mut twice) = (0.0f32, 0.0f32);
+            let mut rises = Vec::new();
+            for (at, value) in sound.iter().enumerate() {
+                let before = twice;
+                once += (value - once) * ease;
+                twice += (once - twice) * ease;
+                if before <= 0.0 && twice > 0.0 {
+                    rises.push(at);
+                }
+            }
+            let cycles = (rises.len() - 1) as f32;
+            cycles * RATE as f32 / (rises[rises.len() - 1] - rises[0]) as f32
+        };
+        // A low G, 98 Hz, struck hard: its first twentieth of a second,
+        // and a twentieth a fifth of a second on.
+        let early_and_late = |struck: Struck| {
+            let sound = played(struck, 43, 0.2, 1.0, 0.5);
+            (pitch(&sound[240..2640]), pitch(&sound[9600..14400]))
+        };
+        let (plain_early, plain_late) = early_and_late(Struck::Tom);
+        let (deep_early, deep_late) = early_and_late(Struck::TomDeep);
+        // The plain skin stays where it is; the deep one starts well
+        // above its pitch and has settled on it a fifth of a second on.
+        assert!((plain_late - 98.0).abs() < 5.0, "{plain_late}");
+        assert!((plain_early - plain_late).abs() < 8.0, "{plain_early}");
+        assert!((deep_late - 98.0).abs() < 5.0, "{deep_late}");
+        assert!(deep_early > 1.2 * deep_late, "{deep_early} {deep_late}");
+    }
+
+    #[test]
+    fn wires_and_a_wash_go_on_after_the_blow_and_a_bar_has_none() {
+        // What is heard above 3 kHz, roughly: the sound less what a
+        // slow follower keeps of it.
+        let top = |sound: &[f32]| {
+            let ease = 1.0 - (-TAU * 3000.0 / RATE as f32).exp();
+            let mut low = 0.0f32;
+            let high: Vec<f32> = sound
+                .iter()
+                .map(|value| {
+                    low += (value - low) * ease;
+                    value - low
+                })
+                .collect();
+            loudness(&high)
+        };
+        // A twentieth of a second, a tenth of a second after the blow,
+        // which has long ended: a tom has nothing up there by then, a
+        // snare drum has its wires and a cymbal its wash. The follower
+        // lets some of a tom's own note through, so the measure is coarse.
+        let after = |struck: Struck| {
+            let sound = played(struck, 54, 0.2, 1.0, 0.5);
+            top(&sound[4800..7200])
+        };
+        let tom = after(Struck::Tom);
+        for noisy in [
+            Struck::Snare,
+            Struck::SnareDeep,
+            Struck::Cymbal,
+            Struck::CymbalWash,
+        ] {
+            assert!(
+                after(noisy) > 4.0 * tom,
+                "{noisy:?}: {} {tom}",
+                after(noisy)
+            );
+        }
+        // A cymbal written long rings on where one written short has
+        // gone.
+        let tail = |hold: f64| {
+            let sound = played(Struck::Cymbal, 57, 0.2, hold, 1.0);
+            loudness(&sound[24_000..])
+        };
+        assert!(tail(4.0) > 20.0 * tail(0.1), "{} {}", tail(4.0), tail(0.1));
     }
 
     #[test]

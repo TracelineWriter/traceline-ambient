@@ -908,6 +908,129 @@ What is left, in the order proposed: of the drums, a level and a kit
 for each drum, then a kit that hits; a recording played by a piece;
 the cuts; and the cast, which is the entry on the desk.
 
+## Music that is dark and hard
+
+Found on 2026-12-01, by writing three sketches with what existed,
+`pieces/sketches/brut-*.txt`: the synthesiser music of the 1980s kind
+that borrows its riffs from heavy metal. A riff in sixteenths on a
+driven bass over a kick on every beat; chords struck short under a theme
+of seven sawtooths; and eight bars that climb into the riff. Each says
+at its top what to listen for, and its levels are set by measure.
+
+Heard by the author on 2026-12-01:
+
+- **The struck chords did not strike enough.** Measured since, the pad
+  alone: a chord was a block of a quarter of a second, as loud at its
+  end as at its start, whatever its filter did and however short it was
+  written. A note of a synthesiser rose and was let go, and its level
+  did not fall while it was held.
+- **The stand-ins of the climb will do, and real drums are wanted**, which
+  might be modelled. The roll and the crash of that sketch are noise on
+  the second sequence and the second lead, with their tone filtered out.
+
+Built since, on 2026-12-01, and heard once:
+
+- **A note that falls while it is held**: `sustain`, the share of its
+  level a note is held at, and `decay`, the seconds it takes to fall
+  there, for the six synthesisers. A `sustain` of 1, the default, asks
+  nothing: every piece and sketch renders as it did, to the bit, checked
+  on ninety-nine renders. On the pad of the anthem alone, `decay 0.09`
+  and `sustain 0.15` make a chord loudest as it starts and a third of
+  that after a tenth of a second,
+  where it stood level for a quarter of a second; its peak is then
+  lower, 0.24 against 0.42, since a wall of oscillators takes a moment
+  to add up, and the pad already has all a level can give. **The
+  author kept it on 2026-12-01, by ear**, among three versions of the
+  chords of the anthem: as they were, with the fall alone, and with the
+  fall and the mix made around it, which is the one kept: the bass and
+  the drums turned down, `pump` from 0.6 to 0.25, the whole turned up.
+  Heard on the pad of that sketch and nowhere else.
+
+- **Toms made from their modes**, as the other struck instruments are:
+  `tom`, a plain skin; `tom-taut`, the same skin stretched by the blow,
+  which starts above its pitch and comes down to it; and `tom-deep`, a
+  skin of three modes that falls a long way, as the drum machines of the
+  1980s made theirs. A line of notes is given one, and the note is the
+  drum. What a body may now say is how far above its pitch it starts; a
+  body that says nothing is played as it was, and every piece and sketch
+  renders as it did, to the bit. Three sketches differ only in the skin,
+  `pieces/sketches/brut-tom.txt`, `brut-tom-taut.txt` and
+  `brut-tom-deep.txt`. **Heard by the author on 2026-12-01**, the three
+  one after the other: all three stay, and the deep one is the choice
+  for this music, not a verdict on the others. Their levels are set by
+  measure: alone, their peaks stand at two thirds of the rhythm box's.
+
+- **Snare drums and cymbals made the same way**, with one thing more: a
+  body may say that a noise goes on after its blow, how much, for how
+  long against its lowest mode, and from how many hertz up. It is the
+  wires of `snare` and of `snare-deep`, the same drum longer and darker,
+  and the wash of `cymbal` and of `cymbal-wash`, which has next to no
+  metal standing out of it. A cymbal written short is a hat and written
+  long a crash; a snare on a line has a room the kick has not, and
+  rolls. A body that says nothing draws no noise: every piece and
+  sketch renders as it did, to the bit. Four sketches,
+  `pieces/sketches/brut-snare.txt`, `brut-snare-deep.txt`,
+  `brut-cymbal.txt` and `brut-cymbal-wash.txt`. **Heard by the author
+  on 2026-12-01**, each pair one after the other: `snare` and `cymbal`
+  are the choice for this music, and the four stay. Nothing was said of
+  how like a cymbal the cymbal is. Their levels are set by measure. The
+  riff now has that snare in place of the rhythm box's, far in the room
+  over a dry kick, and that cymbal struck where a section starts: not
+  heard there.
+
+- **What the drive does, as a choice**: `bite`, for the six
+  synthesisers. `soft` is the drive there was, and the default: every
+  piece and sketch renders as it did, to the bit. `fuzz` cuts the peaks
+  flat before the filter and `fold` turns them back on themselves after
+  it. A fourth was made and taken out, a flat cut after the filter:
+  measured on the bass and the sequence of the riff at a `drive` of 1,
+  it stood 1.5 to 2 dB above `soft` over 4 kHz and no more, `soft`
+  being all but flat already when driven that far; `fold` stands 8 dB
+  above, and `fuzz` is no brighter, the filter coming after it. The
+  three are within a decibel of one another in the whole. **Heard by
+  the author on 2026-12-01**, the four one after the other on four bars
+  of the riff: `fuzz` and `fold` are kept, and `fuzz` is the choice
+  for the riff, on its bass and its sequence, there and where the climb
+  falls into it. The anthem keeps `soft` on its bass: its mix was
+  chosen by ear with it.
+
+- **A share of the pump for each synthesiser**: a `pump` of its own, 1
+  for the bass and the pad unless told and 0 for the sequences and the
+  leads, so that every piece and sketch renders as it did, to the bit.
+  Measured: a held note of the sequence told to take all of it stands
+  under half of itself just after a kick. **Heard by the author on
+  2026-12-01** on four bars of the riff, its sequence playing through
+  the kick and then giving way with the bass: it works, and the
+  sequence of the riff gives way, there and where the climb falls into
+  it. A lead that gives way was not heard.
+
+- **A pitch that a curve moves**: `bend`, how far a synthesiser stands
+  from its written notes, in semitones. A curve carries a held note up
+  or down through a section, the pitch following in a fiftieth of a
+  second so that it is not heard to climb in steps. A bend of 0, the
+  default, asks nothing: every piece and sketch renders as it did, to
+  the bit. Measured: a held A bent by 12 is an octave higher half a
+  second on, and no frame on the way is further from the one before
+  than in the note it arrives at. **Heard by the author on
+  2026-12-01** on the climb of the sketches, its chord held and then
+  rising an octave through its last four bars: it rises.
+
+What is left, by what the sketches ran into:
+
+- **Drums.** The grids are still three drums of one kit, with one level
+  and one share of the reverberation, and one stroke a step. A drum
+  made from its modes is a line of notes, so it takes one of the five a
+  piece has: toms, a snare and a cymbal leave two for the music. A
+  generated part that names one plays it at its own notes, which was
+  not tried. A cymbal's six modes are few: nothing was done to hear
+  whether it rings like a cymbal or like a bell in noise.
+- **A chord driven as one sound.** The drive is each note's own, so the
+  notes of a chord of the pad do not grind against one another.
+- **A pump that keeps time.** The time to come back is fixed, a sixth of
+  a second, and does not follow the tempo; a line given an instrument
+  takes none of it, and what a line sent to the echo does not give way.
+- The rest is the entry on the desk.
+
 ## A way in and a way out: MIDI, stems, files to hand on
 
 Found on 2026-11-29, by reading the crate against what a tool for making
@@ -1611,11 +1734,12 @@ What is left, by what each would open:
   lateness.
 - **Pumping.** Built and found right by ear (2026-11-29): `pump` in `[sound drums]` brings the
   bass, the strings and the pad down under each kick, by up to 14 dB,
-  and back in a sixth of a second. Left: the time it takes to come back
-  is fixed and does not follow the tempo; the sequence and the lead do
-  not give way; the band of a groove is not pumped. A slow oscillator
-  counted in steps brings a sequence or a lead down on every beat, a
-  `rise` of its level: see *Electronic music with a beat*.
+  and back in a sixth of a second. Built since, on 2026-12-01, under
+  *Music that is dark and hard*: a synthesiser's own `pump`, the share
+  of it that it takes. Left: the time it takes to come back is fixed
+  and does not follow the tempo; the band of a groove is not pumped. A
+  slow oscillator counted in steps brings a sequence or a lead down on
+  every beat, a `rise` of its level: see *Electronic music with a beat*.
 - **Drums.** A rhythm box, a recorded kit and a hand drum. Two
   variants of the box were built, `kit deep`, long and low, and `kit
   dry`. Heard under the same groove (2026-11-29), the plain box was
