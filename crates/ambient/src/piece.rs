@@ -2287,6 +2287,27 @@ impl Piece {
             .collect()
     }
 
+    /// The tracks a section of the piece writes something on, each by
+    /// the name the piece gives it, with `arp` for an arpeggiator and
+    /// `wind` for a wind that blows. A name may come more than once.
+    pub(crate) fn written(&self) -> Vec<&'static str> {
+        let mut found = Vec::new();
+        for section in &self.sections {
+            let tracks = section.tracks.iter().flat_map(|line| &line.versions);
+            found.extend(tracks.filter_map(track_name));
+            if section.arp.is_some() {
+                found.push("arp");
+            }
+            let moved = section.curves.iter().any(|curve| {
+                curve.aim == Aim::Wind && curve.points.iter().any(|point| *point > 0.0)
+            });
+            if section.wind > 0.0 || moved {
+                found.push("wind");
+            }
+        }
+        found
+    }
+
     /// Its sections in order: name and length in seconds.
     pub fn sections(&self) -> Vec<(&str, f64)> {
         self.sections

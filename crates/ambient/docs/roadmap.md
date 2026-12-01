@@ -141,11 +141,13 @@ on 2026-12-01:
   out. Wanted: a name for each of the band's players, which `heard`
   decides and the band's mix has to obey, with a render identical to the
   bit when everything is heard.
-- **Every machine is listed, used or not.** A piece that writes nothing
-  for the strings still has their switch, which does nothing; on a lofi
-  piece `bass` and `drums` are the synthesisers the piece does not use,
-  not the band's. Wanted: only the sounds the piece has, which is for
-  `heard` to say too.
+
+Done since, on 2026-12-01: the window has a switch only for the sounds
+the piece gives something to play, which `heard` says: Landing shows
+`wind`, `band` and `place`, and no longer the synthesisers it writes
+nothing for. Tests pin the list; the window was not looked at again and
+nothing was heard, as no sound changes. The command-line player still
+takes every name.
 
 Wanted: an editor for piece files with some graphics to it, built with
 [GPUI](https://www.gpui.rs/), the Rust interface toolkit of the Zed editor.

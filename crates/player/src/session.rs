@@ -218,8 +218,9 @@ impl Score {
             .into_iter()
             .map(|(name, _)| name.to_owned())
             .collect();
-        // The names are the engine's; a name it would not take back is left out.
-        let sounds = Heard::names(Some(&piece))
+        // The names are the engine's, and only those the piece gives
+        // something to play; a name it would not take back is left out.
+        let sounds = Heard::used(&piece)
             .into_iter()
             .filter_map(|name| {
                 let heard = Heard::only(Some(&piece), &[name.as_str()]).ok()?;
@@ -432,18 +433,17 @@ mod tests {
             .iter()
             .map(|(name, _)| name.as_str())
             .collect();
-        assert!(
-            names.contains(&"bass") && names.contains(&"band"),
-            "{names:?}"
-        );
-        let bass = session
+        // Only what the score gives something to play: its band and its
+        // wind, and no machine it writes nothing for.
+        assert_eq!(names, ["wind", "band", "place"]);
+        let band = session
             .display
             .sounds
             .iter()
-            .find(|(name, _)| name == "bass")
+            .find(|(name, _)| name == "band")
             .unwrap()
             .1;
-        session.display.heard = Heard::ALL.without(bass);
+        session.display.heard = Heard::ALL.without(band);
         session.display.looped = Some(3);
         assert!(session.reload(shipped("attic.txt").unwrap()));
         assert_eq!(session.display.looped, Some(3));
@@ -453,7 +453,7 @@ mod tests {
         assert_eq!(session.display.looped, None);
         assert_eq!(session.display.state, State::Playing);
         assert_eq!(session.display.seconds, 24);
-        assert_eq!(session.display.heard, Heard::ALL.without(bass));
+        assert_eq!(session.display.heard, Heard::ALL.without(band));
         assert_eq!(session.display.reloads, 2);
         // Opening another score starts from the piece as it is.
         assert!(session.accept(shipped("chapel.txt")));
