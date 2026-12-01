@@ -1,11 +1,11 @@
 # « Blazing Rides », part four of four: the ascent. A first draft, kept
-# as a sketch until an ear has been through it; the album is
-# blazing-rides-album.txt beside this file.
+# as a sketch until an ear has been through it; what the four parts share
+# is in blazing-rides-album.txt beside this file.
 #
 # The last part, back in D minor on the ground of the first, a little
 # quicker. Its own theme is the ascent, a long note and three quick ones
 # that run up to the next; the timpani have those three notes too. Then
-# the four themes of the album meet two by two, which is what the author
+# the four themes of the piece meet two by two, which is what the author
 # kept on 2026-11-30 of three ways for them to meet: the oath under the
 # ascent, and the return under the riders.
 #
@@ -113,7 +113,7 @@ lead2.level: 0.6 > 0.6
 lead: riders
 kick: X..x..x.x..x..x.
 
-# The end of the album: one chord with no third in it, the horns and the
+# The end of the piece: one chord with no third in it, the horns and the
 # trombones on its root, a last roll on the tonic, and the choir let go
 # soon after the brass. The wind stays down: nothing is left to come in
 # over it. The author heard a first ending, in which the choir died over

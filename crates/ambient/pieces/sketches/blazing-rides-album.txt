@@ -1,10 +1,12 @@
-# « Blazing Rides », a small album in four parts — what its parts share:
-# the four themes they are made of, the figures under them, and the
-# sounds they are heard in. A part names this file with an « album »
-# line; a theme changed here is changed in every part.
+# « Blazing Rides », a piece in four parts — what its parts share: the
+# four themes they are made of, the figures under them, and the sounds
+# they are heard in. A part names this file with an « album » line, which
+# is what the notation calls a file several pieces share; a theme changed
+# here is changed in every part.
 #
 # A first draft, kept as sketches until an ear has been through it. The
-# title is a working one.
+# title is a working one. It is called a piece and not an album for its
+# length, six minutes and a half: the author would publish it as one.
 #
 # The four themes were written over one ground of eight bars, one chord
 # to the bar: the first degree, the sixth, the third and the seventh,

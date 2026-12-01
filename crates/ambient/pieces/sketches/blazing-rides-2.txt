@@ -1,6 +1,6 @@
 # « Blazing Rides », part two of four: the riders. A first draft, kept as
-# a sketch until an ear has been through it; the album is
-# blazing-rides-album.txt beside this file.
+# a sketch until an ear has been through it; what the four parts share is
+# in blazing-rides-album.txt beside this file.
 #
 # A gallop: quicker than the march and a fifth higher, in A minor. The
 # figure is in sixteenth notes, the bass has a horse's gait, a long note
@@ -45,7 +45,7 @@ play stir ride ford charge leave
 1,,:2! 1,, 1,, 1,,:2 1,, 1,, 1,,:2! 1,, 1,, 1,,:2 1,, 1,, |
 
 # This part's lead is the trumpet of the bank; its tonguing and what
-# stands in for it are the album's.
+# stands in for it are what the parts share.
 [sound lead]
 instrument sampled trumpet
 strike 1
@@ -55,9 +55,9 @@ level 1
 [sound drums]
 level 0.24
 
-# The ground of the album a fifth higher, under another name since the
-# album has its own: one chord to the bar. The figure is in sixteenths,
-# twice to the bar.
+# The ground the parts share, a fifth higher, under another name since
+# the shared file has its own: one chord to the bar. The figure is in
+# sixteenths, twice to the bar.
 [backing course]
 bars 8
 strings: [a2 e3 a3 c4]:16 [f2 c3 f3 a3]:16 [c3 g3 c4 e4]:16 [g2 d3 g3 b3]:16 [a2 e3 a3 c4]:16 [f2 c3 f3 a3]:16 [g2 d3 g3 b3]:16 [a2 e3 a3 c4]:16

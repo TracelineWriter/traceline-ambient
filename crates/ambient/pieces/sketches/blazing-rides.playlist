@@ -1,4 +1,4 @@
-# « Blazing Rides », a small album in four parts, as one piece of music.
+# « Blazing Rides », a piece in four parts, played as one.
 # A first draft, to be heard through: nothing in it has been, but what
 # the first part takes from the march and the two pairs that end the
 # last.
@@ -24,12 +24,12 @@
 #       --example render -- \
 #       --playlist crates/ambient/pieces/sketches/blazing-rides.playlist \
 #       --soundfont target/ambient/traceline-ambient.sf2 --bits 16 \
-#       --out target/ambient/album/Blazing-Rides.wav
+#       --out target/ambient/blazing-rides.wav
 
 format 1
 title Blazing Rides
 fade 12
-repeat no            # an album ends: after the last part, silence
+repeat no            # the piece ends: after the last part, silence
 
 # I. The oath: a march, come from far off, and gone by.
 [oath]

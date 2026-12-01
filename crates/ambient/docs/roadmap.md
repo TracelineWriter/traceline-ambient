@@ -39,9 +39,10 @@ What a day of listening settled, and should not be undone without an ear:
   ear; slides are used sparingly in them.
 - What plays behind a melody must vary from piece to piece in what it
   plays, not only in its sound.
-- An album ends without a tail: after its last chord the sound dies in
-  a few seconds, and nothing comes up over it, the wind least of all. A
-  wind coming up is for leaving a part that another follows.
+- What is played to its end, an album or a piece, ends without a tail:
+  after its last chord the sound dies in a few seconds, and nothing
+  comes up over it, the wind least of all. A wind coming up is for
+  leaving a part that another follows.
 
 Read on 2026-11-29 against what a tool for making records is asked for,
 which this is not yet. Four entries came of it: a way in and a way out, a
@@ -423,7 +424,7 @@ What is left:
   note and no fault. So nothing asks for a rule in how a take is made,
   and both marks stay what `check` says they are: places to listen.
 - **How a section and a piece end, read and measured, not heard.** Built
-  on 2026-11-30, after the first draft of an album was heard through. A
+  on 2026-11-30, after a piece in four parts was first heard through. A
   kick written four bars long in a section of eight came round, and its
   three strokes were heard a second time under the last chord as it
   died; and the choir took ten seconds to die where five were kept.
@@ -590,7 +591,7 @@ heard only where a line says so:
   as a whole by a little over a decibel, its level from 0.7 to 0.6: on
   one seed in five its last chord reached the limiter.
 - **Every track of a section is played.** Found on 2026-11-30, writing
-  the album below: a section may hold ten tracks, the strings, the pad,
+  the piece below: a section may hold ten tracks, the strings, the pad,
   five lines and three drums, and a playhead kept a place for eight. The
   ninth and the tenth went unplayed without a word. It keeps ten, and a
   section with more tracks than there are places is now refused as it is
@@ -601,12 +602,12 @@ heard only where a line says so:
   snare written ninth under their fullest sections, which the author
   therefore never heard: it is taken out of those already listened to,
   so that they stay what was heard.
-- **An album of four themes, in draft.** The author heard four themes
+- **A piece in four parts, in draft.** The author heard four themes
   written over the march's ground on 2026-11-30,
   `pieces/sketches/epic-theme-*.txt`, and kept all four; heard the four
   at once, which was too loaded; and kept, of three lighter ways for
   them to meet, two at a time, `epic-finale-pairs.txt`. A first draft of
-  the album is beside them, `blazing-rides-*.txt` and a playlist, four
+  the piece is beside them, `blazing-rides-*.txt` and a playlist, four
   parts of six and a half minutes in all, under a working title: a
   march, a gallop, a chorale and a last part that ends on the two pairs.
   The author heard it through once that day and said two things, both
@@ -615,11 +616,13 @@ heard only where a line says so:
   is corrected; and the choir took too long to die under a wind coming
   up, so it is let go soon after the brass and the wind stays down,
   which the author heard and kept. Of the parts themselves nothing has
-  been said yet. Its levels are a measure's.
+  been said yet. Its levels are a measure's. It was first called a small
+  album: on 2026-12-01 the author said that, if it is published, it will
+  be as a piece, because of its length.
 
 What is left, in the order proposed:
 
-- **The author's word on the album's four parts.** Left with it: its
+- **The author's word on the piece's four parts.** Left with it: its
   brass is tongued, each note let go at nine tenths, because a note said
   again on a recorded line was silenced by the end of the one before; and
   `check` still marks four held notes in it, since it reads a held note
