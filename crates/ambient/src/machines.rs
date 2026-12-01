@@ -22,7 +22,6 @@ use crate::dsp::{Filter, Noise, Widen};
 use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
-use crate::piece::Motion;
 use crate::piece::{
     Bite, DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Table, Vowel, Wave, WindProfile,
 };
@@ -290,9 +289,6 @@ const LFO_FLOOR: f32 = 30.0;
 const LFO_EASE: f32 = 0.6;
 /// Seconds the pitch takes to follow a `bend` that has moved.
 const BEND_SLEW: f32 = 0.02;
-/// Seconds a slow oscillator takes over the jump of a motion that has
-/// one, a square or a ramp.
-const LFO_SLEW: f32 = 0.003;
 
 fn hertz(note: i32) -> f32 {
     440.0 * 2f32.powf((note - 69) as f32 / 12.0)
@@ -749,15 +745,6 @@ struct Mono {
     turn: f32,
     deep: f32,
     easing: f32,
-    /// How long a step of the piece lasts, in seconds, once the piece
-    /// has said: what an oscillator that keeps time counts its turn in.
-    /// `0` until then, and it goes by its rate.
-    step_seconds: f32,
-    /// Where a motion with a jump in it has got to, and how fast it
-    /// follows: the jump is taken in a few milliseconds, not in one
-    /// frame, which would click.
-    swung: f32,
-    slew: f32,
     /// By what ratio every pitch is raised, which follows the patch's
     /// `bend` a little behind: a curve moves the bend in small jumps,
     /// and the pitch must not be heard to climb in steps.
@@ -821,9 +808,6 @@ impl Mono {
             turn: 0.0,
             deep: patch.depth,
             easing: smoothing(LFO_EASE, sample_rate),
-            step_seconds: 0.0,
-            swung: 0.0,
-            slew: smoothing(LFO_SLEW, sample_rate),
             raised: 2f32.powf(patch.bend / 12.0),
             raising: smoothing(BEND_SLEW, sample_rate),
             hiss: 0x2545_F491,
@@ -857,16 +841,6 @@ impl Mono {
             self.mouth.tune(self.goal);
         }
         self.patch = patch;
-    }
-
-    /// Puts a slow oscillator that keeps time where the piece is: a step
-    /// lasts `seconds`, and the piece is `into` steps into its section.
-    /// One that goes by its rate is left where it is.
-    fn keep_time(&mut self, seconds: f32, into: f64) {
-        self.step_seconds = seconds;
-        if self.patch.every > 0.0 {
-            self.turn = (into / f64::from(self.patch.every)).fract() as f32;
-        }
     }
 
     /// Where the note in hand is in its swell, from 0 to 1, and how much
@@ -952,28 +926,9 @@ impl Mono {
         let swing = if moved == Lfo::Off {
             0.0
         } else {
-            // In time with the piece, a turn is so many steps; left to
-            // itself, so many a second.
-            let turns = if self.patch.every > 0.0 && self.step_seconds > 0.0 {
-                1.0 / (self.patch.every * self.step_seconds)
-            } else {
-                self.patch.rate
-            };
-            self.turn = (self.turn + turns / self.sample_rate).fract();
+            self.turn = (self.turn + self.patch.rate / self.sample_rate).fract();
             self.deep += (self.patch.depth - self.deep) * self.easing;
-            match self.patch.motion {
-                Motion::Sine => self.deep * (self.turn * TAU).sin(),
-                motion => {
-                    let aim = match motion {
-                        Motion::Square if self.turn < 0.5 => 1.0,
-                        Motion::Square => -1.0,
-                        Motion::Fall => 1.0 - 2.0 * self.turn,
-                        _ => 2.0 * self.turn - 1.0,
-                    };
-                    self.swung += (aim - self.swung) * self.slew;
-                    self.deep * self.swung
-                }
-            }
+            self.deep * (self.turn * TAU).sin()
         };
         // How far above the top of the middle register the note is: `1`
         // up to there, less and less above. Four things follow it, all to
@@ -2354,21 +2309,9 @@ impl Machines {
             }
             Event::Wind { level } => self.set_wind(level),
             Event::Echo { seconds } => self.echo.set_frames(seconds as f32 * self.sample_rate),
-            Event::Step { seconds, into } => {
+            Event::Step { seconds } => {
                 self.step_seconds = seconds as f32;
                 self.time_own_echoes();
-                for mono in [
-                    &mut self.sequence,
-                    &mut self.bass,
-                    &mut self.lead,
-                    &mut self.sequence2,
-                    &mut self.lead2,
-                ] {
-                    mono.keep_time(seconds as f32, into);
-                }
-                for note in &mut self.poly.notes {
-                    note.keep_time(seconds as f32, into);
-                }
             }
         }
     }
@@ -2852,68 +2795,6 @@ mod tests {
         straight.play(57, 0.6, 4.0, 0.0, false);
         let same: Vec<f32> = (0..24_000).map(|_| straight.tick(1.0)).collect();
         assert_eq!(before, same);
-    }
-
-    #[test]
-    fn a_slow_oscillator_that_keeps_time_turns_once_in_so_many_steps() {
-        // A held note of the lead, its level moved all the way by a
-        // square that turns once every four steps, in a piece whose
-        // steps last an eighth of a second: half a second a turn.
-        let mut sounds = Sounds::default();
-        sounds.lead.lfo = Lfo::Level;
-        sounds.lead.motion = Motion::Square;
-        sounds.lead.depth = 1.0;
-        sounds.lead.every = 4.0;
-        sounds.lead.opening = 0.0;
-        sounds.lead.vibrato = 0.0;
-        sounds.lead.echo = 0.0;
-        sounds.lead.reverb = 0.0;
-        let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
-        machines.play(&Event::Step {
-            seconds: 0.125,
-            into: 0.0,
-        });
-        machines.play(&Event::Note {
-            layer: Layer::Lead,
-            note: 57,
-            velocity: 0.8,
-            seconds: 4.0,
-            late: 0.0,
-            slide: false,
-        });
-        let rms = |machines: &mut Machines, seconds: f64| {
-            let frames = (seconds * RATE) as usize;
-            let sum: f32 = (0..frames)
-                .map(|_| {
-                    let out = machines.tick().direct;
-                    out.0 * out.0 + out.1 * out.1
-                })
-                .sum();
-            (sum / frames as f32).sqrt()
-        };
-        // The first turn is let go by: the depth eases in. Then, turn
-        // after turn, the middle of the first half is loud and the
-        // middle of the second all but silent.
-        rms(&mut machines, 0.5);
-        for turn in 0..4 {
-            rms(&mut machines, 0.075);
-            let on = rms(&mut machines, 0.1);
-            rms(&mut machines, 0.15);
-            let off = rms(&mut machines, 0.1);
-            rms(&mut machines, 0.075);
-            assert!(off < 0.1 * on, "turn {turn}: {on} {off}");
-        }
-        // Told the piece is two steps into its section, it is half a
-        // turn on: silent where it was loud.
-        machines.play(&Event::Step {
-            seconds: 0.125,
-            into: 2.0,
-        });
-        rms(&mut machines, 0.075);
-        let off = rms(&mut machines, 0.1);
-        rms(&mut machines, 0.15);
-        let on = rms(&mut machines, 0.1);
-        assert!(off < 0.1 * on, "{on} {off}");
     }
 
     #[test]
@@ -3953,10 +3834,7 @@ mod tests {
             let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
             // A long tape for the piece, and steps an eighth of a second.
             machines.play(&Event::Echo { seconds: 1.2 });
-            machines.play(&Event::Step {
-                seconds: 0.125,
-                into: 0.0,
-            });
+            machines.play(&Event::Step { seconds: 0.125 });
             machines.play(&event);
             let frames: Vec<MachinesFrame> = (0..96_000)
                 .map(|frame| {

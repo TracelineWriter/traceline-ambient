@@ -1004,7 +1004,6 @@ qu'elle s'éteint.
 | `interval` | Le nombre de demi-tons dont le second oscillateur est accordé au-dessus du premier : 12 une octave, 7 une quinte, -12 une octave en dessous. Toute valeur autre que 0 fait entrer le second | -24 à 24 | 0 | 0 | 0 |
 | `noise` | La part de bruit mélangée avant le filtre : le souffle dans un son | 0 à 1 | 0 | 0 | 0 |
 | `rate` | Le nombre de tours par seconde de l'oscillateur lent, une fois que `lfo` a dit ce qu'il fait bouger. 0.05 fait un tour toutes les vingt secondes ; 5 est un trémolo | 0.005 à 20 | 0.25 | 0.25 | 0.25 |
-| `every` | Le nombre de pas que dure un tour de l'oscillateur lent, à la place de `rate` : il suit alors le tempo. 4 fait un tour par temps, 16 un tour par mesure. 0 le laisse à `rate` | 0 à 64 | 0 | 0 | 0 |
 | `depth` | L'ampleur du mouvement que donne l'oscillateur lent | 0 à 1 | 0.5 | 0.5 | 0.5 |
 | `drive` | La force avec laquelle le son est poussé après son filtre : il s'épaissit, puis il gronde. 0 est propre | 0 à 1 | 0 | 0 | 0 |
 | `chorus` | La part de chorus qu'il reçoit : des copies du son qui dérivent un peu, de chaque côté | 0 à 1 | 0 | 0 | 0 |
@@ -1241,35 +1240,6 @@ Cette séquence s'ouvre et se referme une fois toutes les vingt secondes.
 L'oscillateur ne repart pas à chaque note ni à chaque section : un motif
 court joué en boucle ne s'y trouve donc jamais deux fois au même endroit.
 Les notes se répètent, le son non. `pieces/drift.txt` en est une étude.
-
-Il peut aussi suivre le tempo. `every` est le nombre de pas que dure un
-tour, et prend la place de `rate` : l'oscillateur suit alors le tempo, et
-se trouve au début d'un tour là où sa section commence, chaque fois que la
-section est jouée. Et `motion` dit comment il parcourt un tour :
-
-| `motion` | Au fil d'un tour | Ce qu'on entend |
-| --- | --- | --- |
-| `sine` | monte et descend, en douceur. Le défaut | un balancement |
-| `square` | tout en haut la première moitié, tout en bas la seconde | ouvert puis fermé : avec `lfo level`, un son haché en mesure |
-| `fall` | du haut vers le bas, puis d'un coup revenu en haut | frappé de nouveau à chaque tour : avec `lfo cutoff`, un filtre qui s'ouvre sur chaque temps et se referme |
-| `rise` | du bas vers le haut, puis d'un coup revenu en bas | cède à chaque tour et revient : avec `lfo level`, un son qui respire avec le temps quoi que fasse la batterie |
-
-`motion` est un choix, et aucune courbe ne le déplace ; `every` est un
-nombre. Le saut d'un carré, d'une chute ou d'une montée se fait en
-quelques millisecondes, pour ne pas claquer. Une nappe hachée deux fois
-par temps :
-
-```text
-[sound pad]
-lfo level
-motion square
-every 2
-depth 1
-```
-
-Un tour qui ne divise pas sa section recommence avec elle. Seule une pièce
-écrite a des pas : une partie générée qui joue un synthétiseur s'en tient
-à `rate`.
 
 Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
 
@@ -2451,10 +2421,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Une courbe ne peut pas s'étendre sur deux sections ; on la réécrit dans la
   suivante.
 - Un synthétiseur n'a qu'un oscillateur lent, qui fait bouger un seul
-  réglage : ni deux réglages à la fois, ni au hasard. Calé sur le tempo,
-  il ne suit pas le swing, et n'a pas de place à lui dans le tour : chacun
-  commence là où commence la section. Les cordes et la batterie n'en ont
-  pas.
+  réglage, en sinusoïde : ni deux réglages à la fois, ni par paliers, ni
+  au hasard. Son allure se donne en tours par seconde et non en temps : il
+  ne suit donc pas le tempo. Les cordes et la batterie n'en ont pas.
 - Le tempo et l'écho ne peuvent pas suivre une courbe.
 
 **Écriture**
