@@ -12,28 +12,34 @@
 #     section takes with « like »;
 #   - a figure that waits for a figure, for the close the two voices share.
 #
+# Its notes are written with a capital, which format 1 reads already:
+# « Bb2 » where the piece has « bb2 ». And its theme is in notes, where
+# the piece has it in degrees: the two say the same pitches.
+#
 # The comments are kept short. Why each thing is as it is, and what was
 # chosen by ear, is said in the piece itself and stays there.
 
 format 2
 title Solstice
 tempo 60
-key a phrygian
+key A phrygian
 air 0.1
 wind-profile gusts
 play dawn vigil storm|dusk embers|vigil dusk|storm embers voice sister procession exchange prayer solstice ashes
 loop vigil
 
-# The widow, in degrees of the scale: E F E and a fall to C, the same
-# opening upwards to G, then again from the top and a close round the E.
+# The widow: E F E and a fall to C, the same opening upwards to G, then
+# again from the top and a close round the E. The piece writes it in
+# degrees of the scale, 5 6 5 and a fall to 3. Here it is in notes: a
+# theme is known by its pitches, and the letters show them.
 let theme = notes {
-    5:7 -:1 6:2 5:5 -:1 | 4:3 -:1 3:11 -:1 | 5:7 -:1 6:2 7:5 -:1 | 6:3 -:1 5:3 -:1 4:7 -:1 |
-    5:7 -:1 6:2 5:3 -:1 5:2 | 7:7 -:1 6:5 -:1 5:2 | 4:11 -:1 6:4 | 5:8 -:4 3:2 4:2 |
+    E5:7 -:1 F5:2 E5:5 -:1 | D5:3 -:1 C5:11 -:1 | E5:7 -:1 F5:2 G5:5 -:1 | F5:3 -:1 E5:3 -:1 D5:7 -:1 |
+    E5:7 -:1 F5:2 E5:3 -:1 E5:2 | G5:7 -:1 F5:5 -:1 E5:2 | D5:11 -:1 F5:4 | E5:8 -:4 C5:2 D5:2 |
 }
 
 # The plain close, for the last statement before a stop: a line up to its
 # last note but one, then E for three beats. It waits for the line.
-let close(line) = notes { line first 20 e5:12 -:4 }
+let close(line) = notes { line first 20 E5:12 -:4 }
 
 # One soft note of the bass to the bar, on whatever note it is given.
 let step(root) = notes { root:14? -:2 | }
@@ -44,7 +50,7 @@ let step(root) = notes { root:14? -:2 | }
 part cellos {
     instrument sampled cello
     loops 3
-    register c2 c4
+    register C2 C4
     level 0.1
     loop 26 43
     hold 4 8
@@ -55,7 +61,7 @@ part cellos {
 part body {
     instrument sampled string-section or ensemble
     loops 3
-    register g3 g5
+    register G3 G5
     level 0.11
     shyness 0.15
     loop 24 41
@@ -70,7 +76,7 @@ part reed {
     figure phrase 2 4
     contour wander
     spacing 1.6 3
-    register a3 c5
+    register A3 C5
     level 0.1
     shyness 0.3
     loop 37 53
@@ -83,7 +89,7 @@ part horn {
     instrument sampled horn or reed
     notes colour
     loops 2
-    register a2 e4
+    register A2 E4
     level 0.09
     shyness 0.45
     brightness 0.7
@@ -96,7 +102,7 @@ part horn {
 part bell {
     instrument sampled tubular-bells or bowl
     loops 2
-    register a3 a4
+    register A3 A4
     level 0.11
     shyness 0.2
     loop 37 59
@@ -112,7 +118,7 @@ part flame {
     figure phrase 2 3
     contour wander
     spacing 0.9 1.8
-    register e5 e7
+    register E5 E7
     level 0.09
     shyness 0.25
     loop 21 34
@@ -145,9 +151,10 @@ let voice = sound {
     vibrato 0.007
     vibrato_delay 0.9
     swell 0.5
-    detune 7
+    detune 0
     echo 0.5
     reverb 1.3
+    still 1
     level 0.56
 }
 
@@ -158,8 +165,10 @@ let far = voice {
     level 0.44
 }
 
-# The two sisters take the one sound. Format 1 says it by a rule: a second
-# lead with no block of its own is the first. Here each part says it.
+# The two sisters take the one sound. Format 1 says it by a rule, that a
+# second lead starts from the first, and the piece then says two lines of
+# the first again in a block for the second. Here each part takes the
+# sound, and nothing is said twice.
 part lead { sound voice }
 part lead2 { sound voice }
 
@@ -206,7 +215,7 @@ section vigil {
     echo 6
     wind 0.25
     parts cellos:0.8 body reed bell:0.8 flame:0.6
-    chords: [a2 e3 a3 c4]:128 [f2 c3 f3 a3]:128
+    chords: [A2 E3 A3 C4]:128 [F2 C3 F3 A3]:128
     lead.sound far
     lead: -:96 theme first 3 -:145
     or: -:16
@@ -219,7 +228,7 @@ section storm {
     wind 0.35 > 0.85 > 0.35
     parts cellos:0.9 horn flame:0.8
     drone 1.3
-    chords: [bb2 d3 f3 bb3]:128 [a2 e3 a3]:128
+    chords: [Bb2 D3 F3 Bb3]:128 [A2 E3 A3]:128
 }
 
 # The embers: no wind, the brighter chords of the key, and the other
@@ -230,7 +239,7 @@ section embers {
     wind 0.15
     parts cellos:0.6 body reed flame bell:0.8
     drone 0.8
-    chords: [f2 c3 f3 a3]:64 [c3 g3 c4 e4]:64 [d3 a3 d4 f4]:64 [a2 e3 a3 c4]:64
+    chords: [F2 C3 F3 A3]:64 [C3 G3 C4 E4]:64 [D3 A3 D4 F4]:64 [A2 E3 A3 C4]:64
     lead2.sound far
     lead2: -:200 theme mirror first 3 -:41
     or: -:16
@@ -244,7 +253,7 @@ section dusk {
     wind 0.3 > 0.45 > 0.3
     parts cellos:0.8 body:0.5 horn:1.2
     drone 1.2
-    chords: [d2 a2 d3 f3]:128 [bb2 f3 bb3 d4]:64 [a2 e3 a3]:64
+    chords: [D2 A2 D3 F3]:128 [Bb2 F3 Bb3 D4]:64 [A2 E3 A3]:64
     lead.sound far
     lead: -:208 theme first 3 -:33
     or: -:16
@@ -259,8 +268,8 @@ let march = lot {
     bars 8
     echo 6
     wind 0.1
-    strings: [a2 e3 a3 c4]:32 [f2 c3 f3 a3]:16 [d3 a3 d4 f4]:16 [a2 e3 a3 c4]:16 [f2 c3 f3 a3]:16 [bb2 f3 bb3 d4]:16 [a2 e3 a3 e4]:16
-    bass: step(a1) step(a1) step(f1) step(d2) step(a1) step(f1) step(bb1) step(a1)
+    strings: [A2 E3 A3 C4]:32 [F2 C3 F3 A3]:16 [D3 A3 D4 F4]:16 [A2 E3 A3 C4]:16 [F2 C3 F3 A3]:16 [Bb2 F3 Bb3 D4]:16 [A2 E3 A3 E4]:16
+    bass: step(A1) step(A1) step(F1) step(D2) step(A1) step(F1) step(Bb1) step(A1)
     drums.kick:  X.......x....... X.......x...x...
     drums.snare: ............o... ............o.o.
 }
@@ -313,7 +322,7 @@ section prayer {
     wind 0.1 > 0.25 > 0.1
     parts bell cellos:0.4
     drone 0.8
-    chords: [a2 e3 a3]:128
+    chords: [A2 E3 A3]:128
     lead.sound far { reverb 1.8 }
     lead: theme first 11 slower down 7 -:2
 }
@@ -327,8 +336,8 @@ section solstice {
     parts cellos:0.6 body:0.7 flame:1.2
     drone 0
     strings.tone 1700 > 2600
-    strings: [c3 g3 c4 e4]:32 [f2 c3 f3 a3]:16 [d3 a3 d4 f4]:16 [c3 g3 c4 e4]:16 [f2 c3 f3 a3]:16 [bb2 f3 bb3 d4]:16 [c3 g3 c4 e4]:16
-    bass: step(c2) step(c2) step(f1) step(d2) step(c2) step(f1) step(bb1) step(c2)
+    strings: [C3 G3 C4 E4]:32 [F2 C3 F3 A3]:16 [D3 A3 D4 F4]:16 [C3 G3 C4 E4]:16 [F2 C3 F3 A3]:16 [Bb2 F3 Bb3 D4]:16 [C3 G3 C4 E4]:16
+    bass: step(C2) step(C2) step(F1) step(D2) step(C2) step(F1) step(Bb1) step(C2)
     drums.kick:  X.......x...x...
     drums.snare: ....o.......o.o.
     lead: close(theme)
@@ -345,9 +354,9 @@ section ashes {
     parts cellos:0.6 bell:0.8
     strings.tone 2600 > 1700
     strings.level 1.1 > 0.5
-    strings: [bb2 f3 bb3 d4]:32 [a2 e3 a3 e4]:96
-    bass: bb1:30? -:2 a1:60? -:36
+    strings: [Bb2 F3 Bb3 D4]:32 [A2 E3 A3 E4]:96
+    bass: Bb1:30? -:2 A1:60? -:36
     drums.kick:  X............... ................ ................ ................ ................ ................ ................ ................
-    lead: -:8 f5:24 e5:32 -:64
-    lead2: -:8 d5:24 e5:32 -:64
+    lead: -:8 F5:24 E5:32 -:64
+    lead2: -:8 D5:24 E5:32 -:64
 }
