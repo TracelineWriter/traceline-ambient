@@ -702,9 +702,7 @@ impl AmbientEngine {
                     }
                     machines
                 },
-                // A stream of its own, taken from the seed without drawing from
-                // the one that casts the rest of the piece.
-                playhead: Playhead::seeded(config.seed ^ 0x9E37_79B9_7F4A_7C15),
+                playhead: Playhead::cast_from(config.seed),
                 events: Events::new(),
                 next_step: 0.0,
                 step_frames: 0.0,

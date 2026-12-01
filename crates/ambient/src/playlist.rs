@@ -34,7 +34,7 @@
 //!   together.
 
 use crate::notation::PieceError;
-use crate::{AmbientConfig, AmbientEngine, Atmosphere, Piece, SoundBank, Style};
+use crate::{AmbientConfig, AmbientEngine, Atmosphere, Ending, Piece, SoundBank, Style};
 use std::path::Path;
 
 /// The version of the playlist format this engine reads.
@@ -500,6 +500,27 @@ impl Playlist {
         let last = self.entries.len() - 1;
         let before: f64 = (0..last).map(|index| self.seconds(index)).sum();
         Some(before + self.ends_in(last, last > 0)?)
+    }
+
+    /// Where the last thing written starts in a playlist that ends, the
+    /// first time it is played from `base`: what [`Piece::ending`] says
+    /// of its last entry, with the times counted from the start of the
+    /// playlist. `None` for a playlist that does not end, and for one
+    /// whose last entry writes no note.
+    pub fn ending(&self, base: AmbientConfig) -> Option<Ending> {
+        let whole = self.whole_seconds()?;
+        let last = self.entries.len() - 1;
+        let entry = &self.entries[last];
+        let ending = entry
+            .piece
+            .as_ref()?
+            .ending(entry.passes?, self.config(last, base).seed)?;
+        // The playlist ends as the piece does.
+        Some(Ending {
+            starts: whole - (ending.lasts - ending.starts),
+            lasts: whole,
+            ..ending
+        })
     }
 
     /// Seconds of the fade that brings an entry in.
@@ -1146,9 +1167,20 @@ mod tests {
         let before = &out[end - 2 * 32_000..end - 2 * 16_000];
         assert!(before.iter().any(|sample| sample.abs() > 1e-4));
         assert_eq!(out, render(333).0);
+        // The last thing written is the chord the strings say again half
+        // way through the last section: two seconds before the end, of
+        // the piece and so of the playlist.
+        let ending = playlist.ending(config).expect("a last chord");
+        assert!((ending.lasts - whole).abs() < 1e-9);
+        assert!((ending.starts - (whole - 2.0)).abs() < 1e-9, "{ending:?}");
+        assert_eq!(
+            (ending.section.as_str(), ending.bar, ending.track),
+            ("b", 3, "strings")
+        );
         // A playlist that repeats never ends.
         let round = Playlist::parse(&list.replace("repeat no\n", "")).unwrap();
         assert_eq!(round.whole_seconds(), None);
+        assert_eq!(round.ending(config), None);
     }
 
     #[test]

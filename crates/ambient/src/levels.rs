@@ -67,6 +67,38 @@ impl Levels {
     }
 }
 
+/// How far under what a render is as a whole its sound is taken to have
+/// died away, in decibels, unless whoever asks says otherwise.
+pub const RUNG_OUT: f64 = 40.0;
+
+/// How long a render rings after its last note: the seconds between
+/// `from`, when that note starts, and the moment the sound has fallen
+/// `under` decibels below the loudness of the whole, for good. It is
+/// followed in tenths of a second, on the blocks of four tenths the
+/// loudness is made of.
+///
+/// `None` when there was nothing to hear, and when the sound is still
+/// above that as the render stops: it has not been heard to die. A piece
+/// with a wind or a bed of air under it may never be, by itself; a
+/// playlist that ends takes its last piece down to silence.
+///
+/// It is a number and nothing more: how long an ending should ring is
+/// for an ear to say, of one piece at a time.
+pub fn rings(meter: &Meter, from: f64, under: f64) -> Option<f64> {
+    let whole = meter.loudness();
+    if !whole.is_finite() {
+        return None;
+    }
+    let moments = meter.moments();
+    let last = moments.iter().rposition(|level| *level > whole - under)?;
+    if last + 1 == moments.len() {
+        return None;
+    }
+    // The first block that is under it, with every block after: it
+    // starts a tenth of a second after the last one that is not.
+    Some(((last + 1) as f64 / 10.0 - from).max(0.0))
+}
+
 /// The length of the stretches a held note is followed by, and how far
 /// one starts after the last, in seconds: long enough to hold many
 /// cycles of a low note, short enough that a note beating once a second
@@ -166,6 +198,50 @@ mod tests {
             0.3 * (-0.5 * seconds).exp() * (1.0 + 0.5 * (seconds * std::f64::consts::TAU).cos())
         });
         assert!(dying > 5.0, "{dying}");
+    }
+
+    #[test]
+    fn a_render_rings_until_it_is_far_under_itself_for_good() {
+        // Ten seconds of a tone, which then dies at `fall` decibels a
+        // second down to `floor` under itself, for ten seconds more.
+        let heard = |fall: f64, floor: f64| -> Meter {
+            let mut meter = Meter::new(48_000.0);
+            let mut sound = Vec::with_capacity(20 * 48_000 * 2);
+            for frame in 0..20 * 48_000 {
+                let seconds = frame as f64 / 48_000.0;
+                let under = (fall * (seconds - 10.0)).clamp(0.0, floor);
+                let sample = 0.2
+                    * 10f64.powf(-under / 20.0)
+                    * (seconds * 440.0 * std::f64::consts::TAU).sin();
+                sound.extend([sample as f32, sample as f32]);
+            }
+            meter.hear(&sound);
+            meter
+        };
+        // Ten decibels a second: forty under after four seconds, twenty
+        // after two, counted from the note that starts at ten seconds.
+        // The whole is a little under the tone, the fall being part of
+        // it, and a block of four tenths is under a moment before its
+        // middle is.
+        let dies = heard(10.0, 120.0);
+        let forty = rings(&dies, 10.0, RUNG_OUT).expect("it dies");
+        assert!((3.5..4.3).contains(&forty), "{forty}");
+        let twenty = rings(&dies, 10.0, 20.0).expect("it dies");
+        assert!((1.5..2.3).contains(&twenty), "{twenty}");
+        // Counted from a note that starts later, it is that much less,
+        // and nothing from one that starts once the sound has died.
+        assert!((rings(&dies, 12.0, RUNG_OUT).unwrap() - (forty - 2.0)).abs() < 1e-9);
+        assert_eq!(rings(&dies, 19.0, RUNG_OUT), Some(0.0));
+        // A sound that falls to a floor thirty under itself and stays
+        // there, as a wind does, is never forty under: it is not heard
+        // to die. It is twenty under, on the way.
+        let stays = heard(10.0, 30.0);
+        assert_eq!(rings(&stays, 10.0, RUNG_OUT), None);
+        assert!(rings(&stays, 10.0, 20.0).is_some());
+        // And a tone cut where it stands, or nothing at all, says
+        // nothing.
+        assert_eq!(rings(&heard(0.0, 0.0), 10.0, RUNG_OUT), None);
+        assert_eq!(rings(&Meter::new(48_000.0), 0.0, RUNG_OUT), None);
     }
 
     /// A tone at `level` for `seconds`, heard by `meter`.

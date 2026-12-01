@@ -219,6 +219,16 @@ impl Meter {
         lufs(mean(&kept))
     }
 
+    /// The loudness of each four tenths of a second heard so far, a tenth
+    /// apart and nothing left out: the blocks [`Meter::loudness`] is made
+    /// of, each said on its own. It is how a sound is followed as it dies.
+    pub fn moments(&self) -> Vec<f64> {
+        self.hops
+            .windows(4)
+            .map(|four| -0.691 + 10.0 * (four.iter().sum::<f64>() / 4.0).max(1e-30).log10())
+            .collect()
+    }
+
     /// The loudness of each stretch of `seconds` heard so far, a second
     /// apart and nothing left out: how loud the music is from moment to
     /// moment, where [`Meter::loudness`] says how loud it is as a whole.
