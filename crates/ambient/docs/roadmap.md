@@ -679,8 +679,9 @@ What is left, in the order proposed:
   four held notes in it, since it reads a held note with the settings of
   its sound and not with a section's curve, which is how those notes are
   sent to the room that holds still.
-- **Of notes shorter than a step**: a drum grid is still a character a
-  step, so a snare cannot roll; a motif played `varied` must be in whole
+- **Of notes shorter than a step**: a drum grid writes them since
+  2026-12-01, as a group that fills a beat, under *Electronic music
+  with a beat* below; a motif played `varied` must be in whole
   steps; a step is cut in 2, 3, 4, 6 or 12, with no five to a beat; and
   a note shorter than a sixteenth is never as late as it is long,
   whatever `late` and `loose` ask, because a line holds one note that
@@ -701,6 +702,174 @@ What is left, in the order proposed:
   there is, and a tempo that broadens or presses, which jumps from one
   section to the next and cannot glide. The first two are the entry on
   the desk.
+
+## Electronic music with a beat
+
+Found on 2026-12-01, the same way: three sketches written with what
+existed, `pieces/sketches/electro-*.txt`, each leaning on another side
+of that music. A figure on the piano that never stops, a beat under it
+and a wall of driven chords; a synthesiser in front, with a bass whose
+filter opens in time; and a low figure heard thin, said again shorter
+and shorter, then heavy under chords shut between the half beats. Each
+says at its top what it ran into, and its levels are set by measure.
+None has been judged: the third was played once, and nothing was said
+of it.
+
+What they ran into, by what each would open:
+
+| Missing | What there is | What it would open |
+| --- | --- | --- |
+| A recording played by a piece | no track plays a sound from outside, and the cloud takes only its own synthesiser's last seconds | a beat cut in pieces, a scratch, a sound played backwards, a word |
+| Drums that hit | three drums of one kit at one level, a character a step | a clap, an open hat, a cymbal, toms; a roll; the kick of one kit under the snare of another |
+| A hard saturation | one `drive`, a soft curve after the filter, and no driven guitar in the bank | a bass that bites, a wall of guitars, a sound worn down to a few bits |
+| Cuts | nothing says a slice of the sound again, shuts the echo and the room, or filters a passage as a whole | a stutter, a tape that stops, a passage heard thin and then let open |
+| A cast of one's own | the entry on the desk, below | four or five layers of synthesisers, each in its place |
+
+Built since, on 2026-12-01. Measured, and heard only where a line says
+so:
+
+- **A slow oscillator that keeps time, and its shapes.** `turn`, a
+  setting of a synthesiser's sound, counts the pace of its slow
+  oscillator in steps, in place of turns a second: it then follows the
+  tempo, a section's own included, and starts its turn with each pass
+  of a section. A curve moves it, so one section may go round at a pace
+  of its own, or faster and faster. `lfo_shape` is the path it takes:
+  `sine`, as it always was, `square`, `fall`, `rise`, or `random`, a
+  new place each turn, drawn from the piece's own chance. A shape with
+  a corner is come round in four thousandths of a second, so that a
+  level moved by it does not click. A piece without them renders as it
+  did, to the bit, checked on a hundred renders of ten minutes.
+
+  Measured, in tests: a tremolo counted in steps is at its top a
+  quarter of a turn into each beat and silent three quarters in, at
+  two tempos, a turn of three steps in a bar of sixteen included, and
+  from the first step of a section that alone asks for it; whatever
+  the size of the blocks asked for, the render is the same.
+
+  Two of the sketches use it. In `electro-wobble` the bass was in time
+  by arithmetic, 4 turns a second at 120 to the minute: it now counts
+  two steps. The filter of its arpeggio takes a new place on every
+  step, and its line is brought down on every beat, which the pump
+  does not ask of a lead. In `electro-glitch` the chords were shut by a
+  curve of sixty-five values for two bars, and fell by 15 dB between
+  the half beats: a square shuts them now, by 20 dB and more. Heard the
+  same day, the four bars shut by the curve and then by the square, in
+  one file at one level: asked which to keep, the square if neither
+  stood out, the author said to keep it. Of `electro-wobble` as it is
+  now, nothing has been said.
+
+  Left: a synthesiser has one slow oscillator, which moves one thing.
+  Counted in steps it starts again with each pass of a section and
+  cannot run on across two, and it counts even steps whatever the
+  swing. A `square` is up for half its turn, no more and no less, and
+  no shape can be drawn. A generated part that plays a synthesiser is
+  not told the steps. The strings and the drums have none.
+
+- **A sound worn down, as an early digital machine wore it.** `crush`
+  and `downsample`, two settings of a synthesiser's sound and of the
+  drums, each from 0 to 1, each moved by curves. The first keeps the
+  sound to fewer levels than it has, from twelve bits down to three;
+  the second reads it fewer times a second than it moves, from
+  twenty-four thousand down to a thousand, and holds each reading till
+  the next, so that what the sound has above folds back under it. Both
+  come after the `drive` and before the sound's level, its chorus, its
+  echo and its room. The pad is worn as a chord, each drum on its own,
+  and a generated part that plays a synthesiser as its line is. A
+  piece without them renders as it did, to the bit, checked on a
+  hundred renders of ten minutes.
+
+  Measured, in tests: crushed all the way, a pure tone as loud as a
+  line is kept to four levels each side of nothing, never further than
+  half of one from itself, and what stays under half a level is
+  silence; read a thousand times a second it takes a thousand values
+  in the second, the same at the same moments when the engine runs
+  twice as fast, but for the frame a reading lands on; and a line
+  twice as loud in the mix is the same worn sound, twice as loud.
+
+  Three sketches, `pieces/sketches/wear-*.txt`: one groove heard whole
+  for four bars and then worn for four, the three differing by the
+  lines of the worn section and nothing else. Fewer levels, four bits
+  or so; fewer readings, some four thousand a second; and both, a
+  little, eight bits and eight thousand readings. Measured against the
+  same bars left whole: what the wear adds or takes stands 20 dB under
+  the groove in the first, 10 dB under it in the second and 12 dB in
+  the third, and the groove is as loud worn as whole, to a tenth of a
+  decibel. Their amounts are set by guess. The first and the third
+  were played on 2026-12-01, and nothing was said of how they sound;
+  the second was not played. For an ear to say: whether each is a
+  colour or a fault, and whether the two are worth having apart.
+
+  Left: the strings are not worn, nor a line on a recorded instrument,
+  nor a passage as a whole; each goes by an amount, not by a number of
+  bits or of readings; and nothing rounds the staircase of a sound
+  read slowly, as the filter after an old converter did. Of a hard
+  saturation the rest is as it was: one soft `drive`, no amplifier and
+  no cabinet after it, and no driven guitar in the bank.
+
+- **A roll, and three to a beat, in a drum grid.** The drums divide
+  into four pieces of work, and the author chose on 2026-12-01 to start
+  with this one, written as it was proposed: a group of characters
+  between braces takes the place of four of them, one beat, and its
+  strokes share the beat between them, 2, 3, 4, 6, 8, 12, 16, 24 or 48
+  of them, a `.` being a place left silent. `{xxx}` is three to a beat,
+  `{x...xxxx}` a roll that ends one. A stroke shorter than a step is
+  never as late as it is long, as a note of a line is not: a drum holds
+  one stroke that waits, and a track that drags would lose the strokes
+  of its roll. A piece without a group renders as it did, to the bit,
+  checked on a hundred and three renders of ten minutes.
+
+  Measured, in tests: the strokes of a group fall evenly through their
+  beat, a third, an eighth and a sixteenth of it apart, and the kick
+  under them is where it was; where the hat drags by four tenths of a
+  step, its strokes of a quarter of a step are late by nine tenths of
+  their own length and no more.
+
+  The fills of the three sketches are written with it: in
+  `electro-hook` and `electro-wobble` the snare ends its fill on a
+  beat of eight strokes where it had four; in `electro-glitch` it
+  follows the figure, twice as fast and twice as fast again, and the
+  hat of the heavy bars ends on six to a beat. Heard on 2026-12-01 in
+  `electro-glitch`, the passage without them and then with them in one
+  file: asked whether they would do, the author said yes. The two
+  others were not heard.
+
+  Asked by the author on hearing them: whether the strokes of a roll
+  should grow or fall. Both, each saying another thing: a roll that
+  leads to a strong beat rises to it, one that follows an accent falls
+  away from it, as a stick bounces, and one that does neither is a
+  machine's. Built the same day, as it was proposed: a `<` in a group
+  makes the strokes after it rise, evenly, from a soft stroke to an
+  accented one, and a `>` makes them fall from an accented one to a
+  soft one, whatever each is written. Strokes before the sign are
+  played as written, so `{X...<xxxx}` is a stroke on the beat and a
+  roll that climbs to the next; that the sign may stand elsewhere than
+  at the head of its group was not in what was proposed. Without a
+  sign a roll is level, as it was, and a piece without one renders as
+  it did, to the bit, checked on a hundred and three renders. The
+  rolls of the three sketches rise and the hat of `electro-glitch`
+  falls. Measured in `electro-hook`, the snare alone: level, the eight
+  strokes of its roll are within half a decibel of one another;
+  rising, the last is 5 dB over the first, the drive of the drums
+  taking some of the rise. None of it has been heard.
+
+  Left: a group fills one beat, no more and no less, so three to two
+  beats cannot be written; and a rise or a fall goes from a soft
+  stroke to an accented one or back, no less far, and starts over with
+  each group.
+
+- **The hat of a refrain, silent until now.** The refrain of
+  `electro-hook` writes nine tracks, its hat the ninth, and this work
+  was begun before *Every track of a section is played* above: the hat
+  was written and not played. The same defect was found again on the
+  way to more drums, on 2026-12-01, and what was done for it here gave
+  way to what was already there. The hat is played now, and the sketch
+  stays under the limiter over three seeds. Its refrain had not been
+  heard without it either.
+
+What is left, in the order proposed: of the drums, a clap, an open hat
+and a cymbal, then a level and a kit for each drum, then a kit that
+hits; a recording played by a piece; the cuts; and the cast, which is
+the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 
@@ -1407,7 +1576,9 @@ What is left, by what each would open:
   bass, the strings and the pad down under each kick, by up to 14 dB,
   and back in a sixth of a second. Left: the time it takes to come back
   is fixed and does not follow the tempo; the sequence and the lead do
-  not give way; the band of a groove is not pumped.
+  not give way; the band of a groove is not pumped. A slow oscillator
+  counted in steps brings a sequence or a lead down on every beat, a
+  `rise` of its level: see *Electronic music with a beat*.
 - **Drums.** A rhythm box, a recorded kit and a hand drum. Two
   variants of the box were built, `kit deep`, long and low, and `kit
   dry`. Heard under the same groove (2026-11-29), the plain box was

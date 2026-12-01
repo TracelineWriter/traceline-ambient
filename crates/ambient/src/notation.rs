@@ -72,9 +72,9 @@ use crate::groove::{
 };
 use crate::instrument::Instrument;
 use crate::piece::{
-    note_name, Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played,
-    Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
-    LINES,
+    note_name, Aim, Arp, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass, Piece,
+    Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile,
+    BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -212,6 +212,41 @@ enum MotifPitch {
 /// parts of one. Twelve, so that a half, a third, a quarter and a sixth
 /// of a step are all whole.
 const CUT: usize = 12;
+/// The steps of a beat, which a group written in a drum grid fills.
+const BEAT: usize = BAR / 4;
+
+/// A group being written in a drum grid, between its braces.
+#[derive(Default)]
+struct Group {
+    /// Its places: a stroke of some strength, or a silence.
+    strokes: Vec<Option<f32>>,
+    /// The place from which its strokes rise or fall, if they do, and
+    /// whether they rise.
+    leaning: Option<(usize, bool)>,
+}
+
+/// Gives the strokes of a roll the strengths of a rise, from a soft one
+/// to an accented one, or of a fall, from an accented one to a soft one:
+/// evenly, stroke after stroke, whatever each was written. The places
+/// left silent stay silent.
+fn lean(strokes: &mut [Option<f32>], rising: bool) -> Read<()> {
+    let count = strokes.iter().flatten().count();
+    if count < 2 {
+        return Err(format!(
+            "a roll rises or falls over two strokes or more, as in {{<xxxx}}: after its sign this one has {count}"
+        ));
+    }
+    let (from, to) = if rising {
+        (SOFT, ACCENT)
+    } else {
+        (ACCENT, SOFT)
+    };
+    for (index, stroke) in strokes.iter_mut().flatten().enumerate() {
+        let along = index as f32 / (count - 1) as f32;
+        *stroke = from * (1.0 - along) + to * along;
+    }
+    Ok(())
+}
 
 /// The length of a note as it is written: steps, and parts of a step.
 /// Kept in twelfths of a step, the finest a step is cut.
@@ -930,22 +965,99 @@ impl Draft {
         Length(length * CUT / self.fine).said()
     }
 
+    /// Adds a group to a drum grid: strokes that share a beat between
+    /// them, however many they are. Three are three to a beat, eight a
+    /// beat of strokes half a step long. `None` is a place left silent.
+    fn group(&mut self, drum: Drum, strokes: &[Option<f32>]) -> Read<()> {
+        let count = strokes.len();
+        let beat = BEAT * CUT;
+        if count == 0 || !beat.is_multiple_of(count) {
+            return Err(format!(
+                "a group between braces fills a beat with its strokes, 2, 3, 4, 6, 8, 12, 16, 24 or 48 of them, as in {{xxx}} for three to a beat: this one has {count}"
+            ));
+        }
+        let each = self.counted(Length(beat / count));
+        for velocity in strokes {
+            if let Some(velocity) = *velocity {
+                self.marks.push(Mark {
+                    at: self.length,
+                    steps: each,
+                    velocity,
+                    what: What::Drum { drum },
+                });
+            }
+            self.length += each;
+        }
+        Ok(())
+    }
+
     /// Adds what one line says to the track. `motifs` are those the piece
     /// has named so far, which a track of notes may play.
     fn write(&mut self, text: &str, motifs: &Motifs) -> Read<()> {
         if let Kind::Grid(drum) = self.kind {
-            for character in text.chars().filter(|c| !c.is_whitespace() && *c != '|') {
+            let mut group: Option<Group> = None;
+            for character in text.chars().filter(|c| !c.is_whitespace()) {
                 let velocity = match character {
+                    '|' if group.is_none() => continue,
+                    '|' => {
+                        return Err(
+                            "a bar line has no place inside a group: close the group first, as in {xxx} |"
+                                .into(),
+                        )
+                    }
+                    '{' if group.is_none() => {
+                        group = Some(Group::default());
+                        continue;
+                    }
+                    '{' => {
+                        return Err(
+                            "a group is not written inside another: close the first with }, as in {xxx}{xxx}"
+                                .into(),
+                        )
+                    }
+                    '}' => {
+                        let mut closed = group.take().ok_or(
+                            "« } » closes a group that no « { » opened: a group is written {xxx}",
+                        )?;
+                        if let Some((from, rising)) = closed.leaning {
+                            lean(&mut closed.strokes[from..], rising)?;
+                        }
+                        self.group(drum, &closed.strokes)?;
+                        continue;
+                    }
+                    // A roll that rises or falls: the sign stands in a
+                    // group, before the strokes it leans on.
+                    '<' | '>' => match &mut group {
+                        Some(open) if open.leaning.is_none() => {
+                            open.leaning = Some((open.strokes.len(), character == '<'));
+                            continue;
+                        }
+                        Some(_) => {
+                            return Err(
+                                "a group rises or falls once: one < or one > says it, as in {<xxxx}"
+                                    .into(),
+                            )
+                        }
+                        None => {
+                            return Err(format!(
+                                "« {character} » has no place outside a group: a roll that rises is written {{<xxxx}}, and one that falls {{>xxxx}}"
+                            ))
+                        }
+                    },
                     'x' => Some(NORMAL),
                     'X' => Some(ACCENT),
                     'o' => Some(SOFT),
                     '.' | '-' => None,
                     other => {
                         return Err(format!(
-                            "« {other} » has no place in a drum grid: use x, X, o and ."
+                            "« {other} » has no place in a drum grid: use x, X, o and ., and braces around the strokes that share a beat, as in {{xxx}}"
                         ))
                     }
                 };
+                if let Some(open) = &mut group {
+                    open.strokes.push(velocity);
+                    continue;
+                }
                 // A grid is a character a step, however fine a track
                 // taken with it was counted.
                 if let Some(velocity) = velocity {
@@ -957,6 +1069,12 @@ impl Draft {
                     });
                 }
                 self.length += self.fine;
+            }
+            if group.is_some() {
+                return Err(
+                    "a group opened with { is not closed on its line: write its strokes and a }, as in {xxx}"
+                        .into(),
+                );
             }
             return Ok(());
         }
@@ -2212,6 +2330,28 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .ok_or_else(|| {
                 format!(
                     "« {value} » is not something a slow oscillator moves: it moves cutoff, pitch, level, width or scan, or is off"
+                )
+            })?;
+        return Ok(());
+    }
+    // And the path it takes as it goes round.
+    if name == "lfo_shape" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « lfo_shape »")),
+        };
+        patch.lfo_shape = LfoShape::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, shape)| *shape)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not a way for a slow oscillator to go round: its shape is sine, square, fall, rise or random"
                 )
             })?;
         return Ok(());
@@ -4049,6 +4189,140 @@ kick: as floor
     }
 
     #[test]
+    fn a_group_in_a_drum_grid_shares_a_beat_between_its_strokes() {
+        // Where each stroke of the hat falls, how long it has, and how
+        // hard it is, as the section counts it.
+        let grid = |hat: &str| {
+            let piece = Piece::parse(&format!("[a]\nbars 1\nhat: {hat}")).unwrap();
+            let section = &piece.sections[0];
+            let track = &section.tracks[0].versions[0];
+            let marks: Vec<(usize, usize, f32)> = track
+                .marks
+                .iter()
+                .map(|mark| {
+                    assert!(matches!(mark.what, What::Drum { drum: Drum::Hat }));
+                    (mark.at, mark.steps, mark.velocity)
+                })
+                .collect();
+            (section.fine, track.length, marks)
+        };
+        // A grid without one is a character a step, as it always was.
+        let (fine, length, marks) = grid("x.o.X...");
+        assert_eq!((fine, length), (1, 8));
+        assert_eq!(marks, [(0, 1, NORMAL), (2, 1, SOFT), (4, 1, ACCENT)]);
+        // Three in a group are three to a beat: a step is counted in
+        // three, and each stroke has four of those thirds.
+        let (fine, length, marks) = grid("{xxx}");
+        assert_eq!((fine, length), (3, 12));
+        assert_eq!(marks, [(0, 4, NORMAL), (4, 4, NORMAL), (8, 4, NORMAL)]);
+        // A whole bar: three to a beat with a place left silent and an
+        // accent, a beat written plain, and a beat of eight strokes whose
+        // last four are a roll. Thirds and halves of a step both: the
+        // step is counted in six.
+        let (fine, length, marks) = grid("{xxx} {x.X} | x.o. {.... xxxx}");
+        assert_eq!((fine, length), (6, 96));
+        assert_eq!(
+            marks,
+            [
+                (0, 8, NORMAL),
+                (8, 8, NORMAL),
+                (16, 8, NORMAL),
+                (24, 8, NORMAL),
+                (40, 8, ACCENT),
+                (48, 6, NORMAL),
+                (60, 6, SOFT),
+                (84, 3, NORMAL),
+                (87, 3, NORMAL),
+                (90, 3, NORMAL),
+                (93, 3, NORMAL),
+            ]
+        );
+        // One stroke is a beat, two are its two halves, four its four
+        // steps: the strokes a plain grid writes, in the same places and
+        // no finer, each with its share of the beat to itself.
+        for (group, plain) in [("{x}", "x..."), ("{xo}", "x.o."), ("{x.Xo}", "x.Xo")] {
+            let (fine, length, marks) = grid(group);
+            let (plain_fine, plain_length, plain_marks) = grid(plain);
+            assert_eq!((fine, length), (plain_fine, plain_length), "{group}");
+            let places = |marks: &[(usize, usize, f32)]| -> Vec<(usize, f32)> {
+                marks.iter().map(|mark| (mark.0, mark.2)).collect()
+            };
+            assert_eq!(places(&marks), places(&plain_marks), "{group}");
+        }
+        // Up to forty-eight strokes to a beat, a twelfth of a step each.
+        let (fine, length, marks) = grid(&format!("{{{}}}", "x".repeat(48)));
+        assert_eq!((fine, length, marks.len()), (12, 48, 48));
+
+        // What is refused, and what the message says to write.
+        for (hat, said) in [
+            ("{xxxxx}", "this one has 5"),
+            ("{}", "this one has 0"),
+            ("{xxxxxxx}", "2, 3, 4, 6, 8, 12, 16, 24 or 48"),
+            ("{xxx", "is not closed on its line"),
+            ("xxx}", "closes a group that no « { » opened"),
+            ("{x{xx}}", "is not written inside another"),
+            ("{x|xx}", "a bar line has no place inside a group"),
+            ("{xqx}", "has no place in a drum grid"),
+        ] {
+            let error = error(&format!("[a]\nbars 1\nhat: {hat}"));
+            assert_eq!(error.line, 3, "{hat}");
+            assert!(error.message.contains(said), "{hat}: {error}");
+        }
+        // Only a grid has groups: on a line of notes a brace is no note.
+        assert!(Piece::parse("[a]\nbars 1\nlead: {a4 a4 a4}").is_err());
+
+        // A roll that rises goes evenly from a soft stroke to an accented
+        // one, and one that falls from an accented one to a soft one,
+        // whatever each stroke is written.
+        let strengths = |hat: &str| -> Vec<f32> { grid(hat).2.iter().map(|mark| mark.2).collect() };
+        let third = (ACCENT - SOFT) / 3.0;
+        let near = |heard: &[f32], wanted: &[f32]| {
+            assert_eq!(heard.len(), wanted.len(), "{heard:?}");
+            for (heard, wanted) in heard.iter().zip(wanted) {
+                assert!((heard - wanted).abs() < 1e-6, "{heard} for {wanted}");
+            }
+        };
+        let rise = [SOFT, SOFT + third, ACCENT - third, ACCENT];
+        near(&strengths("{<xxxx}"), &rise);
+        near(&strengths("{<XoxX}"), &rise);
+        let fall: Vec<f32> = rise.iter().rev().copied().collect();
+        near(&strengths("{>xxxx}"), &fall);
+        // Its ends are a soft stroke and an accented one, to the bit.
+        let risen = strengths("{<xxxxxxxx}");
+        assert_eq!((risen[0], risen[7]), (SOFT, ACCENT));
+        assert!(risen.windows(2).all(|pair| pair[0] < pair[1]));
+        // The places left silent are silent, and are not counted: the
+        // strokes rise from one to the next.
+        let (_, _, marks) = grid("{<x.x.x.x.}");
+        let places: Vec<usize> = marks.iter().map(|mark| mark.0).collect();
+        assert_eq!(places, [0, 2, 4, 6]);
+        near(&strengths("{<x.x.x.x.}"), &rise);
+        // The sign may stand after strokes that are played as written:
+        // a stroke on the beat, and a roll that rises to the next.
+        let mut hit_then_roll = vec![ACCENT];
+        hit_then_roll.extend(rise);
+        near(&strengths("{X...<xxxx}"), &hit_then_roll);
+        // It moves no stroke: the same places as without it.
+        let places = |hat: &str| -> Vec<usize> { grid(hat).2.iter().map(|mark| mark.0).collect() };
+        assert_eq!(places("{X...<xxxx}"), places("{X...xxxx}"));
+        assert_eq!(grid("{<xxx}").0, 3);
+
+        for (hat, said) in [
+            ("<xxxx", "has no place outside a group"),
+            ("x.>.", "has no place outside a group"),
+            ("{<xx>xx}", "rises or falls once"),
+            ("{<<xxxx}", "rises or falls once"),
+            ("{xxx<x}", "after its sign this one has 1"),
+            ("{<....}", "after its sign this one has 0"),
+            ("{xxxx<}", "after its sign this one has 0"),
+        ] {
+            let error = error(&format!("[a]\nbars 1\nhat: {hat}"));
+            assert_eq!(error.line, 3, "{hat}");
+            assert!(error.message.contains(said), "{hat}: {error}");
+        }
+    }
+
+    #[test]
     fn a_note_is_named_as_it_is_read() {
         for midi in 12..=120 {
             assert_eq!(note(&crate::piece::note_name(midi)), Ok(midi));
@@ -4310,7 +4584,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 15);
+        assert_eq!(english.len(), 17);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -5997,6 +6271,73 @@ kick: as floor
         }
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.depth: 0 > 1").is_ok());
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.lfo: 0 > 1").is_err());
+        // The path it takes is a choice too, and the steps of a turn a
+        // number, which a curve moves. Left unsaid, it goes round as it
+        // always did, at its rate.
+        assert_eq!((plain.lfo_shape, plain.turn), (LfoShape::Sine, 0.0));
+        for (name, shape) in LfoShape::NAMED {
+            let lead = Piece::parse(&piece(&format!("lfo_shape {name}")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(lead.lfo_shape, shape);
+        }
+        let lead = Piece::parse(&piece("lfo cutoff\nlfo_shape fall\nturn 2"))
+            .unwrap()
+            .sounds
+            .lead;
+        assert_eq!((lead.lfo_shape, lead.turn), (LfoShape::Fall, 2.0));
+        for (lines, said) in [
+            (
+                "lfo_shape triangle",
+                "is not a way for a slow oscillator to go round",
+            ),
+            ("turn 100", "turn must be between"),
+            ("turn -1", "turn must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.turn: 4 > 0.5").is_ok());
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.lfo_shape: 0 > 1").is_err());
+        // How far a sound is crushed, and read fewer times a second,
+        // are numbers: none of either unless told, and curves move them.
+        assert_eq!((plain.crush, plain.downsample), (0.0, 0.0));
+        let lead = Piece::parse(&piece("crush 0.6\ndownsample 0.4"))
+            .unwrap()
+            .sounds
+            .lead;
+        assert_eq!((lead.crush, lead.downsample), (0.6, 0.4));
+        for (lines, said) in [
+            ("crush 2", "crush must be between"),
+            ("downsample -0.1", "downsample must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.crush: 0 > 0.8").is_ok());
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.downsample: 0.8 > 0").is_ok());
+        // The drums have both, the pad too, and the strings neither.
+        let worn = Piece::parse(
+            "[sound drums]\ncrush 0.5\ndownsample 0.3\n[sound pad]\ncrush 0.2\n[a]\nbars 1\nkick: x...\ndrums.crush: 0 > 1",
+        )
+        .unwrap()
+        .sounds;
+        assert_eq!(
+            (worn.drums_crush, worn.drums_downsample, worn.pad.crush),
+            (0.5, 0.3, 0.2)
+        );
+        for setting in ["crush 0.5", "downsample 0.5"] {
+            let error = error(&format!(
+                "[sound strings]\n{setting}\n[a]\nbars 1\nlead: a4:16"
+            ));
+            assert!(error.message.contains("has no setting called"), "{error}");
+        }
+        // Only a synthesiser has a slow oscillator.
+        for block in ["[sound strings]\nlfo_shape square", "[sound drums]\nturn 2"] {
+            let error = error(&format!("{block}\n[a]\nbars 1\nlead: a4:16"));
+            assert!(error.message.contains("has no setting called"), "{error}");
+        }
         // A width is a number and can follow a curve; a shape cannot.
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.width: 0.5 > 0.1").is_ok());
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.wave: 0 > 1").is_err());
@@ -6784,6 +7125,12 @@ kick: as floor
                     defaults.lead.rate,
                 ),
                 (
+                    "turn",
+                    defaults.sequence.turn,
+                    defaults.bass.turn,
+                    defaults.lead.turn,
+                ),
+                (
                     "depth",
                     defaults.sequence.depth,
                     defaults.bass.depth,
@@ -6794,6 +7141,18 @@ kick: as floor
                     defaults.sequence.drive,
                     defaults.bass.drive,
                     defaults.lead.drive,
+                ),
+                (
+                    "crush",
+                    defaults.sequence.crush,
+                    defaults.bass.crush,
+                    defaults.lead.crush,
+                ),
+                (
+                    "downsample",
+                    defaults.sequence.downsample,
+                    defaults.bass.downsample,
+                    defaults.lead.downsample,
                 ),
                 (
                     "chorus",

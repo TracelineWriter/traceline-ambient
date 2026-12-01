@@ -591,6 +591,64 @@ snare: .... x... .... x...
 hat:   x.x. x.x. x.x. x.X.
 ```
 
+**Un roulement, et trois par temps.** Un groupe de caractères entre
+accolades prend la place de quatre d'entre eux, un temps, et ses coups se
+partagent ce temps, quel que soit leur nombre. Trois font trois par temps ;
+huit, un temps de coups d'un demi-pas. Un `.` dans un groupe est une place
+laissée muette : un roulement qui termine un temps s'écrit donc avec les
+premières places du temps vides :
+
+```piece
+format 1
+title Fill
+tempo 100
+
+[turn]
+bars 1
+hat:   {xxx}{xxx}{xxx}{xxx}
+snare: .... X... .... {x...xxxx}
+kick:  x... ..x. x... ....
+```
+
+Ce charleston joue trois par temps d'un bout à l'autre de la mesure, et la
+caisse claire la termine par un coup et quatre autres, deux fois plus
+rapides que la grille. Un groupe tient 2, 3, 4, 6, 8, 12, 16, 24 ou 48
+places : ce en quoi un temps se divise, un pas se coupant en 2, 3, 4, 6 ou
+12. `X` et `o` y veulent dire ce qu'ils veulent dire en dehors. Un groupe
+s'ouvre et se ferme sur une même ligne, et aucune barre de mesure ne
+s'écrit dedans. Là où une piste traîne, avec `late` ou `loose`, un coup
+plus court qu'un pas n'est jamais aussi en retard qu'il est long : le
+suivant prendrait sa place.
+
+**Un roulement qui monte, ou qui descend.** Un `<` dans un groupe fait
+monter les coups qui le suivent, régulièrement, d'un coup doux à un coup
+accentué ; un `>` les fait descendre, d'un coup accentué à un coup doux.
+Un roulement qui mène à un temps fort monte vers lui ; un roulement qui
+suit un accent s'en éloigne en retombant, comme rebondit une baguette ; un
+roulement écrit sans l'un ni l'autre est égal, comme le joue une machine.
+
+```piece
+format 1
+title Swell
+tempo 100
+
+[turn]
+bars 1
+hat:   {>xxxxxx} x.x. x.x. x.x.
+snare: .... X... .... {X...<xxxx}
+kick:  x... ..x. x... ....
+```
+
+Ce charleston ouvre la mesure sur six coups qui s'éteignent. La caisse
+claire est frappée sur son dernier temps comme elle est écrite, et les
+quatre coups après le signe montent vers la mesure suivante. À partir du
+signe, un coup prend sa force de sa place dans le roulement, quoi qu'on
+ait écrit : `x`, `X` et `o` y sont tous un coup, et un `.` reste muet, et
+n'est pas compté. Un groupe a un signe au plus, suivi de deux coups ou
+davantage. Sur la boîte à rythmes un coup plus fort est plus fort et rien
+d'autre ; sur la batterie enregistrée c'est un autre enregistrement, plus
+clair aussi.
+
 ## L'arpégiateur
 
 Un arpège est un accord joué note après note. Écrit en toutes notes, c'est
@@ -1044,8 +1102,11 @@ qu'elle s'éteint.
 | `interval` | Le nombre de demi-tons dont le second oscillateur est accordé au-dessus du premier : 12 une octave, 7 une quinte, -12 une octave en dessous. Toute valeur autre que 0 fait entrer le second | -24 à 24 | 0 | 0 | 0 |
 | `noise` | La part de bruit mélangée avant le filtre : le souffle dans un son | 0 à 1 | 0 | 0 | 0 |
 | `rate` | Le nombre de tours par seconde de l'oscillateur lent, une fois que `lfo` a dit ce qu'il fait bouger. 0.05 fait un tour toutes les vingt secondes ; 5 est un trémolo | 0.005 à 20 | 0.25 | 0.25 | 0.25 |
+| `turn` | Le nombre de pas que l'oscillateur lent met à faire un tour, à la place de `rate` : il suit alors la mesure du morceau. 2 fait deux tours par temps, 4 un tour par temps, 16 un tour par mesure. 0 laisse son allure à `rate` | 0 à 64 | 0 | 0 | 0 |
 | `depth` | L'ampleur du mouvement que donne l'oscillateur lent | 0 à 1 | 0.5 | 0.5 | 0.5 |
 | `drive` | La force avec laquelle le son est poussé après son filtre : il s'épaissit, puis il gronde. 0 est propre | 0 à 1 | 0 | 0 | 0 |
+| `crush` | À quel point le son est écrasé sur moins de niveaux qu'il n'en a, comme le gardait une des premières machines numériques : un grain sur le son, puis des marches, et des fins de notes qui cassent. 0 le laisse entier ; 1 le garde sur trois bits | 0 à 1 | 0 | 0 | 0 |
+| `downsample` | À quel point le son est lu moins de fois par seconde qu'il ne bouge : ce qu'il a au-dessus de cette allure se replie en dessous, en sons qui ne sont d'aucune note. 0 le laisse entier ; 1 le lit mille fois par seconde | 0 à 1 | 0 | 0 | 0 |
 | `chorus` | La part de chorus qu'il reçoit : des copies du son qui dérivent un peu, de chaque côté | 0 à 1 | 0 | 0 | 0 |
 | `echo` | La part qui va dans l'écho à bande. 1 est ce qu'envoient la séquence et le soliste ; 0 l'en tient à l'écart | 0 à 2 | 1 | 0 | 1 |
 | `reverb` | La part qui va dans la réverbération. 0 est proche et sec ; 2 est lointain | 0 à 2 | 1 | 0 | 1 |
@@ -1242,6 +1303,52 @@ L'oscillateur ne repart pas à chaque note ni à chaque section : un motif
 court joué en boucle ne s'y trouve donc jamais deux fois au même endroit.
 Les notes se répètent, le son non. `pieces/drift.txt` en est une étude.
 
+Le chemin qu'il suit en faisant son tour est sa **forme**, `lfo_shape` :
+
+| `lfo_shape` | Comment il tourne | Ce que ça donne |
+| --- | --- | --- |
+| `sine` | rond, sans angle : il monte et descend comme un pendule. Par défaut | un balancement |
+| `square` | en haut pendant un demi-tour, puis en bas pendant l'autre | sur le volume, un son qu'on laisse passer puis qu'on ferme ; sur le filtre, clair puis sombre ; sur la hauteur, deux notes tour à tour |
+| `fall` | il saute en haut et descend de là jusqu'en bas | sur le filtre, un pincé redit à chaque tour ; sur le volume, une note frappée qui s'éteint à chaque tour |
+| `rise` | il tombe en bas et remonte de là jusqu'en haut | sur le volume, un son qui cède et revient, comme sous une grosse caisse ; sur le filtre, un balayage qui recommence |
+| `random` | un nouvel endroit à chaque tour, tenu pendant le tour | des paliers qui ne mènent nulle part : sur le filtre, le bavardage d'une machine ; sur la hauteur, un air que personne n'a écrit |
+
+C'est un choix : aucune courbe ne le déplace. Une forme qui a un angle le
+prend en quelques millièmes de seconde, pour qu'un volume qu'elle déplace
+ne claque pas : le son est baissé, pas coupé. Ce que tire `random` est le
+hasard propre au morceau : le même morceau fait les mêmes paliers chaque
+fois qu'il est joué, et deux de ses synthétiseurs ne font pas les mêmes.
+
+`turn` compte l'allure de l'oscillateur en pas, à la place des tours par
+seconde de `rate` : `turn 2` fait deux tours par temps, `turn 4` un tour
+par temps, `turn 16` un tour par mesure, et `turn 3` un tour toutes les
+trois doubles croches, à cheval sur les temps. Il **suit alors la mesure**
+du morceau, quel que soit le tempo, y compris dans une section qui a le
+sien. Et il ne tourne plus quoi que fassent les sections : il reprend son
+tour à chaque passage d'une section, si bien que le premier pas d'une
+section le trouve là où le passage d'avant l'a trouvé. Un `sine` est alors
+en haut au quart de son tour ; un `square` et un `fall` y sont d'emblée.
+
+```text
+[sound bass]
+lfo cutoff
+lfo_shape fall
+turn 2
+depth 0.7
+```
+
+Cette basse est frappée ouverte deux fois par temps et se referme chaque
+fois, à n'importe quel tempo.
+
+`turn` est un nombre, et une courbe le déplace : `bass.turn: 4 > 0.5` fait
+s'ouvrir la basse de plus en plus vite au fil d'une section, d'une fois
+par temps à deux fois par pas. Une courbe vaut pour sa section : c'est
+donc aussi la façon de faire tourner une section à une autre allure que
+le reste, `bass.turn: 2 > 2`, et de faire suivre la mesure à une seule
+section dans un morceau dont l'oscillateur s'en tient sinon à son `rate`.
+`turn 0`, la valeur par défaut, laisse l'allure à `rate`, et rien ne
+tourne plus vite que quatre fois par pas.
+
 Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
 
 - `drive` pousse le son dans la saturation après son filtre. Un peu
@@ -1258,6 +1365,32 @@ Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
 - `reverb` est la part qui va dans la réverbération, c'est-à-dire la
   distance à laquelle le son paraît. À 0 un soliste est proche et sec,
   devant le reste ; à 2 il est au fond de la salle.
+
+Deux autres **usent** le son, comme les premières machines numériques
+usaient ce qu'elles gardaient, n'ayant chacune que tant de mémoire pour
+lui :
+
+- `crush` garde le son sur moins de niveaux qu'il n'en a. Un peu, c'est un
+  grain posé dessus ; davantage, c'est un escalier, avec un souffle qui
+  suit le son et s'arrête avec lui, et une fin de note qui casse au lieu
+  de s'éteindre : ce qui est plus faible qu'un demi-niveau n'est plus rien
+  du tout. À 0.25 le son est gardé sur dix bits, à 0.5 sur sept ou huit,
+  à 0.75 sur cinq, à 1 sur trois.
+- `downsample` lit le son moins de fois par seconde qu'il ne bouge, et
+  tient chaque lecture jusqu'à la suivante. Ce que le son a au-dessus de
+  la moitié de cette allure n'est pas perdu : cela se replie en dessous,
+  en sons qui ne sont d'aucune note, et qui descendent quand la note
+  monte. Sur une ligne, c'est un tintement de métal au-dessus des notes ;
+  sur un charleston ou une caisse claire, une râpe. À 0.25 le son est lu
+  onze mille fois par seconde, à 0.5 cinq mille, à 0.75 deux mille, à 1
+  mille.
+
+Les deux viennent après le `drive` et avant le niveau du son, son chorus,
+son écho et sa salle : ce à quoi un son est usé ne change pas avec le
+niveau auquel il est mixé, et ses répétitions sont celles du son usé. La
+nappe est usée en accord, toutes ses notes ensemble. Ce sont des nombres,
+et des courbes les déplacent : `sequence.downsample: 0 > 0.7` use une
+figure au fil d'une section.
 
 Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`.
 Le nuage se souvient des quatre dernières secondes de ce que le son a
@@ -1307,6 +1440,9 @@ Les cordes et la batterie en ont une partie. `[sound strings]` a `echo`, 0
 sauf indication contraire, et `reverb`, 1. `[sound drums]` a `echo` et
 `reverb`, tous deux à 0 sauf indication contraire, pour que la grosse
 caisse reste sèche, et `drive`, qui pousse chaque fût dans la saturation.
+Il a aussi `crush` et `downsample`, qui usent chaque fût comme est usé le
+son d'un synthétiseur : la batterie d'une machine qui gardait chacun de
+ses fûts comme un enregistrement.
 
 Tous sont des nombres, donc des courbes les déplacent :
 `lead.reverb: 0.3 > 2` éloigne un soliste au fil d'une section, et
@@ -1490,7 +1626,8 @@ a une banque et dans un autre là où il n'y en a pas. Une ligne à qui l'on
 donne l'un des instruments du moteur suit l'accordage du morceau.
 
 Le reste appartient au synthétiseur et ne fait rien à un instrument : le
-filtre, l'onde, la voyelle, l'oscillateur lent, la saturation et le chorus.
+filtre, l'onde, la voyelle, l'oscillateur lent, la saturation, `crush`,
+`downsample` et le chorus.
 L'écho à bande est celui des machines : une ligne sur un instrument n'y est
 pas. Un glissé, `~`, est joué comme une note ordinaire. Et l'instrument est
 choisi pour tout le morceau : enregistré pendant la lecture, un changement
@@ -2339,9 +2476,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 **Temps et rythme**
 
-- Une grille de batterie est un caractère par pas : une caisse claire ne
-  roule pas, et un charleston ne joue pas trois par temps. Seule une ligne
-  de notes écrit plus court qu'un pas.
+- Dans une grille de batterie, un groupe remplit un temps, ni plus ni
+  moins : trois pour *deux* temps ne s'écrit pas, et une figure à cheval
+  sur deux temps fait deux groupes. Une montée ou une descente appartient
+  à son groupe : elle va d'un coup doux à un coup accentué ou l'inverse,
+  pas moins loin, et repart au groupe suivant. Celle qui dure deux temps
+  s'écrit comme un groupe égal puis un groupe qui monte.
 - Un motif joué `varied` est en pas entiers : une variation déplace et
   coupe les notes au pas, et n'a rien à dire d'une part de pas.
 - Un pas se coupe en 2, 3, 4, 6 ou 12 et en rien d'autre : pas de cinq par
@@ -2366,9 +2506,14 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Une courbe ne peut pas s'étendre sur deux sections ; on la réécrit dans la
   suivante.
 - Un synthétiseur n'a qu'un oscillateur lent, qui fait bouger un seul
-  réglage, en sinusoïde : ni deux réglages à la fois, ni par paliers, ni
-  au hasard. Son allure se donne en tours par seconde et non en temps : il
-  ne suit donc pas le tempo. Les cordes et la batterie n'en ont pas.
+  réglage : pas deux à la fois. Ses formes sont les cinq du moteur : on
+  ne peut en dessiner aucune, et un `square` reste en haut la moitié de
+  son tour, ni plus ni moins. Compté en pas, avec `turn`, il repart à
+  chaque passage d'une section et ne peut pas continuer de l'une à
+  l'autre ; il compte des pas égaux, et ne suit pas le swing des notes.
+  Une partie générée jouée par un synthétiseur ne connaît pas les pas :
+  son oscillateur s'en tient à son `rate`. Les cordes et la batterie n'en
+  ont pas.
 - Le tempo et l'écho ne peuvent pas suivre une courbe.
 
 **Écriture**
@@ -2420,8 +2565,16 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   L'écho propre à une machine se répète comme celui du morceau, avec le
   même nombre de répétitions et le même assourdissement. Les cordes n'ont
   ni chorus ni saturation à elles, et les trois fûts partagent leurs
-  effets. Une partie générée qui joue un synthétiseur a son `drive` et son
-  chorus, pas son écho ni sa part de réverbération.
+  effets. Une partie générée qui joue un synthétiseur a son `drive`, son
+  `crush`, son `downsample` et son chorus, pas son écho ni sa part de
+  réverbération.
+- Ce qui use un son, `crush` et `downsample`, appartient à un
+  synthétiseur ou à la batterie : les cordes ne sont pas usées, ni une
+  ligne sur un instrument enregistré, ni un passage entier. Chacun se
+  règle par une quantité, pas par un nombre de bits ou de lectures par
+  seconde. Et rien n'arrondit l'escalier d'un son lu lentement, comme le
+  faisait le filtre après un vieux convertisseur : c'est le son d'un
+  convertisseur nu.
 - Pas de placement gauche-droite par piste.
 - Les trois sons de batterie partagent un seul niveau, et une seule
   batterie : un morceau ne peut pas prendre sa grosse caisse à la boîte et
