@@ -34,12 +34,14 @@ would refuse.
 The sketches of Shore, Mirage and Tide, and what was measured of them
 below, are of commit `b0e91b6`. The main branch has moved since: Tide now
 has a `wind-profile gusts` line and Mirage a `tuning just` line that the
-sketches do not have, and the two were not measured again. The two
-sketches of Solstice and the two notes are of the main branch at
-`2c593ea`. It has moved since as well: the lead of Solstice now has
-`detune 0` and `still 1`, a setting the notes do not count, and its second
-lead a block of its own that says the same two lines. The sketches have
-none of that, and were not measured again.
+sketches do not have, and the two were not measured again.
+
+The two sketches of Solstice were written of the main branch at `2c593ea`,
+and brought to it as it is at `c14d1ca`, after the piece had changed: its
+lead has `detune 0` where it had 7, and `still 1`, a setting that was not
+there. What is measured of them below is of that state. The two notes and
+`notation-instruments.txt` are of `2c593ea` still, and count nothing the
+engine has gained since, `still` among it.
 
 They answer the roadmap's entry « How a piece is played has no way of its
 own to be said », and two kinds of gap among those `notation.md` lists
@@ -272,19 +274,35 @@ chosen for its voice. One viola sings both sisters, and in four sections
 it is heard from far off, which format 1 says with two curves that do not
 move.
 
-**Measured, on 2026-11-29.** Unfolded into format 1 by a script, the
-sketch gives the 215 written lines of `pieces/solstice-1.txt`, in the same
-order. Five minutes of each, rendered with seed 1 at 48 kHz and 16 bits,
-are identical to the bit. They were rendered without a bank, so the
-stand-ins played. Nothing was heard. The script is a check and is not
-kept.
+**Measured, on 2026-12-01.** Unfolded into format 1 by a script, the
+sketch gives 216 lines for the 219 written lines of
+`pieces/solstice-1.txt`, in the same order. The case of a note's letter
+apart, 214 are the piece's own. Two are the theme, which the sketch has in
+notes and the piece in degrees: see *Notes in capitals* below. The three
+it does not give are the piece's `[sound lead2]` block, which sets
+`detune 0` and `still 1` on the second lead. The reader starts a second
+lead from the first, which has both, so the block sets what is set
+already.
+
+Three renders say the same: the shipped piece, the piece without that
+block, and the sketch unfolded. Eighteen minutes of each, in which the
+piece is played through and most of the way round again, with seed 1 at
+48 kHz and 16 bits, are identical to the bit. They were rendered without a
+bank, so the stand-ins played. Nothing was heard. The script is a check
+and is not kept. The sketch was first measured on 2026-11-29, of the piece
+as it was at `2c593ea`: 215 lines for 215, and five minutes identical.
 
 **What held.**
 
 - *A sound is a value.* `let voice = sound { … }` is given once and two
   parts take it: `part lead { sound voice }`, `part lead2 { sound voice
-  }`. Format 1 says the same by a rule, that a second lead with no block
-  of its own is the first.
+  }`. Format 1 says the same by a rule, that a second lead starts from
+  the first.
+- *The piece moved, and the sketch moved in one place.* Between the two
+  measures the voice lost its second oscillator and gained `still 1`. In
+  the piece that is two lines of `[sound lead]`, and a block of three for
+  the second lead that says them again. In the sketch it is two lines of
+  `voice`, and the parts are as they were.
 - *A sound taken with what changes of it is a sound.* `let far = voice {
   reverb 2 / level 0.44 }`, and a section says `lead.sound far`. Eight
   curves that do not move become four lines, and the far voice has a
@@ -300,7 +318,7 @@ kept.
 
 **What it cost.**
 
-- *It is longer again*: 247 lines against 215. The braces that close 11
+- *It is longer again*: 248 lines against 219. The braces that close 11
   parts and 12 sections are most of it.
 - *A part has its sound in two ways*, by a name or written in the part.
   The sketch keeps the name for what is taken twice; nothing in the
@@ -327,8 +345,8 @@ brought from outside it, would say that much and no more.
 
 **Not tried.** A sound shared by the pieces of an album, as Nebula's are;
 a sound whose making is written in the piece, wired from oscillators and
-filters; the declaration of a synthesiser, which is 34 numbers and 4
-words.
+filters; the declaration of a synthesiser, which was 34 numbers and 4
+words at `2c593ea`.
 
 ## One form, as a rule, tried on Solstice
 
@@ -356,10 +374,11 @@ The words are in tables beside the reader, not in it.
 
 **Measured, on 2026-12-01.** A script of some thirty lines that knows the
 five rules, and no word, reads the whole sketch into a tree. With the
-tables of words beside it, the sketch unfolds into the 215 written lines of
-`pieces/solstice-1.txt`, in the same order, and five minutes rendered
-without a bank, with seed 1 at 48 kHz and 16 bits, are identical to the
-bit. Nothing was heard. The script is a check and is not kept.
+tables of words beside it, the sketch unfolds into the same text as the
+sketch before it, and what is said there of the theme and of the second
+lead's block holds here. Eighteen minutes rendered without a bank, with
+seed 1 at 48 kHz and 16 bits, are identical to the bit. Nothing was heard.
+The script is a check and is not kept.
 
 What that reader makes of a section, printed as lists, which is what a tool
 would hand an editor:
@@ -370,7 +389,7 @@ would hand an editor:
   (echo 6)
   (wind 0.25)
   (parts cellos:0.8 body reed bell:0.8 flame:0.6)
-  (chords [a2 e3 a3 c4]:128 [f2 c3 f3 a3]:128)
+  (chords [A2 E3 A3 C4]:128 [F2 C3 F3 A3]:128)
   (lead.sound far)
   (lead -:96 theme first 3 -:145)
   (or -:16))
@@ -386,14 +405,14 @@ would hand an editor:
   and `lot` on one side, `part`, `section` and `drone` on the other. It is
   what `notation-kinds.md` asked, without `let`.
 - *The file is a tree to a tool*, and each line of it a list.
-- *It is no longer than the sketch before it*: 249 lines for 247, and
-  4,347 characters of writing for 4,408. The shipped piece is 215 lines
-  and 4,224 characters.
+- *It is no longer than the sketch before it*: 250 lines for 248, and
+  4,377 characters of writing for 4,438. The shipped piece is 219 lines
+  and 4,259 characters.
 
 **Where the rule strains.**
 
 - *A line of music is not an instruction.* Inside `notes theme { … }` a
-  line begins on an event, not on a word. The reader takes `5:7` for a
+  line begins on an event, not on a word. The reader takes `E5:7` for a
   word and no harm comes of it, since the block's own word says what it
   holds, but the fourth rule is an exception: the one that keeps notes
   written as notes.
@@ -403,7 +422,9 @@ would hand an editor:
 - *A part cannot take a section's word for its name.* With no colon,
   `wind`, `drone`, `echo`, `parts`, `bars`, `chords`, `like` and `or` are
   taken. And nothing marks, to the eye, the lines that hold music: whether
-  that reads worse is for the eye to say.
+  that reads worse is for the eye to say. With its notes in capitals, as
+  the sketch now has them, a line that holds notes shows; one that holds
+  names alone, `lead2 theme mirror`, does not.
 - *What a word is given has writings of its own*: `parts cellos:0.8 body`,
   `layer -12 2 0.07`, `instrument sampled viola or lead`, a curve
   `0.7 > 0.35`. The form stops at the word, and each of these is a small
@@ -417,6 +438,54 @@ would hand an editor:
 a section, `lead { … }`, in place of the dot; names for what a word is
 given, as `layer` would need.
 
+## Notes in capitals, and a theme in notes
+
+Both sketches of Solstice write a note with a capital, `E5` and `Bb2`, and
+the theme in notes where the piece has it in degrees. Neither is new to
+the engine: format 1 reads a note's letter in either case, and a motif in
+notes is turned over and cut as one in degrees is.
+
+**Measured, on 2026-12-01.** The theme written in notes in a copy of the
+piece renders as the shipped piece does, identical to the bit over the
+eighteen minutes above, where it is played `mirror`, cut with `first` and
+closed. So do the sketches unfolded. Nothing was heard.
+
+**Why a theme in notes.**
+
+- *`5:7` is two numbers*, a degree and a length, and nothing tells the eye
+  which is which. `E5:7` does. Ranks and degrees were found to be written
+  alike on Tide; these are the same digits a third time.
+- *The piece has to say its notes in a comment*, « E F E and a fall to
+  C », since its digits do not show them.
+- *A theme in degrees is spelt again in another key.* The lion is
+  `3:6 1:2 5:6 4:2` in the second part, in C mixolydian, and
+  `5:6 3:2 7:6 6:2` in the third, in A phrygian. In notes both are E C G
+  F, an octave apart.
+
+Degrees keep what they are for: a figure known by its place in the scale,
+as a pulse played `down 2` on another chord, or one that takes the colour
+of whatever key it is played in. A theme in degrees follows the `key`
+line; in notes it stays where it is written.
+
+**Why a capital.**
+
+- *The flat.* The shipped pieces write 111 flats, and every one is `bb`.
+  `Bb2` reads at once.
+- *A note stands out* from the names and the words of a line, which are in
+  small letters. Were the capital a rule, a name could not be taken for a
+  note.
+- *`key A phrygian`* does not read as an article.
+
+It costs a key held down for every note, and a second meaning for the
+case of a letter: a capital is a hard hit in a drum grid, and says nothing
+in a note.
+
+**Not tried.** A word of its own for a block of degrees, `degrees pulse {
+… }` beside `notes theme { … }`, as ranks have theirs in the sketch of
+Tide, `ranks { … }`: the word of a block would then say which alphabet it
+holds, whatever the alphabet. The sketches of Solstice have no figure in
+degrees left. The sketch of Mirage has several, under `notes`.
+
 ## The trials, counted
 
 Written lines, comments and blank lines not counted. A count, which says
@@ -427,8 +496,8 @@ nothing of which reads best.
 | Shore | 77 | 96 | the two bass lines |
 | Mirage | 198 | 205 | three sections on one backing, 66 lines to 33 |
 | Tide | 63 | 81 | the versions of the voice, in their section |
-| Solstice | 215 | 247 | the far voice, eight curves to four lines |
-| Solstice, in one form | 215 | 249 | the same; 61 characters fewer than the line above |
+| Solstice | 219 | 248 | the far voice, eight curves to four lines |
+| Solstice, in one form | 219 | 250 | the same; 61 characters fewer than the line above |
 
 *Definitions* is shorter where a piece says something twice and longer
 everywhere else. Most of what the trials found is not about the way of
