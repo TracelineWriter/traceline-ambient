@@ -174,6 +174,12 @@ pub(crate) enum Drum {
     Hat,
     /// The hi-hat closed with the foot: softer and longer.
     HatPedal,
+    /// Hands clapped, as a rhythm box has them.
+    Clap,
+    /// The hi-hat struck open: it rings until it is closed.
+    Open,
+    /// A cymbal struck once, left to ring.
+    Crash,
 }
 
 /// Something for the band to play.

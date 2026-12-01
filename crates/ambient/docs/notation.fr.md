@@ -61,9 +61,10 @@ lecteur avec l'option du même nom :
 Un son est une machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
 `lead`, `lead2`, `drums`, `wind`), une partie générée par son nom, `drone`,
 `band` ou `place` ; `solo` tout seul donne la liste de ceux du morceau. Les
-trois tambours vont ensemble, et l'arpégiateur est la `sequence`. Un son
-écarté continue de jouer sans être entendu, et son écho comme sa part de
-réverbération partent avec lui : rappelé, il est là où il aurait été.
+tambours vont ensemble, tous les six, et l'arpégiateur est la `sequence`.
+Un son écarté continue de jouer sans être entendu, et son écho comme sa
+part de réverbération partent avec lui : rappelé, il est là où il aurait
+été.
 
 Avec `--loop`, une section tourne pendant qu'on modifie son fichier et
 qu'on l'enregistre : c'est ainsi qu'on en écrit une. Ce `loop` est celui du
@@ -463,8 +464,8 @@ note qu'il nomme.
 
 ## Les pistes
 
-Une piste est un nom, un deux-points, puis ce qu'elle joue. Dix pistes sont
-jouées telles qu'elles sont écrites :
+Une piste est un nom, un deux-points, puis ce qu'elle joue. Treize pistes
+sont jouées telles qu'elles sont écrites :
 
 | Piste | Joue | S'écrit en |
 | --- | --- | --- |
@@ -478,6 +479,9 @@ jouées telles qu'elles sont écrites :
 | `kick` | La grosse caisse de la boîte à rythmes | Grille |
 | `snare` | Sa caisse claire | Grille |
 | `hat` | Son charleston | Grille |
+| `clap` | Son clap | Grille |
+| `open` | Son charleston frappé ouvert, jusqu'à ce que `hat` le referme | Grille |
+| `crash` | Sa cymbale | Grille |
 
 Deux autres servent à [l'arpégiateur](#larpégiateur), qui en tire ses
 notes : `arp`, son motif, et `chords`, une harmonie qu'il lit.
@@ -562,7 +566,9 @@ s'éteignent comprises.
 
 ### Grilles : `kick`, `snare`, `hat`
 
-Un caractère par pas :
+Six pistes sont des grilles : ces trois-là, et `clap`, `open` et `crash`,
+qui viennent [après elles](#trois-tambours-de-plus--clap-open-crash). Un
+caractère par pas :
 
 | Caractère | Sens |
 | --- | --- |
@@ -648,6 +654,43 @@ n'est pas compté. Un groupe a un signe au plus, suivi de deux coups ou
 davantage. Sur la boîte à rythmes un coup plus fort est plus fort et rien
 d'autre ; sur la batterie enregistrée c'est un autre enregistrement, plus
 clair aussi.
+
+### Trois tambours de plus : `clap`, `open`, `crash`
+
+Ils s'écrivent comme les trois autres, en grilles, avec leurs groupes.
+
+- `clap`, ce sont des mains qui ne tombent pas ensemble : quelques
+  éclats à un centième de seconde d'écart, puis une seule queue. Il
+  double une caisse claire, ou prend sa place.
+- `open` est le charleston frappé ouvert. Il sonne jusqu'à ce que `hat`
+  soit frappé, ce qui le referme aussitôt : un charleston est ouvert ou
+  fermé, pas les deux. Écrivez l'ouvert sur un demi-temps et le fermé
+  juste après, et la mesure respire.
+- `crash` est une cymbale, frappée une fois et laissée à sonner des
+  secondes. Elle ouvre une section.
+
+```piece
+format 1
+title Three more
+tempo 100
+
+[turn]
+bars 2
+kick:  x... ..x. x... .... x... ..x. x... ....
+snare: .... x... .... x... .... x... .... x...
+clap:  .... x... .... x... .... x... .... x...
+hat:   x.x. x.x. x.x. x... x.x. x.x. x.x. x...
+open:  .... .... .... ..x. .... .... .... ..x.
+crash: x... .... .... .... .... .... .... ....
+```
+
+Ces trois-là sont ceux d'une boîte à rythmes. Chacune des trois boîtes a
+les siens, longs et graves, coupés court, ou habituels ; la batterie
+enregistrée et le tambour à main n'en ont pas, et un morceau qui leur
+demande un clap reçoit celui de la boîte habituelle. Ils se placent,
+traînent et se frappent inégalement comme les autres, avec `late`, `loose`
+et `uneven`, et vont où va la batterie : dans son `drive`, son `crush`,
+son écho et sa salle, à son niveau.
 
 ## L'arpégiateur
 
@@ -799,7 +842,7 @@ piste est choisie et jouée pendant tout ce passage :
   temps en temps.
 - Pour continuer une version sur une deuxième ligne, réécrivez le nom de la
   piste : il prolonge la version en cours d'écriture.
-- `sequence`, `bass`, `lead`, les trois sons de batterie et `arp` peuvent
+- `sequence`, `bass`, `lead`, les six sons de batterie et `arp` peuvent
   avoir des versions. `strings` et `chords` en ont une seule : pour changer
   l'harmonie, écrivez une autre section et laissez la ligne `play` choisir.
 
@@ -1501,6 +1544,9 @@ main. Sur la batterie
 enregistrée, un coup doux (`o`) et un accent (`X`) ne sont pas le même coup
 plus faible ou plus fort mais un autre enregistrement, comme un batteur les
 jouerait. `kit` n'est pas un nombre : aucune courbe ne le déplace.
+Le `clap`, le charleston `open` et le `crash` sont ceux de la boîte :
+`box`, `deep` et `dry` ont chacune les leurs, et sous `recorded` ou `hand`
+ce sont ceux de la boîte habituelle.
 
 `pump`, de 0 à 1 et 0 par défaut, fait céder la basse, les cordes et la
 nappe sous chaque grosse caisse, et les laisse revenir avant la suivante :
@@ -2359,12 +2405,12 @@ hat:   x.x. x.x. x.x. x.xo
 ```
 
 Les pistes qu'on peut déplacer sont `sequence`, `sequence2`, `bass`,
-`lead`, `lead2`, `pad`, `kick`, `snare` et `hat` ; l'arpégiateur va avec
-la `sequence`. Une note n'est jamais que plus tard, jamais en avance : pour
-qu'une piste soit devant, mettez les autres en retard. Quoi qu'on demande,
-une note reste en deçà du pas suivant. Ce qui est lâche est tiré de la
-graine : un rendu est deux fois le même, et rendre une piste lâche ne
-change rien aux autres.
+`lead`, `lead2`, `pad`, `kick`, `snare`, `hat`, `clap`, `open` et `crash` ;
+l'arpégiateur va avec la `sequence`. Une note n'est jamais que plus tard,
+jamais en avance : pour qu'une piste soit devant, mettez les autres en
+retard. Quoi qu'on demande, une note reste en deçà du pas suivant. Ce qui
+est lâche est tiré de la graine : un rendu est deux fois le même, et
+rendre une piste lâche ne change rien aux autres.
 
 Là où une ligne écrit des notes plus courtes qu'un pas, ce qui tombe entre
 deux doubles croches swingue pour sa part : moitié moins en retard que la
@@ -2564,7 +2610,7 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   Moins d'`echo` sur la ligne est ce qu'il reste à demander.
   L'écho propre à une machine se répète comme celui du morceau, avec le
   même nombre de répétitions et le même assourdissement. Les cordes n'ont
-  ni chorus ni saturation à elles, et les trois fûts partagent leurs
+  ni chorus ni saturation à elles, et les fûts partagent leurs
   effets. Une partie générée qui joue un synthétiseur a son `drive`, son
   `crush`, son `downsample` et son chorus, pas son écho ni sa part de
   réverbération.
@@ -2576,9 +2622,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   faisait le filtre après un vieux convertisseur : c'est le son d'un
   convertisseur nu.
 - Pas de placement gauche-droite par piste.
-- Les trois sons de batterie partagent un seul niveau, et une seule
+- Les six sons de batterie partagent un seul niveau, et une seule
   batterie : un morceau ne peut pas prendre sa grosse caisse à la boîte et
-  son charleston à la batterie enregistrée.
+  son charleston à la batterie enregistrée. Le clap, le charleston ouvert
+  et la cymbale ne sont qu'à la boîte : la batterie enregistrée et le
+  tambour à main n'en ont pas. Et aucune batterie n'a de tom, de ride ni
+  de seconde cymbale.
 - Trois forces de note seulement.
 - Toute note est l'une des douze du clavier : un `tuning` déplace les
   douze, mais il n'y a aucune note entre deux, ni d'accord à soi écrit en
@@ -2618,7 +2667,7 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul
   filtre, qui s'ouvre et se referme mais ne peut pas rester ouvert le temps
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.
-- Les trois sons de la boîte à rythmes existent en trois factures, `box`,
+- Les sons de la boîte à rythmes existent en trois factures, `box`,
   `deep` et `dry`, et ne s'accordent ni ne se changent un par un.
 - `length` est pour une ligne de notes seules. La nappe tient un accord
   pendant toute sa durée écrite, et les cordes jusqu'au suivant : ni l'une

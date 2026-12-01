@@ -58,8 +58,8 @@ pub(crate) struct Sits {
 
 impl Sits {
     /// How many tracks sit on their own: the five lines, the pad and the
-    /// three drums. The strings change chord on the step, always.
-    pub(crate) const TRACKS: usize = 9;
+    /// six drums. The strings change chord on the step, always.
+    pub(crate) const TRACKS: usize = 12;
 
     /// The place of a line of notes among the tracks.
     pub(crate) fn of_layer(layer: Layer) -> usize {
@@ -75,6 +75,9 @@ impl Sits {
             Drum::Kick => 6,
             Drum::Snare => 7,
             Drum::Hat | Drum::HatPedal => 8,
+            Drum::Clap => 9,
+            Drum::Open => 10,
+            Drum::Crash => 11,
         }
     }
 
@@ -1461,10 +1464,10 @@ pub(crate) struct Slot {
 }
 
 /// The most tracks a section may hold, the arpeggiator not counted: the
-/// strings, the pad, the five lines of single notes and the three drums.
+/// strings, the pad, the five lines of single notes and the six drums.
 /// A playhead keeps a place for each, and a track without one would not
 /// be played.
-pub(crate) const LINES: usize = 10;
+pub(crate) const LINES: usize = 13;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Section {
@@ -1769,6 +1772,9 @@ fn drum_name(drum: Drum) -> &'static str {
         Drum::Kick => "kick",
         Drum::Snare => "snare",
         Drum::Hat | Drum::HatPedal => "hat",
+        Drum::Clap => "clap",
+        Drum::Open => "open",
+        Drum::Crash => "crash",
     }
 }
 
@@ -3182,13 +3188,13 @@ mod tests {
 
     #[test]
     fn every_track_a_section_can_hold_is_played() {
-        // All ten at once, the drums written last: with a place for
-        // eight only, the two leads' second and the snare went unplayed
-        // without a word.
+        // All thirteen at once, the drums written last: with a place
+        // for eight only, the two leads' second and the snare went
+        // unplayed without a word.
         let piece = Piece::parse(
             "tempo 120\n[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
              sequence: a3:16\nsequence2: e3:16\nbass: a1:16\nlead: a4:16\nlead2: e4:16\n\
-             kick: x\nhat: x\nsnare: x",
+             kick: x\nhat: x\nsnare: x\nclap: x\nopen: x\ncrash: x",
         )
         .unwrap();
         assert_eq!(piece.sections[0].tracks.len(), LINES);
@@ -3216,7 +3222,17 @@ mod tests {
         ] {
             assert!(layers.contains(&layer), "{layer:?}");
         }
-        assert_eq!(drums.len(), 3, "{drums:?}");
+        assert_eq!(drums.len(), 6, "{drums:?}");
+        for drum in [
+            Drum::Kick,
+            Drum::Snare,
+            Drum::Hat,
+            Drum::Clap,
+            Drum::Open,
+            Drum::Crash,
+        ] {
+            assert!(drums.contains(&drum), "{drum:?}");
+        }
     }
 
     #[test]

@@ -58,10 +58,10 @@ name:
 
 A sound is a machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
 `lead`, `lead2`, `drums`, `wind`), a generated part by its name, `drone`,
-`band` or `place`; `solo` by itself lists those of the piece. The three
-drums go together, and the arpeggiator is the `sequence`. A sound left out
-plays on unheard, and its echo and its share of the reverberation go with
-it: let back in, it is where it would have been.
+`band` or `place`; `solo` by itself lists those of the piece. The drums
+go together, all six of them, and the arpeggiator is the `sequence`. A
+sound left out plays on unheard, and its echo and its share of the
+reverberation go with it: let back in, it is where it would have been.
 
 With `--loop`, a section goes round while its file is changed and saved,
 which is how one is written. This `loop` is the player's and lasts as long
@@ -437,8 +437,8 @@ in the key of the piece: with
 
 ## Tracks
 
-A track is a name, a colon, and what it plays. Ten tracks are played as
-they are written:
+A track is a name, a colon, and what it plays. Thirteen tracks are played
+as they are written:
 
 | Track | Plays | Written as |
 | --- | --- | --- |
@@ -452,6 +452,9 @@ they are written:
 | `kick` | The rhythm box's bass drum | A grid |
 | `snare` | Its snare | A grid |
 | `hat` | Its hi-hat | A grid |
+| `clap` | Its clap | A grid |
+| `open` | Its hi-hat struck open, until the `hat` closes it | A grid |
+| `crash` | Its cymbal | A grid |
 
 Two more are for the [arpeggiator](#the-arpeggiator), which works out its
 notes from them: `arp`, its motif, and `chords`, a harmony for it to read.
@@ -529,7 +532,9 @@ The pad sounds up to twelve notes at once, the dying ones included.
 
 ### Grids: `kick`, `snare`, `hat`
 
-One character for each step:
+Six tracks are grids: these three, and `clap`, `open` and `crash`, which
+come [after them](#three-more-drums-clap-open-crash). One character for
+each step:
 
 | Character | Meaning |
 | --- | --- |
@@ -611,6 +616,41 @@ stroke there, and a `.` is still silent, and is not counted. A group has
 one sign at most, with two strokes or more after it. On the rhythm box a
 harder stroke is louder and nothing else; on the recorded kit it is
 another recording, and brighter as well.
+
+### Three more drums: `clap`, `open`, `crash`
+
+They are written as the three others are, grids with their groups.
+
+- `clap` is hands that do not land together: a few bursts a hundredth of a
+  second apart, then one tail. It doubles a snare, or takes its place.
+- `open` is the hi-hat struck open. It rings until the `hat` is struck,
+  which closes it at once: a hat is open or closed, not both. Write the
+  open one on a half beat and the closed one after it, and the bar
+  breathes.
+- `crash` is a cymbal, struck once and left to ring for seconds. It opens
+  a section.
+
+```piece
+format 1
+title Three more
+tempo 100
+
+[turn]
+bars 2
+kick:  x... ..x. x... .... x... ..x. x... ....
+snare: .... x... .... x... .... x... .... x...
+clap:  .... x... .... x... .... x... .... x...
+hat:   x.x. x.x. x.x. x... x.x. x.x. x.x. x...
+open:  .... .... .... ..x. .... .... .... ..x.
+crash: x... .... .... .... .... .... .... ....
+```
+
+These three are a rhythm box's. Each of the three boxes has its own,
+long and low, cut short, or as usual; the recorded kit and the hand drum
+have none, and a piece that asks one of them for a clap is given the
+usual box's. They sit, drag and are struck unevenly as the others are,
+with `late`, `loose` and `uneven`, and go where the drums go: into their
+`drive`, their `crush`, their echo and their room, at their level.
 
 ## The arpeggiator
 
@@ -755,7 +795,7 @@ played for the whole of that pass:
   is the simplest way to thin a section now and then.
 - To continue a version on a second line, write the track's name again: it
   continues the version being written.
-- `sequence`, `bass`, `lead`, the three drums and `arp` may have versions.
+- `sequence`, `bass`, `lead`, the six drums and `arp` may have versions.
   `strings` and `chords` have one: to change the harmony, write another
   section and let the `play` line choose.
 
@@ -1420,6 +1460,9 @@ stroke in the middle of the skin, whose `snare` is the high one on the rim,
 and whose `hat` is the light one of the other hand. On the recorded kit a soft hit (`o`) and an
 accent (`X`) are not the same hit quieter or louder but another recording,
 as a drummer would play them. `kit` is not a number, so no curve moves it.
+The `clap`, the `open` hat and the `crash` are the box's: `box`, `deep`
+and `dry` each have their own, and under `recorded` or `hand` they are
+the usual box's.
 
 `pump`, from 0 to 1 and 0 by default, makes the bass, the strings and the
 pad give way under each kick and come back before the next: the breathing
@@ -2238,11 +2281,12 @@ hat:   x.x. x.x. x.x. x.xo
 ```
 
 The tracks that can be moved are `sequence`, `sequence2`, `bass`, `lead`,
-`lead2`, `pad`, `kick`, `snare` and `hat`; the arpeggiator goes with the
-`sequence`. A note is only ever later, never early: to have one track
-ahead, make the others late. Whatever is asked, a note stays short of the
-next step. What is loose is drawn from the seed, so a render is the same
-twice, and a track made loose changes nothing of the others.
+`lead2`, `pad`, `kick`, `snare`, `hat`, `clap`, `open` and `crash`; the
+arpeggiator goes with the `sequence`. A note is only ever later, never
+early: to have one track ahead, make the others late. Whatever is asked,
+a note stays short of the next step. What is loose is drawn from the
+seed, so a render is the same twice, and a track made loose changes
+nothing of the others.
 
 Where a line writes notes shorter than a step, what falls between two
 sixteenths swings by its share: half as late as the second sixteenth if it
@@ -2427,7 +2471,7 @@ are not forgotten and so that a writer does not look for what is not there.
   ask for. An echo of a
   machine's own repeats as the piece's does, with the same number of
   repeats and the same dulling. The strings have no chorus or drive of
-  their own, and the three drums share their effects. A generated part
+  their own, and the drums share their effects. A generated part
   that plays a synthesiser has its `drive`, its `crush`, its
   `downsample` and its chorus, not its echo or its share of the
   reverberation.
@@ -2438,8 +2482,10 @@ are not forgotten and so that a writer does not look for what is not there.
   rounds the staircase of a sound read slowly, as the filter after an
   old converter did: it is the sound of a bare one.
 - No left-to-right placement for a track.
-- The three drums share one level, and one kit: a piece cannot take its
-  kick from the box and its hat from the recorded kit.
+- The six drums share one level, and one kit: a piece cannot take its
+  kick from the box and its hat from the recorded kit. The clap, the
+  open hat and the cymbal are the box's alone: the recorded kit and the
+  hand drum have none. And no kit has a tom, a ride or a second cymbal.
 - Only three strengths of a note.
 - Every note is one of the twelve of the keyboard: a `tuning` moves the
   twelve, but there is no note between two, and no tuning of one's own
@@ -2477,7 +2523,7 @@ are not forgotten and so that a writer does not look for what is not there.
 - A synthesiser has one shape for both its oscillators and one filter,
   which opens and closes but cannot be held open for as long as a note
   lasts. The sway of a pulse's width has one pace.
-- The rhythm box's three drums come in three makes, `box`, `deep` and `dry`,
+- The rhythm box's drums come in three makes, `box`, `deep` and `dry`,
   and cannot be tuned or changed one by one.
 - `length` is for a line of single notes. The pad holds a chord for all
   its written length, and the strings until the next: neither can be

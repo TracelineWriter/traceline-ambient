@@ -28,8 +28,8 @@
 #   give way.
 # - The line gives way on every beat, not under the kick: it does where
 #   the kick is silent, and would where the kick fell elsewhere.
-# - The hat is one sound: there is no open one for the half beats, and
-#   no clap on the snare.
+# - The six drums are one box at one level: the open hat of the half
+#   beats cannot be turned down under the kick it answers.
 #
 # The levels are set by measure, not by ear.
 #
@@ -173,13 +173,17 @@ arp.fill: 0.15 > 0.8
 sequence.cutoff: 300 > 520
 drums.level: 0 > 0
 
-# The kick on every beat, and the bass under it.
+# The kick on every beat, and the bass under it. The hat is struck open
+# on every half beat, and closed on the beat after it; a clap is on the
+# snare.
 [floor]
 like ground
 bars 8
 bass: c2:16 ab1:16 f2:16 bb1:16
 snare: ....x.......x...
-hat:   ..x...x...x...x.
+clap:  ....x.......x...
+hat:   o...o...o...o...
+open:  ..x...x...x...x.
 
 # No kick. The bass holds one note and opens faster and faster, from
 # once a beat to twice a step; the noise climbs; the snare fills, and
@@ -202,13 +206,14 @@ lead2.level: 0.1 > 1.2
 snare: x.......x.......x...x...x.x.{<xxxxxxxx}
 drums.pump: 0.8 > 0
 
-# Everything, and the line over it.
+# Everything, and the line over it. A cymbal opens each half.
 [peak]
 like floor
 lead: g4:6 eb4:2 g4:4 c5:4 | bb4:6 ab4:2 eb4:8 | f4:6 ab4:2 c5:4 eb5:4 | d5:8 bb4:4 f4:4 |
 lead: g4:6 eb4:2 g4:4 c5:4 | eb5:6 d5:2 c5:8 | c5:6 ab4:2 f4:4 ab4:4 | bb4:8 ~d5:8 |
 bass: c2:8 c3:4 c2:4 | ab1:8 ab2:4 ab1:4 | f2:8 f3:4 f2:4 | bb1:8 bb2:4 bb1:4 |
-hat:   o.xoo.xoo.xoo.xo
+hat:   o..oo..oo..oo..o
+crash: X............... ................ ................ ................
 pad.level: 0.85 > 0.9
 
 # The chords alone, closing. The bass holds the tonic and slows down.

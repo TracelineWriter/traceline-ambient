@@ -25,8 +25,9 @@
 #   at half its length. It is one note at a time: no chord of it.
 # - The line that sings is a lead through a mouth, « vowel a ». It says
 #   one vowel for the whole piece.
-# - The drums are three sounds of one box, driven. No cymbal opens the
-#   refrain, and no clap doubles the snare.
+# - The drums are six sounds of one box at one level, driven: a cymbal
+#   opens the refrain and a clap doubles its snare, but none can be set
+#   apart from the others, and there is no tom to fill with.
 # - The piano takes neither the echo nor the drive: an instrument has
 #   what an instrument has.
 #
@@ -43,7 +44,7 @@
 format 1
 title Electro sketch: the hook
 tempo 96
-level 0.8
+level 0.75
 key e minor
 play alone beat lift wall out
 
@@ -180,14 +181,14 @@ level 1
 
 [sound strings]
 tone 2600
-level 0.8
+level 0.75
 
 [sound drums]
 kit box
 drive 0.6
 reverb 0.15
 pump 0.4
-level 0.8
+level 0.75
 
 # The figure alone.
 [alone]
@@ -233,7 +234,8 @@ snare: ....X.......X... x...x...x.x.{<xxxxxxxx}
 drums.pump: 0.4 > 0
 
 # The refrain: the wall struck three times a bar, and the line that
-# sings over it.
+# sings over it. A cymbal opens each of its two halves, and a clap is
+# on the snare.
 [wall]
 like ground
 bars 8
@@ -244,7 +246,9 @@ lead: b4:8 g4:4 a4:4 | c5:12 b4:4 | d5:8 b4:4 g4:4 | a4:8 f#4:8 |
 strings.level: 1 > 1.1
 kick:  x..x..x...x...x. x..x..x..xx...x.
 snare: ....X.......X... ....X.......X.xx
+clap:  ....X.......X...
 hat:   xoxoxoxoxoxoxoxo
+crash: X............... ................ ................ ................
 
 # The figure alone again, coming to rest on its tonic.
 [out]

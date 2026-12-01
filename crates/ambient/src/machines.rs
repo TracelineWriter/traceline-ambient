@@ -1223,6 +1223,13 @@ struct Box1 {
     drum: Drum,
     /// Which box it is: the usual one, the long low one or the dry one.
     kit: DrumKit,
+    /// For the open hat: the frames until the closed hat falls and
+    /// closes it, whether it is being closed, and how much of it is
+    /// left once it is. A hat is open or closed, not both.
+    closing: Option<u32>,
+    closed: bool,
+    left: f32,
+    damping: f32,
 }
 
 /// How a drum of the rhythm box is made, for one of its three variants:
@@ -1239,6 +1246,16 @@ struct Shape {
 
 /// The seconds after which a drum of the box is silent, whatever the box.
 const BOX_SECONDS: f32 = 2.5;
+/// A cymbal rings for longer than that: it is silent after so many times
+/// the seconds it takes to die.
+const CRASH_RINGS: f32 = 7.0;
+/// A clap is hands that do not land together: bursts of noise this many
+/// seconds apart, each this long in dying, for this long before the tail.
+const CLAP_EVERY: f32 = 0.011;
+const CLAP_BURST: f32 = 0.005;
+const CLAP_SPREAD: f32 = 0.033;
+/// The seconds an open hat takes to be damped once the closed one falls.
+const HAT_CLOSES: f32 = 0.012;
 
 fn shape(kit: DrumKit, drum: Drum) -> Shape {
     let shape = |fall, hertz, drop, drop_fall, level| Shape {
@@ -1249,6 +1266,21 @@ fn shape(kit: DrumKit, drum: Drum) -> Shape {
         level,
     };
     match (kit, drum) {
+        // A clap, an open hat and a cymbal are noise, as the hat is, and
+        // have no pitch to fall to: only the seconds their tail takes
+        // to die, long, short or as usual, and how loud they are.
+        // The levels are set by measure: a clap as loud as its box's
+        // snare over its first tenth of a second, an open hat and a
+        // cymbal a little over it, which ring where it does not.
+        (DrumKit::Deep, Drum::Clap) => shape(0.14, 0.0, 0.0, 0.0, 1.1),
+        (DrumKit::Dry, Drum::Clap) => shape(0.03, 0.0, 0.0, 0.0, 1.0),
+        (_, Drum::Clap) => shape(0.07, 0.0, 0.0, 0.0, 1.0),
+        (DrumKit::Deep, Drum::Open) => shape(0.4, 0.0, 0.0, 0.0, 0.6),
+        (DrumKit::Dry, Drum::Open) => shape(0.09, 0.0, 0.0, 0.0, 0.8),
+        (_, Drum::Open) => shape(0.22, 0.0, 0.0, 0.0, 0.7),
+        (DrumKit::Deep, Drum::Crash) => shape(1.5, 0.0, 0.0, 0.0, 0.55),
+        (DrumKit::Dry, Drum::Crash) => shape(0.35, 0.0, 0.0, 0.0, 0.65),
+        (_, Drum::Crash) => shape(0.9, 0.0, 0.0, 0.0, 0.6),
         // Long and low: a kick that hums on under the bar, a snare that
         // is more thud than crack, a hat that breathes.
         (DrumKit::Deep, Drum::Kick) => shape(0.42, 37.0, 55.0, 0.06, 0.85),
@@ -1266,22 +1298,36 @@ fn shape(kit: DrumKit, drum: Drum) -> Shape {
 
 impl Box1 {
     fn new(drum: Drum, rng: &mut Rng, sample_rate: f32) -> Self {
-        let hz = if drum == Drum::Snare {
-            1_800.0
-        } else {
-            7_000.0
+        // Where its noise is taken from, and how sharply: the body of a
+        // snare, the narrower one of a clap, the top of a hat, and a
+        // cymbal's, which starts lower than a hat's.
+        let (hz, sharp) = match drum {
+            Drum::Snare => (1_800.0, 0.8),
+            Drum::Clap => (1_200.0, 1.8),
+            Drum::Crash => (5_200.0, 0.9),
+            _ => (7_000.0, 0.8),
         };
         Self {
             sample_rate,
             noise: Noise::new(rng),
-            band: Filter::new(hz, 0.8, sample_rate),
+            band: Filter::new(hz, sharp, sample_rate),
             phase: 0.0,
             age: u32::MAX,
             level: 0.0,
             wait: None,
             drum,
             kit: DrumKit::Box,
+            closing: None,
+            closed: false,
+            left: 1.0,
+            damping: (-1.0 / (HAT_CLOSES * sample_rate)).exp(),
         }
+    }
+
+    /// Closes the open hat, `late` seconds from now: the closed one has
+    /// been struck, and a hat cannot be both.
+    fn close(&mut self, late: f64) {
+        self.closing = Some((late.max(0.0) * f64::from(self.sample_rate)) as u32);
     }
 
     fn play(&mut self, velocity: f32, late: f64, kit: DrumKit) {
@@ -1299,12 +1345,20 @@ impl Box1 {
                 self.level = velocity;
                 self.phase = 0.0;
                 self.wait = None;
+                // Struck again, an open hat is open again.
+                self.closed = false;
+                self.left = 1.0;
             } else {
                 self.wait = Some((wait - 1, velocity));
             }
         }
         let t = self.age as f32 / self.sample_rate;
-        if t > BOX_SECONDS {
+        let rings = if self.drum == Drum::Crash {
+            CRASH_RINGS * shape(self.kit, self.drum).fall
+        } else {
+            BOX_SECONDS
+        };
+        if t > rings {
             return 0.0;
         }
         self.age += 1;
@@ -1324,6 +1378,38 @@ impl Box1 {
             }
             Drum::Hat | Drum::HatPedal => {
                 0.5 * self.band.tick(self.noise.white()).high * fall(shape.fall)
+            }
+            Drum::Clap => {
+                // Bursts first, each struck anew, then one tail.
+                let hands = if t < CLAP_SPREAD {
+                    (-(t % CLAP_EVERY) / CLAP_BURST).exp()
+                } else {
+                    (-(t - CLAP_SPREAD) / shape.fall).exp()
+                };
+                self.band.tick(self.noise.white()).band * hands
+            }
+            Drum::Open => {
+                // The hat, left to ring, until the closed one falls.
+                if let Some(wait) = self.closing {
+                    if wait == 0 {
+                        self.closing = None;
+                        self.closed = true;
+                    } else {
+                        self.closing = Some(wait - 1);
+                    }
+                }
+                if self.closed {
+                    self.left *= self.damping;
+                }
+                0.5 * self.band.tick(self.noise.white()).high * fall(shape.fall) * self.left
+            }
+            Drum::Crash => {
+                // Noise from higher up than a snare's and lower than a
+                // hat's: the splash of the stroke, gone at once, over a
+                // wash that takes its time.
+                let heard = self.band.tick(self.noise.white());
+                let wash = 0.5 * heard.high + 0.3 * heard.band;
+                wash * fall(shape.fall) + 0.4 * heard.band * fall(0.05)
             }
         };
         value * self.level * shape.level
@@ -1994,6 +2080,8 @@ fn recorded_strength(drum: Drum, written: f32) -> f32 {
         Drum::Kick => 0.72,
         Drum::Snare => 0.4,
         Drum::Hat | Drum::HatPedal => 0.11,
+        // The kit has no recording of these: the box plays them.
+        Drum::Clap | Drum::Open | Drum::Crash => WRITTEN_NORMAL,
     };
     usual * written / WRITTEN_NORMAL
 }
@@ -2157,6 +2245,12 @@ pub(crate) struct Machines {
     worn: [Worn; SYNTHS - 1],
     worn_pad: [Worn; 2],
     worn_drums: [Worn; 5],
+    /// The clap, the open hat and the cymbal, which only a rhythm box
+    /// has; whether the piece has played one yet, since until it has
+    /// they are not run; and what wears each.
+    more: [Box1; 3],
+    more_awake: bool,
+    worn_more: [Worn; 3],
     /// An echo for each synthesiser that asks for a time of its own, the
     /// time each asks for in steps, and how long a step is in seconds.
     own: [Echo; SYNTHS],
@@ -2234,6 +2328,8 @@ impl Machines {
             worn: [Worn::default(); SYNTHS - 1],
             worn_pad: [Worn::default(); 2],
             worn_drums: [Worn::default(); 5],
+            more_awake: false,
+            worn_more: [Worn::default(); 3],
             own: std::array::from_fn(|_| Echo::new(rate)),
             delays: delays(sounds),
             step_seconds: 0.125,
@@ -2257,6 +2353,13 @@ impl Machines {
             wind: [Noise::new(&mut rng), Noise::new(&mut rng)],
             wind_band: [0, 1].map(|_| Filter::new(600.0, 3.0, rate)),
             wind_turn: [rng.unit() as f32, rng.unit() as f32],
+            // Made last of what the chance makes, so that everything
+            // made before them is what it was.
+            more: [
+                Box1::new(Drum::Clap, &mut rng, rate),
+                Box1::new(Drum::Open, &mut rng, rate),
+                Box1::new(Drum::Crash, &mut rng, rate),
+            ],
             wind_colours: std::array::from_fn(|_| std::array::from_fn(|_| Filter::default())),
             wind_profile: WindProfile::Classic,
             wind_weights: [1.0, 0.0, 0.0, 0.0],
@@ -2418,6 +2521,17 @@ impl Machines {
         {
             self.pump.play(late);
         }
+        // And a closed hat closes the open one, whatever kit plays it.
+        if let Event::Drum {
+            drum: Drum::Hat | Drum::HatPedal,
+            late,
+            ..
+        } = *event
+        {
+            if self.more_awake {
+                self.more[1].close(late);
+            }
+        }
         match *event {
             Event::Chord { notes, count } => {
                 // The chord before fades out under the new one.
@@ -2482,6 +2596,26 @@ impl Machines {
                     self.lead2.play(note, velocity, seconds, late, slide);
                 }
             },
+            // A clap, an open hat and a cymbal are the box's, whatever
+            // kit plays the three others: the recorded kit and the hand
+            // drum have none.
+            Event::Drum {
+                drum: drum @ (Drum::Clap | Drum::Open | Drum::Crash),
+                velocity,
+                late,
+            } => {
+                self.more_awake = true;
+                let kit = match self.played_by {
+                    DrumKit::Recorded | DrumKit::Hand => DrumKit::Box,
+                    own => own,
+                };
+                let which = match drum {
+                    Drum::Clap => 0,
+                    Drum::Open => 1,
+                    _ => 2,
+                };
+                self.more[which].play(velocity, late, kit);
+            }
             Event::Drum {
                 drum,
                 velocity,
@@ -2507,7 +2641,7 @@ impl Machines {
                 let index = match drum {
                     Drum::Kick => 0,
                     Drum::Snare => 1,
-                    Drum::Hat | Drum::HatPedal => 2,
+                    _ => 2,
                 };
                 self.drums[index].play(velocity, late, self.played_by);
             }
@@ -2719,6 +2853,45 @@ impl Machines {
             drums_level * (kick + 0.8 * snare + 1.2 * hat) + kit.0,
             drums_level * (kick + snare + 0.8 * hat) + kit.1,
         );
+        // The clap, the open hat and the cymbal, once a piece has played
+        // one: driven and worn as the others are, the clap across from
+        // the snare, the open hat where the closed one is, the cymbal on
+        // the other side.
+        let more = if self.more_awake {
+            let mut heard = [0.0f32; 3];
+            for (which, drum) in heard.iter_mut().enumerate() {
+                let struck = self.more[which].tick();
+                let struck = if self.effects && mix.drums_drive > 1e-4 {
+                    let push = 1.0 + DRIVE_PUSH * mix.drums_drive;
+                    (push * struck).tanh() / (1.0 + DRIVE_EVEN * mix.drums_drive)
+                } else {
+                    struck
+                };
+                *drum = self.worn_more[which].tick(
+                    struck,
+                    mix.drums_crush,
+                    mix.drums_downsample,
+                    WORN_DRUM,
+                    rate,
+                );
+            }
+            Some(heard)
+        } else {
+            None
+        };
+        let drums = match more {
+            Some([clap, open, crash]) => (
+                drums.0 + drums_level * (clap + 1.2 * open + 0.75 * crash),
+                drums.1 + drums_level * (0.85 * clap + 0.8 * open + 1.15 * crash),
+            ),
+            None => drums,
+        };
+        // On headphones the clap stands with the snare, and the open hat
+        // and the cymbal with the hat.
+        let (snare, hat) = match more {
+            Some([clap, open, crash]) => (snare + clap, hat + open + crash),
+            None => (snare, hat),
+        };
 
         // What the echo is fed, what the reverberation is sent, and the
         // chorus: as the mix has always had them, unless a sound asks
@@ -4342,6 +4515,115 @@ mod tests {
             )
         };
         assert_ne!(hats(0.8), hats(0.0));
+    }
+
+    #[test]
+    fn a_clap_an_open_hat_and_a_cymbal_are_the_boxs_whatever_the_kit() {
+        // What is heard, frame by frame, after the strokes given: each a
+        // drum and the seconds it is struck at.
+        let run = |kit: DrumKit, strokes: &[(Drum, f64)], seconds: f32| -> Vec<f32> {
+            let sounds = Sounds {
+                drums_kit: kit,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            for (drum, late) in strokes {
+                machines.play(&Event::Drum {
+                    drum: *drum,
+                    velocity: 0.6,
+                    late: *late,
+                });
+            }
+            (0..(seconds * RATE as f32) as usize)
+                .map(|frame| {
+                    if frame % 32 == 0 {
+                        machines.control(32.0 / RATE, 0.5);
+                    }
+                    let out = machines.tick();
+                    assert!(out.direct.0.is_finite() && out.direct.0.abs() < 1.0);
+                    out.direct.0
+                })
+                .collect()
+        };
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        let frames = |seconds: f32| (seconds * RATE as f32) as usize;
+        // Each is heard, on every kit: the three boxes have their own,
+        // and the recorded kit and the hand drum, which have none, are
+        // given the usual box's.
+        for drum in [Drum::Clap, Drum::Open, Drum::Crash] {
+            let usual = run(DrumKit::Box, &[(drum, 0.0)], 0.3);
+            assert!(loud(&usual) > 1e-3, "{drum:?}");
+            for kit in [DrumKit::Deep, DrumKit::Dry] {
+                let other = run(kit, &[(drum, 0.0)], 0.3);
+                assert!(loud(&other) > 1e-3, "{drum:?} on {kit:?}");
+                assert_ne!(other, usual, "{drum:?} on {kit:?}");
+            }
+            for kit in [DrumKit::Recorded, DrumKit::Hand] {
+                assert_eq!(run(kit, &[(drum, 0.0)], 0.3), usual, "{drum:?} on {kit:?}");
+            }
+        }
+        // None is another of them, nor one of the three there were.
+        let each: Vec<Vec<f32>> = [Drum::Snare, Drum::Hat, Drum::Clap, Drum::Open, Drum::Crash]
+            .iter()
+            .map(|drum| run(DrumKit::Box, &[(*drum, 0.0)], 0.3))
+            .collect();
+        for (index, one) in each.iter().enumerate() {
+            for other in &each[index + 1..] {
+                assert_ne!(one, other);
+            }
+        }
+        // A clap is hands that do not land together: it starts three
+        // times in its first thirtieth of a second before it dies away.
+        let clap = run(DrumKit::Box, &[(Drum::Clap, 0.0)], 0.3);
+        let (early, late) = (loud(&clap[..frames(0.033)]), loud(&clap[frames(0.2)..]));
+        assert!(late < 0.2 * early, "{late} after {early}");
+        // An open hat rings where a closed one is over.
+        let (open, shut) = (
+            run(DrumKit::Box, &[(Drum::Open, 0.0)], 0.3),
+            run(DrumKit::Box, &[(Drum::Hat, 0.0)], 0.3),
+        );
+        let after = frames(0.1)..frames(0.2);
+        assert!(loud(&open[after.clone()]) > 20.0 * loud(&shut[after.clone()]));
+        // And the closed hat closes it: struck a twentieth of a second
+        // on, the open one is all but gone a tenth of a second later,
+        // where it would have rung, whatever kit the closed one is of.
+        for kit in [DrumKit::Box, DrumKit::Recorded] {
+            let closed = run(kit, &[(Drum::Open, 0.0), (Drum::Hat, 0.05)], 0.3);
+            let alone = run(kit, &[(Drum::Hat, 0.05)], 0.3);
+            let left: Vec<f32> = closed
+                .iter()
+                .zip(&alone)
+                .map(|(both, hat)| both - hat)
+                .collect();
+            assert!(
+                loud(&left[after.clone()]) < 0.05 * loud(&open[after.clone()]),
+                "{kit:?}"
+            );
+            // Until it is closed, it rings as it did.
+            assert!(loud(&left[..frames(0.04)]) > 0.9 * loud(&open[..frames(0.04)]));
+        }
+        // A cymbal rings for seconds, past where the box's other drums
+        // are silent, and the long low box's for longer still.
+        let crash = run(DrumKit::Box, &[(Drum::Crash, 0.0)], 4.0);
+        assert!(loud(&crash[frames(2.6)..frames(3.0)]) > 1e-5);
+        let deep = run(DrumKit::Deep, &[(Drum::Crash, 0.0)], 4.0);
+        assert!(loud(&deep[frames(3.0)..]) > 3.0 * loud(&crash[frames(3.0)..]));
+        // A piece that plays none of them does not run them.
+        let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+        machines.play(&Event::Drum {
+            drum: Drum::Hat,
+            velocity: 0.6,
+            late: 0.0,
+        });
+        assert!(!machines.more_awake);
+        machines.play(&Event::Drum {
+            drum: Drum::Clap,
+            velocity: 0.6,
+            late: 0.0,
+        });
+        assert!(machines.more_awake);
     }
 
     #[test]
