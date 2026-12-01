@@ -31,7 +31,7 @@ bars 8
 wind 0.1
 echo 3
 strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32 [g2 d3 g3 bb3]:32 [a2 e3 a3 c#4]:32
-lead: theme answer fall close
+lead: theme plain answer plain fall plain close plain
 
 # The same line on seven.
 [seven]
@@ -40,7 +40,7 @@ wind 0.1
 echo 3
 lead.voices: 7 > 7
 strings: [d3 a3 d4 f4]:32 [bb2 f3 bb3 d4]:32 [g2 d3 g3 bb3]:32 [a2 e3 a3 c#4]:32
-lead: theme answer fall close
+lead: theme plain answer plain fall plain close plain
 
 # The choir alone, then the second theme over it, low, on seven voices.
 [choir]

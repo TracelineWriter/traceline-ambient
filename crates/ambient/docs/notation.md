@@ -766,6 +766,7 @@ it is played, in the order they are written:
 | `slower` | double every length |
 | `faster` | halve every length: a sixteenth becomes a thirty-second, half a step. Refused only where half a note would be finer than a step can be cut, which is in 2, 3, 4, 6 or 12 |
 | `first 2`, `last 2` | keep only that many of its notes, from the start or from the end |
+| `plain` | play every note at its normal strength: the `!` and `?` it is written with are left out. For a motif marked for the place where it is sung as it is, and played elsewhere turned over, backwards or by another sound |
 | `varied 0.3` | play it a little differently each time the section comes round; see below |
 | `busy 0.8` | after `varied`: stray by adding notes (toward 1) or by taking them away (toward 0) |
 | `in major` | play it in another scale, on the piece's own tonic: its degrees stay, the notes are that scale's; see below |
@@ -2253,9 +2254,10 @@ are not forgotten and so that a writer does not look for what is not there.
   from another, or from a backing, a whole track at a time.
 - A motif cannot be made of other motifs, and a generated part cannot play
   one.
-- A motif is moved by degrees only, not by semitones, and it cannot be
-  played louder or softer than it is written. `in` changes its scale and
-  not its tonic: only a whole section is played in another key, with
+- A motif is moved by degrees only, not by semitones. It cannot be given
+  other strengths than those it is written with: `plain` takes them away,
+  and nothing puts others in their place. `in` changes its scale and not
+  its tonic: only a whole section is played in another key, with
   `higher` or `lower`, and never one motif of it.
 - A motif is turned over around its first note only: `mirror` cannot be
   given another note to turn around.

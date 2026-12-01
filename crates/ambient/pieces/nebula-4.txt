@@ -123,8 +123,8 @@ sequence: stride varied 0.15 stride varied 0.15
 sequence: stride down 2 varied 0.15 stride down 2 varied 0.15
 sequence: stride down 4 varied 0.15 stride down 4 varied 0.15
 sequence: stride down 3 varied 0.15 stride down 3 varied 0.15
-lead: theme faster -:16 answer faster -:16
-lead: fall faster -:16 close faster -:16
+lead: theme plain faster -:16 answer plain faster -:16
+lead: fall plain faster -:16 close plain faster -:16
 kick:  x... .... x... ....
 hat:   ..x. ..x. ..x. ..xx
 
