@@ -147,9 +147,10 @@ Wanted: that a musician can sit down with the reference and compose, not
 only tweak a shipped piece.
 
 Built: named motifs, moved by degrees of any of twelve scales, slowed,
-quickened, turned over, reversed, cut down or varied; an album file that
-several pieces take their motifs and sounds from; sections that take
-from one another, and backings written to be taken.
+quickened, turned over, reversed, cut down, varied, or played without
+the strengths they are written with; an album file that several pieces
+take their motifs and sounds from; sections that take from one another,
+and backings written to be taken.
 
 What is left:
 
@@ -964,14 +965,23 @@ The return of the last part, which says it is the first theme as the
 first part played it, sings it at the same strengths: asked for by the
 author on 2026-12-01, and not heard in its place. There the first time
 through is as written, as on the sketch the marks were chosen on; the
-lead of five oscillators is not on the sketch. The four marked phrases
-are in the album file now, beside the four they are the notes of, and
-both parts take them. Measured over five and a half minutes of VIII with
+lead of five oscillators is not on the sketch. Measured over five and a
+half minutes of VIII with
 seed 1: without its lead the part renders as it did, to the bit; the
 lead is the same to the bit up to the first marked note of the first
 return; over the return the whole is as loud as it was, to a hundredth
 of a decibel. The first part, and the six parts between and the run,
 render as they did, to the bit.
+
+The theme is written once, with its marks. A motif can be played
+`plain`, without the strengths it is written with: the first part and
+the return of the last play the album's four phrases as they are, and
+every line that plays them turned over, read backwards, slowed,
+quickened for the sequence or cut down says `plain`. Before that word
+the album held the four phrases twice, level and marked. Nothing of it
+is for an ear: the twenty-six files that read the album, nine pieces and
+seventeen sketches, render as they did, to the bit, and so do four
+pieces that do not read it.
 
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
@@ -1012,16 +1022,14 @@ What is left:
   section is about to. The sketches `nebula-beat-two.txt` and `-grow`
   are kept: one changes the inside of the bar, the other the sixteen
   bars as a whole, and either may be laid over the turn.
-- **The theme is written twice, level and marked.** A motif cannot be
-  played softer or louder than it is written, so the album holds marked
-  copies of its four phrases beside the four themselves, for the two
-  places where the theme is sung as it is: a note changed in the one is
-  changed in the other by hand. To mark the four themselves would mark
-  the theme wherever it is played, turned over, read backwards or by
-  the sequence, which nobody has heard. Every other melody of the album
-  is level. The sketches `nebula-phrase-hand.txt` and `-breath` are
-  kept: a hand left to chance, and notes parted where a player
-  breathes, which may be laid over the marks.
+- **A motif cannot be given strengths where it is played.** `plain` takes
+  away the ones it is written with, and nothing puts others in their
+  place: a theme marked for the place where it is sung is marked or
+  plain elsewhere, and cannot lean on other notes when it is turned
+  over. Every other melody of the album is level. The sketches
+  `nebula-phrase-hand.txt` and `-breath` are kept: a hand left to
+  chance, and notes parted where a player breathes, which may be laid
+  over the marks.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did

@@ -103,15 +103,15 @@ sequence.cutoff: 800 > 1300 > 900 > 1500 > 900
 sequence.width: 0.5 > 0.3 > 0.5      # it thins as the chase tightens, and comes back
 lead.cutoff: 1400 > 2200 > 1700
 strings: [d3 a3 d4 f4]:16 [bb2 f3 bb3 d4]:16 [g2 d3 g3 bb3]:16 [a2 e3 a3 c#4]:16
-sequence: theme faster answer faster fall faster close faster
+sequence: theme plain faster answer plain faster fall plain faster close plain faster
 bass: ground faster
 bass: ground faster down 2
 bass: ground faster down 4
 bass: ground faster down 3
-lead: theme slower
-lead: answer slower
-lead: theme mirror up 7 slower
-lead: close slower
+lead: theme plain slower
+lead: answer plain slower
+lead: theme plain mirror up 7 slower
+lead: close plain slower
 kick:  x... .... x.x. ....
 snare: .... x... .... x...
 hat:   x.x. x.x. x.x. x.X.
@@ -162,9 +162,11 @@ sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
 sequence: pulse-a varied 0.25 busy 0.8 pulse-a varied 0.25 busy 0.8
 bass: walk
 # The theme is sung at three strengths, as the first part sings it: the
-# album's marked phrases, as written, then the second time, where the
-# weight goes to the notes the melody climbs to.
-lead: theme-marked answer-marked fall-marked close-marked
+# album's four phrases with their marks, as written, then the second
+# time, where the weight goes to the notes the melody climbs to. Every
+# other place in this part plays the theme « plain »: quickened for the
+# sequence, slowed, turned over, read backwards.
+lead: theme answer fall close
 lead: a4:6 d5:2? f5:4 ~a5:4! | g5:8 f5:4 e5:4? |
 lead: f5:6! d5:2? bb4:4 d5:4 | ~f5:12 -:4 |
 lead: g5:4 a5:4 ~bb5:4! a5:4 | g5:8 ~d5:8? |
@@ -204,8 +206,8 @@ echo 6
 wind: 0.1 > 0.6 > 0.7
 strings.tone: 2500 > 1500
 strings: as path
-lead: theme reversed -:32
-lead: answer reversed -:32
+lead: theme plain reversed -:32
+lead: answer plain reversed -:32
 kick:  x... .... .... ....  .... .... .... ....
 kick:  .... .... .... ....  .... .... .... ....
 kick:  .... .... .... ....  .... .... .... ....
