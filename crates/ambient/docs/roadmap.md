@@ -127,6 +127,21 @@ audio; that launch is not a listening check.
 A piece is still written in a text editor; a graphical score editor is
 left for later.
 
+Left, of the switches for sounds, and noticed by the author on Landing
+on 2026-12-01:
+
+- **The band of a groove is one sound.** In a lofi piece the piano, the
+  bass, the drums and the melody are all the band's, so its switch takes
+  out nearly everything, and nothing leaves the bass alone or the drums
+  out. Wanted: a name for each of the band's players, which `heard`
+  decides and the band's mix has to obey, with a render identical to the
+  bit when everything is heard.
+- **Every machine is listed, used or not.** A piece that writes nothing
+  for the strings still has their switch, which does nothing; on a lofi
+  piece `bass` and `drums` are the synthesisers the piece does not use,
+  not the band's. Wanted: only the sounds the piece has, which is for
+  `heard` to say too.
+
 Wanted: an editor for piece files with some graphics to it, built with
 [GPUI](https://www.gpui.rs/), the Rust interface toolkit of the Zed editor.
 The text file stays the piece: the editor is another way to read and write
