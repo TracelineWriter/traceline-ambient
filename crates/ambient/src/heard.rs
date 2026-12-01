@@ -39,10 +39,13 @@ const PARTS_FROM: u32 = 16;
 
 /// Other words for a sound: what a track is called where its machine has
 /// another name.
-const ALSO: [(&str, u32); 4] = [
+const ALSO: [(&str, u32); 7] = [
     ("kick", DRUMS),
     ("snare", DRUMS),
     ("hat", DRUMS),
+    ("clap", DRUMS),
+    ("open", DRUMS),
+    ("crash", DRUMS),
     ("arp", SEQUENCE),
 ];
 

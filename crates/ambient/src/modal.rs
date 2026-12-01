@@ -436,6 +436,8 @@ impl HandDrum {
             Drum::Kick => (0, &DOUM),
             Drum::Snare => (1, &TEK),
             Drum::Hat | Drum::HatPedal => (2, &KA),
+            // A hand drum has three strokes, and none of these.
+            Drum::Clap | Drum::Open | Drum::Crash => return,
         };
         let wait = (late.max(0.0) * f64::from(self.sample_rate)) as u32;
         // A harder stroke tightens the skin under the hand: it rings a

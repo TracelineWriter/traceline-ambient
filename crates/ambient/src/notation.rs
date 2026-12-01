@@ -791,6 +791,9 @@ fn kind(name: &str) -> Option<Kind> {
         "kick" => Kind::Grid(Drum::Kick),
         "snare" => Kind::Grid(Drum::Snare),
         "hat" => Kind::Grid(Drum::Hat),
+        "clap" => Kind::Grid(Drum::Clap),
+        "open" => Kind::Grid(Drum::Open),
+        "crash" => Kind::Grid(Drum::Crash),
         _ => return None,
     })
 }
@@ -812,10 +815,10 @@ fn sits_of(name: &str) -> Read<usize> {
         Some(Kind::Stack) => Ok(Sits::PAD),
         Some(Kind::Grid(drum)) => Ok(Sits::of_drum(drum)),
         Some(Kind::Chords) => Err(
-            "the strings change chord on the step, at one strength: they cannot be late, loose or uneven. The tracks that can are sequence, sequence2, bass, lead, lead2, pad, kick, snare and hat".into(),
+            "the strings change chord on the step, at one strength: they cannot be late, loose or uneven. The tracks that can are sequence, sequence2, bass, lead, lead2, pad, kick, snare, hat, clap, open and crash".into(),
         ),
         _ => Err(format!(
-            "« {name} » is not a track that can be late, loose or uneven: write sequence, sequence2, bass, lead, lead2, pad, kick, snare or hat"
+            "« {name} » is not a track that can be late, loose or uneven: write sequence, sequence2, bass, lead, lead2, pad, kick, snare, hat, clap, open or crash"
         )),
     }
 }
@@ -3197,7 +3200,7 @@ impl Piece {
                 }
                 let kind = kind(name).ok_or_else(|| {
                     fail(format!(
-                        "there is no track called « {name} »: the tracks are strings, sequence, bass, lead, kick, snare, hat, arp and chords"
+                        "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp and chords"
                     ))
                 })?;
                 let fresh = || Draft {
@@ -4189,6 +4192,46 @@ kick: as floor
     }
 
     #[test]
+    fn a_clap_an_open_hat_and_a_cymbal_are_written_as_the_other_drums_are() {
+        let piece = Piece::parse(
+            "late clap 0.1\nloose open 0.05\nuneven crash 0.2\n[a]\nbars 1\n\
+             kick: x...\nclap: ....x...\nopen: ..x.\ncrash: X... .... .... ....\n\
+             open: {<xxx}",
+        )
+        .unwrap();
+        // Each is a track of its own, with the marks of a grid, groups
+        // and all.
+        let section = &piece.sections[0];
+        let drums: Vec<Drum> = section
+            .tracks
+            .iter()
+            .map(|line| match line.versions[0].marks[0].what {
+                What::Drum { drum } => drum,
+                _ => panic!("a grid holds drums"),
+            })
+            .collect();
+        assert_eq!(drums, [Drum::Kick, Drum::Clap, Drum::Open, Drum::Crash]);
+        assert_eq!(section.fine, 3);
+        // And sits where it is told, apart from the others.
+        let sits = |drum: Drum| piece.sits[Sits::of_drum(drum)];
+        assert_eq!(sits(Drum::Clap).late, 0.1);
+        assert_eq!(sits(Drum::Open).loose, 0.05);
+        assert_eq!(sits(Drum::Crash).uneven, 0.2);
+        assert_eq!(sits(Drum::Snare), Sits::default());
+        assert_eq!(sits(Drum::Hat), Sits::default());
+        // A name that is none of them is refused with all of them.
+        let error = error("[a]\nbars 1\ncymbal: x...");
+        assert!(error.message.contains("clap, open, crash"), "{error}");
+        // One of them alone is asked for as the drums are.
+        for name in ["clap", "open", "crash"] {
+            assert_eq!(
+                crate::heard::Heard::only(Some(&piece), &[name]),
+                crate::heard::Heard::only(Some(&piece), &["drums"])
+            );
+        }
+    }
+
+    #[test]
     fn a_group_in_a_drum_grid_shares_a_beat_between_its_strokes() {
         // Where each stroke of the hat falls, how long it has, and how
         // hard it is, as the section counts it.
@@ -4584,7 +4627,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 17);
+        assert_eq!(english.len(), 18);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -5169,7 +5212,7 @@ kick: as floor
     fn every_kind_of_track_has_a_place_to_be_played_from() {
         // Every name a track can have. One added to `kind` belongs here
         // too, and the count below then says to make room for it.
-        const NAMES: [&str; 12] = [
+        const NAMES: [&str; 15] = [
             "strings",
             "pad",
             "sequence",
@@ -5180,6 +5223,9 @@ kick: as floor
             "kick",
             "snare",
             "hat",
+            "clap",
+            "open",
+            "crash",
             "chords",
             "arp",
         ];
@@ -5197,6 +5243,7 @@ kick: as floor
         let piece = Piece::parse(
             "[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\nsequence2: e3:16\n\
              bass: a1:16\nlead: a4:16\nlead2: e4:16\nkick: x\nsnare: x\nhat: x\n\
+             clap: x\nopen: x\ncrash: x\n\
              chords: [a2 c3 e3]:16\narp: 1:4 2:4 3:4 2:4",
         )
         .expect("every kind of track at once");

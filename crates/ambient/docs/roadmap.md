@@ -868,10 +868,45 @@ so:
   stays under the limiter over three seeds. Its refrain had not been
   heard without it either.
 
-What is left, in the order proposed: of the drums, a clap, an open hat
-and a cymbal, then a level and a kit for each drum, then a kit that
-hits; a recording played by a piece; the cuts; and the cast, which is
-the entry on the desk.
+- **A clap, an open hat and a cymbal.** Built on 2026-12-01, the
+  second piece of the drums. Three tracks more, `clap`, `open` and
+  `crash`, written as the three others are, grids with their groups,
+  each sitting, dragging and struck unevenly on its own. They are a
+  rhythm box's, made of noise as its hat is. A clap is three bursts a
+  hundredth of a second apart and one tail. The open hat is the hat
+  left to ring, and a stroke of the closed one closes it at once,
+  whatever kit plays that stroke. The cymbal rings for seconds, past
+  where the box's other drums are silent. Each of the three boxes has
+  its own; the recorded kit and the hand drum have none, and are given
+  the usual box's. They go where the drums go: into their drive, their
+  wear, their echo and their room, at their level. A section may now
+  hold thirteen tracks, and a playhead has a place for each. A piece
+  that plays none of the three does not run them, and renders as it
+  did, to the bit, checked on a hundred and twenty renders of ten
+  minutes.
+
+  Measured: over its first tenth of a second a clap is as loud as its
+  box's snare, and the open hat and the cymbal a little over it, which
+  ring where it does not. In `drums-three-more`, one groove on three
+  drums for four bars and on six for four, the open hat struck on the
+  last half beat of a bar falls from 27 dB under full scale to under
+  58 within a step of the next bar, the closed hat having fallen
+  there; left alone it is still at 39. In `electro-hook` a cymbal
+  opens each half of the refrain and a clap is on its snare; in
+  `electro-wobble` the hat is struck open on every half beat and
+  closed on the beat. All three sketches stay under the limiter over
+  three seeds, and every level is set by measure. Heard on 2026-12-01
+  in `drums-three-more`: asked whether the clap is hands, whether the
+  open hat is closed cleanly and whether the cymbal is a cymbal, the
+  author said yes. The two sketches of electronic rock were not heard
+  with them.
+
+  Left: no tom, no ride and no second cymbal; the three are the box's
+  alone; and the six drums still share one kit and one level.
+
+What is left, in the order proposed: of the drums, a level and a kit
+for each drum, then a kit that hits; a recording played by a piece;
+the cuts; and the cast, which is the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 
