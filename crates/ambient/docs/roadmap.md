@@ -921,6 +921,19 @@ to the bit, and over the theme the whole is as loud as it was, to a
 hundredth of a decibel. `check` finds no note that a take adds a
 semitone from another line.
 
+The return of the last part, which says it is the first theme as the
+first part played it, sings it at the same strengths: asked for by the
+author on 2026-12-01, and not heard in its place. There the first time
+through is as written, as on the sketch the marks were chosen on; the
+lead of five oscillators is not on the sketch. The four marked phrases
+are in the album file now, beside the four they are the notes of, and
+both parts take them. Measured over five and a half minutes of VIII with
+seed 1: without its lead the part renders as it did, to the bit; the
+lead is the same to the bit up to the first marked note of the first
+return; over the return the whole is as loud as it was, to a hundredth
+of a decibel. The first part, and the six parts between and the run,
+render as they did, to the bit.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -960,17 +973,16 @@ What is left:
   section is about to. The sketches `nebula-beat-two.txt` and `-grow`
   are kept: one changes the inside of the bar, the other the sixteen
   bars as a whole, and either may be laid over the turn.
-- **The theme is marked in one part, and written there a second time.**
-  A motif cannot be played softer or louder than it is written, so the
-  first part holds marked copies of the album's four phrases: a note
-  changed in the album is changed there by hand. To mark the album's
-  would mark the theme wherever it is played, turned over, read
-  backwards or by the sequence, which nobody has heard. VIII says of
-  its return that it is the first theme as the first part played it,
-  and plays it level. Every other melody of the album is level too. The
-  sketches `nebula-phrase-hand.txt` and `-breath` are kept: a hand left
-  to chance, and notes parted where a player breathes, which may be
-  laid over the marks.
+- **The theme is written twice, level and marked.** A motif cannot be
+  played softer or louder than it is written, so the album holds marked
+  copies of its four phrases beside the four themselves, for the two
+  places where the theme is sung as it is: a note changed in the one is
+  changed in the other by hand. To mark the four themselves would mark
+  the theme wherever it is played, turned over, read backwards or by
+  the sequence, which nobody has heard. Every other melody of the album
+  is level. The sketches `nebula-phrase-hand.txt` and `-breath` are
+  kept: a hand left to chance, and notes parted where a player
+  breathes, which may be laid over the marks.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did

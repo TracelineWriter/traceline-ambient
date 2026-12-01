@@ -161,11 +161,14 @@ sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
 sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
 sequence: pulse-a varied 0.25 busy 0.8 pulse-a varied 0.25 busy 0.8
 bass: walk
-lead: theme answer fall close
-lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
-lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
-lead: g5:4 a5:4 ~bb5:4 a5:4 | g5:8 ~d5:8 |
-lead: e5:6 c#5:2 e5:4 ~a5:4! | a5:16 |
+# The theme is sung at three strengths, as the first part sings it: the
+# album's marked phrases, as written, then the second time, where the
+# weight goes to the notes the melody climbs to.
+lead: theme-marked answer-marked fall-marked close-marked
+lead: a4:6 d5:2? f5:4 ~a5:4! | g5:8 f5:4 e5:4? |
+lead: f5:6! d5:2? bb4:4 d5:4 | ~f5:12 -:4 |
+lead: g5:4 a5:4 ~bb5:4! a5:4 | g5:8 ~d5:8? |
+lead: e5:6 c#5:2? e5:4 ~a5:4! | a5:16 |
 # The drums are the first part's under its theme, and say where a phrase
 # ends: seven bars in eight are one bar, the fourth adds a soft stroke
 # of the snare as it ends, and the eighth turns into the phrase that
