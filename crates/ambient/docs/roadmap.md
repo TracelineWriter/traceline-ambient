@@ -810,9 +810,12 @@ time the weight goes to the notes the melody climbs to. Chosen by ear on
 2026-11-30 among three sketches of the theme and over the melody played
 level: `pieces/sketches/nebula-phrase-marked.txt`, with `-plain`,
 `-hand` and `-breath` beside it. In the sketch the first time through is
-as written. In the part it is `varied`, as it was, and not heard: a take
-depends on the strengths of the notes it is made from, so the takes of
-the marked lines are not the ones the part had. Measured over four and a
+as written. In the part it is `varied`, as it was: a take depends on the
+strengths of the notes it is made from, so the takes of the marked lines
+are not the ones the part had. Heard by the author on 2026-12-01, on an
+excerpt of the part with seed 1, from the two bars before the theme into
+the section after it, and kept. That is one take of the eight; the
+others were not heard. Measured over four and a
 half minutes with seed 1: without its lead the part renders as it did,
 to the bit, and over the theme the whole is as loud as it was, to a
 hundredth of a decibel. `check` finds no note that a take adds a
