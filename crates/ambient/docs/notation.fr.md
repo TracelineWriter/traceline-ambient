@@ -1225,7 +1225,20 @@ Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
 
 - `drive` pousse le son dans la saturation après son filtre. Un peu
   épaissit une basse ou réchauffe un soliste ; beaucoup le fait gronder. Le
-  son reste à peu près aussi fort qu'avant.
+  son reste à peu près aussi fort qu'avant. Ce qu'il fait au son est un
+  choix, `bite` :
+
+  | `bite` | Ce que fait la saturation | Ce qu'on entend |
+  | --- | --- | --- |
+  | `soft` | arrondit les crêtes, après le filtre. Le défaut | plus épais, puis un grondement |
+  | `fuzz` | coupe les crêtes à plat avant le filtre | les oscillateurs d'une note écrasés les uns dans les autres, et le filtre qui façonne ce qui en sort, comme un haut-parleur celui d'un amplificateur : c'est son grain qui change, pas sa brillance |
+  | `fold` | replie les crêtes sur elles-mêmes, après le filtre | métallique et bien plus brillant, avec des harmoniques qui vont et viennent quand le filtre bouge |
+
+  C'est un choix et non un nombre : aucune courbe ne le déplace, et il ne
+  fait rien tant que `drive` vaut 0. Un fuzz s'entend surtout sur un son
+  de plusieurs oscillateurs, un `detune` ou quelques `voices`. Sur le pad,
+  chaque note d'un accord est saturée à part : les notes ne se frottent
+  pas entre elles comme les cordes d'une guitare dans un amplificateur.
 - `chorus` ajoute des copies du son qui dérivent quelques millisecondes
   derrière lui, une de chaque côté. C'est ce qui fait sonner un oscillateur
   comme plusieurs et élargit un son étroit ; sur la nappe, c'est le
@@ -2464,6 +2477,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   L'endroit où elle est lue est le même pour tous les oscillateurs
   d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
   `travel`, mais la force de sa frappe ne le déplace pas.
+- La saturation est celle de chaque note : un accord du pad n'est pas
+  saturé comme un seul son, et les cordes n'en ont pas. Elle n'a pas de
+  coupe plus plate que `soft` après le filtre : poussé au bout, `soft`
+  est déjà presque plat.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un

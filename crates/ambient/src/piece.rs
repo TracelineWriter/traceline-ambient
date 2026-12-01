@@ -277,6 +277,29 @@ impl Pass {
     ];
 }
 
+/// What a synthesiser's drive does to the sound it is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bite {
+    /// Rounds its peaks, after the filter: it thickens, then growls.
+    #[default]
+    Soft,
+    /// Cuts its peaks flat before the filter: the oscillators of a note
+    /// are crushed into one another, and the filter then shapes what
+    /// came of it, as a loudspeaker does an amplifier's.
+    Fuzz,
+    /// Turns its peaks back on themselves, after the filter: metallic,
+    /// with harmonics that come and go as the filter moves.
+    Fold,
+}
+
+impl Bite {
+    pub(crate) const NAMED: [(&'static str, Self); 3] = [
+        ("soft", Self::Soft),
+        ("fuzz", Self::Fuzz),
+        ("fold", Self::Fold),
+    ];
+}
+
 /// What a synthesiser's slow oscillator moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Lfo {
@@ -326,6 +349,8 @@ pub struct Patch {
     pub track: f32,
     /// Which part of the sound the filter lets through.
     pub filter: Pass,
+    /// What its drive does to the sound: see [`Bite`].
+    pub bite: Bite,
     /// How sharply the filter rings at its cutoff; `0.7` is flat.
     pub resonance: f32,
     /// Seconds for a note to rise.
@@ -946,6 +971,7 @@ impl Default for Sounds {
             rising: 0.0,
             track: 0.0,
             filter: Pass::Low,
+            bite: Bite::Soft,
             resonance: 1.7,
             attack: 0.002,
             release: 0.07,
@@ -1001,6 +1027,7 @@ impl Default for Sounds {
             rising: 0.0,
             track: 0.0,
             filter: Pass::Low,
+            bite: Bite::Soft,
             resonance: 1.3,
             attack: 0.03,
             release: 0.3,
@@ -1062,6 +1089,7 @@ impl Default for Sounds {
                 rising: 0.0,
                 track: 0.0,
                 filter: Pass::Low,
+                bite: Bite::Soft,
                 resonance: 1.0,
                 attack: 0.004,
                 release: 0.12,
@@ -1119,6 +1147,7 @@ impl Default for Sounds {
                 rising: 0.5,
                 track: 0.0,
                 filter: Pass::Low,
+                bite: Bite::Soft,
                 resonance: 0.9,
                 attack: 0.35,
                 release: 1.6,

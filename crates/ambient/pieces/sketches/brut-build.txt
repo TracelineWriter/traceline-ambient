@@ -42,6 +42,7 @@ play build drop
 
 [sound bass]
 wave saw
+bite fuzz
 detune 9
 cutoff 420
 opening 5
@@ -55,6 +56,7 @@ level 1
 
 [sound sequence]
 wave saw
+bite fuzz
 voices 3
 detune 18
 cutoff 1600

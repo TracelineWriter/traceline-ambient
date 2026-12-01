@@ -23,7 +23,7 @@ use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
 use crate::piece::{
-    DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Table, Vowel, Wave, WindProfile,
+    Bite, DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Table, Vowel, Wave, WindProfile,
 };
 use crate::rng::Rng;
 use crate::spatial::{Orbit, Pair};
@@ -553,6 +553,14 @@ impl Chorus {
 /// sound changes its colour and not its place in the mix.
 const DRIVE_PUSH: f32 = 7.0;
 const DRIVE_EVEN: f32 = 0.9;
+/// The same two for a drive that cuts peaks flat before the filter, and
+/// for one that turns them back: each is pushed as far as it takes to
+/// be what it is, and turned down to stand where the soft one does. Set
+/// by measuring one bass line on each.
+const FUZZ_PUSH: f32 = 24.0;
+const FUZZ_EVEN: f32 = 1.0;
+const FOLD_PUSH: f32 = 9.0;
+const FOLD_EVEN: f32 = 0.5;
 
 /// How many oscillators a synthesiser has at most.
 const UNISON: usize = 7;
@@ -1104,6 +1112,14 @@ impl Mono {
         let sub = self.patch.sub * (self.under * TAU).sin();
         // At equal strength a high note pierces: it is leant back a
         // little, as a player's hand does going up the keyboard.
+        // A fuzz comes before the filter: the oscillators are cut flat
+        // together, and the filter is given what came of it.
+        let wave = if self.patch.bite == Bite::Fuzz && self.patch.drive > 0.0 {
+            let push = 1.0 + FUZZ_PUSH * self.patch.drive;
+            (push * wave).clamp(-1.0, 1.0) / (1.0 + FUZZ_EVEN * self.patch.drive)
+        } else {
+            wave
+        };
         let passed = self.filter.tick(wave);
         let passed = match self.patch.filter {
             Pass::Low => passed.low,
@@ -1116,8 +1132,19 @@ impl Mono {
         // Driven: pushed into a curve that flattens its peaks, which
         // adds harmonics the filter had taken away.
         let passed = if self.patch.drive > 0.0 {
-            let push = 1.0 + DRIVE_PUSH * self.patch.drive;
-            (push * passed).tanh() / (1.0 + DRIVE_EVEN * self.patch.drive)
+            let drive = self.patch.drive;
+            match self.patch.bite {
+                Bite::Soft => {
+                    let push = 1.0 + DRIVE_PUSH * drive;
+                    (push * passed).tanh() / (1.0 + DRIVE_EVEN * drive)
+                }
+                // Already driven, before the filter.
+                Bite::Fuzz => passed,
+                Bite::Fold => {
+                    let push = 1.0 + FOLD_PUSH * drive;
+                    (push * passed).sin() / (1.0 + FOLD_EVEN * drive)
+                }
+            }
         } else {
             passed
         };
@@ -4458,6 +4485,64 @@ mod tests {
         // Four turns in a second: back where it started.
         assert!(synth.waver < 0.01 || synth.waver > 0.99, "{}", synth.waver);
         assert_eq!(synth.age, 48_000);
+    }
+
+    #[test]
+    fn a_drive_that_folds_is_brighter_and_a_fuzz_is_another_sound() {
+        let rate = 48_000.0;
+        // Half a second of a low note, driven all the way, and how much
+        // of it is above 4 kHz, roughly, against the whole.
+        let driven = |bite: Bite| -> Vec<f32> {
+            let patch = Patch {
+                bite,
+                drive: 1.0,
+                vibrato: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut synth = Mono::new(patch, rate);
+            synth.play(45, 0.6, 1.0, 0.0, false);
+            (0..24_000).map(|_| synth.tick(1.0)).collect()
+        };
+        let loudness =
+            |sound: &[f32]| (sound.iter().map(|v| v * v).sum::<f32>() / sound.len() as f32).sqrt();
+        let top = |sound: &[f32]| {
+            let ease = 1.0 - (-TAU * 4000.0 / rate).exp();
+            let mut low = 0.0f32;
+            let high: Vec<f32> = sound
+                .iter()
+                .map(|value| {
+                    low += (value - low) * ease;
+                    value - low
+                })
+                .collect();
+            loudness(&high) / loudness(sound)
+        };
+        let (soft, fuzz, fold) = (driven(Bite::Soft), driven(Bite::Fuzz), driven(Bite::Fold));
+        assert!(
+            top(&fold) > 1.5 * top(&soft),
+            "{} {}",
+            top(&fold),
+            top(&soft)
+        );
+        // The three stand about as loud as one another.
+        for other in [&fuzz, &fold] {
+            let against = loudness(other) / loudness(&soft);
+            assert!((0.6..1.6).contains(&against), "{against}");
+        }
+        assert_ne!(soft, fuzz);
+        // A sound that is not driven is the same whatever the drive
+        // would have done to it.
+        let clean = |bite: Bite| -> Vec<f32> {
+            let patch = Patch {
+                bite,
+                ..Sounds::default().lead
+            };
+            let mut synth = Mono::new(patch, rate);
+            synth.play(45, 0.6, 1.0, 0.0, false);
+            (0..4800).map(|_| synth.tick(1.0)).collect()
+        };
+        assert_eq!(clean(Bite::Soft), clean(Bite::Fuzz));
+        assert_eq!(clean(Bite::Soft), clean(Bite::Fold));
     }
 
     #[test]

@@ -14,8 +14,9 @@
 #
 # What to listen for:
 #
-# - The drive is at its most, 1, on the bass and on the sequence. Is it
-#   hard enough, or does it only thicken?
+# - The drive is at its most, 1, on the bass and on the sequence. It was
+#   the soft one; `fuzz` and `fold` were made since, and the author
+#   chose `fuzz` for this riff by ear, on four bars of it.
 # - The kick is the rhythm box's, driven. Does it hit, or does it thud?
 # - The pump is at its most. The bass and the pad give way under the
 #   kick; the sequence cannot, and plays through it.
@@ -40,6 +41,7 @@ play alone full open
 
 [sound bass]
 wave saw
+bite fuzz
 detune 9
 cutoff 420
 opening 5
@@ -53,6 +55,7 @@ level 1
 
 [sound sequence]
 wave saw
+bite fuzz
 voices 3
 detune 18
 cutoff 800

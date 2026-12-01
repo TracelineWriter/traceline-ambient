@@ -72,7 +72,7 @@ use crate::groove::{
 };
 use crate::instrument::Instrument;
 use crate::piece::{
-    Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
+    Aim, Arp, Bite, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
     Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
 };
 use crate::rng::Rng;
@@ -2170,6 +2170,28 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .map(|(_, pass)| *pass)
             .ok_or_else(|| {
                 format!("« {value} » is not a filter: a synthesiser's is low, band or high")
+            })?;
+        return Ok(());
+    }
+    // And what its drive does to the sound.
+    if name == "bite" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « bite »")),
+        };
+        patch.bite = Bite::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, bite)| *bite)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not what a drive does: a synthesiser's is soft, fuzz or fold"
+                )
             })?;
         return Ok(());
     }
@@ -5559,6 +5581,17 @@ kick: as floor
                 .lead;
             assert_eq!(lead.filter, pass);
         }
+        // So is what the drive does.
+        assert_eq!(plain.bite, Bite::Soft);
+        for (name, bite) in Bite::NAMED {
+            let lead = Piece::parse(&piece(&format!("bite {name}")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(lead.bite, bite);
+        }
+        let wrong = error("[sound lead]\nbite loud\n[a]\nbars 1\nlead: a4:16");
+        assert!(wrong.message.contains("soft, fuzz or fold"), "{wrong}");
         let lead = Piece::parse(&piece("rising 0.15\ntrack 0.5"))
             .unwrap()
             .sounds

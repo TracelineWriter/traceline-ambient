@@ -1161,7 +1161,19 @@ Four settings are **effects**, and each synthesiser has its own:
 
 - `drive` pushes the sound into saturation after its filter. A little
   thickens a bass or warms a lead; a lot growls. The sound stays about as
-  loud as it was.
+  loud as it was. What it does to the sound is a choice, `bite`:
+
+  | `bite` | What the drive does | What it sounds like |
+  | --- | --- | --- |
+  | `soft` | rounds the peaks, after the filter. The default | thicker, then a growl |
+  | `fuzz` | cuts the peaks flat before the filter | the oscillators of a note crushed into one another, and the filter shaping what came of it, as a loudspeaker does an amplifier's: the grain of it changes, not how bright it is |
+  | `fold` | turns the peaks back on themselves, after the filter | metallic and much brighter, with harmonics that come and go as the filter moves |
+
+  It is a choice and not a number, so no curve moves it, and it does
+  nothing while `drive` is 0. A fuzz tells most on a sound of several
+  oscillators, a `detune` or a few `voices`. On the pad each note of a
+  chord is driven by itself: the notes do not grind against one another
+  as the strings of a guitar do in an amplifier.
 - `chorus` adds copies of the sound that drift a few milliseconds behind
   it, one to each side. It is what makes one oscillator sound like several
   and a narrow sound wide; on the pad it is the classic string-synthesiser
@@ -2332,6 +2344,9 @@ are not forgotten and so that a writer does not look for what is not there.
   one for all the oscillators of a note. A note carries it as it opens
   and closes, with `travel`, but how hard the note is struck does not
   move it.
+- The drive is each note's own: a chord of the pad is not driven as one
+  sound, and the strings have none. It has no cut flatter than `soft`
+  after the filter: driven all the way, `soft` is all but flat already.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend

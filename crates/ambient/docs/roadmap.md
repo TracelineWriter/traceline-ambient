@@ -675,6 +675,22 @@ Built since, on 2026-12-01, and heard once:
   over a dry kick, and that cymbal struck where a section starts: not
   heard there.
 
+- **What the drive does, as a choice**: `bite`, for the six
+  synthesisers. `soft` is the drive there was, and the default: every
+  piece and sketch renders as it did, to the bit. `fuzz` cuts the peaks
+  flat before the filter and `fold` turns them back on themselves after
+  it. A fourth was made and taken out, a flat cut after the filter:
+  measured on the bass and the sequence of the riff at a `drive` of 1,
+  it stood 1.5 to 2 dB above `soft` over 4 kHz and no more, `soft`
+  being all but flat already when driven that far; `fold` stands 8 dB
+  above, and `fuzz` is no brighter, the filter coming after it. The
+  three are within a decibel of one another in the whole. **Heard by
+  the author on 2026-12-01**, the four one after the other on four bars
+  of the riff: `fuzz` and `fold` are kept, and `fuzz` is the choice
+  for the riff, on its bass and its sequence, there and where the climb
+  falls into it. The anthem keeps `soft` on its bass: its mix was
+  chosen by ear with it.
+
 What is left, by what the sketches ran into:
 
 - **Drums.** The grids are still three drums of one kit, with one level
@@ -684,9 +700,8 @@ What is left, by what the sketches ran into:
   generated part that names one plays it at its own notes, which was
   not tried. A cymbal's six modes are few: nothing was done to hear
   whether it rings like a cymbal or like a bell in noise.
-- **A drive that tears.** `drive` comes after the filter and keeps the
-  sound about as loud: at 1 on the bass and the sequence of the riff it
-  was not judged.
+- **A chord driven as one sound.** The drive is each note's own, so the
+  notes of a chord of the pad do not grind against one another.
 - **Everything giving way under the kick.** `pump` takes the bass, the
   strings and the pad down; the sequence and the lead play through it,
   and the time to come back does not follow the tempo.
