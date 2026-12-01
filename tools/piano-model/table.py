@@ -2,7 +2,7 @@
 
     python3 tools/piano-model/table.py
 
-After `laws.py`. The piano written down is `k-laws-struck`, the sketch
+After `laws.py`. The piano written down is `m-laws-blow`, the sketch
 kept by ear over the others played from the laws. For each of the 88
 keys the table holds each partial as that sketch plays it at a medium
 strength, as one tone or two, and how its level answers to the strength:
@@ -14,13 +14,17 @@ Another sketch can be heard in a piece too, without taking the place of
 the one that is kept: the one kept before it, to hear the two again, or
 one that is not kept yet.
 
-    python3 tools/piano-model/table.py i
+    python3 tools/piano-model/table.py l
 
-writes `i-laws-hammer` to `piano-i.txt` beside it.
+writes `l-laws-top` to `piano-l.txt` beside it, `k` writes
+`k-laws-struck` to `piano-k.txt` and `i` writes `i-laws-hammer` to
+`piano-i.txt`.
 
 A table holds the level of a partial as a slope and a bend in the
 strength, which is what the hammer's law comes to between a soft blow
-and a firm one.
+and a firm one. A partial a string tells for itself, strength by
+strength, goes up by steps that are not a curve: its slope and its bend
+are those that come nearest to it at the strengths a piece plays most.
 
 The laws hold the piano in some twenty-two hundred numbers; the table is
 those laws read out key by key, and is some ten times as long.
@@ -42,6 +46,11 @@ how much. Partials too far under the loudest of their key to be heard
 are left out. A firmer note falls a little faster by one number for all
 its tones, where the sketch works the fall out again at each strength.
 And the hammer's blow is the engine's own noise, as loud in each band.
+
+From `m` on, a high string's blow is its own: under such a key the table
+has a line for each band of the blow the string tells, saying how much
+louder it is there than the blow of the whole keyboard and how fast it
+falls. See `fit_blows` in `laws.py`.
 """
 
 import math
@@ -54,14 +63,14 @@ import numpy as np
 from card import PHRASE
 from knock import EDGES
 from measure import SOURCE, WORK, key_of
-from piano import LAWS, RATE, fall_partials, play, tones_of, with_sides
+from piano import LAWS, RATE, fall_partials, play, recorded_key, tones_of, with_sides
 from sf2 import SoundFont
 
 # The sketches a table can be written from: the one kept by ear, which
 # is written when none is named, the one kept before it, and those
 # proposed since.
-SKETCHES = {"i": "i-laws-hammer", "k": "k-laws-struck"}
-KEPT = "k"
+SKETCHES = {"i": "i-laws-hammer", "k": "k-laws-struck", "l": "l-laws-top", "m": "m-laws-blow"}
+KEPT = "m"
 SKETCH = sys.argv[1] if len(sys.argv) > 1 else KEPT
 OUT = os.path.join(WORK, "piano.txt" if SKETCH == KEPT else "piano-%s.txt" % SKETCH)
 # The strength the tones are told at, a step of strength as the laws
@@ -69,6 +78,10 @@ OUT = os.path.join(WORK, "piano.txt" if SKETCH == KEPT else "piano-%s.txt" % SKE
 MEDIUM = 48
 STEP = 24
 FIRMEST = 76
+# The strengths a slope and a bend are set to come nearest at, for a
+# partial whose level goes up by steps: those it was recorded at, less
+# the softest.
+NEAREST = (30, 40, 60, 76)
 # A partial this far under the loudest of its key, at the firmest blow,
 # is left out: it is not heard under the others.
 KEEP = 70.0
@@ -104,7 +117,24 @@ def firmer():
 
 def sketched(key, strength):
     """The partials of a key as the sketch being written plays them."""
-    return fall_partials(key, strength, True, hammer=True, struck=SKETCH == "k")
+    return fall_partials(key, strength, True, hammer=True, struck=SKETCH in ("k", "l", "m"), top=SKETCH in ("l", "m"))
+
+
+def own_blow(key):
+    """The bands of the blow a key has as its own, in the sketch being
+    written: for each, where it starts in hertz, how much louder it is
+    than the blow of the whole keyboard in dB, and how fast it falls in
+    dB/s. None before `m`, and none for a key under those that tell
+    theirs."""
+    told = LAWS["blows"]
+    if SKETCH != "m" or recorded_key(key) < told["from"]:
+        return []
+    string = told["keys"].index(recorded_key(key))
+    return [
+        (band["from"], louder, falls)
+        for band, louder, falls in zip(LAWS["knock"], told["level"][string], told["falls"][string])
+        if falls is not None
+    ]
 
 
 def one_key(key):
@@ -116,15 +146,26 @@ def one_key(key):
         sketched(key, strength) for strength in (MEDIUM - STEP, MEDIUM, MEDIUM + STEP, FIRMEST)
     )
     heard = max(partial["level"] for partial in firmest) - KEEP
+    stepped = {}
+    if any(partial.get("stepped") for partial in medium):
+        stepped = {strength: sketched(key, strength) for strength in NEAREST}
     kept = []
-    for low, partial, high, top in zip(soft, with_sides(key, medium), firm, firmest):
+    for at, (low, partial, high, top) in enumerate(zip(soft, with_sides(key, medium), firm, firmest)):
         if top["level"] < heard:
             continue
         told = dict(partial)
+        told.pop("stepped", None)
         # The law of levels is a slope and a bend in the strength: three
         # strengths say both exactly.
         told["rise"] = (high["level"] - low["level"]) / 2
         told["bend"] = (high["level"] + low["level"]) / 2 - partial["level"]
+        if partial.get("stepped"):
+            # Steps are not a curve: the slope and the bend that come
+            # nearest to them, with the medium strength left exact.
+            reach = np.array([(strength - MEDIUM) / STEP for strength in NEAREST])
+            over = np.array([stepped[strength][at]["level"] for strength in NEAREST]) - partial["level"]
+            (rise, bend), *_ = np.linalg.lstsq(np.stack([reach, reach**2], 1), over, rcond=None)
+            told["rise"], told["bend"] = float(rise), float(bend)
         kept.append(told)
     return key, kept
 
@@ -210,10 +251,19 @@ if __name__ == "__main__":
         "# quarter turn after it (1) or before (-1); and its own place on the",
         "# right, as for the first.",
     ]
+    if SKETCH == "m":
+        lines += [
+            "# own: under a key, a band of the blow as that key has it: where the",
+            "# band starts in hertz, how much louder the key is there than the blow",
+            "# says in dB, and how fast it falls in dB/s. A band a key says nothing",
+            "# of is the blow's.",
+        ]
     count = pairs = 0
     for key in range(21, 109):
         cents, seconds = bank[key]
         lines.append("key %d %s" % (key, number(LET_GO / seconds)))
+        for band in own_blow(key):
+            lines.append("own " + " ".join(number(value) for value in band))
         for partial in keys[key]:
             told = [
                 partial["frequency"] * 2 ** (cents / 1200),

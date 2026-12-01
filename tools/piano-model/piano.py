@@ -1,4 +1,4 @@
-"""Plays the measured piano back, ten ways, beside its recording.
+"""Plays the measured piano back, twelve ways, beside its recording.
 
 Every sketch plays the same notes, on one side only and with no room
 added, so that what differs is the piano and nothing else:
@@ -28,6 +28,13 @@ added, so that what differs is the piano and nothing else:
                      strings above F#2: each string says whether it
                      shows where the hammer meets it, and what those
                      partials hold together, half an octave at a time
+    l-laws-top       `k` but for the first partials of the strings from
+                     A4 up, which each string tells for itself: how loud
+                     at each strength it was recorded at, and how it
+                     falls from its first tenth of a second on
+    m-laws-blow      `l` with, from A4 up, each string's own blow: as
+                     loud in each band, and falling as fast, as that
+                     string was measured to
 
 `d-laws` was heard to hold beside the recording, with some notes dying
 away sooner than they do there. It is kept as it was heard; `f` and `g`
@@ -39,16 +46,25 @@ engine, the high partials of its low notes are too faint at a firm blow;
 is `i` with the right side beside the left; played by the engine from a
 table of it, it was heard to hold beside the bank's piano. Measured
 against the recording, `i` is too bright above 4 kHz on the strings from
-A2 up; `k` is the answer to that, and heard after `i` it is the one kept.
-On its two sides it is what `table.py` writes down for the engine.
+A2 up; `k` is the answer to that, and heard after `i` it was the one
+kept.
+Measured again, from A4 up its notes are too soft over their first
+second at the medium strengths, and too loud at a firm one; `l` is the
+answer to that. On a run of high notes `k` was heard a little better on
+the last two, G7 and C8, which `l` has since left to the laws; and the
+high notes of `k` were heard to die a little too soon. Heard after `k`,
+`l` was the one kept. Its last note, C8, was heard to stay far from the
+recording; `m` is the answer to that, and heard after `l` on its last
+three notes it is the one kept. On its two sides it is what `table.py`
+writes down for the engine.
 
     python3 tools/piano-model/piano.py
 
 After `laws.py`. It writes `target/ambient/piano-model/listen/*.wav`,
 each sketch as notes alone and as the phrase of the test card, and one
 file of what the partials leave out. The files named `two-sides` hold
-the recording, `j` and `k` on both sides, where every other file is the
-left side alone. It prints how far each sketch is from the recording: a
+the recording, `j`, `k`, `l` and `m` on both sides, where every other
+file is the left side alone. It prints how far each sketch is from the recording: a
 measure, which says nothing of how it sounds.
 """
 
@@ -62,13 +78,17 @@ import numpy as np
 from card import PHRASE
 from knock import EDGES
 from laws import (
+    ALONE_PACE,
+    FAST,
     FIRST,
     GONE,
     MOMENTS,
     NEAR,
     SIDE_OCTAVES,
+    SLOW,
     STRENGTH,
     STRUCK_AT,
+    UNDER,
     comb,
     dips,
     fall_design,
@@ -92,6 +112,8 @@ SKETCHES = [
     "h-laws-faint",
     "i-laws-hammer",
     "k-laws-struck",
+    "l-laws-top",
+    "m-laws-blow",
 ]
 # A decibel a second is this many nepers a second.
 NEPER = math.log(10) / 20
@@ -200,13 +222,6 @@ def law_tones(key, strength, drawn):
     return tones
 
 
-# Every way two tones can share a partial: how far under the start the
-# lingering one sits, how fast it dies, how fast the other does.
-UNDER = np.linspace(0.0, 45.0, 46)
-SLOW = np.geomspace(0.2, 120.0, 48)
-FAST = np.geomspace(0.5, 400.0, 48)
-
-
 def pairs():
     """Each pair of tones, and how far it has fallen at each moment."""
     under, slow, fast = (grid.ravel() for grid in np.meshgrid(UNDER, SLOW, FAST, indexing="ij"))
@@ -220,8 +235,7 @@ def pairs():
 
 
 PAIRS = pairs()
-# One tone alone, at every pace, and how far it has fallen at each moment.
-ALONE_PACE = np.geomspace(0.2, 400.0, 96)
+# One tone alone, at every pace: how far it has fallen at each moment.
 ALONE_FALLEN = np.minimum(ALONE_PACE[:, None] * np.array(MOMENTS), GONE)
 
 
@@ -233,7 +247,22 @@ def nearest(fallen, told):
     return at, far_off[np.arange(len(fallen)), at]
 
 
-def fall_partials(key, strength, own, faint=False, hammer=False, struck=False):
+def top_level(told, strength, law):
+    """How loud a first partial of a high string starts at a strength, in
+    dB: between two strengths it was recorded at, part of each; beyond
+    the softest or the firmest that found it, as much softer or louder
+    than there as `law` says, which gives the laws' level at a strength.
+    """
+    known = [(at, level) for at, level in zip(LAWS["top"]["strengths"], told["level"]) if level is not None]
+    softest, firmest = known[0], known[-1]
+    if strength <= softest[0]:
+        return softest[1] + law(strength) - law(softest[0])
+    if strength >= firmest[0]:
+        return firmest[1] + law(strength) - law(firmest[0])
+    return float(np.interp(strength, [at for at, _ in known], [level for _, level in known]))
+
+
+def fall_partials(key, strength, own, faint=False, hammer=False, struck=False, top=False):
     """The partials of a key from the laws, each falling as the law of
     falls says: where it sits, how loud it starts in dB, and the one tone
     or the two that come nearest to where the law puts it at each moment.
@@ -253,8 +282,11 @@ def fall_partials(key, strength, own, faint=False, hammer=False, struck=False):
     but for the partials above the first few of the strings above the
     low ones: their level is from the law fitted once more, where each
     recorded string says whether its partials show the place the hammer
-    meets it at: see `fit_struck`.
+    meets it at: see `fit_struck`. With `top` they are those of `struck`,
+    but for the first partials of the high strings, which each of those
+    strings tells for itself: see `fit_top`.
     """
+    struck = struck or top
     hammer = hammer or struck
     faint = faint or hammer
     laws = LAWS["faint"] if faint else LAWS
@@ -296,6 +328,11 @@ def fall_partials(key, strength, own, faint=False, hammer=False, struck=False):
     under, slow, fast, told = PAIRS
     pair, pair_off = nearest(fallen, told)
     one, one_off = nearest(fallen, ALONE_FALLEN)
+    # What a high string tells of its first partials itself; a key that
+    # was not recorded is played as the recorded one nearest to it.
+    direct = []
+    if top and recorded_key(key) >= LAWS["top"]["from"]:
+        direct = LAWS["top"]["partials"][LAWS["top"]["keys"].index(recorded_key(key))]
     partials = []
     for at in range(len(n)):
         draw = chance(key, int(n[at]))
@@ -303,6 +340,27 @@ def fall_partials(key, strength, own, faint=False, hammer=False, struck=False):
         turn = 1.0 if draw.random() < 0.5 else -1.0
         gap, then, first = under[pair[at]], slow[pair[at]], fast[pair[at]]
         told = {"n": int(n[at]), "frequency": float(frequency[at]), "level": float(level[at])}
+        if at < len(direct) and direct[at]:
+            own_telling = direct[at]
+
+            def law(firmness, at=at):
+                return float(
+                    hammer_level(keys[at : at + 1], np.array([float(firmness)]), n[at : at + 1], frequency[at : at + 1], LAWS["hammer"])[0]
+                )
+
+            told["level"] = top_level(own_telling, strength, law)
+            told["pace"] = own_telling["pace"]
+            # Told by its string, strength by strength: see `table.py`.
+            told["stepped"] = True
+            if "under" in own_telling:
+                told.update(
+                    under=own_telling["under"],
+                    lingers=own_telling["lingers"],
+                    apart=float(side * apart[at]),
+                    turn=turn,
+                )
+            partials.append(told)
+            continue
         # One tone unless two tell the fall clearly better, by more than
         # a decibel at each moment and twice as well: two tones dying at
         # much the same pace tell a plain fall as well as one does, and
@@ -405,8 +463,8 @@ def tones_of(partials, right=False):
     return tones
 
 
-def fall_tones(key, strength, own, faint=False, hammer=False, struck=False):
-    return tones_of(fall_partials(key, strength, own, faint, hammer, struck))
+def fall_tones(key, strength, own, faint=False, hammer=False, struck=False, top=False):
+    return tones_of(fall_partials(key, strength, own, faint, hammer, struck, top))
 
 
 def play(tones, seconds):
@@ -424,13 +482,21 @@ def play(tones, seconds):
     return out
 
 
-def blow(key, strength, seconds, right=False):
+def blow(key, strength, seconds, right=False, own=False):
     """The hammer's blow from its law: noise in a few bands, each as
     loud as measured and falling as fast. The noise of a key is always
     the same noise. With `right` it is the blow as the right side has
     it: each band a little louder or softer, and made of the left's
     noise for the share the two sides were measured to share, of another
-    noise for the rest."""
+    noise for the rest. With `own`, a high string's blow is its own:
+    each band as much louder than the law says, and falling as fast, as
+    that string was measured to; a key that was not recorded takes the
+    blow of the recorded one nearest to it. See `fit_blows` in
+    `laws.py`."""
+    kept = None
+    if own and recorded_key(key) >= LAWS["blows"]["from"]:
+        string = LAWS["blows"]["keys"].index(recorded_key(key))
+        kept = LAWS["blows"]["level"][string], LAWS["blows"]["falls"][string]
     count = int(min(seconds, 1.5) * RATE)
     noise = np.random.default_rng(zlib.crc32(b"blow %d" % key)).standard_normal(count)
     spectrum = np.fft.rfft(noise)
@@ -440,7 +506,7 @@ def blow(key, strength, seconds, right=False):
     hertz = np.fft.rfftfreq(count, 1 / RATE)
     time = np.arange(count) / RATE
     out = np.zeros(int(seconds * RATE))
-    for band in LAWS["knock"]:
+    for number, band in enumerate(LAWS["knock"]):
         reach = (strength - 48) / 24
         level = (
             band["level"]
@@ -448,6 +514,10 @@ def blow(key, strength, seconds, right=False):
             + band["strength"] * reach
             + band["bend"] * reach**2
         )
+        falls = band["falls"]
+        if kept and kept[1][number] is not None:
+            level += kept[0][number]
+            falls = kept[1][number]
         inside = np.where((hertz >= band["from"]) & (hertz < band["to"]), spectrum, 0)
         if right:
             at = EDGES.index(band["from"])
@@ -457,7 +527,7 @@ def blow(key, strength, seconds, right=False):
             inside = shared * inside + math.sqrt(1 - shared**2) * rest
         sound = np.fft.irfft(inside, count)
         sound /= math.sqrt(float(np.mean(sound**2))) + 1e-30
-        shape = 10 ** ((level - band["falls"] * time) / 20)
+        shape = 10 ** ((level - falls * time) / 20)
         out[:count] += sound * shape
     ramp = int(0.003 * RATE)
     out[:ramp] *= 0.5 - 0.5 * np.cos(math.pi * np.arange(ramp) / ramp)
@@ -511,6 +581,10 @@ def note(sketch, key, strength, seconds):
         return play(fall_tones(key, strength, True, hammer=True), seconds) + blow(key, strength, seconds)
     if sketch == "k-laws-struck":
         return play(fall_tones(key, strength, True, struck=True), seconds) + blow(key, strength, seconds)
+    if sketch == "l-laws-top":
+        return play(fall_tones(key, strength, True, top=True), seconds) + blow(key, strength, seconds)
+    if sketch == "m-laws-blow":
+        return play(fall_tones(key, strength, True, top=True), seconds) + blow(key, strength, seconds, own=True)
     raise ValueError(sketch)
 
 
@@ -559,13 +633,16 @@ def phrase(sketch):
 
 def both_sides(sketch, key, strength, seconds):
     """A note on its two sides: the recording's, those of the sketch
-    `j`, which is `i` on two sides, or those of `k`."""
+    `j`, which is `i` on two sides, or those of `k`, of `l` or of `m`."""
     if sketch == "reference":
         return reference(key, strength, seconds), reference(key, strength, seconds, right=True)
-    partials = with_sides(key, fall_partials(key, strength, True, hammer=True, struck=sketch == "k"))
+    partials = with_sides(
+        key, fall_partials(key, strength, True, hammer=True, struck=sketch in ("k", "l", "m"), top=sketch in ("l", "m"))
+    )
+    own = sketch == "m"
     return (
-        play(tones_of(partials), seconds) + blow(key, strength, seconds),
-        play(tones_of(partials, right=True), seconds) + blow(key, strength, seconds, right=True),
+        play(tones_of(partials), seconds) + blow(key, strength, seconds, own=own),
+        play(tones_of(partials, right=True), seconds) + blow(key, strength, seconds, right=True, own=own),
     )
 
 
@@ -645,15 +722,15 @@ if __name__ == "__main__":
     # sketch b, note by note, at the same gain.
     rest = made["reference"][0] - made["b-tables"][0]
     write_wav(os.path.join(WORK, "listen", "alone-what-is-left.wav"), rest * gain, RATE)
-    # The two sides: the recording's, and those of the sketches j and k.
-    # One gain for these files, no louder than the others': a side may
-    # be louder than the left alone.
-    sided = {sketch: (alone_sides(sketch), phrase_sides(sketch)) for sketch in ("reference", "j", "k")}
+    # The two sides: the recording's, and those of the sketches j, k, l
+    # and m. One gain for these files, no louder than the others': a
+    # side may be louder than the left alone.
+    sided = {sketch: (alone_sides(sketch), phrase_sides(sketch)) for sketch in ("reference", "j", "k", "l", "m")}
     top = max(float(np.abs(sound).max()) for pair in sided.values() for sound in pair)
     both = min(gain, 0.89 / top)
     print("gain given to the files on two sides: %+.1f dB" % (20 * math.log10(both)))
     print("the two sides: what they do not share against what they do, and the right against the left, dB")
-    for sketch, name in (("reference", "reference"), ("j", "j"), ("k", "k")):
+    for sketch, name in (("reference", "reference"), ("j", "j"), ("k", "k"), ("l", "l"), ("m", "m")):
         notes, music = sided[sketch]
         write_wav(os.path.join(WORK, "listen", "alone-%s-two-sides.wav" % name), notes * both, RATE)
         write_wav(os.path.join(WORK, "listen", "phrase-%s-two-sides.wav" % name), music * both, RATE)
