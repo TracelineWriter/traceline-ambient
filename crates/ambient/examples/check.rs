@@ -1,5 +1,8 @@
 //! Checks how even pieces are in level: renders each one for several
 //! seeds and says whether some stretch of it stands far above the rest.
+//! Then it says where to listen in each: a held note that comes back,
+//! the harmony of what is written, a track that comes round again, and
+//! how long the piece rings after its last note.
 //!
 //! ```text
 //! cargo run -p traceline-ambient --release --example check -- \
@@ -50,6 +53,38 @@
 //! `play` example. With `--on-chord` a bass off its chord makes the
 //! command fail, for a piece written to keep its bass on its chords.
 //!
+//! It reads how the tracks come round, too. A track shorter than its
+//! section starts again until the section ends, which is how a pattern
+//! of one bar is written. Two of the ways it does are said. One is a
+//! track whose length does not divide its section's, so that its last
+//! pass is cut short. The other is a track that comes round once every
+//! other track of its section has started its last note, and plays:
+//! from that bar on, nothing new is heard but what it says again. A kick
+//! written four bars long in a section of eight did that under the last
+//! chord of an album, and its three strokes were heard a second time as
+//! the chord died. A hat of one bar that goes on through the last bar of
+//! its section does it as well, and is written to: each row says how
+//! long the track is beside its section, which is what tells one from
+//! the other. The other tracks are counted where they start their last
+//! note and not where it ends, since a chord held to the end hides
+//! nothing of what comes back under it. Loops, the band and the drone
+//! are cast and not written: they are not read.
+//!
+//! And it says how each piece ends. A written piece is played through
+//! once, by the default seed, and a playlist that ends, named with
+//! `--playlist FILE`, to its end. For each it says where the last thing
+//! written starts, a note, a chord or a drum stroke, how long is left
+//! from there to the end, and how long the sound rings: the seconds
+//! until it is forty decibels under the loudness of the whole and stays
+//! there (`--died 30` for thirty). A `-` is a sound that never is. A
+//! piece alone is cut at its end, and with a wind or a bed of air under
+//! it seldom falls that far by itself; a playlist that ends takes its
+//! last piece down to silence, so that for an album the number is the
+//! ending as it is heard, fade and all. It is a number and no mark, and
+//! never fails the command: how long an ending should ring is for an
+//! ear to say, of one piece at a time. Like the rest, it is heard on the
+//! stand-ins of the sampled instruments.
+//!
 //! A piece with loops is cast again for every seed, which is why one
 //! render says little: the stretch that swells may be in the next one.
 //! Each row gives the piece at its worst seed, and where to listen:
@@ -63,9 +98,11 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use traceline_ambient::finish::Meter;
-use traceline_ambient::levels::comes_back;
 use traceline_ambient::levels::Levels;
-use traceline_ambient::{AmbientConfig, AmbientEngine, Held, Piece, Spatial, Style};
+use traceline_ambient::levels::{comes_back, rings, RUNG_OUT};
+use traceline_ambient::{
+    AmbientConfig, AmbientEngine, Ending, Held, Piece, Playlist, PlaylistRun, Round, Spatial, Style,
+};
 
 /// What is checked: a written piece, or a style left to the engine.
 struct Subject {
@@ -122,6 +159,61 @@ fn returning(held: &Held, spatial: Spatial) -> f64 {
     )
 }
 
+/// What fills a buffer with the next stretch of a render.
+type Source<'a> = Box<dyn FnMut(&mut [f32]) + 'a>;
+
+/// What is played to its end: a written piece, once through, or a
+/// playlist that ends.
+enum Through<'a> {
+    Piece(&'a Piece),
+    Playlist(&'a Playlist),
+}
+
+/// Where the last thing written starts in what is played through, and
+/// how long it rings from there, in seconds: until the sound is `died`
+/// decibels under the whole for good. The second is `None` when it is
+/// still above that at its end, where a piece alone is cut. The render
+/// is the one the renderer writes when it is told nothing: the default
+/// seed, for loudspeakers. `None` for what has no end, or writes no note.
+fn ringing(through: &Through, died: f64) -> Option<(Ending, Option<f64>)> {
+    let config = AmbientConfig::default();
+    let ending = match through {
+        Through::Piece(piece) => piece.ending(1, config.seed),
+        Through::Playlist(playlist) => playlist.ending(config),
+    }?;
+    let mut render: Source<'_> = match through {
+        Through::Piece(piece) => {
+            let mut engine = AmbientEngine::with_piece(config, (*piece).clone());
+            Box::new(move |out| engine.render(out))
+        }
+        Through::Playlist(playlist) => {
+            let mut run = PlaylistRun::new(playlist, config, None);
+            Box::new(move |out| run.render(out))
+        }
+    };
+    let rate = f64::from(config.sample_rate);
+    let mut meter = Meter::new(rate);
+    let mut left = (ending.lasts * rate) as usize;
+    let mut block = vec![0.0f32; 2 * 4096];
+    while left > 0 {
+        let frames = left.min(4096);
+        let out = &mut block[..2 * frames];
+        render(out);
+        meter.hear(out);
+        left -= frames;
+    }
+    // Nothing more is rendered: the meter is left on the last moment of
+    // the piece, and what is still sounding there is not heard to die.
+    let seconds = rings(&meter, ending.starts, died);
+    Some((ending, seconds))
+}
+
+/// A length in bars as it is said: `4`, or `1.5`.
+fn bars(bars: f64) -> String {
+    let said = format!("{bars:.2}");
+    said.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
 fn main() -> ExitCode {
     let (mut seeds, mut minutes, mut surge) = (3u64, 4.0f64, 6.0f64);
     // Whether a held note that comes back fails the command: only when
@@ -131,9 +223,26 @@ fn main() -> ExitCode {
     // said, in steps: a beat. And whether a bass off its chord fails the
     // command.
     let (mut added, mut on_chord) = (4usize, false);
+    // How far under the whole a sound is taken to have died.
+    let mut died = RUNG_OUT;
     let mut files = Vec::new();
+    let mut lists = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
+        if arg == "--playlist" {
+            let Some(file) = args.next() else {
+                eprintln!("--playlist wants a playlist file");
+                return ExitCode::from(2);
+            };
+            match Playlist::open(&file) {
+                Ok(playlist) => lists.push((file, playlist)),
+                Err(error) => {
+                    eprintln!("{error}");
+                    return ExitCode::from(2);
+                }
+            }
+            continue;
+        }
         let mut number = |what: &str| -> Option<f64> {
             let value = args.next().and_then(|value| value.parse().ok());
             if value.is_none() {
@@ -151,13 +260,14 @@ fn main() -> ExitCode {
                 guarded = true;
             }),
             "--added" => number("steps").map(|n| added = n.max(1.0) as usize),
+            "--died" => number("decibels").map(|n| died = n),
             "--on-chord" => {
                 on_chord = true;
                 Some(())
             }
             flag if flag.starts_with("--") => {
                 eprintln!(
-                    "usage: check [--seeds N] [--minutes M] [--surge DB] [--held S] [--back DB] [--added STEPS] [--on-chord] [PIECE ...]"
+                    "usage: check [--seeds N] [--minutes M] [--surge DB] [--held S] [--back DB] [--added STEPS] [--on-chord] [--died DB] [--playlist FILE]... [PIECE ...]"
                 );
                 None
             }
@@ -191,7 +301,7 @@ fn main() -> ExitCode {
             }
         }
     }
-    if files.is_empty() {
+    if files.is_empty() && lists.is_empty() {
         for (name, style) in [("ambient", Style::Ambient), ("lofi", Style::Lofi)] {
             subjects.push(Subject {
                 name: format!("the {name} style"),
@@ -222,11 +332,15 @@ fn main() -> ExitCode {
     });
     let measured = measured.into_inner().unwrap();
 
-    println!("{seeds} seeds, {minutes} minutes each; marked above {surge} dB. Loudness in LUFS.\n");
-    println!(
-        "{:<24} {:>8} {:>8} {:>8} {:>7} {:>6}  worst seed, where",
-        "piece", "whole", "usual", "loudest", "surge", "peak"
-    );
+    if !subjects.is_empty() {
+        println!(
+            "{seeds} seeds, {minutes} minutes each; marked above {surge} dB. Loudness in LUFS.\n"
+        );
+        println!(
+            "{:<24} {:>8} {:>8} {:>8} {:>7} {:>6}  worst seed, where",
+            "piece", "whole", "usual", "loudest", "surge", "peak"
+        );
+    }
     let mut marked = 0;
     for (subject, mut renders) in subjects.iter().zip(measured) {
         if renders.is_empty() {
@@ -364,6 +478,129 @@ fn main() -> ExitCode {
         println!(
             "\n{} marked: a take plays what the line does not write. It is one pass among several: stay on the section to hear it.",
             adds.len()
+        );
+    }
+
+    // The tracks that come round again, read from what is written too.
+    let rounds: Vec<_> = subjects
+        .iter()
+        .filter_map(|subject| Some((&subject.name, subject.piece.as_ref()?.comes_round())))
+        .flat_map(|(name, found)| found.into_iter().map(move |found| (name, found)))
+        .collect();
+    let cut = |how: &Round| matches!(how, Round::Cut { .. });
+    if rounds.iter().any(|(_, found)| cut(&found.how)) {
+        println!("\nTracks whose length does not divide their section's:\n");
+        println!(
+            "{:<24} {:<12} {:<10} {:>6} {:>4}  {:<16} {:>5}",
+            "piece", "section", "track", "bars", "of", "last pass", "plays"
+        );
+        for (name, found) in &rounds {
+            let Round::Cut { bars: kept } = found.how else {
+                continue;
+            };
+            println!(
+                "{:<24} {:<12} {:<10} {:>6} {:>4}  {:<16} {:>5}",
+                name,
+                found.section,
+                found.track,
+                bars(found.bars),
+                found.of,
+                format!("bar {}, for {}", found.bar, bars(kept)),
+                found.plays
+            );
+        }
+        println!(
+            "\n{} marked: the last pass of a track is cut short by the end of its section. It may be meant, as a figure that turns against the bar: listen to that bar.",
+            rounds.iter().filter(|(_, found)| cut(&found.how)).count()
+        );
+    }
+    if rounds.iter().any(|(_, found)| !cut(&found.how)) {
+        println!(
+            "\nTracks that come round once every other track of their section has started its last note:\n"
+        );
+        println!(
+            "{:<24} {:<12} {:<10} {:>6} {:>4}  {:<16} {:>5}",
+            "piece", "section", "track", "bars", "of", "comes round", "plays"
+        );
+        for (name, found) in rounds.iter().filter(|(_, found)| !cut(&found.how)) {
+            println!(
+                "{:<24} {:<12} {:<10} {:>6} {:>4}  {:<16} {:>5}",
+                name,
+                found.section,
+                found.track,
+                bars(found.bars),
+                found.of,
+                format!("on bar {}", found.bar),
+                found.plays
+            );
+        }
+        println!(
+            "\n{} marked: from that bar on, nothing new is heard but what the track says again. A pattern of a bar is written to; a track written short of its section by mistake is heard a second time. Listen to the end of the section.",
+            rounds.iter().filter(|(_, found)| !cut(&found.how)).count()
+        );
+    }
+
+    // How each ends: played through, and followed until it has died.
+    let through: Vec<(&str, Through)> = subjects
+        .iter()
+        .filter_map(|subject| {
+            Some((
+                subject.name.as_str(),
+                Through::Piece(subject.piece.as_ref()?),
+            ))
+        })
+        .chain(lists.iter().map(|(file, playlist)| {
+            let name = match playlist.title() {
+                "" => file.as_str(),
+                title => title,
+            };
+            (name, Through::Playlist(playlist))
+        }))
+        .collect();
+    let next = AtomicUsize::new(0);
+    let rung = Mutex::new(vec![None; through.len()]);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(through.len()) {
+            scope.spawn(|| loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                let Some((_, played)) = through.get(at) else {
+                    break;
+                };
+                let found = ringing(played, died);
+                rung.lock().unwrap()[at] = found;
+            });
+        }
+    });
+    let rung = rung.into_inner().unwrap();
+    if rung.iter().any(Option::is_some) {
+        println!(
+            "\nPlayed through once, and a playlist to its end: from the last thing each writes, how long to its end, and how long it rings, until the sound is {died} dB under the whole for good.\n"
+        );
+        println!(
+            "{:<24} {:>7}  {:<30} {:>10} {:>7}",
+            "piece", "lasts", "last note", "to its end", "rings"
+        );
+        for ((name, played), found) in through.iter().zip(&rung) {
+            let Some((ending, seconds)) = found else {
+                continue;
+            };
+            println!(
+                "{:<24} {:>4}:{:02}  {:<30} {:>9.1}s {:>7}{}",
+                name,
+                ending.lasts as u64 / 60,
+                ending.lasts as u64 % 60,
+                format!("{}, bar {} of {}", ending.track, ending.bar, ending.section),
+                ending.lasts - ending.starts,
+                seconds.map_or("-".to_string(), |seconds| format!("{seconds:.1}s")),
+                if matches!(played, Through::Playlist(_)) {
+                    "  (playlist)"
+                } else {
+                    ""
+                },
+            );
+        }
+        println!(
+            "\nA « - » is a sound still above that at its end: a piece alone is cut there, where a playlist that ends takes its last piece down to silence. These are numbers and no marks: how long an ending should ring is for an ear to say."
         );
     }
     if marked > 0 || (guarded && returned > 0) || (on_chord && !off.is_empty()) {

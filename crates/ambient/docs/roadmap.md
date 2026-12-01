@@ -394,6 +394,53 @@ What is left:
   renders alike to the sample until the F. The author heard a passing
   note and no fault. So nothing asks for a rule in how a take is made,
   and both marks stay what `check` says they are: places to listen.
+- **How a section and a piece end, read and measured, not heard.** Built
+  on 2026-11-30, after the first draft of an album was heard through. A
+  kick written four bars long in a section of eight came round, and its
+  three strokes were heard a second time under the last chord as it
+  died; and the choir took ten seconds to die where five were kept.
+  Neither asks for a rule: a short track repeats, which is how a pattern
+  of one bar is written, and how long an ending rings is for the ear.
+  `check` points at both. Without rendering, it says which tracks have a
+  length that does not divide their section's, their last pass cut
+  short, and which come round once every other track of their section
+  has started its last note. Rendering, it plays each written piece
+  through once, and with `--playlist` a playlist that ends to its end,
+  and says how long the sound rings after the last thing written
+  starts: until it is 40 dB under the loudness of the whole for good, as
+  a number with no mark.
+
+  Counted on the 95 files of `pieces/` and `pieces/sketches/` that read
+  as pieces, 26 shipped and 69 sketches. No track is cut short. One
+  comes round with nothing else left to start: the hat of Shore's
+  `drift`, a pattern of one bar in a section of sixteen, whose last bar
+  falls where the bass rests. A row says how long the track is beside
+  its section, which is what tells that hat from a slip. The slip that
+  was heard is marked when it is written again, in a section of six
+  bars and of eight, and with the choir held under it to the end. That
+  is why the other tracks are counted where they start their last note
+  and not where it ends: counted where they end, the same one hat is
+  marked, and a slip under a chord held to the end is not. Counted note
+  by note rather than pass by pass, on the 86 files there were when it
+  was tried, 38 tracks in 21 files were marked, which is no reading at
+  all.
+
+  The ringing, at the default seed. Solstice rings 21.0 s after the last
+  note of its `alone`, which starts 21.8 s before the end; Nebula 2.8 s
+  after the last chord of its `fade`, 4.1 s before the end. Of the 80
+  pieces that write a last note, none played alone has a number: each
+  is still above 40 dB under itself at its end, where it is cut. On the
+  last part of the draft, which is not shipped, the sound falls to its
+  wind and its bed of air, 29 dB under the piece, and stays there; in
+  its playlist the fade takes it 40 dB under 6.9 s after the last note,
+  and 25 dB under after 5.1 s, nearer the five seconds the ear said.
+
+  All of it is measured, on the stand-ins of the sampled instruments,
+  and none of it heard. Left: 40 dB is one depth and `--died` asks for
+  another, but which one an ear means by a sound that has died is not
+  settled; a piece alone has no way to end but to be cut, so its number
+  is seldom one; and the loops, the band and the drone are not read, so
+  a section where they play on is read as if they did not.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without
@@ -933,10 +980,11 @@ What is left:
   of the `levels` module. Run on every shipped piece with three seeds, it
   marks Chapel (10 dB, seed 2), Shore (7.5 dB, seed 2) and the default
   ambient style (8.5 dB, seed 2, up to -9.8 LUFS). It does not yet say
-  which part brings a surge, nor check a playlist. Nor does it take a
-  bank: a piece written for recorded instruments is checked on their
-  stand-ins, another orchestra. Solstice was measured with its bank for
-  one seed only, by rendering it.
+  which part brings a surge, nor look for one in a playlist, which it
+  only plays to say how it ends. Nor does it take a bank: a piece
+  written for recorded instruments is checked on their stand-ins,
+  another orchestra. Solstice was measured with its bank for one seed
+  only, by rendering it.
 - **Where the surges came from.** Not from loops starting together: over
   six seeds they fell anywhere in a piece. Each came from one part of
   low held notes (Chapel's cellos, Shore's body), and from the
