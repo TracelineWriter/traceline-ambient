@@ -1092,6 +1092,17 @@ mod tests {
     }
 
     #[test]
+    fn the_piece_in_four_parts_plays_each_once() {
+        let piece = Playlist::open(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/playlists/blazing-rides.txt"
+        ))
+        .expect("Blazing Rides");
+        assert_eq!(piece.len(), 4);
+        assert!((0..piece.len()).all(|index| piece.entries[index].passes == Some(1)));
+    }
+
+    #[test]
     fn an_entry_counted_in_passes_is_left_as_its_piece_ends() {
         let album = Playlist::open(concat!(env!("CARGO_MANIFEST_DIR"), "/playlists/nebula.txt"))
             .expect("the album");

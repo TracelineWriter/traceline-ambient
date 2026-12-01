@@ -1,7 +1,6 @@
-# « Blazing Rides », a piece in four parts, played as one.
-# A first draft, to be heard through: nothing in it has been, but what
-# the first part takes from the march and the two pairs that end the
-# last.
+# « Blazing Rides », a piece in four parts, played as one: the oath, the
+# riders, the return, and the ascent, where the four themes meet two by
+# two.
 #
 # « go return » jumps to a part by its name, « go 3 » by its number.
 #
@@ -16,13 +15,13 @@
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
 #       --example play -- \
-#       --playlist crates/ambient/pieces/sketches/blazing-rides.playlist \
+#       --playlist crates/ambient/playlists/blazing-rides.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2
 #
 # Or write it to a file, whole, to its end:
 #   cargo run -p traceline-ambient --release --features soundfont \
 #       --example render -- \
-#       --playlist crates/ambient/pieces/sketches/blazing-rides.playlist \
+#       --playlist crates/ambient/playlists/blazing-rides.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2 --bits 16 \
 #       --out target/ambient/blazing-rides.wav
 
@@ -33,20 +32,20 @@ repeat no            # the piece ends: after the last part, silence
 
 # I. The oath: a march, come from far off, and gone by.
 [oath]
-piece blazing-rides-1.txt
+piece ../pieces/blazing-rides-1.txt
 passes 1
 
 # II. The riders: a gallop, a fifth higher, on the trumpet.
 [riders]
-piece blazing-rides-2.txt
+piece ../pieces/blazing-rides-2.txt
 passes 1
 
 # III. The return: a chorale, slow, with no figure and no drum.
 [return]
-piece blazing-rides-3.txt
+piece ../pieces/blazing-rides-3.txt
 passes 1
 
 # IV. The ascent, and the four themes two by two.
 [ascent]
-piece blazing-rides-4.txt
+piece ../pieces/blazing-rides-4.txt
 passes 1
