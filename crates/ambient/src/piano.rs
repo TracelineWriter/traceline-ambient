@@ -5,7 +5,9 @@
 //! starts and how it falls: as one tone, or as two that sit a fraction of
 //! a hertz apart, one falling fast and one lingering, which is how a note
 //! of a piano falls and why it slowly beats. Over them comes the hammer's
-//! blow: a short noise, mostly low.
+//! blow: a short noise, mostly low. The table tells it band by band for
+//! the whole keyboard, and may tell a key's own beside that: the hammer,
+//! the key and the wood under one string do not sit on a line.
 //!
 //! The table is not the engine's. `tools/piano-model` measures a recorded
 //! piano and writes one, and it is handed to the engine in a bank
@@ -111,11 +113,23 @@ struct Band {
     shared: f32,
 }
 
+/// What a key keeps of a band of the blow to itself: how much louder it
+/// is there than the band says for the whole keyboard, in decibels, and
+/// how fast it falls, in decibels a second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Own {
+    louder: f32,
+    falls: f32,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Key {
     /// How fast a note let go falls, in decibels a second.
     let_go: f32,
     partials: Vec<Partial>,
+    /// Its own blow, band by band as the table's blow has them: a band
+    /// it says nothing of is the keyboard's.
+    own: [Option<Own>; BANDS],
 }
 
 /// A piano written down as a table: what `tools/piano-model` measures.
@@ -255,6 +269,39 @@ impl Table {
                     seen[index] = true;
                     table.keys[index].let_go = let_go;
                     key = Some(index);
+                }
+                "own" => {
+                    let values = numbers(words)?;
+                    let [from, louder, falls] = values[..] else {
+                        return Err(format!(
+                            "line {number}: « own » is followed by three numbers: where a band of the blow starts in hertz, how much louder this key is there in decibels, and how fast it falls in decibels a second"
+                        ));
+                    };
+                    let Some(key) = key else {
+                        return Err(format!(
+                            "line {number}: « own » tells the blow of one key: write « key », its number and how fast it is let go before it"
+                        ));
+                    };
+                    let Some(band) = table
+                        .blow
+                        .iter()
+                        .position(|band| (band.from - from).abs() < 0.5)
+                    else {
+                        return Err(format!(
+                            "line {number}: no band of the blow starts at {from} Hz: « own » names a band by where it starts, as a « blow » line above the keys does"
+                        ));
+                    };
+                    if falls <= 0.0 {
+                        return Err(format!(
+                            "line {number}: a key's own blow falls: write how fast in decibels a second, above zero"
+                        ));
+                    }
+                    if table.keys[key].own[band].is_some() {
+                        return Err(format!(
+                            "line {number}: this key's own blow from {from} Hz is told twice"
+                        ));
+                    }
+                    table.keys[key].own[band] = Some(Own { louder, falls });
                 }
                 _ => {
                     let values = numbers(line.split_whitespace())?;
@@ -733,13 +780,19 @@ impl Piano {
         place.band_right = [0.0; BANDS];
         place.fall = [0.0; BANDS];
         for (index, band) in self.table.blow.iter().enumerate() {
-            let level = band.level
+            let mut level = band.level
                 + band.octave * octaves
                 + band.strength * reach
                 + band.bend * reach * reach;
+            let mut falls = band.falls;
+            // Where the key has a blow of its own, that one.
+            if let Some(own) = told.own[index] {
+                level += own.louder;
+                falls = own.falls;
+            }
             place.band[index] = louder * 10f32.powf(level / 20.0);
             place.band_right[index] = louder * 10f32.powf((level + band.right) / 20.0);
-            place.fall[index] = 10f32.powf(-band.falls / 20.0 / rate as f32);
+            place.fall[index] = 10f32.powf(-falls / 20.0 / rate as f32);
         }
         // Each key has a stretch of the noise of its own.
         place.grain = (key as usize * 7919) % self.grain.frames;
@@ -877,6 +930,19 @@ mod tests {
             Some(Place::default())
         );
         assert_eq!((middle.blow[0].right, middle.blow[0].shared), (0.0, 1.0));
+        // A key may have a blow of its own in a band, and the others have
+        // the keyboard's.
+        let own = Table::read("measured-piano 1\nblow 80 160 -40 0 6 0 60\nblow 315 630 -40 0 6 0 60\nkey 60 80\nown 315 6 120\nkey 62 80\n").expect("a table");
+        let c4 = &own.keys[(60 - LOWEST) as usize];
+        assert_eq!(c4.own[0], None);
+        assert_eq!(
+            c4.own[1],
+            Some(Own {
+                louder: 6.0,
+                falls: 120.0
+            })
+        );
+        assert_eq!(own.keys[(62 - LOWEST) as usize].own, [None; BANDS]);
         // Comments and empty lines are skipped, and still counted.
         for (text, line, about) in [
             ("", "", "empty file"),
@@ -920,6 +986,31 @@ mod tests {
                 "quarter turn",
             ),
             ("measured-piano 1\nfirmer\n", "line 2", "one number"),
+            (
+                "measured-piano 1\nblow 315 630 -40 0 6 0 60\nown 315 6 120\n",
+                "line 3",
+                "the blow of one key",
+            ),
+            (
+                "measured-piano 1\nblow 315 630 -40 0 6 0 60\nkey 60 80\nown 315 6\n",
+                "line 4",
+                "three numbers",
+            ),
+            (
+                "measured-piano 1\nblow 315 630 -40 0 6 0 60\nkey 60 80\nown 630 6 120\n",
+                "line 4",
+                "no band of the blow starts at 630 Hz",
+            ),
+            (
+                "measured-piano 1\nblow 315 630 -40 0 6 0 60\nkey 60 80\nown 315 6 0\n",
+                "line 4",
+                "above zero",
+            ),
+            (
+                "measured-piano 1\nblow 315 630 -40 0 6 0 60\nkey 60 80\nown 315 6 120\nown 315 3 90\n",
+                "line 5",
+                "told twice",
+            ),
             (
                 "measured-piano 1\nblow 630 315 -40 0 6 0 60\n",
                 "line 2",
@@ -1056,6 +1147,25 @@ mod tests {
         // A blow that says nothing of its two sides is the same on both.
         let (left, right) = both(table, 60, 48.0, 2.0, 0.5);
         assert_eq!(left, right);
+        // A key with a blow of its own in that band is as much louder
+        // there as it says, and falls as fast as it says; the key beside
+        // it, which says nothing, has the keyboard's to the sample.
+        let own =
+            "measured-piano 1\nblow 315 630 -40 0 6 0 60\nkey 60 80\nown 315 9 120\nkey 61 80\n";
+        let mine = played(own, 60, 48.0, 2.0, 0.5);
+        let fallen = (from..to)
+            .map(|frame| 10f64.powf(-120.0 / 10.0 * frame as f64 / RATE))
+            .sum::<f64>()
+            / (to - from) as f64;
+        let told = 20.0 * (f64::from(LEVEL) * f64::from(48.0f32 / 127.0).powi(2)).log10() - 31.0
+            + 10.0 * fallen.log10();
+        let heard = decibels(&mine[from..to]);
+        assert!((heard - told).abs() < 1.5, "{heard} against {told}");
+        let plain = "measured-piano 1\nblow 315 630 -40 0 6 0 60\nkey 60 80\nkey 61 80\n";
+        assert_eq!(
+            played(own, 61, 48.0, 2.0, 0.5),
+            played(plain, 61, 48.0, 2.0, 0.5)
+        );
     }
 
     #[test]
