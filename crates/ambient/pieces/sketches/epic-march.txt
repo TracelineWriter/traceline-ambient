@@ -239,7 +239,10 @@ lead.strike: 1.15 > 1.25
 lead: oath
 lead2: oath down 7
 kick: X..x..x.x..x..x.
-snare: ........X....... ........X....... ........X....... ........X...x.xx
+# Written, and never heard: a section played its first eight tracks and
+# no more, and this was its ninth. It is left out so that the march
+# sounds as it did when it was judged. Take the « # » away to hear it.
+# snare: ........X....... ........X....... ........X....... ........X...x.xx
 
 # One chord with no third in it, and the wind comes back.
 [close]
@@ -253,4 +256,5 @@ sequence2: d2:6! d2:2 d2:8 | d2:6! d2:2 d2:8 | d2:16! | -:16 |
 lead: d4:44 -:20
 lead2: d3:44 -:20
 kick: X.......x....... X.......x....... X............... ................
-snare: ................ ..............xx ................ ................
+# Left out as the snare of « host » is, and for the same reason.
+# snare: ................ ..............xx ................ ................

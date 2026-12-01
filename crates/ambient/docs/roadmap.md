@@ -571,6 +571,10 @@ What is left, in the order proposed:
   a note shorter than a sixteenth is never as late as it is long,
   whatever `late` and `loose` ask, because a line holds one note that
   waits and the next would silence it.
+- **Of the march**: the snare written in its last two sections was
+  never played, a section having played eight tracks and no more. It
+  is left out of the file, so that the march sounds as it did: see
+  *Electronic music with a beat* below.
 - **Of the short strings**: they have all a level can give in the march
   and no more to give if they are wanted louder; and a general bank that
   keeps a variation of its own in its bank 1 under the section's number
@@ -734,6 +738,23 @@ so:
   beats cannot be written; and a rise or a fall goes from a soft
   stroke to an accented one or back, no less far, and starts over with
   each group.
+
+- **A section played its first eight tracks, and no more.** Found on
+  2026-12-01, on the way to more drums. A playhead kept a place for
+  eight tracks, from when a section could hold no more, and there are
+  ten kinds: a ninth and a tenth were read, kept and never played,
+  with no message. No shipped piece writes more than eight in a
+  section. Two sketches do: the refrain of `electro-hook`, whose hat
+  was silent, and two sections of `epic-march`, whose snare was.
+  Corrected: a playhead has a place for one track of each kind, and a
+  test plays a section that writes all ten. Every other piece and
+  sketch renders as it did, to the bit, checked on a hundred and two
+  renders of ten minutes. The hat of `electro-hook` is now played: its refrain
+  had not been heard without it either. The two snare lines of the
+  march are left out, with a note beside each, and the march renders
+  as it did, to the bit: its short strings and its roll were judged by
+  ear without that snare, which nobody has heard. For an ear to say:
+  whether the march wants it.
 
 What is left, in the order proposed: of the drums, a clap, an open hat
 and a cymbal, then a level and a kit for each drum, then a kit that
