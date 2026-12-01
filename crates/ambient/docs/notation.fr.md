@@ -988,6 +988,8 @@ qu'elle s'éteint.
 | `vibrato_rate` | Combien de fois par seconde la hauteur tremble. Un musicien se tient entre 5 et 6 ; plus lent donne un vibrato large, à l'ancienne | 0.5 à 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Secondes de tenue avant que le vibrato soit entier. Un long délai le réserve aux notes qui durent | 0 à 8 | 0.5 | 0.5 | 0.5 |
 | `swell` | À quel point une note tenue enfle puis retombe, comme un archet ou un souffle qui s'y appuie. 0 la tient égale ; 1 la fait partir à la moitié de son niveau, plus sourde | 0 à 1 | 0 | 0 | 0 |
+| `decay` | Secondes que met le niveau d'une note tenue à retomber jusqu'à celui où `sustain` la tient, comptées depuis son début. Sans effet tant que `sustain` vaut 1 | 0.005 à 10 | 0.3 | 0.3 | 0.3 |
+| `sustain` | La part de son niveau à laquelle une note est tenue une fois retombée. 1 la tient entière : la note ne retombe pas tant qu'elle est tenue. 0 la laisse mourir sous la main : une note frappée, pas tenue | 0 à 1 | 1 | 1 | 1 |
 | `detune` | L'écart d'accord entre ses deux oscillateurs, en cents. Quelques cents les font battre lentement l'un contre l'autre, ce qui donne du corps au son ; 0 est un oscillateur seul, mince et immobile | 0 à 50 | 0 | 0 | 8 |
 | `voices` | Le nombre d'oscillateurs répartis sur le `detune`, un nombre entier. Deux battent ; sept ne battent plus, ils scintillent : un mur d'oscillateurs, pour une nappe ample ou un soliste qui remplit la pièce. Demande un `detune`, et ne sert pas avec un `interval` | 1 à 7 | 2 | 2 | 2 |
 | `width` | Pour une onde carrée, la part de chaque cycle passée en haut. 0.5 est le carré creux ; vers l'un ou l'autre bout il s'amincit et devient nasal | 0.05 à 0.95 | 0.5 | 0.5 | 0.5 |
@@ -1053,6 +1055,26 @@ vibrato 0.012
 vibrato_rate 4.8
 vibrato_delay 1.2
 swell 0.6
+```
+
+Une note tenue garde son niveau jusqu'à ce qu'on la lâche, ce que fait un
+orgue et non une corde frappée ou pincée. `sustain` sous 1 la fait retomber
+pendant qu'elle est tenue, jusqu'à cette part de son niveau, et `decay` est
+le temps qu'elle y met, depuis le début de la note. C'est ce qui donne une
+pointe à un accord : frappé à son plein niveau et aussitôt en train de
+redescendre, là où un niveau qui tient est un bloc aussi fort à sa fin
+qu'à son début. Le `closing` du filtre assombrit une note à mesure qu'elle
+dure ; ceci la fait baisser. Avec un `attack` lent, la note monte vers un
+niveau qui retombe déjà et n'arrive jamais en haut : une note qui frappe en
+veut un court. Une note atteinte par un glissé continue de retomber d'où
+la précédente en était.
+
+```text
+[sound pad]
+attack 0.002
+decay 0.12
+sustain 0.2
+release 0.1
 ```
 
 Un synthétiseur peut recevoir une **voyelle** : `vowel a`, `e`, `i`, `o`
@@ -1373,6 +1395,9 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument sampled cello` | un instrument échantillonné, par son nom ou son numéro General MIDI, pris dans la banque donnée par `--soundfont` : les noms sont ceux que prend une partie, sous [Les morceaux générés](#les-morceaux-générés) |
 | `instrument sampled cello or vibes` | le même, et ce qui joue quand il n'y a pas de banque |
 | `instrument marimba`, `vibes`, `kalimba`, `bowl` | l'un des instruments frappés du moteur |
+| `instrument tom`, `tom-taut`, `tom-deep` | un tom, fait de la même façon : chaque note de la ligne est un fût, grave ou aigu |
+| `instrument snare`, `snare-deep` | une caisse claire, une peau sur des fils |
+| `instrument cymbal`, `cymbal-wash` | une cymbale : une note courte est une charleston, une longue un crash |
 | `instrument keys` | le piano électrique enregistré du style lofi |
 | `instrument ensemble` | une machine à cordes propre à la ligne |
 | `instrument synthesiser` | son propre synthétiseur : pour un second soliste ou une seconde séquence, qui sinon prend l'instrument du premier |
@@ -1620,6 +1645,13 @@ partie confie ses notes :
 | `vibes` | des lames de métal : l'accord du marimba, qui résonne longtemps | les phrases lentes ; un éclat plus grave que `glass` |
 | `kalimba` | une lame pincée du pouce sur une petite caisse : une note claire sous un pépiement aigu | les figures courtes, dans le médium et l'aigu |
 | `bowl` | un bol chantant : des partiels désaccordés entre eux, chacun battant lentement | une note de temps en temps, grave ou médium, qu'on laisse résonner |
+| `tom` | un tom : une peau sous une baguette. La note est le fût, grave ou aigu | un roulement en fin de mesure ; une pulsation grave |
+| `tom-taut` | la même peau tendue par le coup : elle part un peu au-dessus de sa hauteur et y redescend | de même, avec plus de frappe |
+| `tom-deep` | une peau grave qui tombe de loin, comme les boîtes à rythmes des années 1980 faisaient les leurs | un roulement fait pour être entendu |
+| `snare` | une caisse claire : une petite peau sur des fils qui grésillent après le coup | un contretemps avec sa propre salle ; un roulement |
+| `snare-deep` | la même caisse plus profonde : elle résonne plus longtemps, ses fils plus lâches et plus sombres | un contretemps qui remplit la mesure |
+| `cymbal` | une cymbale : un souffle de bruit d'où ressort du métal. Écrite courte c'est une charleston, longue un crash | un crash sur le premier temps ; une charleston plus fine que celle d'une grille |
+| `cymbal-wash` | le souffle presque seul, et plus sombre : une cymbale entendue de plus loin | de même, derrière le reste |
 
 `glass` et `pluck` sont **frappés** : la note part d'un coup et s'éteint
 d'elle-même. Pour eux, `hold` est la durée pendant laquelle la note
@@ -1635,6 +1667,30 @@ une note résonne, dont le bois prend peu et un bol beaucoup ; les notes
 graves résonnent plus longtemps que les aiguës. Une partie plus forte est
 frappée plus fort, ce qui est plus brillant et pas seulement plus fort. Ils
 prennent `brightness` ; `breath` et `vibrato` ne leur font rien.
+
+`tom`, `tom-taut` et `tom-deep` sont faits de la même façon, des modes
+d'une peau ronde, qui ne sont pas des harmoniques : un tambour a une
+hauteur qu'on peut fredonner, et la note écrite est cette hauteur, si bien
+qu'une ligne de notes est une rangée de toms, `e2` un tom basse et `f3` un
+tom aigu. Une peau frappée est tendue par le coup : `tom-taut` part un
+huitième au-dessus de sa hauteur au plus et `tom-deep` moitié plus haut,
+chacun redescendant en un vingtième de seconde, de plus loin pour un coup
+plus fort. Sur une ligne écrite, un tom est à part des trois fûts des
+grilles : il a son propre niveau et sa propre part de réverbération.
+
+`snare`, `snare-deep`, `cymbal` et `cymbal-wash` ajoutent aux modes un
+bruit qui dure après le coup : les fils sous une caisse claire, qui
+grésillent plus longtemps que sa peau ne résonne, et le souffle d'une
+cymbale, dont les modes sont trop nombreux et trop serrés pour s'entendre
+comme des notes. La note écrite règle toujours la hauteur, de la peau ou
+du métal qui ressort du souffle, et `f#3` est une caisse claire de taille
+courante. La durée écrite d'une note est le temps qu'elle résonne, comme
+pour tout instrument frappé, et pour une cymbale c'est l'essentiel : une
+croche coupée court est une charleston fermée, une note de deux mesures
+un crash. Une caisse claire sur sa propre ligne peut être loin dans la
+salle pendant que la grosse caisse de la grille reste sèche, et elle peut
+rouler, en notes plus courtes qu'un pas, là où une grille a un coup par
+pas.
 
 Une partie peut régler son instrument, par trois lignes à elle :
 
@@ -2411,8 +2467,7 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un
-  son ne peut pas se tordre lui-même, et le niveau d'une note ne retombe
-  pas pendant qu'elle est tenue, sauf si son filtre se referme sur elle.
+  son ne peut pas se tordre lui-même.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul
   filtre, qui s'ouvre et se referme mais ne peut pas rester ouvert le temps
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.

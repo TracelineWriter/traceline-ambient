@@ -349,6 +349,13 @@ pub struct Patch {
     /// and half an octave duller, at its fullest past its middle. Only a
     /// note that lasts swells; a short one is played as it was.
     pub swell: f32,
+    /// Seconds the level of a held note takes to fall from where it was
+    /// struck to what `sustain` holds it at, counted from its start.
+    pub decay: f32,
+    /// The share of its level a note is held at once it has fallen: `1`,
+    /// all of it, and the note does not fall while it is held; `0`, and
+    /// it dies away under the hand, a note struck rather than held.
+    pub sustain: f32,
     /// How far apart its two oscillators are tuned, in cents. Two
     /// sawtooths a few cents apart beat slowly against each other, which
     /// is what gives a synthesiser its body; `0` is one oscillator alone.
@@ -654,6 +661,8 @@ pub(crate) enum Setting {
     VibratoRate,
     VibratoDelay,
     Swell,
+    Decay,
+    Sustain,
     Detune,
     Voices,
     Width,
@@ -691,7 +700,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 47] = [
+    pub(crate) const NAMED: [(&'static str, Self); 49] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -705,6 +714,8 @@ impl Setting {
         ("vibrato_rate", Self::VibratoRate),
         ("vibrato_delay", Self::VibratoDelay),
         ("swell", Self::Swell),
+        ("decay", Self::Decay),
+        ("sustain", Self::Sustain),
         ("detune", Self::Detune),
         ("voices", Self::Voices),
         ("ratio", Self::Ratio),
@@ -763,7 +774,8 @@ impl Setting {
             Self::Vibrato => (0.0, 0.05),
             Self::VibratoRate => (0.5, 12.0),
             Self::VibratoDelay => (0.0, 8.0),
-            Self::Swell => (0.0, 1.0),
+            Self::Swell | Self::Sustain => (0.0, 1.0),
+            Self::Decay => (0.005, 10.0),
             Self::Detune => (0.0, 50.0),
             Self::Voices => (1.0, 7.0),
             Self::Width => (0.05, 0.95),
@@ -856,6 +868,8 @@ impl Sounds {
             Setting::VibratoRate => &mut patch.vibrato_rate,
             Setting::VibratoDelay => &mut patch.vibrato_delay,
             Setting::Swell => &mut patch.swell,
+            Setting::Decay => &mut patch.decay,
+            Setting::Sustain => &mut patch.sustain,
             Setting::Detune => &mut patch.detune,
             Setting::Voices => &mut patch.voices,
             Setting::Width => &mut patch.width,
@@ -940,6 +954,8 @@ impl Default for Sounds {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
             detune: 0.0,
             voices: 2.0,
             vowel: Vowel::Off,
@@ -993,6 +1009,8 @@ impl Default for Sounds {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
             // The lead is the voice of a piece: it is given a body.
             detune: 8.0,
             voices: 2.0,
@@ -1052,6 +1070,8 @@ impl Default for Sounds {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
                 detune: 0.0,
                 voices: 2.0,
                 vowel: Vowel::Off,
@@ -1107,6 +1127,8 @@ impl Default for Sounds {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
                 detune: 14.0,
                 voices: 3.0,
                 vowel: Vowel::Off,

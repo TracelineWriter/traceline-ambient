@@ -933,6 +933,8 @@ filter that opens when a note starts and closes as it dies.
 | `vibrato_rate` | How many times a second it wavers. A player's is between 5 and 6; slower is a wide, old-fashioned waver | 0.5 to 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Seconds a note is held before its waver is all there. A long delay keeps the waver for the notes that last | 0 to 8 | 0.5 | 0.5 | 0.5 |
 | `swell` | How much a held note swells and falls back, as a bow or a breath leans into it. 0 holds it level; 1 starts it at half its level and duller | 0 to 1 | 0 | 0 | 0 |
+| `decay` | Seconds the level of a held note takes to fall to what `sustain` holds it at, counted from its start. It says nothing while `sustain` is 1 | 0.005 to 10 | 0.3 | 0.3 | 0.3 |
+| `sustain` | The share of its level a note is held at once it has fallen. 1 holds all of it: the note does not fall while it is held. 0 lets it die away under the hand: a note struck, not held | 0 to 1 | 1 | 1 | 1 |
 | `detune` | How far apart its two oscillators are tuned, in cents. A few cents make them beat slowly against each other, which gives the sound its body; 0 is one oscillator alone, thin and still | 0 to 50 | 0 | 0 | 8 |
 | `voices` | How many oscillators are spread across the `detune`, a whole number. Two beat; seven no longer beat, they shimmer: a wall of them, for a broad pad or a lead that fills the room. Needs a `detune`, and is not used with an `interval` | 1 to 7 | 2 | 2 | 2 |
 | `width` | For a square wave, the share of each cycle spent up. 0.5 is the hollow square; towards either end it thins and turns nasal | 0.05 to 0.95 | 0.5 | 0.5 | 0.5 |
@@ -996,6 +998,25 @@ vibrato 0.012
 vibrato_rate 4.8
 vibrato_delay 1.2
 swell 0.6
+```
+
+A held note keeps its level until it is let go, which is what an organ
+does and not what a string struck or plucked does. `sustain` under 1 makes
+it fall while it is held, to that share of its level, and `decay` is how
+long it takes, from the start of the note. It is what gives a chord a
+point: struck at its full level and at once on its way down, where a
+level that holds is a block as loud at its end as at its start. The
+filter's `closing` darkens a note as it goes; this takes it down. With a
+slow `attack` the note rises towards a level already falling, and never
+reaches the top: a note that strikes wants a short one. A note slid into
+goes on falling from where the one before it had got to.
+
+```text
+[sound pad]
+attack 0.002
+decay 0.12
+sustain 0.2
+release 0.1
 ```
 
 A synthesiser may be given a **vowel**: `vowel a`, `e`, `i`, `o` or `u`,
@@ -1301,6 +1322,9 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument sampled cello` | a sampled instrument, by its name or its General MIDI number, from the bank given with `--soundfont`: the names are those a part takes, under [Generated pieces](#generated-pieces) |
 | `instrument sampled cello or vibes` | the same, and what plays when there is no bank |
 | `instrument marimba`, `vibes`, `kalimba`, `bowl` | one of the engine's struck instruments |
+| `instrument tom`, `tom-taut`, `tom-deep` | a tom, made the same way: each note of the line is a drum, low or high |
+| `instrument snare`, `snare-deep` | a snare drum, a skin over wires |
+| `instrument cymbal`, `cymbal-wash` | a cymbal: a short note is a hat, a long one a crash |
 | `instrument keys` | the recorded electric piano of the lofi style |
 | `instrument ensemble` | a string machine of the line's own |
 | `instrument synthesiser` | its own synthesiser: for a second lead or sequence, which otherwise takes the instrument of the first |
@@ -1539,6 +1563,13 @@ notes:
 | `vibes` | metal bars: the marimba's tuning, ringing on | slow phrases; a glint lower than `glass` |
 | `kalimba` | a thumbed tine over a small box: a clear note under a high chirp | short figures, middle and high |
 | `bowl` | a singing bowl: partials out of tune with one another, each beating slowly | one note now and then, low or middle, left to ring |
+| `tom` | a tom: a skin under a stick. The note is the drum, low or high | a fill at the end of a bar; a low pulse |
+| `tom-taut` | the same skin stretched by the blow: it starts a little above its pitch and comes down to it | the same, with more of the stroke in it |
+| `tom-deep` | a deep skin that falls a long way, as the drum machines of the 1980s made theirs | a fill that is meant to be heard |
+| `snare` | a snare drum: a small skin over wires that rattle after the blow | a backbeat with a room of its own; a roll |
+| `snare-deep` | the same drum deeper: it rings longer, its wires looser and darker | a backbeat that fills the bar |
+| `cymbal` | a cymbal: a wash of noise with metal standing out of it. Written short it is a hat, long a crash | a crash on the first beat; a hat finer than a grid's |
+| `cymbal-wash` | the wash nearly alone, and darker: a cymbal heard from further off | the same, behind the rest |
 
 `glass` and `pluck` are **struck**: the note starts at once and dies away on
 its own. For them `hold` is how long the note rings, and `attack` is not
@@ -1552,6 +1583,28 @@ rings at, woken by a blow. `hold` is how long a note rings, of which wood
 takes little and a bowl a great deal; low notes ring longer than high ones.
 A louder part is struck harder, which is brighter and not only louder. They
 take `brightness`; `breath` and `vibrato` do nothing to them.
+
+`tom`, `tom-taut` and `tom-deep` are made the same way, from the modes of
+a round skin, which are not harmonics: a drum has a pitch one can hum,
+and the note written is that pitch, so that a line of notes is a row of
+toms, `e2` a floor tom and `f3` a high one. A skin struck is stretched by
+the blow: `tom-taut` starts an eighth above its pitch at the most and
+`tom-deep` half as high again, each coming down in a twentieth of a
+second, further for a harder stroke. On a written line a tom is apart
+from the three drums of the grids: it has its own level and its own share
+of the reverberation.
+
+`snare`, `snare-deep`, `cymbal` and `cymbal-wash` add to the modes a noise
+that goes on after the blow: the wires under a snare drum, which rattle
+for longer than its skin rings, and the wash of a cymbal, whose modes are
+too many and too close to be heard as notes. The note written still sets
+the pitch, of the skin or of the metal that stands out of the wash, and
+`f#3` is a snare drum of the usual size. How long a note is written is
+how long it rings, as for every struck instrument, and for a cymbal that
+is the whole of it: an eighth note cut short is a closed hat, a note of
+two bars a crash. A snare on a line of its own can be far in the room
+while the kick of the grid stays dry, and it can roll, in notes shorter
+than a step, where a grid has one stroke a step.
 
 A part can set its instrument, with three lines of its own:
 
@@ -2282,8 +2335,7 @@ are not forgotten and so that a writer does not look for what is not there.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend
-  itself, and the level of a note does not fall while it is held unless
-  its filter closes onto it.
+  itself.
 - A synthesiser has one shape for both its oscillators and one filter,
   which opens and closes but cannot be held open for as long as a note
   lasts. The sway of a pulse's width has one pace.

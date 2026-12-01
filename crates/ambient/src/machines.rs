@@ -718,6 +718,11 @@ struct Mono {
     closing: f32,
     attack: f32,
     release: f32,
+    /// How much of what a note loses while it is held it has yet to
+    /// lose, from `1` as it is struck towards `0`, and by how much that
+    /// shrinks each frame; see `Patch::decay`.
+    falling: f32,
+    decay: f32,
     waver: f32,
     under: f32,
     /// Where the sway of the pulse's width is in its cycle.
@@ -779,6 +784,8 @@ impl Mono {
             closing: (-1.0 / (patch.closing * sample_rate)).exp(),
             attack: smoothing(patch.attack, sample_rate),
             release: smoothing(patch.release, sample_rate),
+            falling: 1.0,
+            decay: (-1.0 / (patch.decay * sample_rate)).exp(),
             waver: 0.0,
             under: 0.0,
             sway: 0.0,
@@ -808,6 +815,7 @@ impl Mono {
         self.closing = fresh.closing;
         self.attack = fresh.attack;
         self.release = fresh.release;
+        self.decay = fresh.decay;
         self.spread = fresh.spread;
         self.above = fresh.above;
         self.rise = fresh.rise;
@@ -869,7 +877,10 @@ impl Mono {
                 // synthesiser set not to glide has nothing to carry on,
                 // and strikes every note.
                 if slid && self.patch.glide > 0.0 {
-                    // But it is not left where the note before let it
+                    // Nor does its level start to fall again: it goes
+                    // on falling from where the note before left it.
+                    //
+                    // But its filter is not left where the note before let it
                     // fall either: after a long note the filter has all
                     // but closed, and the note slid into would arrive
                     // dull and stay behind the others. It is brought up
@@ -880,9 +891,11 @@ impl Mono {
                     // swell rather than a pluck.
                     self.swelling = true;
                     self.lift = 0.0;
+                    self.falling = 1.0;
                 } else {
                     self.open = 1.0;
                     self.lift = 0.0;
+                    self.falling = 1.0;
                 }
                 self.next = None;
             } else {
@@ -908,7 +921,17 @@ impl Mono {
         let high = (HIGH_FROM / self.goal).min(1.0);
         if self.hold > 0 {
             self.hold -= 1;
-            self.level += (self.peak - self.level) * self.attack * high;
+            // A note held at less than its level falls to there from
+            // where it was struck, and rises towards wherever that has
+            // got to. One held at all of it is asked nothing more.
+            let aim = if self.patch.sustain < 1.0 {
+                self.falling *= self.decay;
+                let kept = self.patch.sustain + (1.0 - self.patch.sustain) * self.falling;
+                self.peak * kept
+            } else {
+                self.peak
+            };
+            self.level += (aim - self.level) * self.attack * high;
         } else {
             self.level -= self.level * self.release;
             if self.level < 1e-5 {
@@ -2873,6 +2896,8 @@ mod tests {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
                 detune: 0.0,
                 ..Sounds::default().lead
             };
@@ -2927,6 +2952,8 @@ mod tests {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
                 detune: 0.0,
                 ..Sounds::default().lead
             };
@@ -3484,6 +3511,8 @@ mod tests {
                     vibrato_rate: 5.2,
                     vibrato_delay: 0.5,
                     swell: 0.0,
+                    decay: 0.3,
+                    sustain: 1.0,
                     cutoff: 8_000.0,
                     opening: 0.0,
                     drive,
@@ -3945,6 +3974,8 @@ mod tests {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
             cutoff: 600.0,
             opening: 0.0,
             depth: 1.0,
@@ -4069,6 +4100,8 @@ mod tests {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
             cutoff: 8_000.0,
             opening: 0.0,
             ..Sounds::default().lead
@@ -4302,6 +4335,8 @@ mod tests {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
             // Wide open, so that the filter says nothing of the pitch.
             cutoff: 12_000.0,
             opening: 0.0,
@@ -4423,6 +4458,56 @@ mod tests {
         // Four turns in a second: back where it started.
         assert!(synth.waver < 0.01 || synth.waver > 0.99, "{}", synth.waver);
         assert_eq!(synth.age, 48_000);
+    }
+
+    #[test]
+    fn a_note_held_under_its_level_falls_to_there_and_no_further() {
+        let rate = 48_000.0;
+        // The peak of each twentieth of a second of one note, held for a
+        // second.
+        let twentieths = |patch: Patch| -> Vec<f32> {
+            let mut synth = Mono::new(patch, rate);
+            synth.play(57, 0.6, 1.0, 0.0, false);
+            (0..20)
+                .map(|_| (0..2400).fold(0.0f32, |peak, _| peak.max(synth.tick(1.0).abs())))
+                .collect()
+        };
+        // A sound that neither closes nor wavers, so that only its level
+        // moves it.
+        let level = Patch {
+            opening: 0.0,
+            vibrato: 0.0,
+            attack: 0.002,
+            ..Sounds::default().lead
+        };
+        let held = twentieths(level);
+        // The time to fall says nothing while the note is held at all of
+        // its level: it is the same note, to the bit.
+        let same = twentieths(Patch {
+            decay: 0.01,
+            ..level
+        });
+        assert_eq!(held, same);
+        // Held at a quarter, it is struck nearly as hard, is most of the
+        // way down after a tenth of a second, and stays at a quarter.
+        let struck = twentieths(Patch {
+            decay: 0.05,
+            sustain: 0.25,
+            ..level
+        });
+        assert!(struck[0] > 0.8 * held[0], "{struck:?} against {held:?}");
+        assert!(struck[2] < 0.4 * held[2], "{struck:?} against {held:?}");
+        for at in 10..20 {
+            let share = struck[at] / held[at];
+            assert!((0.2..0.3).contains(&share), "{share} at {at}");
+        }
+        // Held at nothing, it has died away under the hand.
+        let gone = twentieths(Patch {
+            decay: 0.05,
+            sustain: 0.0,
+            ..level
+        });
+        assert!(gone[10] < 0.01 * held[10], "{gone:?}");
     }
 
     #[test]

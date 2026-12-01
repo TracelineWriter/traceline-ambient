@@ -2098,7 +2098,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
     };
     let instrument = Instrument::named(asked).filter(takes_a_line).ok_or_else(|| {
         format!(
-            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, keys or ensemble, or « synthesiser » to keep its own"
+            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys or ensemble, or « synthesiser » to keep its own"
         )
     })?;
     let stand_in = match stand_in {
@@ -2110,7 +2110,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
                 .filter(|_| matches!(instrument, Instrument::Sampled(_)))
                 .ok_or_else(|| {
                     format!(
-                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, keys or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
+                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
                     )
                 })?,
         ),
@@ -6349,6 +6349,18 @@ kick: as floor
                     defaults.lead.swell,
                 ),
                 (
+                    "decay",
+                    defaults.sequence.decay,
+                    defaults.bass.decay,
+                    defaults.lead.decay,
+                ),
+                (
+                    "sustain",
+                    defaults.sequence.sustain,
+                    defaults.bass.sustain,
+                    defaults.lead.sustain,
+                ),
+                (
                     "detune",
                     defaults.sequence.detune,
                     defaults.bass.detune,
@@ -6603,7 +6615,21 @@ kick: as floor
         assert_eq!(played.instrument, Instrument::Sampled(43));
         assert_eq!(played.stand_in, Some(Instrument::Struck(Struck::ALL[3])));
         // One of the engine's own that is a player of its own.
-        for own in ["marimba", "vibes", "kalimba", "bowl", "keys", "ensemble"] {
+        for own in [
+            "marimba",
+            "vibes",
+            "kalimba",
+            "bowl",
+            "tom",
+            "tom-taut",
+            "tom-deep",
+            "snare",
+            "snare-deep",
+            "cymbal",
+            "cymbal-wash",
+            "keys",
+            "ensemble",
+        ] {
             let named = sounds(&format!("[sound sequence]\ninstrument {own}"));
             assert_eq!(
                 named.sequence.played.map(|played| played.instrument),
