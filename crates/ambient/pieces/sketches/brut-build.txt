@@ -57,6 +57,7 @@ level 1
 [sound sequence]
 wave saw
 bite fuzz
+pump 1
 voices 3
 detune 18
 cutoff 1600

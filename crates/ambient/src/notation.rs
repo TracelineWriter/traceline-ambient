@@ -6394,6 +6394,12 @@ kick: as floor
                     defaults.lead.sustain,
                 ),
                 (
+                    "pump",
+                    defaults.sequence.pump,
+                    defaults.bass.pump,
+                    defaults.lead.pump,
+                ),
+                (
                     "detune",
                     defaults.sequence.detune,
                     defaults.bass.detune,

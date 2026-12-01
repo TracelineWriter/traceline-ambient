@@ -1018,6 +1018,7 @@ qu'elle s'éteint.
 | `chorus_rate` | La vitesse à laquelle son chorus dérive, en tours par seconde | 0.05 à 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
+| `pump` | Combien il cède sous la grosse caisse, comme part de ce que demande le `pump` de `[sound drums]`. 1 le prend entier, 0 joue au travers | 0 à 1 | 0 | 1 | 0 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 | `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
@@ -1365,6 +1366,15 @@ instant ; à 0,3 on le sent plus qu'on ne l'entend. Il suit la grille `kick`
 quel que soit le kit, et une grosse caisse rendue muette par `level 0`
 pompe encore, ce qui donne la respiration sans le tambour. C'est un
 nombre : `drums.pump: 0 > 0.6` l'amène au fil d'une section.
+
+Chaque synthétiseur dit quelle part il en prend, par un `pump` à lui : 1
+pour la basse et la nappe sauf mention contraire, la totalité, et 0 pour
+les séquences et les solistes, qui jouent au travers de la grosse caisse.
+`pump 1` dans `[sound sequence]` fait respirer un riff avec la basse
+dessous, et `pump 0` dans `[sound bass]` tient une basse immobile pendant
+que la nappe cède. Ce qu'une ligne a déjà envoyé à l'écho revient tel
+quel : ses répétitions ne cèdent pas. Les cordes le prennent toujours
+entier, et une ligne confiée à un instrument n'en prend rien.
 
 Chaque machine a ainsi un `level`, et ensemble ils forment le mixage du
 morceau : l'équilibre entre les cordes, la séquence, la basse, le soliste et

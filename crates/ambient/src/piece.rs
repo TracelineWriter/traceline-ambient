@@ -381,6 +381,10 @@ pub struct Patch {
     /// all of it, and the note does not fall while it is held; `0`, and
     /// it dies away under the hand, a note struck rather than held.
     pub sustain: f32,
+    /// How much it gives way under the kick, as a share of what the
+    /// drums' `pump` asks: `1`, all of it, as the bass and the pad do
+    /// unless told; `0`, and it plays through, as the lines do.
+    pub pump: f32,
     /// How far apart its two oscillators are tuned, in cents. Two
     /// sawtooths a few cents apart beat slowly against each other, which
     /// is what gives a synthesiser its body; `0` is one oscillator alone.
@@ -926,7 +930,8 @@ impl Sounds {
             Setting::Level => &mut patch.level,
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
-            Setting::Tone | Setting::Phaser | Setting::Pump => return None,
+            Setting::Pump => &mut patch.pump,
+            Setting::Tone | Setting::Phaser => return None,
         })
     }
 }
@@ -982,6 +987,7 @@ impl Default for Sounds {
             swell: 0.0,
             decay: 0.3,
             sustain: 1.0,
+            pump: 0.0,
             detune: 0.0,
             voices: 2.0,
             vowel: Vowel::Off,
@@ -1038,6 +1044,7 @@ impl Default for Sounds {
             swell: 0.0,
             decay: 0.3,
             sustain: 1.0,
+            pump: 0.0,
             // The lead is the voice of a piece: it is given a body.
             detune: 8.0,
             voices: 2.0,
@@ -1100,6 +1107,7 @@ impl Default for Sounds {
                 swell: 0.0,
                 decay: 0.3,
                 sustain: 1.0,
+                pump: 1.0,
                 detune: 0.0,
                 voices: 2.0,
                 vowel: Vowel::Off,
@@ -1158,6 +1166,7 @@ impl Default for Sounds {
                 swell: 0.0,
                 decay: 0.3,
                 sustain: 1.0,
+                pump: 1.0,
                 detune: 14.0,
                 voices: 3.0,
                 vowel: Vowel::Off,
@@ -3295,7 +3304,7 @@ mod tests {
         let mut sounds = Sounds::default();
         let has = |sounds: &mut Sounds, machine, setting| sounds.slot(machine, setting).is_some();
         for (_, setting) in Setting::NAMED {
-            let synth = !matches!(setting, Setting::Tone | Setting::Phaser | Setting::Pump);
+            let synth = !matches!(setting, Setting::Tone | Setting::Phaser);
             for machine in [Machine::Sequence, Machine::Bass, Machine::Lead] {
                 assert_eq!(has(&mut sounds, machine, setting), synth, "{setting:?}");
             }

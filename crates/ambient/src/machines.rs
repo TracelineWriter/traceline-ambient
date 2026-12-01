@@ -1392,6 +1392,9 @@ struct Mix {
     still: [f32; SYNTHS],
     /// How much of a cloud of grains each has beside it.
     cloud: [f32; SYNTHS],
+    /// How much each gives way under the kick, as a share of what the
+    /// drums' pump asks.
+    pump: [f32; SYNTHS],
     /// The same for the strings and the drums, and the drums' drive.
     strings_echo: f32,
     strings_reverb: f32,
@@ -1425,6 +1428,7 @@ impl Mix {
             chorus: synths.map(|patch| patch.chorus),
             still: synths.map(|patch| patch.still),
             cloud: synths.map(|patch| patch.cloud),
+            pump: synths.map(|patch| patch.pump),
             strings_echo: sounds.strings_echo,
             strings_reverb: sounds.strings_reverb,
             drums_echo: sounds.drums_echo,
@@ -1488,6 +1492,7 @@ impl Mix {
             step(&mut self.chorus[index], goal.chorus[index]);
             step(&mut self.still[index], goal.still[index]);
             step(&mut self.cloud[index], goal.cloud[index]);
+            step(&mut self.pump[index], goal.pump[index]);
         }
         step(&mut self.strings_echo, goal.strings_echo);
         step(&mut self.strings_reverb, goal.strings_reverb);
@@ -2366,9 +2371,13 @@ impl Machines {
         };
         self.mix.glide(&goal, self.mix_glide);
         let mix = self.mix;
-        // Under a kick the pads and the bass give way, as much as the
-        // drums' `pump` says.
-        let give = 1.0 - PUMP_DEPTH * mix.drums_pump * self.pump.tick();
+        // Under a kick the strings give way, as much as the drums' `pump`
+        // says, and each synthesiser takes the share of it that its own
+        // sound says: all of it for the bass and the pad unless told,
+        // none for the lines. See [`SYNTHS`] for their order.
+        let duck = PUMP_DEPTH * mix.drums_pump * self.pump.tick();
+        let give = 1.0 - duck;
+        let gives = |synth: usize| 1.0 - duck * mix.pump[synth];
         let pad_level = give * PAD_LEVEL * mix.strings;
         let pad = (pad_level * pad.0, pad_level * pad.1);
 
@@ -2377,7 +2386,7 @@ impl Machines {
         // reverberation as they are, and from their seats on headphones.
         let strings = pad;
         let poly = if self.poly_awake {
-            let level = give * POLY_LEVEL * mix.pad;
+            let level = gives(5) * POLY_LEVEL * mix.pad;
             let poly = self.poly.tick(tone);
             (level * poly.0, level * poly.1)
         } else {
@@ -2388,9 +2397,9 @@ impl Machines {
         } else {
             pad
         };
-        let sequence = SEQUENCE_LEVEL * mix.sequence * self.sequence.tick(tone);
-        let lead = LEAD_LEVEL * mix.lead * self.lead.tick(tone);
-        let bass = give * BASS_LEVEL * mix.bass * self.bass.tick(1.0);
+        let sequence = gives(0) * SEQUENCE_LEVEL * mix.sequence * self.sequence.tick(tone);
+        let lead = gives(2) * LEAD_LEVEL * mix.lead * self.lead.tick(tone);
+        let bass = gives(1) * BASS_LEVEL * mix.bass * self.bass.tick(1.0);
         // The lead is all but in the middle, a shade to the right, and
         // the sequence leans left without being left there; the echo
         // answers each from the other side, which is where the width
@@ -2406,8 +2415,8 @@ impl Machines {
         // thick line; apart, each can be followed.
         let (sequence2, lead2) = if self.seconds_awake {
             (
-                SEQUENCE_LEVEL * mix.sequence2 * self.sequence2.tick(tone),
-                LEAD_LEVEL * mix.lead2 * self.lead2.tick(tone),
+                gives(3) * SEQUENCE_LEVEL * mix.sequence2 * self.sequence2.tick(tone),
+                gives(4) * LEAD_LEVEL * mix.lead2 * self.lead2.tick(tone),
             )
         } else {
             (0.0, 0.0)
@@ -2714,6 +2723,60 @@ mod tests {
     }
 
     #[test]
+    fn a_line_gives_way_under_a_kick_only_when_its_sound_says_so() {
+        // A held note of the sequence, and a kick too quiet to be heard:
+        // how loud the sequence is just after the kick, against before.
+        let under_a_kick = |share: f32| {
+            let mut sounds = Sounds {
+                drums_pump: 1.0,
+                drums_level: 0.0,
+                ..Sounds::default()
+            };
+            sounds.sequence.pump = share;
+            // A note that holds its level and its colour, so that only
+            // the pump moves it.
+            // And one with no echo: what it played before the kick
+            // comes back after it, and that does not give way.
+            sounds.sequence.opening = 0.0;
+            sounds.sequence.length = 1.0;
+            sounds.sequence.echo = 0.0;
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Note {
+                layer: Layer::Sequence,
+                note: 57,
+                velocity: 0.8,
+                seconds: 3.0,
+                late: 0.0,
+                slide: false,
+            });
+            let rms = |machines: &mut Machines, seconds: f64| {
+                let frames = (seconds * RATE) as usize;
+                let sum: f32 = (0..frames)
+                    .map(|_| {
+                        let out = machines.tick().direct;
+                        out.0 * out.0 + out.1 * out.1
+                    })
+                    .sum();
+                (sum / frames as f32).sqrt()
+            };
+            let before = rms(&mut machines, 1.0);
+            machines.play(&Event::Drum {
+                drum: Drum::Kick,
+                velocity: 0.9,
+                late: 0.0,
+            });
+            rms(&mut machines, 0.02);
+            rms(&mut machines, 0.05) / before
+        };
+        // Told to take all of the pump, it is well under half of what it
+        // is when it plays through the kick, as it does unless told; and
+        // half of the pump is between the two.
+        let (through, half, all) = (under_a_kick(0.0), under_a_kick(0.5), under_a_kick(1.0));
+        assert!(all < 0.45 * through, "{all} {through}");
+        assert!(all < half && half < through, "{all} {half} {through}");
+    }
+
+    #[test]
     fn the_bass_and_the_pads_give_way_under_a_kick_as_much_as_asked() {
         // A held bass note, and a kick too quiet to be heard: what is
         // measured is the bass alone, just after the kick and well after.
@@ -2925,6 +2988,7 @@ mod tests {
                 swell: 0.0,
                 decay: 0.3,
                 sustain: 1.0,
+                pump: 0.0,
                 detune: 0.0,
                 ..Sounds::default().lead
             };
@@ -2981,6 +3045,7 @@ mod tests {
                 swell: 0.0,
                 decay: 0.3,
                 sustain: 1.0,
+                pump: 0.0,
                 detune: 0.0,
                 ..Sounds::default().lead
             };
@@ -3540,6 +3605,7 @@ mod tests {
                     swell: 0.0,
                     decay: 0.3,
                     sustain: 1.0,
+                    pump: 0.0,
                     cutoff: 8_000.0,
                     opening: 0.0,
                     drive,
@@ -4003,6 +4069,7 @@ mod tests {
             swell: 0.0,
             decay: 0.3,
             sustain: 1.0,
+            pump: 0.0,
             cutoff: 600.0,
             opening: 0.0,
             depth: 1.0,
@@ -4129,6 +4196,7 @@ mod tests {
             swell: 0.0,
             decay: 0.3,
             sustain: 1.0,
+            pump: 0.0,
             cutoff: 8_000.0,
             opening: 0.0,
             ..Sounds::default().lead
@@ -4364,6 +4432,7 @@ mod tests {
             swell: 0.0,
             decay: 0.3,
             sustain: 1.0,
+            pump: 0.0,
             // Wide open, so that the filter says nothing of the pitch.
             cutoff: 12_000.0,
             opening: 0.0,

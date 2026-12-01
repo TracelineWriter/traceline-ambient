@@ -19,7 +19,9 @@
 #   chose `fuzz` for this riff by ear, on four bars of it.
 # - The kick is the rhythm box's, driven. Does it hit, or does it thud?
 # - The pump is at its most. The bass and the pad give way under the
-#   kick; the sequence cannot, and plays through it.
+#   kick. The sequence could not, and played through it; a synthesiser
+#   has since been given a `pump` of its own, and the author chose by
+#   ear, on four bars of this riff, that the sequence gives way too.
 # - The snare was the rhythm box's, and dry: the three drums share one
 #   reverberation, so a snare given a room takes the kick into it. It
 #   is now `snare`, a drum made from its modes on a line of its own, far
@@ -56,6 +58,7 @@ level 1
 [sound sequence]
 wave saw
 bite fuzz
+pump 1
 voices 3
 detune 18
 cutoff 800

@@ -691,6 +691,16 @@ Built since, on 2026-12-01, and heard once:
   falls into it. The anthem keeps `soft` on its bass: its mix was
   chosen by ear with it.
 
+- **A share of the pump for each synthesiser**: a `pump` of its own, 1
+  for the bass and the pad unless told and 0 for the sequences and the
+  leads, so that every piece and sketch renders as it did, to the bit.
+  Measured: a held note of the sequence told to take all of it stands
+  under half of itself just after a kick. **Heard by the author on
+  2026-12-01** on four bars of the riff, its sequence playing through
+  the kick and then giving way with the bass: it works, and the
+  sequence of the riff gives way, there and where the climb falls into
+  it. A lead that gives way was not heard.
+
 What is left, by what the sketches ran into:
 
 - **Drums.** The grids are still three drums of one kit, with one level
@@ -702,9 +712,9 @@ What is left, by what the sketches ran into:
   whether it rings like a cymbal or like a bell in noise.
 - **A chord driven as one sound.** The drive is each note's own, so the
   notes of a chord of the pad do not grind against one another.
-- **Everything giving way under the kick.** `pump` takes the bass, the
-  strings and the pad down; the sequence and the lead play through it,
-  and the time to come back does not follow the tempo.
+- **A pump that keeps time.** The time to come back is fixed, a sixth of
+  a second, and does not follow the tempo; a line given an instrument
+  takes none of it, and what a line sent to the echo does not give way.
 - **Something that climbs in pitch.** No curve moves the pitch of a held
   note.
 - The slow oscillator does not keep time with the tempo; the rest is the
@@ -1394,9 +1404,10 @@ What is left, by what each would open:
   lateness.
 - **Pumping.** Built and found right by ear (2026-11-29): `pump` in `[sound drums]` brings the
   bass, the strings and the pad down under each kick, by up to 14 dB,
-  and back in a sixth of a second. Left: the time it takes to come back
-  is fixed and does not follow the tempo; the sequence and the lead do
-  not give way; the band of a groove is not pumped.
+  and back in a sixth of a second. Built since, on 2026-12-01, under
+  *Music that is dark and hard*: a synthesiser's own `pump`, the share
+  of it that it takes. Left: the time it takes to come back is fixed
+  and does not follow the tempo; the band of a groove is not pumped.
 - **Drums.** A rhythm box, a recorded kit and a hand drum. Two
   variants of the box were built, `kit deep`, long and low, and `kit
   dry`. Heard under the same groove (2026-11-29), the plain box was

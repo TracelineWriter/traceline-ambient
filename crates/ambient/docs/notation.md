@@ -963,6 +963,7 @@ filter that opens when a note starts and closes as it dies.
 | `chorus_rate` | How fast its chorus drifts, in turns a second | 0.05 to 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
 | `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
+| `pump` | How much it gives way under the kick, as a share of what the `pump` of `[sound drums]` asks. 1 takes all of it, 0 plays through | 0 to 1 | 0 | 1 | 0 |
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
 | `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
 | `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
@@ -1293,6 +1294,15 @@ it is felt more than heard. It follows the `kick` grid whatever the kit,
 and a kick silenced by `level 0` still pumps, which gives the breathing
 without the drum. It is a number: `drums.pump: 0 > 0.6` brings it in over
 a section.
+
+Each synthesiser says how much of that it takes, with a `pump` of its
+own: 1 for the bass and the pad unless told, all of it, and 0 for the
+sequences and the leads, which play through the kick. `pump 1` in
+`[sound sequence]` makes a riff breathe with the bass under it, and
+`pump 0` in `[sound bass]` holds a bass still while the pad gives way.
+What a line has already sent to the echo comes back as it was: its
+repeats do not give way. The strings always take all of it, and a line
+given an instrument takes none.
 
 Every machine thus has a `level`, and together they are the mix of the piece:
 the balance between the strings, the sequence, the bass, the lead and the
