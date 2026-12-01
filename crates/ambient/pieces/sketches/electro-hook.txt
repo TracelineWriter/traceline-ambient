@@ -25,9 +25,9 @@
 #   at half its length. It is one note at a time: no chord of it.
 # - The line that sings is a lead through a mouth, « vowel a ». It says
 #   one vowel for the whole piece.
-# - The drums are six sounds of one box at one level, driven: a cymbal
-#   opens the refrain and a clap doubles its snare, but none can be set
-#   apart from the others, and there is no tom to fill with.
+# - The drums are six sounds of one box, driven all together: the clap
+#   and the cymbal are turned down beside the others, but none has a
+#   drive of its own, and there is no tom to fill with.
 # - The piano takes neither the echo nor the drive: an instrument has
 #   what an instrument has.
 #
@@ -188,7 +188,14 @@ kit box
 drive 0.6
 reverb 0.15
 pump 0.4
-level 0.75
+level 0.8
+
+# The clap under the snare it doubles, and the cymbal behind the wall.
+[sound clap]
+level 0.7
+
+[sound crash]
+level 0.7
 
 # The figure alone.
 [alone]

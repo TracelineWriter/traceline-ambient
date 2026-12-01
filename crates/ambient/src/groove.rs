@@ -182,6 +182,34 @@ pub(crate) enum Drum {
     Crash,
 }
 
+impl Drum {
+    /// How many drums a written piece has a track for.
+    pub(crate) const COUNT: usize = 6;
+
+    /// Its place among them: the kick, the snare, the hat, the clap, the
+    /// open hat and the cymbal. The hat closed with the foot is the hat.
+    pub(crate) fn place(self) -> usize {
+        match self {
+            Self::Kick => 0,
+            Self::Snare => 1,
+            Self::Hat | Self::HatPedal => 2,
+            Self::Clap => 3,
+            Self::Open => 4,
+            Self::Crash => 5,
+        }
+    }
+
+    /// The drum at a place, by the name of its track.
+    pub(crate) const NAMED: [(&'static str, Self); Self::COUNT] = [
+        ("kick", Self::Kick),
+        ("snare", Self::Snare),
+        ("hat", Self::Hat),
+        ("clap", Self::Clap),
+        ("open", Self::Open),
+        ("crash", Self::Crash),
+    ];
+}
+
 /// Something for the band to play.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Event {

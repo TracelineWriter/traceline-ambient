@@ -1584,6 +1584,11 @@ impl Worn {
     }
 }
 
+/// The kit each drum is taken from, in the order of their places.
+fn kits(sounds: &Sounds) -> [DrumKit; Drum::COUNT] {
+    Drum::NAMED.map(|(_, drum)| sounds.kit_of(drum))
+}
+
 /// The synthesisers that have effects of their own, in the order their
 /// amounts are kept: the sequence, the bass, the lead, the second
 /// sequence, the second lead, the pad.
@@ -1622,6 +1627,8 @@ struct Mix {
     bass: f32,
     lead: f32,
     drums: f32,
+    /// How loud each drum is beside the others.
+    drum: [f32; Drum::COUNT],
 }
 
 impl Mix {
@@ -1658,6 +1665,7 @@ impl Mix {
             bass: sounds.bass.level,
             lead: sounds.lead.level,
             drums: sounds.drums_level,
+            drum: sounds.drum_levels,
         }
     }
 
@@ -1726,6 +1734,9 @@ impl Mix {
         step(&mut self.bass, goal.bass);
         step(&mut self.lead, goal.lead);
         step(&mut self.drums, goal.drums);
+        for (level, goal) in self.drum.iter_mut().zip(goal.drum) {
+            step(level, goal);
+        }
     }
 }
 
@@ -2271,10 +2282,10 @@ pub(crate) struct Machines {
     poly: Poly,
     poly_awake: bool,
     drums: [Box1; 3],
-    /// The recorded kit, and whether the piece asks for it in place of
-    /// the rhythm box.
+    /// The recorded kit, and the kit each drum is taken from: the
+    /// drums' unless the piece gives a drum its own.
     kit: Kit,
-    played_by: DrumKit,
+    kits: [DrumKit; Drum::COUNT],
     pump: Pump,
     /// The hand drum, for the pieces that ask for it.
     hand: HandDrum,
@@ -2346,7 +2357,7 @@ impl Machines {
                 Box1::new(Drum::Hat, &mut rng, rate),
             ],
             kit: Kit::new(sample_rate),
-            played_by: sounds.drums_kit,
+            kits: kits(sounds),
             pump: Pump::new(rate),
             hand: HandDrum::new(rate),
             echo: Echo::new(rate),
@@ -2429,7 +2440,7 @@ impl Machines {
             self.pad_mouth.set(sounds.strings_vowel, self.sample_rate);
         }
         self.phaser.rate = sounds.phaser;
-        self.played_by = sounds.drums_kit;
+        self.kits = kits(sounds);
         // The levels glide to their new values: a jump would click.
         self.mix_goal = Mix::of(sounds);
         // Once a piece has asked for effects it keeps them, so that an
@@ -2596,54 +2607,35 @@ impl Machines {
                     self.lead2.play(note, velocity, seconds, late, slide);
                 }
             },
-            // A clap, an open hat and a cymbal are the box's, whatever
-            // kit plays the three others: the recorded kit and the hand
-            // drum have none.
-            Event::Drum {
-                drum: drum @ (Drum::Clap | Drum::Open | Drum::Crash),
-                velocity,
-                late,
-            } => {
-                self.more_awake = true;
-                let kit = match self.played_by {
-                    DrumKit::Recorded | DrumKit::Hand => DrumKit::Box,
-                    own => own,
-                };
-                let which = match drum {
-                    Drum::Clap => 0,
-                    Drum::Open => 1,
-                    _ => 2,
-                };
-                self.more[which].play(velocity, late, kit);
-            }
-            Event::Drum {
-                drum,
-                velocity,
-                late,
-            } if self.played_by == DrumKit::Recorded => {
-                self.kit.play(
-                    drum,
-                    recorded_strength(drum, velocity),
-                    late,
-                    band::DRUMS_LEVEL,
-                );
-            }
-            Event::Drum {
-                drum,
-                velocity,
-                late,
-            } if self.played_by == DrumKit::Hand => self.hand.play(drum, velocity, late),
+            // Each drum is played by the kit it is taken from: the
+            // drums' own, unless the piece gives it another.
             Event::Drum {
                 drum,
                 velocity,
                 late,
             } => {
-                let index = match drum {
-                    Drum::Kick => 0,
-                    Drum::Snare => 1,
-                    _ => 2,
-                };
-                self.drums[index].play(velocity, late, self.played_by);
+                let place = drum.place();
+                match self.kits[place] {
+                    // The recorded kit mixes its drums itself: a drum's
+                    // level beside the others is given to its stroke.
+                    DrumKit::Recorded => self.kit.play(
+                        drum,
+                        recorded_strength(drum, velocity),
+                        late,
+                        band::DRUMS_LEVEL * self.mix.drum[place],
+                    ),
+                    DrumKit::Hand => self.hand.play(drum, velocity, late),
+                    // One of the boxes: its three drums, or the clap,
+                    // the open hat and the cymbal, which are not run
+                    // until a piece plays one.
+                    boxed => match place.checked_sub(3) {
+                        None => self.drums[place].play(velocity, late, boxed),
+                        Some(more) => {
+                            self.more_awake = true;
+                            self.more[more].play(velocity, late, boxed);
+                        }
+                    },
+                }
             }
             Event::Wind { level } => self.set_wind(level),
             Event::Echo { seconds } => self.echo.set_frames(seconds as f32 * self.sample_rate),
@@ -2849,6 +2841,9 @@ impl Machines {
                 (worn(3, kit.0, whole), worn(4, kit.1, whole)),
             )
         };
+        // Each drum at its level beside the others, after what drives
+        // it and wears it: a drum turned down is the same drum, quieter.
+        let (kick, snare, hat) = (kick * mix.drum[0], snare * mix.drum[1], hat * mix.drum[2]);
         let drums = (
             drums_level * (kick + 0.8 * snare + 1.2 * hat) + kit.0,
             drums_level * (kick + snare + 0.8 * hat) + kit.1,
@@ -2867,13 +2862,14 @@ impl Machines {
                 } else {
                     struck
                 };
-                *drum = self.worn_more[which].tick(
+                let worn = self.worn_more[which].tick(
                     struck,
                     mix.drums_crush,
                     mix.drums_downsample,
                     WORN_DRUM,
                     rate,
                 );
+                *drum = worn * mix.drum[3 + which];
             }
             Some(heard)
         } else {
@@ -4515,6 +4511,86 @@ mod tests {
             )
         };
         assert_ne!(hats(0.8), hats(0.0));
+    }
+
+    #[test]
+    fn each_drum_has_its_level_and_may_be_taken_from_another_kit() {
+        // What is heard for half a second after one stroke of a drum.
+        let run = |sounds: Sounds, drum: Drum| -> Vec<f32> {
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Drum {
+                drum,
+                velocity: 0.6,
+                late: 0.0,
+            });
+            (0..(RATE / 2.0) as usize)
+                .map(|frame| {
+                    if frame % 32 == 0 {
+                        machines.control(32.0 / RATE, 0.5);
+                    }
+                    machines.tick().direct.0
+                })
+                .collect()
+        };
+        let levels = |place: usize, level: f32| {
+            let mut sounds = Sounds::default();
+            sounds.drum_levels[place] = level;
+            sounds
+        };
+        let kit = |drums: DrumKit| Sounds {
+            drums_kit: drums,
+            ..Sounds::default()
+        };
+        let taken = |drums: DrumKit, place: usize, from: DrumKit| {
+            let mut sounds = kit(drums);
+            sounds.drum_kits[place] = Some(from);
+            sounds
+        };
+        let scaled = |quiet: &[f32], whole: &[f32], by: f32| {
+            assert!(whole.iter().any(|sound| sound.abs() > 1e-3));
+            for (quiet, whole) in quiet.iter().zip(whole) {
+                assert!((quiet - by * whole).abs() < 1e-5, "{quiet} for {whole}");
+            }
+        };
+        // Every drum, at half its level, is the same drum at half the
+        // loudness, and the others are what they were, to the sample.
+        let plain = Sounds::default();
+        for (place, (_, drum)) in Drum::NAMED.into_iter().enumerate() {
+            let whole = run(plain, drum);
+            scaled(&run(levels(place, 0.5), drum), &whole, 0.5);
+            assert!(run(levels(place, 0.0), drum)
+                .iter()
+                .all(|sound| *sound == 0.0));
+            let other = Drum::NAMED[(place + 1) % Drum::COUNT].1;
+            assert_eq!(run(levels(place, 0.5), other), run(plain, other));
+        }
+        // On the recorded kit too, which mixes its drums itself.
+        let recorded = kit(DrumKit::Recorded);
+        let mut quiet = recorded;
+        quiet.drum_levels[1] = 0.5;
+        scaled(&run(quiet, Drum::Snare), &run(recorded, Drum::Snare), 0.5);
+        assert_eq!(run(quiet, Drum::Kick), run(recorded, Drum::Kick));
+
+        // A drum given a kit is that kit's drum, and the others the
+        // drums': a kick from the long low box under a snare of the
+        // usual one, a hat from the recorded kit over both.
+        let mixed = taken(DrumKit::Box, 0, DrumKit::Deep);
+        assert_eq!(run(mixed, Drum::Kick), run(kit(DrumKit::Deep), Drum::Kick));
+        assert_eq!(run(mixed, Drum::Snare), run(plain, Drum::Snare));
+        assert_ne!(run(mixed, Drum::Kick), run(plain, Drum::Kick));
+        let mixed = taken(DrumKit::Box, 2, DrumKit::Recorded);
+        assert_eq!(run(mixed, Drum::Hat), run(recorded, Drum::Hat));
+        assert_eq!(run(mixed, Drum::Kick), run(plain, Drum::Kick));
+        let mixed = taken(DrumKit::Recorded, 1, DrumKit::Hand);
+        assert_eq!(
+            run(mixed, Drum::Snare),
+            run(kit(DrumKit::Hand), Drum::Snare)
+        );
+        assert_eq!(run(mixed, Drum::Kick), run(recorded, Drum::Kick));
+        // And a clap of the dry box under drums that are recorded.
+        let mixed = taken(DrumKit::Recorded, 3, DrumKit::Dry);
+        assert_eq!(run(mixed, Drum::Clap), run(kit(DrumKit::Dry), Drum::Clap));
+        assert_ne!(run(mixed, Drum::Clap), run(recorded, Drum::Clap));
     }
 
     #[test]
