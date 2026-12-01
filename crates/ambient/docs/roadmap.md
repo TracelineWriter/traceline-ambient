@@ -103,8 +103,9 @@ score in a text editor beside the window. Its display says where to
 listen in the harmony of what is written, as `check` reads it from the
 text, and says it again with each saved version. Its tests cover the
 reading again, the state kept and that reading; the switches and the
-reading were seen in the native window on macOS, and none of it was
-heard. The native window and
+reading were seen in the native window on macOS. The author tried it on
+Landing and on Lantern the same day and found it good; what was found
+wanting on Landing is below. The native window and
 controls were checked on Linux with X11 and a clocked null output, and
 on macOS with a runtime-shader debug build driven by events posted inside
 the app. The Mac check opened a score, played, stopped, changed volume,

@@ -343,8 +343,9 @@ line and the music goes on. The Loop and Heard switches were checked on
 macOS by clicks posted to a debug build with a score loaded and nothing
 playing: the switches showed the choice and kept it. The same build was
 seen to show a bass off its chord in a small score, and to say the bass
-was on its chords once a corrected text was saved. Nothing of this journey
-was heard there.
+was on its chords once a corrected text was saved. Nothing was heard in
+those two checks. The author then tried the journey on Landing and on
+Lantern and found it good.
 
 For callback readings during the same journey:
 
