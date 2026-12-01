@@ -356,6 +356,31 @@ What is left:
   finale's women and men and of the chime of Nebula III: nothing was
   said of them. The notation said that a register is the lowest and
   highest note: it now says what the engine does.
+- **A loop does not know the melody.** It reads the chords, now and
+  ahead, and neither the notes a written line sings nor when it sings.
+  Measured on 2026-12-01 in the eight pieces that have loops and a
+  written line, with the seeds the playlists give them and Mirage with
+  the default one, each played twice through and the parts of Solstice
+  once, the colour parts left out. A loop holds a note a semitone from
+  a note of a line for half a second in each of the first two parts of
+  Solstice and 9.6 s in its finale, 4.7 s in Nebula III, under a second
+  in Nebula VI and in VII, never in Shore, and 78 s in Mirage, most of
+  it in stretches shorter than a second. In stretches of a second or
+  more that is 5.6 s in the finale, 2.9 s in Nebula III and 10.5 s in
+  Mirage, the longest of them 2.8 s. Heard: the finale's alone, the
+  cello's F under the E of both voices. The repository's measure reads
+  Solstice only: the five other pieces were measured the same way
+  outside it. Nothing is wanted of this. Where chords are written a loop
+  holds a note of the chord and no other, so a line that passes a
+  semitone from a loop passes a semitone from the chord: a tension
+  written with the line. Two things would be possible, and neither
+  before an ear points at a place:
+  - **A loop that keeps clear of the line.** It stays out of the octave
+    a line sings in, or waits while the line sings. No one asked for it,
+    and no measure calls for it.
+  - **The long notes of a line read as the chords are.** The reading
+    ahead already knows where the playhead is, so by the look of it this
+    is little work, the day a held note is heard to rub against one.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album. Built on
