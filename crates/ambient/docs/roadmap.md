@@ -711,9 +711,29 @@ so:
   file: asked whether they would do, the author said yes. The two
   others were not heard.
 
+  Asked by the author on hearing them: whether the strokes of a roll
+  should grow or fall. Both, each saying another thing: a roll that
+  leads to a strong beat rises to it, one that follows an accent falls
+  away from it, as a stick bounces, and one that does neither is a
+  machine's. Built the same day, as it was proposed: a `<` in a group
+  makes the strokes after it rise, evenly, from a soft stroke to an
+  accented one, and a `>` makes them fall from an accented one to a
+  soft one, whatever each is written. Strokes before the sign are
+  played as written, so `{X...<xxxx}` is a stroke on the beat and a
+  roll that climbs to the next; that the sign may stand elsewhere than
+  at the head of its group was not in what was proposed. Without a
+  sign a roll is level, as it was, and a piece without one renders as
+  it did, to the bit, checked on a hundred and three renders. The
+  rolls of the three sketches rise and the hat of `electro-glitch`
+  falls. Measured in `electro-hook`, the snare alone: level, the eight
+  strokes of its roll are within half a decibel of one another;
+  rising, the last is 5 dB over the first, the drive of the drums
+  taking some of the rise. None of it has been heard.
+
   Left: a group fills one beat, no more and no less, so three to two
-  beats cannot be written; and a roll does not swell by itself, each
-  of its strokes being written.
+  beats cannot be written; and a rise or a fall goes from a soft
+  stroke to an accented one or back, no less far, and starts over with
+  each group.
 
 What is left, in the order proposed: of the drums, a clap, an open hat
 and a cymbal, then a level and a kit for each drum, then a kit that

@@ -216,7 +216,7 @@ hat:   x.x.x.x.x.x.x.xo
 
 # Two bars on the last chord, its fourth held over the first and let
 # down in the second. The noise climbs, the snare fills and ends on a
-# roll, and the figure keeps on.
+# roll that rises, and the figure keeps on.
 [lift]
 bars 2
 strings: [d3 a3 d4 g4]:16 [d3 a3 d4 f#4]:16
@@ -229,7 +229,7 @@ lead2: d1:32
 lead2.cutoff: 300 > 6000
 lead2.level: 0.1 > 1.2
 kick:  x.......x....... x...x...x...x...
-snare: ....X.......X... x...x...x.x.{xxxxxxxx}
+snare: ....X.......X... x...x...x.x.{<xxxxxxxx}
 drums.pump: 0.4 > 0
 
 # The refrain: the wall struck three times a bar, and the line that

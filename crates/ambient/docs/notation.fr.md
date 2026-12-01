@@ -578,6 +578,35 @@ s'écrit dedans. Là où une piste traîne, avec `late` ou `loose`, un coup
 plus court qu'un pas n'est jamais aussi en retard qu'il est long : le
 suivant prendrait sa place.
 
+**Un roulement qui monte, ou qui descend.** Un `<` dans un groupe fait
+monter les coups qui le suivent, régulièrement, d'un coup doux à un coup
+accentué ; un `>` les fait descendre, d'un coup accentué à un coup doux.
+Un roulement qui mène à un temps fort monte vers lui ; un roulement qui
+suit un accent s'en éloigne en retombant, comme rebondit une baguette ; un
+roulement écrit sans l'un ni l'autre est égal, comme le joue une machine.
+
+```piece
+format 1
+title Swell
+tempo 100
+
+[turn]
+bars 1
+hat:   {>xxxxxx} x.x. x.x. x.x.
+snare: .... X... .... {X...<xxxx}
+kick:  x... ..x. x... ....
+```
+
+Ce charleston ouvre la mesure sur six coups qui s'éteignent. La caisse
+claire est frappée sur son dernier temps comme elle est écrite, et les
+quatre coups après le signe montent vers la mesure suivante. À partir du
+signe, un coup prend sa force de sa place dans le roulement, quoi qu'on
+ait écrit : `x`, `X` et `o` y sont tous un coup, et un `.` reste muet, et
+n'est pas compté. Un groupe a un signe au plus, suivi de deux coups ou
+davantage. Sur la boîte à rythmes un coup plus fort est plus fort et rien
+d'autre ; sur la batterie enregistrée c'est un autre enregistrement, plus
+clair aussi.
+
 ## L'arpégiateur
 
 Un arpège est un accord joué note après note. Écrit en toutes notes, c'est
@@ -2406,8 +2435,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 - Dans une grille de batterie, un groupe remplit un temps, ni plus ni
   moins : trois pour *deux* temps ne s'écrit pas, et une figure à cheval
-  sur deux temps fait deux groupes. Un roulement n'enfle pas tout seul :
-  chacun de ses coups s'écrit `x`, `X` ou `o`.
+  sur deux temps fait deux groupes. Une montée ou une descente appartient
+  à son groupe : elle va d'un coup doux à un coup accentué ou l'inverse,
+  pas moins loin, et repart au groupe suivant. Celle qui dure deux temps
+  s'écrit comme un groupe égal puis un groupe qui monte.
 - Un motif joué `varied` est en pas entiers : une variation déplace et
   coupe les notes au pas, et n'a rien à dire d'une part de pas.
 - Un pas se coupe en 2, 3, 4, 6 ou 12 et en rien d'autre : pas de cinq par

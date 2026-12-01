@@ -546,6 +546,33 @@ written inside it. Where a track drags, with `late` or `loose`, a stroke
 shorter than a step is never as late as it is long: the next would take
 its place.
 
+**A roll that rises, or falls.** A `<` in a group makes the strokes after
+it rise, evenly, from a soft one to an accented one; a `>` makes them
+fall, from an accented one to a soft one. A roll that leads to a strong
+beat rises to it; one that follows an accent falls away from it, as a
+stick bounces; one written with neither is level, as a machine plays it.
+
+```piece
+format 1
+title Swell
+tempo 100
+
+[turn]
+bars 1
+hat:   {>xxxxxx} x.x. x.x. x.x.
+snare: .... X... .... {X...<xxxx}
+kick:  x... ..x. x... ....
+```
+
+That hat opens the bar on six strokes that die away. The snare is struck
+on its last beat as it is written, and the four strokes after the sign
+climb to the next bar. From the sign on, a stroke takes its strength from
+its place in the roll, whatever it is written: `x`, `X` and `o` are all a
+stroke there, and a `.` is still silent, and is not counted. A group has
+one sign at most, with two strokes or more after it. On the rhythm box a
+harder stroke is louder and nothing else; on the recorded kit it is
+another recording, and brighter as well.
+
 ## The arpeggiator
 
 An arpeggio is a chord played one note at a time. Written out, it is the
@@ -2284,8 +2311,10 @@ are not forgotten and so that a writer does not look for what is not there.
 
 - A group in a drum grid fills one beat, no more and no less: three to
   *two* beats cannot be written, and a figure that crosses a beat is two
-  groups. A roll does not swell by itself: each of its strokes is written
-  `x`, `X` or `o`.
+  groups. A rise or a fall is a group's own: it goes from a soft stroke
+  to an accented one or back, no less far, and starts over with the next
+  group. One that lasts two beats is written as a level group and a
+  group that rises.
 - A motif played `varied` is in whole steps: a variation moves and cuts
   notes by the step, and has nothing to say of a part of one.
 - A step is cut in 2, 3, 4, 6 or 12 and in nothing else: no five to a

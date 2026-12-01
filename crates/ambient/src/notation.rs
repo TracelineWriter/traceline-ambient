@@ -210,6 +210,39 @@ const CUT: usize = 12;
 /// The steps of a beat, which a group written in a drum grid fills.
 const BEAT: usize = BAR / 4;
 
+/// A group being written in a drum grid, between its braces.
+#[derive(Default)]
+struct Group {
+    /// Its places: a stroke of some strength, or a silence.
+    strokes: Vec<Option<f32>>,
+    /// The place from which its strokes rise or fall, if they do, and
+    /// whether they rise.
+    leaning: Option<(usize, bool)>,
+}
+
+/// Gives the strokes of a roll the strengths of a rise, from a soft one
+/// to an accented one, or of a fall, from an accented one to a soft one:
+/// evenly, stroke after stroke, whatever each was written. The places
+/// left silent stay silent.
+fn lean(strokes: &mut [Option<f32>], rising: bool) -> Read<()> {
+    let count = strokes.iter().flatten().count();
+    if count < 2 {
+        return Err(format!(
+            "a roll rises or falls over two strokes or more, as in {{<xxxx}}: after its sign this one has {count}"
+        ));
+    }
+    let (from, to) = if rising {
+        (SOFT, ACCENT)
+    } else {
+        (ACCENT, SOFT)
+    };
+    for (index, stroke) in strokes.iter_mut().flatten().enumerate() {
+        let along = index as f32 / (count - 1) as f32;
+        *stroke = from * (1.0 - along) + to * along;
+    }
+    Ok(())
+}
+
 /// The length of a note as it is written: steps, and parts of a step.
 /// Kept in twelfths of a step, the finest a step is cut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -947,8 +980,7 @@ impl Draft {
     /// has named so far, which a track of notes may play.
     fn write(&mut self, text: &str, motifs: &Motifs) -> Read<()> {
         if let Kind::Grid(drum) = self.kind {
-            // The strokes of a group being written, between its braces.
-            let mut group: Option<Vec<Option<f32>>> = None;
+            let mut group: Option<Group> = None;
             for character in text.chars().filter(|c| !c.is_whitespace()) {
                 let velocity = match character {
                     '|' if group.is_none() => continue,
@@ -959,7 +991,7 @@ impl Draft {
                         )
                     }
                     '{' if group.is_none() => {
-                        group = Some(Vec::new());
+                        group = Some(Group::default());
                         continue;
                     }
                     '{' => {
@@ -969,12 +1001,34 @@ impl Draft {
                         )
                     }
                     '}' => {
-                        let strokes = group.take().ok_or(
+                        let mut closed = group.take().ok_or(
                             "« } » closes a group that no « { » opened: a group is written {xxx}",
                         )?;
-                        self.group(drum, &strokes)?;
+                        if let Some((from, rising)) = closed.leaning {
+                            lean(&mut closed.strokes[from..], rising)?;
+                        }
+                        self.group(drum, &closed.strokes)?;
                         continue;
                     }
+                    // A roll that rises or falls: the sign stands in a
+                    // group, before the strokes it leans on.
+                    '<' | '>' => match &mut group {
+                        Some(open) if open.leaning.is_none() => {
+                            open.leaning = Some((open.strokes.len(), character == '<'));
+                            continue;
+                        }
+                        Some(_) => {
+                            return Err(
+                                "a group rises or falls once: one < or one > says it, as in {<xxxx}"
+                                    .into(),
+                            )
+                        }
+                        None => {
+                            return Err(format!(
+                                "« {character} » has no place outside a group: a roll that rises is written {{<xxxx}}, and one that falls {{>xxxx}}"
+                            ))
+                        }
+                    },
                     'x' => Some(NORMAL),
                     'X' => Some(ACCENT),
                     'o' => Some(SOFT),
@@ -985,8 +1039,8 @@ impl Draft {
                         ))
                     }
                 };
-                if let Some(strokes) = &mut group {
-                    strokes.push(velocity);
+                if let Some(open) = &mut group {
+                    open.strokes.push(velocity);
                     continue;
                 }
                 // A grid is a character a step, however fine a track
@@ -3920,6 +3974,56 @@ kick: as floor
         }
         // Only a grid has groups: on a line of notes a brace is no note.
         assert!(Piece::parse("[a]\nbars 1\nlead: {a4 a4 a4}").is_err());
+
+        // A roll that rises goes evenly from a soft stroke to an accented
+        // one, and one that falls from an accented one to a soft one,
+        // whatever each stroke is written.
+        let strengths = |hat: &str| -> Vec<f32> { grid(hat).2.iter().map(|mark| mark.2).collect() };
+        let third = (ACCENT - SOFT) / 3.0;
+        let near = |heard: &[f32], wanted: &[f32]| {
+            assert_eq!(heard.len(), wanted.len(), "{heard:?}");
+            for (heard, wanted) in heard.iter().zip(wanted) {
+                assert!((heard - wanted).abs() < 1e-6, "{heard} for {wanted}");
+            }
+        };
+        let rise = [SOFT, SOFT + third, ACCENT - third, ACCENT];
+        near(&strengths("{<xxxx}"), &rise);
+        near(&strengths("{<XoxX}"), &rise);
+        let fall: Vec<f32> = rise.iter().rev().copied().collect();
+        near(&strengths("{>xxxx}"), &fall);
+        // Its ends are a soft stroke and an accented one, to the bit.
+        let risen = strengths("{<xxxxxxxx}");
+        assert_eq!((risen[0], risen[7]), (SOFT, ACCENT));
+        assert!(risen.windows(2).all(|pair| pair[0] < pair[1]));
+        // The places left silent are silent, and are not counted: the
+        // strokes rise from one to the next.
+        let (_, _, marks) = grid("{<x.x.x.x.}");
+        let places: Vec<usize> = marks.iter().map(|mark| mark.0).collect();
+        assert_eq!(places, [0, 2, 4, 6]);
+        near(&strengths("{<x.x.x.x.}"), &rise);
+        // The sign may stand after strokes that are played as written:
+        // a stroke on the beat, and a roll that rises to the next.
+        let mut hit_then_roll = vec![ACCENT];
+        hit_then_roll.extend(rise);
+        near(&strengths("{X...<xxxx}"), &hit_then_roll);
+        // It moves no stroke: the same places as without it.
+        let places = |hat: &str| -> Vec<usize> { grid(hat).2.iter().map(|mark| mark.0).collect() };
+        assert_eq!(places("{X...<xxxx}"), places("{X...xxxx}"));
+        assert_eq!(grid("{<xxx}").0, 3);
+
+        for (hat, said) in [
+            ("<xxxx", "has no place outside a group"),
+            ("x.>.", "has no place outside a group"),
+            ("{<xx>xx}", "rises or falls once"),
+            ("{<<xxxx}", "rises or falls once"),
+            ("{xxx<x}", "after its sign this one has 1"),
+            ("{<....}", "after its sign this one has 0"),
+            ("{xxxx<}", "after its sign this one has 0"),
+        ] {
+            let error = error(&format!("[a]\nbars 1\nhat: {hat}"));
+            assert_eq!(error.line, 3, "{hat}");
+            assert!(error.message.contains(said), "{hat}: {error}");
+        }
     }
 
     #[test]
@@ -4184,7 +4288,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 16);
+        assert_eq!(english.len(), 17);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {

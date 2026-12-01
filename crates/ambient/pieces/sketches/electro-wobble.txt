@@ -183,7 +183,7 @@ hat:   ..x...x...x...x.
 
 # No kick. The bass holds one note and opens faster and faster, from
 # once a beat to twice a step; the noise climbs; the snare fills, and
-# ends on a roll.
+# ends on a roll that rises.
 [break]
 bars 2
 echo 3
@@ -199,7 +199,7 @@ bass.cutoff: 250 > 700
 lead2: c1:32
 lead2.cutoff: 300 > 7000
 lead2.level: 0.1 > 1.2
-snare: x.......x.......x...x...x.x.{xxxxxxxx}
+snare: x.......x.......x...x...x.x.{<xxxxxxxx}
 drums.pump: 0.8 > 0
 
 # Everything, and the line over it.
