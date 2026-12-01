@@ -71,6 +71,7 @@ use crate::groove::{
     SEVENTH,
 };
 use crate::instrument::Instrument;
+use crate::piece::Motion;
 use crate::piece::{
     Aim, Arp, Bite, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
     Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
@@ -2191,6 +2192,28 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .ok_or_else(|| {
                 format!(
                     "« {value} » is not what a drive does: a synthesiser's is soft, fuzz or fold"
+                )
+            })?;
+        return Ok(());
+    }
+    // And how its slow oscillator moves through a turn.
+    if name == "motion" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « motion »")),
+        };
+        patch.motion = Motion::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, motion)| *motion)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not how a slow oscillator moves: it is sine, square, fall or rise"
                 )
             })?;
         return Ok(());
@@ -5581,6 +5604,20 @@ kick: as floor
                 .lead;
             assert_eq!(lead.filter, pass);
         }
+        // So is how the slow oscillator moves.
+        assert_eq!(plain.motion, Motion::Sine);
+        for (name, motion) in Motion::NAMED {
+            let lead = Piece::parse(&piece(&format!("motion {name}\nevery 4")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!((lead.motion, lead.every), (motion, 4.0));
+        }
+        let wrong = error("[sound lead]\nmotion round\n[a]\nbars 1\nlead: a4:16");
+        assert!(
+            wrong.message.contains("sine, square, fall or rise"),
+            "{wrong}"
+        );
         // So is what the drive does.
         assert_eq!(plain.bite, Bite::Soft);
         for (name, bite) in Bite::NAMED {
@@ -6428,6 +6465,12 @@ kick: as floor
                     defaults.sequence.noise,
                     defaults.bass.noise,
                     defaults.lead.noise,
+                ),
+                (
+                    "every",
+                    defaults.sequence.every,
+                    defaults.bass.every,
+                    defaults.lead.every,
                 ),
                 (
                     "rate",

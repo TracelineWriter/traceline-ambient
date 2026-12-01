@@ -701,6 +701,19 @@ Built since, on 2026-12-01, and heard once:
   sequence of the riff gives way, there and where the climb falls into
   it. A lead that gives way was not heard.
 
+- **A slow oscillator that keeps time**: `every`, the steps a turn
+  lasts, in place of `rate`, and `motion`, how it moves through a turn:
+  `sine` as it was, `square`, `fall` and `rise`. An oscillator that
+  keeps time is at the start of a turn where its section starts. With
+  no `every` and no `motion` it is what it was: every piece and sketch
+  renders as it did, to the bit. Measured: a held note whose level a
+  square moves all the way, a turn every four steps, is loud for the
+  first half of each beat and all but silent for the second. **Heard by
+  the author on 2026-12-01** on `pieces/sketches/brut-time.txt`, a
+  passage for each of the three new motions over one kick: the three
+  are kept. Nothing was said of clicks, nor of whether each stays with
+  the kick. No piece uses them yet.
+
 What is left, by what the sketches ran into:
 
 - **Drums.** The grids are still three drums of one kit, with one level
@@ -717,8 +730,7 @@ What is left, by what the sketches ran into:
   takes none of it, and what a line sent to the echo does not give way.
 - **Something that climbs in pitch.** No curve moves the pitch of a held
   note.
-- The slow oscillator does not keep time with the tempo; the rest is the
-  entry on the desk.
+- The rest is the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 

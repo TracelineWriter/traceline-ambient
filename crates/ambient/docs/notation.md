@@ -948,6 +948,7 @@ filter that opens when a note starts and closes as it dies.
 | `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
 | `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
 | `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
+| `every` | How many steps one turn of the slow oscillator lasts, in place of `rate`: it then keeps time with the tempo. 4 is a turn a beat, 16 a turn a bar. 0 leaves it to `rate` | 0 to 64 | 0 | 0 | 0 |
 | `depth` | How far the slow oscillator moves what it moves | 0 to 1 | 0.5 | 0.5 | 0.5 |
 | `drive` | How hard the sound is driven after its filter: it thickens, then growls. 0 is clean | 0 to 1 | 0 | 0 | 0 |
 | `chorus` | How much of a chorus it is given: copies of the sound that drift a little, either side of it | 0 to 1 | 0 | 0 | 0 |
@@ -1157,6 +1158,34 @@ That sequence opens and closes once every twenty seconds. The oscillator
 does not start again with each note or each section, so a short motif
 played round and round is never twice at the same place in it: the notes
 repeat and the sound does not. `pieces/drift.txt` is a study of it.
+
+It can keep time instead. `every` is how many steps a turn lasts, and
+takes the place of `rate`: the oscillator then follows the tempo, and is
+at the start of a turn where its section starts, each time the section
+is played. And `motion` says how it moves through a turn:
+
+| `motion` | Through one turn | What it sounds like |
+| --- | --- | --- |
+| `sine` | up and down, smoothly. The default | a sway |
+| `square` | all the way up for the first half, all the way down for the second | on and off: with `lfo level`, a sound chopped in time, a gate |
+| `fall` | from the top to the bottom, then back to the top at once | struck again each turn: with `lfo cutoff`, a filter that opens on every beat and closes |
+| `rise` | from the bottom to the top, then back to the bottom at once | giving way each turn and coming back: with `lfo level`, a sound that breathes with the beat whatever the drums do |
+
+`motion` is a choice, and no curve moves it; `every` is a number. The
+jump of a square, a fall or a rise is taken in a few milliseconds, so
+that it does not click. A pad chopped twice a beat:
+
+```text
+[sound pad]
+lfo level
+motion square
+every 2
+depth 1
+```
+
+A turn that does not divide its section starts again with it. Only a
+written piece has steps: a generated part that plays a synthesiser goes
+by `rate`.
 
 Four settings are **effects**, and each synthesiser has its own:
 
@@ -2276,10 +2305,11 @@ are not forgotten and so that a writer does not look for what is not there.
 - Curves are straight lines between evenly spaced values: no smooth bends,
   and no value placed at a chosen bar.
 - A curve cannot run across two sections; it is written again in the next.
-- A synthesiser has one slow oscillator, which moves one thing, as a
-  sine: not two things at once, and not in steps or at random. Its pace
-  is in turns a second, not in beats, so it does not keep time with the
-  tempo. The strings and the drums have none.
+- A synthesiser has one slow oscillator, which moves one thing: not two
+  things at once, and not at random. In time with the tempo it does not
+  follow the swing, and it has no place of its own in the turn: every
+  one starts where the section does. The strings and the drums have
+  none.
 - The tempo and the echo cannot follow a curve.
 
 **Writing**
