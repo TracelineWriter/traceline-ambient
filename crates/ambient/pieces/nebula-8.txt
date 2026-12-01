@@ -166,15 +166,35 @@ lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
 lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
 lead: g5:4 a5:4 ~bb5:4 a5:4 | g5:8 ~d5:8 |
 lead: e5:6 c#5:2 e5:4 ~a5:4! | a5:16 |
-kick:  x... .... x.x. ....
-snare: .... x... .... x...
-hat:   x.x. x.x. x.x. x.X.
+# The drums are the first part's under its theme, and say where a phrase
+# ends: seven bars in eight are one bar, the fourth adds a soft stroke
+# of the snare as it ends, and the eighth turns into the phrase that
+# follows. Two to a line. The first part has two strokes of the snare
+# before its theme, to say that the drums are coming. Not here: the
+# section before this one ends on a beat where nothing sounds, written
+# to be the breath before the theme, and the drums come in on the theme.
+# Chosen by ear on 2026-11-30, over the same return with the two strokes
+# in that beat.
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x... ....
+snare: .... x... .... x...  .... x... .... x...
+snare: .... x... .... x...  .... x... .... x..o
+snare: .... x... .... x...  .... x... .... x...
+snare: .... x... .... x...  .... x... ..o. x.ox
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. ....
 
 # What is left when everything stops: the theme read backwards, over the
 # strings and the wind. The strings keep the walk of the return, the
 # album's « path », with no bass under them: their lowest note is the
 # line the bass had. The last chord is A with its fifth, E, at the top,
-# where the album's shape has the C sharp.
+# where the album's shape has the C sharp. The bass drum lands on the
+# first beat, so that the last turn of the return arrives on something,
+# and is not heard again.
 [fade]
 bars 8
 echo 6
@@ -183,3 +203,7 @@ strings.tone: 2500 > 1500
 strings: as path
 lead: theme reversed -:32
 lead: answer reversed -:32
+kick:  x... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....

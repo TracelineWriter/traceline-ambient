@@ -2273,6 +2273,49 @@ mod tests {
         }
     }
 
+    #[test]
+    fn with_a_measured_piano_a_piano_part_is_played_from_it_whatever_the_block_size() {
+        let bank =
+            SoundBank::measured_piano(&crate::piano::small_table()).expect("a table of a piano");
+        let config = AmbientConfig {
+            seed: 3,
+            sample_rate: RATE,
+            density: 1.0,
+            ..AmbientConfig::default()
+        };
+        let render = |instrument: &str, bank: Option<&SoundBank>, block_frames: usize| {
+            let piece = one_part(instrument);
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(piece), bank),
+                None => AmbientEngine::with_piece(config, piece),
+            };
+            let mut out = vec![0.0; 20 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // It needs no feature, and plays at a rate no SoundFont is played
+        // at: the piece says its piano is played as asked.
+        let piano = one_part("sampled piano");
+        assert_eq!(piano.players(Some(&bank), RATE)[0].2, "sampled piano");
+        assert_eq!(piano.players(None, RATE)[0].2, "keys");
+        let measured = render("sampled piano", Some(&bank), 512);
+        assert!(measured.iter().all(|sample| sample.is_finite()));
+        // Not the stand-in: the table.
+        assert_ne!(measured, render("sampled piano", None, 512));
+        // It is rendered in blocks of its own: the engine's caller may
+        // cut its buffers as it likes.
+        assert_eq!(measured, render("sampled piano", Some(&bank), 64));
+        assert_eq!(measured, render("sampled piano", Some(&bank), 477));
+        // It does not disturb a part that asks nothing of it.
+        assert_eq!(
+            render("sampled cello", Some(&bank), 512),
+            render("sampled cello", None, 512)
+        );
+        assert_eq!(render("pad", Some(&bank), 512), render("pad", None, 512));
+    }
+
     /// The bank the trial was made with, if this machine has it: it is
     /// 200 MB and not in the repository, so the tests that need it pass
     /// by doing nothing where it is absent.

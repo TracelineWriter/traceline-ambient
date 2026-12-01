@@ -24,7 +24,22 @@
 //! under the number of another: it lacks it, and the stand-in plays.
 
 use crate::instrument::Instrument;
+use crate::piano::Table;
 use crate::piece::Played;
+use std::sync::Arc;
+
+/// The number of the piano, which a measured one is played in place of:
+/// the piano of a SoundFont's first bank, which a piece names `piano`.
+const PIANO: u16 = 0;
+
+/// How hard an instrument is played for a part's level, as a MIDI
+/// velocity: a part at the usual `0.1` is played mezzo-piano.
+const STRIKE: f32 = 640.0;
+
+/// The velocity a part's level strikes a sampled instrument at.
+pub(crate) fn velocity(level: f32) -> i32 {
+    (STRIKE * level).clamp(16.0, 120.0) as i32
+}
 
 /// How many instruments one bank of a SoundFont numbers. An instrument is
 /// known here by a single number: this many times its bank, plus its
@@ -136,7 +151,7 @@ pub(crate) fn played_by(
     let Instrument::Sampled(program) = instrument else {
         return instrument;
     };
-    let playable = bank.is_some_and(|bank| bank.plays_at(sample_rate) && bank.has(program));
+    let playable = bank.is_some_and(|bank| bank.plays(program, sample_rate));
     if playable {
         instrument
     } else {
@@ -158,7 +173,7 @@ pub(crate) fn line_played_by(
     let Instrument::Sampled(program) = played.instrument else {
         return Some(played.instrument);
     };
-    let playable = bank.is_some_and(|bank| bank.plays_at(sample_rate) && bank.has(program));
+    let playable = bank.is_some_and(|bank| bank.plays(program, sample_rate));
     if playable {
         Some(played.instrument)
     } else {
@@ -218,13 +233,17 @@ pub(crate) fn family_level(number: u16) -> f32 {
 
 /// A bank of sampled instruments, read from a SoundFont file (`.sf2`),
 /// with any number of others laid over it: see [`SoundBank::improved_by`].
-/// Cheap to clone: the recordings are shared.
+/// It may also hold a piano that was measured and written down as a
+/// table: see [`SoundBank::measured_piano`]. Cheap to clone: the
+/// recordings and the table are shared.
 #[derive(Clone)]
 pub struct SoundBank {
     /// The files this bank is made of, the first read at the bottom. An
     /// instrument is played from the last that holds it.
     #[cfg(feature = "soundfont")]
     fonts: Vec<std::sync::Arc<rustysynth::SoundFont>>,
+    /// A measured piano, played in place of any piano of the files.
+    piano: Option<Arc<Table>>,
 }
 
 impl SoundBank {
@@ -243,6 +262,7 @@ impl SoundBank {
             match read {
                 Ok(Ok(font)) => Ok(Self {
                     fonts: vec![std::sync::Arc::new(font)],
+                    piano: None,
                 }),
                 Ok(Err(error)) => Err(format!("not a SoundFont this engine reads: {error}")),
                 Err(_) => Err("not a SoundFont this engine reads: the file is damaged".into()),
@@ -262,6 +282,30 @@ impl SoundBank {
         Self::read(&bytes).map_err(|error| format!("{}: {error}", path.display()))
     }
 
+    /// A bank of one instrument: a piano that was measured and written
+    /// down as a table of its partials, which `tools/piano-model` makes
+    /// from a recorded one. A part that asks for a sampled piano is then
+    /// played from the table, by the engine itself: this needs no
+    /// feature, and plays at any sample rate. Laid over another bank
+    /// with [`SoundBank::improved_by`], it takes the place of that
+    /// bank's piano and leaves it every other instrument. Fails with the
+    /// line that is wrong if the text is not such a table.
+    pub fn measured_piano(table: &str) -> Result<Self, String> {
+        Ok(Self {
+            #[cfg(feature = "soundfont")]
+            fonts: Vec::new(),
+            piano: Some(Arc::new(Table::read(table)?)),
+        })
+    }
+
+    /// Reads the table of a measured piano from a file.
+    pub fn open_measured_piano(path: impl AsRef<std::path::Path>) -> Result<Self, String> {
+        let path = path.as_ref();
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        Self::measured_piano(&text).map_err(|error| format!("{}: {error}", path.display()))
+    }
+
     /// This bank with another laid over it: an instrument the other holds
     /// is played from the other, and every instrument it lacks is still
     /// played from this one. This is how a few instruments recorded in
@@ -274,12 +318,16 @@ impl SoundBank {
         {
             let mut fonts = self.fonts;
             fonts.extend(better.fonts);
-            Self { fonts }
+            Self {
+                fonts,
+                piano: better.piano.or(self.piano),
+            }
         }
         #[cfg(not(feature = "soundfont"))]
         {
-            let _ = better;
-            self
+            Self {
+                piano: better.piano.or(self.piano),
+            }
         }
     }
 
@@ -298,9 +346,24 @@ impl SoundBank {
         })
     }
 
-    /// Whether a part can be played from this bank at that sample rate.
-    pub(crate) fn plays_at(&self, sample_rate: f64) -> bool {
+    /// Whether a part can be played from this bank's files at that
+    /// sample rate.
+    fn plays_at(&self, sample_rate: f64) -> bool {
         cfg!(feature = "soundfont") && (16_000.0..=192_000.0).contains(&sample_rate)
+    }
+
+    /// The measured piano, if the bank holds one and that instrument is
+    /// the piano. It is played before any piano of the files: it was
+    /// handed over to be heard.
+    pub(crate) fn measured(&self, program: u16) -> Option<&Arc<Table>> {
+        self.piano.as_ref().filter(|_| program == PIANO)
+    }
+
+    /// Whether the bank plays that instrument at that sample rate, from
+    /// its measured piano or from its files. This is the one place that
+    /// decides it.
+    pub(crate) fn plays(&self, program: u16, sample_rate: f64) -> bool {
+        self.measured(program).is_some() || (self.plays_at(sample_rate) && self.has(program))
     }
 
     /// Whether the bank holds that instrument, in any of its files.
@@ -342,10 +405,6 @@ mod sampled {
     /// same level. Set by measurement on a general bank; banks differ, and
     /// so do instruments within one.
     const LEVEL: f32 = 2.0;
-
-    /// How hard an instrument is played for a part's level, as a MIDI
-    /// velocity: a part at the usual `0.1` is played mezzo-piano.
-    const STRIKE: f32 = 640.0;
 
     /// One note being held.
     #[derive(Clone, Copy)]
@@ -462,8 +521,7 @@ mod sampled {
                     self.held[nearest].channel
                 }
             };
-            let velocity = (STRIKE * level).clamp(16.0, 120.0) as i32;
-            self.synth.note_on(channel, key, velocity);
+            self.synth.note_on(channel, key, super::velocity(level));
             self.held[place] = Held {
                 key,
                 channel,
@@ -660,6 +718,32 @@ mod tests {
         let crowd = played(&crowd);
         assert!(loud(&crowd, 0.5, 0.8) > 0.7 * other);
         assert!(loud(&crowd, 1.0, 1.15) < 0.01 * other);
+    }
+
+    #[test]
+    fn a_measured_piano_plays_the_piano_at_any_rate_and_nothing_else() {
+        let bank = SoundBank::measured_piano(&crate::piano::small_table()).expect("a table");
+        let piano = Instrument::Sampled(PIANO);
+        let cello = Instrument::Sampled(42);
+        // It needs no feature and no sample rate of its own.
+        for rate in [8_000.0, 48_000.0] {
+            assert_eq!(played_by(piano, None, Some(&bank), rate), piano);
+            assert_eq!(
+                played_by(cello, None, Some(&bank), rate),
+                Instrument::Strings
+            );
+        }
+        // Without it a piano is the engine's keys, as before.
+        assert_eq!(played_by(piano, None, None, 48_000.0), Instrument::Keys);
+        // Laid under or over another bank, it is still there.
+        let other = SoundBank::measured_piano(&crate::piano::small_table()).expect("a table");
+        assert!(other.improved_by(bank.clone()).measured(PIANO).is_some());
+        assert!(bank.measured(1).is_none());
+        // What is not a table is refused, with the line that is wrong.
+        let error = SoundBank::measured_piano("format 1\n").expect_err("refused");
+        assert!(error.contains("line 1"), "{error}");
+        let missing = SoundBank::open_measured_piano("/nowhere/at/all.txt").expect_err("refused");
+        assert!(missing.contains("/nowhere/at/all.txt"), "{missing}");
     }
 
     #[test]

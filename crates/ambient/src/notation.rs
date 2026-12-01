@@ -5496,6 +5496,41 @@ kick: as floor
             let error = error(&piece(lines));
             assert!(error.message.contains(said), "{said}: {error}");
         }
+        // A cloud of grains, and how it is set.
+        assert_eq!(
+            (
+                plain.cloud,
+                plain.grain,
+                plain.scatter,
+                plain.glitter,
+                plain.freeze
+            ),
+            (0.0, 0.25, 0.5, 0.0, 0.0)
+        );
+        let lead = Piece::parse(&piece(
+            "cloud 0.8\ngrain 0.2\nscatter 2\nglitter 0.3\nfreeze 1",
+        ))
+        .unwrap()
+        .sounds
+        .lead;
+        assert_eq!(
+            (
+                lead.cloud,
+                lead.grain,
+                lead.scatter,
+                lead.glitter,
+                lead.freeze
+            ),
+            (0.8, 0.2, 2.0, 0.3, 1.0)
+        );
+        for (lines, said) in [
+            ("grain 2", "grain must be between"),
+            ("scatter 9", "scatter must be between"),
+            ("freeze 2", "freeze must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
         // The other two synthesisers have it too; the strings do not.
         let bass = "[sound bass]\nwave triangle\n[a]\nbars 1\nbass: a2:16";
         assert_eq!(Piece::parse(bass).unwrap().sounds.bass.wave, Wave::Triangle);
@@ -6181,6 +6216,7 @@ kick: as floor
             ("Tide", 3, include_str!("../pieces/tide.txt")),
             ("Shore", 4, include_str!("../pieces/shore.txt")),
             ("Attic", 4, include_str!("../pieces/attic.txt")),
+            ("Landing", 7, include_str!("../pieces/landing.txt")),
             ("Nebula II", 4, include_str!("../pieces/nebula-2.txt")),
             ("Nebula III", 3, include_str!("../pieces/nebula-3.txt")),
             ("Nebula IV", 5, include_str!("../pieces/nebula-4.txt")),

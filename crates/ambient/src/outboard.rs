@@ -19,6 +19,7 @@ use crate::dsp::Filter;
 use crate::instrument::Outboard;
 use crate::machines::{PartSynth, StringMachine};
 use crate::modal::Modal;
+use crate::piano::Piano;
 use crate::piece::{Patch, Sounds, Vowel};
 use crate::score::LoopVoiceSpec;
 use crate::soundfont::SoundBank;
@@ -51,6 +52,8 @@ enum Sound {
     Strings(Box<StringMachine>),
     Synth(Box<PartSynth>),
     Struck(Box<Modal>),
+    /// The measured piano, played in place of a sampled one.
+    Piano(Box<Piano>),
     /// A sampled instrument, and the sample rate its holds are counted at.
     #[cfg(feature = "soundfont")]
     Sampled(Box<crate::soundfont::Sampled>, f64),
@@ -175,16 +178,20 @@ impl PartPlayer {
         }
     }
 
-    /// A sampled instrument from the bank. The engine only asks for one
-    /// when it has a bank that plays at this sample rate; should the bank
-    /// refuse all the same, the string machine stands in rather than
-    /// leave the part silent.
+    /// A sampled instrument from the bank, or the measured piano if the
+    /// bank holds one and a piano is asked for. The engine only asks for
+    /// one when it has a bank that plays it at this sample rate; should
+    /// the bank refuse all the same, the string machine stands in rather
+    /// than leave the part silent.
     fn sampled(
         program: u16,
         vibrato: Option<(f32, f64)>,
         bank: Option<&SoundBank>,
         sample_rate: f64,
     ) -> Sound {
+        if let Some(table) = bank.and_then(|bank| bank.measured(program)) {
+            return Sound::Piano(Box::new(Piano::new(table.clone(), sample_rate)));
+        }
         #[cfg(feature = "soundfont")]
         {
             // The part's vibrato, back in cents for the bank's own.
@@ -208,13 +215,15 @@ impl PartPlayer {
     }
 
     /// Puts the player in the piece's tuning. A sampled instrument stays
-    /// on the keyboard's: the bank plays its notes where it recorded them.
+    /// on the keyboard's: the bank plays its notes where it recorded them,
+    /// and the measured piano where its strings were found.
     pub(crate) fn set_tuning(&mut self, tuning: Tuning) {
         match &mut self.sound {
             Sound::Keys(keys) => keys.set_tuning(tuning),
             Sound::Strings(strings) => strings.set_tuning(tuning),
             Sound::Struck(modal) => modal.set_tuning(tuning),
             Sound::Synth(synth) => synth.set_tuning(tuning),
+            Sound::Piano(_) => {}
             #[cfg(feature = "soundfont")]
             Sound::Sampled(..) => {}
         }
@@ -235,6 +244,10 @@ impl PartPlayer {
             Sound::Synth(synth) => {
                 synth.play(note, (SYNTH_STRIKE * level).clamp(0.1, 1.0), hold);
             }
+            // Struck as hard as the bank's piano would be.
+            Sound::Piano(piano) => {
+                piano.play(note, crate::soundfont::velocity(level) as f32, hold);
+            }
             #[cfg(feature = "soundfont")]
             Sound::Sampled(sampled, sample_rate) => sampled.play(note, level, hold, *sample_rate),
         }
@@ -251,7 +264,11 @@ impl PartPlayer {
         if let Some(orbit) = &mut self.orbit {
             orbit.advance(dt);
         }
-        // A sampled instrument is rendered a control block at a time.
+        // A sampled instrument is rendered a control block at a time, and
+        // so is the measured piano.
+        if let Sound::Piano(piano) = &mut self.sound {
+            piano.control();
+        }
         #[cfg(feature = "soundfont")]
         if let Sound::Sampled(sampled, _) = &mut self.sound {
             sampled.control();
@@ -263,6 +280,7 @@ impl PartPlayer {
             Sound::Keys(keys) => keys.tick(self.bend),
             Sound::Strings(strings) => strings.tick(self.bend as f32),
             Sound::Struck(modal) => modal.tick(),
+            Sound::Piano(piano) => piano.tick(),
             #[cfg(feature = "soundfont")]
             Sound::Sampled(sampled, _) => sampled.tick(),
             // A synthesiser has a filter of its own to be bright with.

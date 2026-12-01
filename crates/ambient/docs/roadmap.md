@@ -12,7 +12,7 @@ Last gone through on 2026-11-28, against the commits of that day.
 ## Where things stand
 
 - **Three kinds of piece in one notation**, written, generated and groove,
-  and pieces that mix them. Twenty-five shipped pieces, an album of eight
+  and pieces that mix them. Twenty-six shipped pieces, an album of eight
   and a smaller one of three among them, and four playlists.
 - **A player** that plays a piece or a playlist, reloads a file as it is
   saved, and places the sound for headphones or loudspeakers by itself.
@@ -160,12 +160,20 @@ What is left:
   open on their own chords are worth a harmony that comes round the same
   every 104 seconds, found it convincing. Measured: 58 renders, of the
   shipped pieces, two sketches and the two styles, are the same to the
-  bit before and after, and no shipped piece writes a degree. The two
+  bit before and after, and no shipped piece wrote a degree then. The two
   sketches beside it, spelled chords and chord names, are not built.
   Whether Attic itself takes a grid is not said. Left: a chord outside
-  the key, a chord shorter than a bar, a bass on another note than the
-  root, and chords that vary from one pass to the next, as drawn ones do
-  and written ones do not. Found on the way, at three seeds: a phrase the
+  the key, a chord shorter than a bar, and a bass on another note than
+  the root. Chords that change from one pass to the next need nothing
+  built: a second section, `like` the first with other chords, and a
+  choice in the `play` line. Two sketches of Attic do it, proposed on
+  2026-11-30: `attic-chords-vary-whole`, where the second section has
+  another progression, and `attic-chords-vary-endings`, where it has the
+  same four bars and another close. Heard: the author listened that day
+  to an excerpt holding both, then to *endings* as it plays, and kept
+  *endings*. Measured: at three seeds, the band is on the degree written
+  for the section played on each of their first 113 bars. Landing is
+  written this way. Found on the way, at three seeds: a phrase the
   band draws is at least its bars, not exactly, so Attic's `phrase 8`
   does not keep its chords in step with its sections for long.
 - **A phrase of chords that is its bars and no more.** Built on
@@ -189,6 +197,22 @@ What is left:
   its default seed, as it was and then as it is. Not heard: Attic
   further on, and in the two playlists. Left: the lofi style, whose
   phrases run over one time in two, does not write the word.
+- **A piece written on a grid.** Proposed on 2026-11-30, as three
+  sketches to choose from by ear: `landing-major`, `landing-minor` and
+  `landing-lydian`, one lofi piece on the same band, tempo, form and
+  seven notes, at home on F, on D or on B flat. Every section writes its
+  chords as degrees and closes two ways. Nothing was built for them.
+  Heard: the author listened that day to the first 1:48 of each, and to
+  *major* as it plays, and kept *major*. Measured: the band is on the
+  degree written on each bar looked at, and `check` marks none. By
+  reading, each wanted one of the things left above: *minor* a chord
+  outside the key, *lydian* a bass on another note than the root, *major*
+  a chord shorter than a bar. *Major* ships since that day as
+  `pieces/landing.txt`, on the author's word and under the title the
+  sketches had: the same music, to the bit, as the 1:48 that was heard.
+  `check` does not mark it: 5.2 dB. Not heard: Landing past its first
+  chorus, at another seed, or at another tempo than the three sketches
+  shared. No playlist plays it.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
@@ -266,7 +290,7 @@ What is left:
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there. Measured on 2026-11-30 in the three
   parts of Solstice: where a note of the drone stands a semitone from
-  the written chord. Two of those places were heard by the author, each
+  the written chord. Three of those places were heard by the author, each
   with the drone and without it. In the storm of the first part the A is
   held twice for 32 s under the chord of B flat, at its loudest: it does
   not rub, and stays. By measure that chord hardly sounds: it is written
@@ -277,12 +301,15 @@ What is left:
   the one where the drone steps out of `close` and comes back on the E
   of `alone`, over the drone held through, out of `alone` instead, and
   out of both. It changes the last half minute of the album and nothing
-  before. Not listened to for this: the short stretches of the first
-  part, where by measure the drone is 7 to 16 dB under the rest, and the
-  three chords with an F in the finale's `meeting` and in its `answer`,
-  3.6 s each, where it is 5 and 12 to 15 dB under. The measure took the
-  drone for the tonic at first, and so missed that the finale's is on E:
-  it now reads the notes the drone's layers hold.
+  before. By measure the drone is 5 and 12 to 15 dB under the rest in
+  the three chords with an F of the finale's `meeting` and of its
+  `answer`, 3.6 s each. `meeting` was heard too, as written and then
+  without its drone: the author had no clear preference, and the drone
+  stays there. Not listened to for this: `answer`, and the short
+  stretches of the first part, where by measure the drone is 7 to 16 dB
+  under the rest. The measure took the drone for the tonic at first, and
+  so missed that the finale's is on E: it now reads the notes the
+  drone's layers hold.
 - **A loop reads the chords ahead.** Built on 2026-11-29: a loop that
   comes round on a written chord takes, among its notes, one that will
   not come to stand a semitone from a chord it is held over. Found by
@@ -294,16 +321,41 @@ What is left:
   still rubbed, lightly, where the lion's `camp` begins. As the albums
   play them, and Mirage with the default seed, it changes eighteen notes
   of Solstice, eleven of Nebula III and nine of Mirage, and leaves
-  Nebula VI and VII and Shore untouched. Heard by the author on
-  2026-11-30, on a reel for each of the five pieces that plays every
-  changed place as it was and then as it is, and accepted. In Solstice
-  the only loop still held half a second or more a semitone from its
-  chord is the horn of the storm, written to be. `check`, which plays the
-  stand-ins, now marks the lion: its second seed stands 6.2 dB above
-  itself where `camp` begins, against 5.7 before; rendered with the bank,
-  that stretch did not move. Left: a loop knows the chords, not the
-  melody: in the finale's `answer` a cello still holds an F under the E
-  of both voices, which was heard and seemed fine.
+  Nebula VI and VII untouched. Heard by the author on 2026-11-30, on a
+  reel for each of the five pieces that plays every changed place as it
+  was and then as it is, and accepted. Shore was said untouched as well,
+  read over its first two minutes, and it changes after them. Found on
+  2026-11-30, when the music was rendered again to be published: nine
+  minutes of Shore with the default seed, before the rule and after it,
+  are the same up to 2:33 and differ from there to the end. In nine
+  stretches of two to eight seconds, from 2:35 to 8:17, what differs
+  stands within 12 dB of the music. The whole is as loud as it was, to
+  0.02 dB, and its highest peak is lower, 0.39 of full scale against
+  0.46. Not heard: a reel of those places, as they were and then as they
+  are, was made the same day. In Solstice the only loop still held half
+  a second or more a semitone from its chord is the horn of the storm,
+  written to be. `check`, which plays the stand-ins, now marks the lion:
+  its second seed stands 6.2 dB above itself where `camp` begins,
+  against 5.7 before; rendered with the bank, that stretch did not move.
+  Left: a loop knows the chords, not the melody: in the finale's
+  `answer` a cello still holds an F under the E of both voices, which
+  was heard and seemed fine.
+- **A loop's note may leave its part's register.** The register says
+  which notes the loops are given; on a written chord the nearest note of
+  the chord is taken wherever it is, six semitones outside at most.
+  Measured on 2026-11-30 in the eight pieces that have parts and written
+  chords, with the seeds the playlists give them and Mirage with the
+  default one: 30 of the 668 notes their loops play, all on a written
+  chord, by five semitones at most. Among them the B flat and the A
+  under the lowest string of Solstice's cellos, and the E of the men
+  that the finale ends on, a third above their register. Two ways of
+  keeping a loop inside were tried outside the repository, the nearest
+  note inside and the same note an octave nearer: each changes those 30
+  notes and no other. The author heard the cellos of the storm the three
+  ways and kept them as they are. Three other excerpts were made, of the
+  finale's women and men and of the chime of Nebula III: nothing was
+  said of them. The notation said that a register is the lowest and
+  highest note: it now says what the engine does.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album. Built on
@@ -809,6 +861,21 @@ them alone. Measured over four and a half minutes with seed 1: without
 its drums the part renders as it did, to the bit, and over the theme
 the whole is as loud as it was, to a hundredth of a decibel.
 
+The return of the last part, which says it has the first part's rhythm,
+takes the same turn, and the bass drum lands on the first beat of the
+fade after it: asked for by the author on 2026-11-30. It does not take
+the two strokes of the snare before the theme. The section before the
+return ends on a beat where nothing sounds, written to be the breath
+before the theme, and the drums come in on the theme as they did. Heard
+by the author the same day, on an excerpt that plays the end of that
+section, the return and the start of the fade three ways: as they were,
+with the turn, and with the turn and the two strokes in that beat. Kept
+without the strokes. Measured over five and a half minutes of VIII
+with seed 1: without its drums the part renders as it did, to the bit;
+the drums are the same to the bit up to the fourth bar of the first
+return; over the return the whole is as loud as it was, to a hundredth
+of a decibel, and over the fade a tenth louder, by the one stroke.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -842,13 +909,12 @@ What is left:
   begins, after two held chords in the shape, and the run where its fade
   begins. Whether each takes the walk or a way of its own is for an ear:
   the sketches `nebula-round-held.txt` and `-colour` are kept for it.
-- **The other parts still repeat one bar of drums.** II, IV, V, VI, VIII
-  and the run play a grid of one bar for as long as a section lasts, and
-  nothing in it says where a phrase ends or that a section is about to.
-  VIII says of its return that it has the first part's rhythm, and has
-  the bar the first part had. The sketches `nebula-beat-two.txt` and
-  `-grow` are kept: one changes the inside of the bar, the other the
-  sixteen bars as a whole, and either may be laid over the turn.
+- **The other parts still repeat one bar of drums.** II, IV, V, VI, the
+  run, and VIII before its return play a grid of one bar for as long as
+  a section lasts, and nothing in it says where a phrase ends or that a
+  section is about to. The sketches `nebula-beat-two.txt` and `-grow`
+  are kept: one changes the inside of the bar, the other the sixteen
+  bars as a whole, and either may be laid over the turn.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
@@ -1128,7 +1194,7 @@ What is left, by what each would open:
 
 | Source | What it gives | What it opens |
 | --- | --- | --- |
-| Granular, a sound cut into grains played back as a cloud | frozen pads, textures that glitter | the most current ambient; it can take our own renders or the bank as its matter |
+| Grains of something other than a sound's own last seconds: a recording, an instrument of the bank, a render | textures whose matter is not a synthesiser | what the cloud below cannot be made of |
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the
@@ -1310,6 +1376,93 @@ What is left, by what each would open:
   one from a recording; the place is one for all the oscillators of a
   note, and how hard a note is struck does not move it.
 
+- **A cloud of grains.** Built, heard, corrected and heard again
+  (2026-11-30): `cloud`, a setting of a synthesiser's sound,
+  lays beside it its own last four seconds played back as grains,
+  about eight at once, each leaning a little to one side, spread where
+  the strings are. `grain` is how long one
+  lasts, `scatter` how far back it may be taken from, `glitter` the
+  share played an octave up, and `freeze` holds the memory, so that a
+  chord goes on after its notes have ended. All five follow curves. A
+  piece without it renders as it did, to the bit, checked on
+  twenty-four renders; a cloud is run only while its sound asks for
+  it, and which grain starts when is a seeded chance of its own.
+  Measured: a full cloud is about as loud each side as a full chorus;
+  one fed for two seconds is silent four seconds on, and held it is
+  still there; the grains that glitter are at twice the pitch. The
+  memory was first held by shares that summed to one, and a chord held
+  little by little came out 7 dB under itself: the shares now keep
+  its power, and it is held as loud whether at once or over seconds.
+  Three sketches, `pieces/sketches/cloud-*.txt`: a haze beside a pad;
+  a glitter above it; and a chord frozen under a line, where the cloud
+  alone holds level for a minute, 4 dB under the pad it was taken
+  from. For an ear to say: whether it is a haze or a smear, whether
+  the glitter is sparks or a buzz, and whether a frozen chord is
+  heard to go round every four seconds.
+
+  The first version had four grains at once, each on a side of its
+  own, of a sixth of a second in the sketches. By ear, in all three:
+  an irritating vibration in two phases. Measured, the balance of the
+  two sides wobbled three to twelve times a second by 1.4 to 1.6 dB
+  where the pad alone does by 0.4, and by 3 dB once frozen; on a pure
+  tone it stepped by 4 dB every fiftieth of a second. Grains of a held
+  tone are that tone many times over, each at its own point in its
+  cycle, and their sum rises and falls as one gives way to the next:
+  few of them, far apart, made that a flutter from ear to ear. There
+  are now eight at once, none far from the middle, a grain is a
+  quarter of a second unless told and may last a second, and the
+  sketches use half a second: the balance wobbles by 0.4 to 0.5 dB in
+  the haze, as the pad alone, by 0.7 in the glitter and once frozen,
+  and steps by 1.1 dB on a pure tone, which a test holds under 1.5.
+  What is left of it is slow, under three times a second, where two
+  oscillators a little apart already move a pad. Heard again on the
+  three sketches: a small oscillation is left, no longer unpleasant.
+  It is not put there: it is what grains of a held note do, and a
+  longer `grain` slows it. Not said yet: which of the three is worth
+  a piece. Left: a cloud is made of its
+  own sound and of nothing else; only the six synthesisers have one;
+  grains are not played slower nor backwards, and how many sound at
+  once cannot be set.
+
+- **A piano from a table of its partials.** Built on 2026-11-30 as a
+  trial, and heard in a piece. `tools/piano-model` measures the
+  piano of the detailed bank note by note, finds the laws under what it
+  measured, some twenty-four hundred numbers, and writes them out as a
+  table; `--piano` hands that table to `play` or `render`, and a part that
+  asks for a sampled piano is then played from it by the engine itself,
+  in place of the bank's: no feature, any sample rate, and none of the
+  recording. A piece given no table plays as it did, to the bit.
+  By ear, the sketch the table writes down is the one kept of those
+  played from the laws, each heard after the one before it
+  (2026-11-30). On the workbench and on one phrase, the first of them
+  were heard to hold beside the recording, to ring on as its notes do,
+  and not to be too bright. In the engine, on two minutes of
+  `sketches/piano.txt`, two of them were heard to hold beside the same
+  piece on the bank's piano, the second on its two sides: the right
+  side is the left's tones, each as much louder there and as far ahead
+  in its swing as the recording has it. The one kept last is that one
+  where each string above the low ones says for itself how bright it
+  is above its first partials: against the recording, the one before
+  held 5 dB too much between 4 and 8 kHz on those strings, in the
+  middle of the notes. It was heard after the one before it; whether
+  beside the bank's piano too was not said. Measured, the engine plays
+  it note for note within 0.1 dB of the sketch once the note has
+  settled, and half a decibel under the bank's piano in the middle of
+  the moments of that piece. Against that piano it is within four and
+  a half decibels an octave of the keyboard at a time, and within five
+  an octave of the sound at a time: 4 to 5 dB over under 125 Hz, within
+  3 from there up. Its two sides share as little as the bank's, 1.4 dB
+  under what they share for 0.9 there. Left: nothing above a firm blow
+  was measured, and a harder one is that blow made louder; the pedal,
+  the strings that answer one another and the sound of a key let go are
+  not there; some of its notes fall and come back, as often as those of
+  the recording do and not always the same ones; from A5 up, measured
+  and not heard, a note at a medium strength starts 4 to 6 dB under the
+  recording and dies sooner; the table is built, not shipped, and
+  carries the credit of the piano it was measured on. Whether it should
+  stand in for a piano without a bank, where the keys do now, is not
+  decided.
+
 - **A held note that comes back.** Heard (2026-11-29) on the line of
   Veranda and on those of the widow and the lion in Solstice: a long
   note takes a little strength back before its end, as if it were
@@ -1401,7 +1554,8 @@ What is left, by what each would open:
   Solstice as a whole that it is much better than it was. Not heard
   side by side with the parts as they were.
 
-Granular is what is left, the largest piece of work.
+What is left of granular is in the table above: other matter than a
+sound's own.
 
 ## Marking a moment while listening, to say what is wrong with it
 
@@ -1553,9 +1707,11 @@ the two repairs of the reverberation altered every shipped piece, the
 rule that shares a part's level among its loops every piece that has
 loops, and each is noted above as « measured, not yet heard ». The rule
 that has a loop read the chords ahead changed notes in Solstice, Nebula
-III and Mirage, and was heard in each. The tests say that the engine
-does what it is meant to. None says that Nebula is still the Nebula that
-was approved.
+III and Mirage, and was heard in each. It changed Shore as well, past
+the two minutes it was read over: that was found a day later, when the
+music was rendered again to be published, and is not heard. The tests
+say that the engine does what it is meant to. None says that Nebula is
+still the Nebula that was approved.
 
 A render is a pure function of the piece, the seed and the engine, so a
 change of sound can be seen without an ear, though not judged.
