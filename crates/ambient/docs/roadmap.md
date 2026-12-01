@@ -274,7 +274,7 @@ What is left:
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there. Measured on 2026-11-30 in the three
   parts of Solstice: where a note of the drone stands a semitone from
-  the written chord. Two of those places were heard by the author, each
+  the written chord. Three of those places were heard by the author, each
   with the drone and without it. In the storm of the first part the A is
   held twice for 32 s under the chord of B flat, at its loudest: it does
   not rub, and stays. By measure that chord hardly sounds: it is written
@@ -285,12 +285,15 @@ What is left:
   the one where the drone steps out of `close` and comes back on the E
   of `alone`, over the drone held through, out of `alone` instead, and
   out of both. It changes the last half minute of the album and nothing
-  before. Not listened to for this: the short stretches of the first
-  part, where by measure the drone is 7 to 16 dB under the rest, and the
-  three chords with an F in the finale's `meeting` and in its `answer`,
-  3.6 s each, where it is 5 and 12 to 15 dB under. The measure took the
-  drone for the tonic at first, and so missed that the finale's is on E:
-  it now reads the notes the drone's layers hold.
+  before. By measure the drone is 5 and 12 to 15 dB under the rest in
+  the three chords with an F of the finale's `meeting` and of its
+  `answer`, 3.6 s each. `meeting` was heard too, as written and then
+  without its drone: the author had no clear preference, and the drone
+  stays there. Not listened to for this: `answer`, and the short
+  stretches of the first part, where by measure the drone is 7 to 16 dB
+  under the rest. The measure took the drone for the tonic at first, and
+  so missed that the finale's is on E: it now reads the notes the
+  drone's layers hold.
 - **A loop reads the chords ahead.** Built on 2026-11-29: a loop that
   comes round on a written chord takes, among its notes, one that will
   not come to stand a semitone from a chord it is held over. Found by
@@ -302,16 +305,25 @@ What is left:
   still rubbed, lightly, where the lion's `camp` begins. As the albums
   play them, and Mirage with the default seed, it changes eighteen notes
   of Solstice, eleven of Nebula III and nine of Mirage, and leaves
-  Nebula VI and VII and Shore untouched. Heard by the author on
-  2026-11-30, on a reel for each of the five pieces that plays every
-  changed place as it was and then as it is, and accepted. In Solstice
-  the only loop still held half a second or more a semitone from its
-  chord is the horn of the storm, written to be. `check`, which plays the
-  stand-ins, now marks the lion: its second seed stands 6.2 dB above
-  itself where `camp` begins, against 5.7 before; rendered with the bank,
-  that stretch did not move. Left: a loop knows the chords, not the
-  melody: in the finale's `answer` a cello still holds an F under the E
-  of both voices, which was heard and seemed fine.
+  Nebula VI and VII untouched. Heard by the author on 2026-11-30, on a
+  reel for each of the five pieces that plays every changed place as it
+  was and then as it is, and accepted. Shore was said untouched as well,
+  read over its first two minutes, and it changes after them. Found on
+  2026-11-30, when the music was rendered again to be published: nine
+  minutes of Shore with the default seed, before the rule and after it,
+  are the same up to 2:33 and differ from there to the end. In nine
+  stretches of two to eight seconds, from 2:35 to 8:17, what differs
+  stands within 12 dB of the music. The whole is as loud as it was, to
+  0.02 dB, and its highest peak is lower, 0.39 of full scale against
+  0.46. Not heard: a reel of those places, as they were and then as they
+  are, was made the same day. In Solstice the only loop still held half
+  a second or more a semitone from its chord is the horn of the storm,
+  written to be. `check`, which plays the stand-ins, now marks the lion:
+  its second seed stands 6.2 dB above itself where `camp` begins,
+  against 5.7 before; rendered with the bank, that stretch did not move.
+  Left: a loop knows the chords, not the melody: in the finale's
+  `answer` a cello still holds an F under the E of both voices, which
+  was heard and seemed fine.
 - **A loop's note may leave its part's register.** The register says
   which notes the loops are given; on a written chord the nearest note of
   the chord is taken wherever it is, six semitones outside at most.
@@ -1632,9 +1644,11 @@ the two repairs of the reverberation altered every shipped piece, the
 rule that shares a part's level among its loops every piece that has
 loops, and each is noted above as « measured, not yet heard ». The rule
 that has a loop read the chords ahead changed notes in Solstice, Nebula
-III and Mirage, and was heard in each. The tests say that the engine
-does what it is meant to. None says that Nebula is still the Nebula that
-was approved.
+III and Mirage, and was heard in each. It changed Shore as well, past
+the two minutes it was read over: that was found a day later, when the
+music was rendered again to be published, and is not heard. The tests
+say that the engine does what it is meant to. None says that Nebula is
+still the Nebula that was approved.
 
 A render is a pure function of the piece, the seed and the engine, so a
 change of sound can be seen without an ear, though not judged.
