@@ -564,8 +564,9 @@ heard only where a line says so:
 
 What is left, in the order proposed:
 
-- **Of notes shorter than a step**: a drum grid is still a character a
-  step, so a snare cannot roll; a motif played `varied` must be in whole
+- **Of notes shorter than a step**: a drum grid writes them since
+  2026-12-01, as a group that fills a beat, under *Electronic music
+  with a beat* below; a motif played `varied` must be in whole
   steps; a step is cut in 2, 3, 4, 6 or 12, with no five to a beat; and
   a note shorter than a sixteenth is never as late as it is long,
   whatever `late` and `loose` ask, because a line holds one note that
@@ -683,8 +684,41 @@ so:
   saturation the rest is as it was: one soft `drive`, no amplifier and
   no cabinet after it, and no driven guitar in the bank.
 
-What is left, in the order proposed: the drums; a recording played by
-a piece; the cuts; and the cast, which is the entry on the desk.
+- **A roll, and three to a beat, in a drum grid.** The drums divide
+  into four pieces of work, and the author chose on 2026-12-01 to start
+  with this one, written as it was proposed: a group of characters
+  between braces takes the place of four of them, one beat, and its
+  strokes share the beat between them, 2, 3, 4, 6, 8, 12, 16, 24 or 48
+  of them, a `.` being a place left silent. `{xxx}` is three to a beat,
+  `{x...xxxx}` a roll that ends one. A stroke shorter than a step is
+  never as late as it is long, as a note of a line is not: a drum holds
+  one stroke that waits, and a track that drags would lose the strokes
+  of its roll. A piece without a group renders as it did, to the bit,
+  checked on a hundred and three renders of ten minutes.
+
+  Measured, in tests: the strokes of a group fall evenly through their
+  beat, a third, an eighth and a sixteenth of it apart, and the kick
+  under them is where it was; where the hat drags by four tenths of a
+  step, its strokes of a quarter of a step are late by nine tenths of
+  their own length and no more.
+
+  The fills of the three sketches are written with it: in
+  `electro-hook` and `electro-wobble` the snare ends its fill on a
+  beat of eight strokes where it had four; in `electro-glitch` it
+  follows the figure, twice as fast and twice as fast again, and the
+  hat of the heavy bars ends on six to a beat. Heard on 2026-12-01 in
+  `electro-glitch`, the passage without them and then with them in one
+  file: asked whether they would do, the author said yes. The two
+  others were not heard.
+
+  Left: a group fills one beat, no more and no less, so three to two
+  beats cannot be written; and a roll does not swell by itself, each
+  of its strokes being written.
+
+What is left, in the order proposed: of the drums, a clap, an open hat
+and a cymbal, then a level and a kit for each drum, then a kit that
+hits; a recording played by a piece; the cuts; and the cast, which is
+the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 

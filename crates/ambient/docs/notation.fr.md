@@ -549,6 +549,35 @@ snare: .... x... .... x...
 hat:   x.x. x.x. x.x. x.X.
 ```
 
+**Un roulement, et trois par temps.** Un groupe de caractères entre
+accolades prend la place de quatre d'entre eux, un temps, et ses coups se
+partagent ce temps, quel que soit leur nombre. Trois font trois par temps ;
+huit, un temps de coups d'un demi-pas. Un `.` dans un groupe est une place
+laissée muette : un roulement qui termine un temps s'écrit donc avec les
+premières places du temps vides :
+
+```piece
+format 1
+title Fill
+tempo 100
+
+[turn]
+bars 1
+hat:   {xxx}{xxx}{xxx}{xxx}
+snare: .... X... .... {x...xxxx}
+kick:  x... ..x. x... ....
+```
+
+Ce charleston joue trois par temps d'un bout à l'autre de la mesure, et la
+caisse claire la termine par un coup et quatre autres, deux fois plus
+rapides que la grille. Un groupe tient 2, 3, 4, 6, 8, 12, 16, 24 ou 48
+places : ce en quoi un temps se divise, un pas se coupant en 2, 3, 4, 6 ou
+12. `X` et `o` y veulent dire ce qu'ils veulent dire en dehors. Un groupe
+s'ouvre et se ferme sur une même ligne, et aucune barre de mesure ne
+s'écrit dedans. Là où une piste traîne, avec `late` ou `loose`, un coup
+plus court qu'un pas n'est jamais aussi en retard qu'il est long : le
+suivant prendrait sa place.
+
 ## L'arpégiateur
 
 Un arpège est un accord joué note après note. Écrit en toutes notes, c'est
@@ -2375,9 +2404,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 **Temps et rythme**
 
-- Une grille de batterie est un caractère par pas : une caisse claire ne
-  roule pas, et un charleston ne joue pas trois par temps. Seule une ligne
-  de notes écrit plus court qu'un pas.
+- Dans une grille de batterie, un groupe remplit un temps, ni plus ni
+  moins : trois pour *deux* temps ne s'écrit pas, et une figure à cheval
+  sur deux temps fait deux groupes. Un roulement n'enfle pas tout seul :
+  chacun de ses coups s'écrit `x`, `X` ou `o`.
 - Un motif joué `varied` est en pas entiers : une variation déplace et
   coupe les notes au pas, et n'a rien à dire d'une part de pas.
 - Un pas se coupe en 2, 3, 4, 6 ou 12 et en rien d'autre : pas de cinq par

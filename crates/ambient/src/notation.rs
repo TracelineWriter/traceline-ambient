@@ -207,6 +207,8 @@ enum MotifPitch {
 /// parts of one. Twelve, so that a half, a third, a quarter and a sixth
 /// of a step are all whole.
 const CUT: usize = 12;
+/// The steps of a beat, which a group written in a drum grid fills.
+const BEAT: usize = BAR / 4;
 
 /// The length of a note as it is written: steps, and parts of a step.
 /// Kept in twelfths of a step, the finest a step is cut.
@@ -915,22 +917,78 @@ impl Draft {
         Length(length * CUT / self.fine).said()
     }
 
+    /// Adds a group to a drum grid: strokes that share a beat between
+    /// them, however many they are. Three are three to a beat, eight a
+    /// beat of strokes half a step long. `None` is a place left silent.
+    fn group(&mut self, drum: Drum, strokes: &[Option<f32>]) -> Read<()> {
+        let count = strokes.len();
+        let beat = BEAT * CUT;
+        if count == 0 || !beat.is_multiple_of(count) {
+            return Err(format!(
+                "a group between braces fills a beat with its strokes, 2, 3, 4, 6, 8, 12, 16, 24 or 48 of them, as in {{xxx}} for three to a beat: this one has {count}"
+            ));
+        }
+        let each = self.counted(Length(beat / count));
+        for velocity in strokes {
+            if let Some(velocity) = *velocity {
+                self.marks.push(Mark {
+                    at: self.length,
+                    steps: each,
+                    velocity,
+                    what: What::Drum { drum },
+                });
+            }
+            self.length += each;
+        }
+        Ok(())
+    }
+
     /// Adds what one line says to the track. `motifs` are those the piece
     /// has named so far, which a track of notes may play.
     fn write(&mut self, text: &str, motifs: &Motifs) -> Read<()> {
         if let Kind::Grid(drum) = self.kind {
-            for character in text.chars().filter(|c| !c.is_whitespace() && *c != '|') {
+            // The strokes of a group being written, between its braces.
+            let mut group: Option<Vec<Option<f32>>> = None;
+            for character in text.chars().filter(|c| !c.is_whitespace()) {
                 let velocity = match character {
+                    '|' if group.is_none() => continue,
+                    '|' => {
+                        return Err(
+                            "a bar line has no place inside a group: close the group first, as in {xxx} |"
+                                .into(),
+                        )
+                    }
+                    '{' if group.is_none() => {
+                        group = Some(Vec::new());
+                        continue;
+                    }
+                    '{' => {
+                        return Err(
+                            "a group is not written inside another: close the first with }, as in {xxx}{xxx}"
+                                .into(),
+                        )
+                    }
+                    '}' => {
+                        let strokes = group.take().ok_or(
+                            "« } » closes a group that no « { » opened: a group is written {xxx}",
+                        )?;
+                        self.group(drum, &strokes)?;
+                        continue;
+                    }
                     'x' => Some(NORMAL),
                     'X' => Some(ACCENT),
                     'o' => Some(SOFT),
                     '.' | '-' => None,
                     other => {
                         return Err(format!(
-                            "« {other} » has no place in a drum grid: use x, X, o and ."
+                            "« {other} » has no place in a drum grid: use x, X, o and ., and braces around the strokes that share a beat, as in {{xxx}}"
                         ))
                     }
                 };
+                if let Some(strokes) = &mut group {
+                    strokes.push(velocity);
+                    continue;
+                }
                 // A grid is a character a step, however fine a track
                 // taken with it was counted.
                 if let Some(velocity) = velocity {
@@ -942,6 +1000,12 @@ impl Draft {
                     });
                 }
                 self.length += self.fine;
+            }
+            if group.is_some() {
+                return Err(
+                    "a group opened with { is not closed on its line: write its strokes and a }, as in {xxx}"
+                        .into(),
+                );
             }
             return Ok(());
         }
@@ -3775,6 +3839,90 @@ kick: as floor
     }
 
     #[test]
+    fn a_group_in_a_drum_grid_shares_a_beat_between_its_strokes() {
+        // Where each stroke of the hat falls, how long it has, and how
+        // hard it is, as the section counts it.
+        let grid = |hat: &str| {
+            let piece = Piece::parse(&format!("[a]\nbars 1\nhat: {hat}")).unwrap();
+            let section = &piece.sections[0];
+            let track = &section.tracks[0].versions[0];
+            let marks: Vec<(usize, usize, f32)> = track
+                .marks
+                .iter()
+                .map(|mark| {
+                    assert!(matches!(mark.what, What::Drum { drum: Drum::Hat }));
+                    (mark.at, mark.steps, mark.velocity)
+                })
+                .collect();
+            (section.fine, track.length, marks)
+        };
+        // A grid without one is a character a step, as it always was.
+        let (fine, length, marks) = grid("x.o.X...");
+        assert_eq!((fine, length), (1, 8));
+        assert_eq!(marks, [(0, 1, NORMAL), (2, 1, SOFT), (4, 1, ACCENT)]);
+        // Three in a group are three to a beat: a step is counted in
+        // three, and each stroke has four of those thirds.
+        let (fine, length, marks) = grid("{xxx}");
+        assert_eq!((fine, length), (3, 12));
+        assert_eq!(marks, [(0, 4, NORMAL), (4, 4, NORMAL), (8, 4, NORMAL)]);
+        // A whole bar: three to a beat with a place left silent and an
+        // accent, a beat written plain, and a beat of eight strokes whose
+        // last four are a roll. Thirds and halves of a step both: the
+        // step is counted in six.
+        let (fine, length, marks) = grid("{xxx} {x.X} | x.o. {.... xxxx}");
+        assert_eq!((fine, length), (6, 96));
+        assert_eq!(
+            marks,
+            [
+                (0, 8, NORMAL),
+                (8, 8, NORMAL),
+                (16, 8, NORMAL),
+                (24, 8, NORMAL),
+                (40, 8, ACCENT),
+                (48, 6, NORMAL),
+                (60, 6, SOFT),
+                (84, 3, NORMAL),
+                (87, 3, NORMAL),
+                (90, 3, NORMAL),
+                (93, 3, NORMAL),
+            ]
+        );
+        // One stroke is a beat, two are its two halves, four its four
+        // steps: the strokes a plain grid writes, in the same places and
+        // no finer, each with its share of the beat to itself.
+        for (group, plain) in [("{x}", "x..."), ("{xo}", "x.o."), ("{x.Xo}", "x.Xo")] {
+            let (fine, length, marks) = grid(group);
+            let (plain_fine, plain_length, plain_marks) = grid(plain);
+            assert_eq!((fine, length), (plain_fine, plain_length), "{group}");
+            let places = |marks: &[(usize, usize, f32)]| -> Vec<(usize, f32)> {
+                marks.iter().map(|mark| (mark.0, mark.2)).collect()
+            };
+            assert_eq!(places(&marks), places(&plain_marks), "{group}");
+        }
+        // Up to forty-eight strokes to a beat, a twelfth of a step each.
+        let (fine, length, marks) = grid(&format!("{{{}}}", "x".repeat(48)));
+        assert_eq!((fine, length, marks.len()), (12, 48, 48));
+
+        // What is refused, and what the message says to write.
+        for (hat, said) in [
+            ("{xxxxx}", "this one has 5"),
+            ("{}", "this one has 0"),
+            ("{xxxxxxx}", "2, 3, 4, 6, 8, 12, 16, 24 or 48"),
+            ("{xxx", "is not closed on its line"),
+            ("xxx}", "closes a group that no « { » opened"),
+            ("{x{xx}}", "is not written inside another"),
+            ("{x|xx}", "a bar line has no place inside a group"),
+            ("{xqx}", "has no place in a drum grid"),
+        ] {
+            let error = error(&format!("[a]\nbars 1\nhat: {hat}"));
+            assert_eq!(error.line, 3, "{hat}");
+            assert!(error.message.contains(said), "{hat}: {error}");
+        }
+        // Only a grid has groups: on a line of notes a brace is no note.
+        assert!(Piece::parse("[a]\nbars 1\nlead: {a4 a4 a4}").is_err());
+    }
+
+    #[test]
     fn a_note_is_named_as_it_is_read() {
         for midi in 12..=120 {
             assert_eq!(note(&crate::piece::note_name(midi)), Ok(midi));
@@ -4036,7 +4184,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 15);
+        assert_eq!(english.len(), 16);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {

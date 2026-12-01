@@ -2694,11 +2694,17 @@ impl Playhead {
                         seconds: written,
                         late: piece.sits[Sits::PAD].place(late, length, &mut self.loose),
                     },
+                    // A drum holds one stroke that waits, as a line does a
+                    // note: a stroke of a roll is never as late as it is
+                    // long, or the next would take its place.
                     What::Drum { drum } => Event::Drum {
                         drum,
                         velocity: piece.sits[Sits::of_drum(drum)]
                             .strike(mark.velocity, &mut self.touch),
-                        late: piece.sits[Sits::of_drum(drum)].place(late, length, &mut self.loose),
+                        late: within(
+                            piece.sits[Sits::of_drum(drum)].place(late, length, &mut self.loose),
+                            mark,
+                        ),
                     },
                     // A rank only means something to an arpeggiator.
                     What::Rank { .. } => continue,
@@ -3085,6 +3091,69 @@ mod tests {
         assert!(most
             .iter()
             .all(|(velocity, _)| (0.08..=1.0).contains(velocity)));
+    }
+
+    #[test]
+    fn the_strokes_of_a_group_fall_evenly_through_their_beat() {
+        // At 120 a beat is half a second. A hat three to a beat, then
+        // eight to a beat, then sixteen, over a kick on the beat.
+        let played = |top: &str| {
+            let hat = format!("{{xxx}}{{{}}}{{{}}}....", "x".repeat(8), "x".repeat(16));
+            let text = format!("tempo 120\n{top}\n[a]\nbars 1\nhat: {hat}\nkick: x...");
+            let piece = Piece::parse(&text).unwrap();
+            let mut playhead = Playhead::new();
+            playhead.set_feel(piece.swing.unwrap_or(0.0), 0.0);
+            let fine = piece.sections[0].fine;
+            let part = playhead.step_seconds(&piece);
+            assert_eq!((fine, part), (12, 0.125 / 12.0));
+            let mut events = Events::new();
+            let (mut hats, mut kicks) = (Vec::new(), Vec::new());
+            for step in 0..piece.sections[0].steps {
+                playhead.advance(&piece, &mut events);
+                for event in events.iter() {
+                    // When each stroke is heard, in seconds: the part of
+                    // a step it is written on, and how late it is.
+                    match *event {
+                        Event::Drum {
+                            drum: Drum::Hat,
+                            late,
+                            ..
+                        } => hats.push((step as f64 * part, late)),
+                        Event::Drum { late, .. } => kicks.push((step as f64 * part, late)),
+                        _ => {}
+                    }
+                }
+            }
+            (hats, kicks)
+        };
+        let near = |heard: f64, wanted: f64| (heard - wanted).abs() < 1e-9;
+        let (hats, kicks) = played("");
+        // Three in the first beat, a third of it apart; eight in the
+        // second, a sixteenth of a second apart; sixteen in the third,
+        // half of that apart. None of them late.
+        assert_eq!(hats.len(), 27);
+        for (stroke, (at, late)) in hats.iter().enumerate() {
+            let wanted = match stroke {
+                0..=2 => stroke as f64 * 0.5 / 3.0,
+                3..=10 => 0.5 + (stroke - 3) as f64 * 0.0625,
+                _ => 1.0 + (stroke - 11) as f64 * 0.03125,
+            };
+            assert!(near(*at, wanted) && *late == 0.0, "stroke {stroke}: {at}");
+        }
+        // The kick is where it was, on the beats.
+        let on: Vec<f64> = kicks.iter().map(|kick| kick.0).collect();
+        assert_eq!(on, [0.0, 0.5, 1.0, 1.5]);
+
+        // A hat that drags by four tenths of a step, fifty thousandths
+        // of a second. The strokes of a third of a beat and of half a
+        // step drag as they are told. A stroke of a quarter of a step is
+        // shorter than that: it is never as late as it is long, or the
+        // next would take its place.
+        let (hats, kicks) = played("late hat 0.4\nlate kick 0.4");
+        let lates: Vec<f64> = hats.iter().map(|hat| hat.1).collect();
+        assert!(lates[..11].iter().all(|late| near(*late, 0.4 * 0.125)));
+        assert!(lates[11..].iter().all(|late| near(*late, 0.9 * 0.03125)));
+        assert!(kicks.iter().all(|kick| near(kick.1, 0.4 * 0.125)));
     }
 
     #[test]

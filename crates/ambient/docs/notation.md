@@ -518,6 +518,34 @@ snare: .... x... .... x...
 hat:   x.x. x.x. x.x. x.X.
 ```
 
+**A roll, and three to a beat.** A group of characters between braces
+takes the place of four of them, one beat, and its strokes share that beat
+between them, however many they are. Three are three to a beat; eight are
+a beat of strokes half a step long. A `.` in a group is a place left
+silent, so a roll that ends a beat is written with the first places of
+the beat empty:
+
+```piece
+format 1
+title Fill
+tempo 100
+
+[turn]
+bars 1
+hat:   {xxx}{xxx}{xxx}{xxx}
+snare: .... X... .... {x...xxxx}
+kick:  x... ..x. x... ....
+```
+
+That hat plays three to a beat all through the bar, and the snare ends it
+on a stroke and four more, twice as fast as the grid. A group holds 2, 3,
+4, 6, 8, 12, 16, 24 or 48 places: what a beat divides into, a step being
+cut in 2, 3, 4, 6 or 12. `X` and `o` mean in a group what they mean
+outside one. A group is opened and closed on one line, and no bar line is
+written inside it. Where a track drags, with `late` or `loose`, a stroke
+shorter than a step is never as late as it is long: the next would take
+its place.
+
 ## The arpeggiator
 
 An arpeggio is a chord played one note at a time. Written out, it is the
@@ -2254,8 +2282,10 @@ are not forgotten and so that a writer does not look for what is not there.
 
 **Time and rhythm**
 
-- A drum grid is a character a step: a snare cannot roll, nor a hat play
-  three to a beat. Only a line of notes writes shorter than a step.
+- A group in a drum grid fills one beat, no more and no less: three to
+  *two* beats cannot be written, and a figure that crosses a beat is two
+  groups. A roll does not swell by itself: each of its strokes is written
+  `x`, `X` or `o`.
 - A motif played `varied` is in whole steps: a variation moves and cuts
   notes by the step, and has nothing to say of a part of one.
 - A step is cut in 2, 3, 4, 6 or 12 and in nothing else: no five to a

@@ -26,8 +26,7 @@
 # - The line that sings is a lead through a mouth, « vowel a ». It says
 #   one vowel for the whole piece.
 # - The drums are three sounds of one box, driven. No cymbal opens the
-#   refrain, no clap doubles the snare, and the fill has no stroke
-#   shorter than a sixteenth.
+#   refrain, and no clap doubles the snare.
 # - The piano takes neither the echo nor the drive: an instrument has
 #   what an instrument has.
 #
@@ -216,8 +215,8 @@ snare: ....X.......X... ....X.......X..o
 hat:   x.x.x.x.x.x.x.xo
 
 # Two bars on the last chord, its fourth held over the first and let
-# down in the second. The noise climbs, the snare fills, and the figure
-# keeps on.
+# down in the second. The noise climbs, the snare fills and ends on a
+# roll, and the figure keeps on.
 [lift]
 bars 2
 strings: [d3 a3 d4 g4]:16 [d3 a3 d4 f#4]:16
@@ -230,7 +229,7 @@ lead2: d1:32
 lead2.cutoff: 300 > 6000
 lead2.level: 0.1 > 1.2
 kick:  x.......x....... x...x...x...x...
-snare: ....X.......X... x...x...x.x.xxxx
+snare: ....X.......X... x...x...x.x.{xxxxxxxx}
 drums.pump: 0.4 > 0
 
 # The refrain: the wall struck three times a bar, and the line that

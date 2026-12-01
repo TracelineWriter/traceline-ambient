@@ -163,8 +163,8 @@ hat: o.o.o.o.o.o.o.o.
 drums.level: 0.5 > 0.5
 
 # Its first note again: in eighths, in sixteenths, twice as fast, twice
-# as fast again, and half a beat of nothing. The band climbs, and the
-# cloud takes hold of what is there.
+# as fast again, and half a beat of nothing. The band climbs, the snare
+# says the same under it, and the cloud takes hold of what is there.
 [chop]
 bars 2
 echo 3
@@ -174,10 +174,11 @@ sequence2: tick tick tick faster tick faster tick faster faster tick faster fast
 sequence2.cutoff: 1100 > 3500
 sequence2.cloud: 0 > 1.2
 sequence2.freeze: 0 > 0 > 0 > 1
-snare: x.......x....... x...x...x.x.xx..
+snare: x.......x....... x...x...{xxxxxxxx}{xxxxxxxx........}
 
 # The figure heavy, the bass an octave under it, the drums at half the
-# pace. The chords are let through on every half beat.
+# pace, the hat ending on six to a beat. The chords are let through on
+# every half beat.
 [drop]
 bars 2
 echo 3
@@ -186,7 +187,7 @@ bass: riff down 7 turn down 7
 pad: [g2 d3 g3]:32
 kick:  X.....x.......x. X.....x......xx.
 snare: ........X....... ........X......o
-hat:   x.x.x.x.x.x.x.x. x.x.x.x.x.x.xxxx
+hat:   x.x.x.x.x.x.x.x. x.x.x.x.x.x.{xxxxxx}
 
 # The same on the two other chords.
 [sink]
