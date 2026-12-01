@@ -1258,8 +1258,11 @@ pub(crate) struct Slot {
     pub choices: Vec<usize>,
 }
 
-/// The most tracks a section may hold, the arpeggiator not counted.
-pub(crate) const LINES: usize = 8;
+/// The most tracks a section may hold, the arpeggiator not counted: the
+/// strings, the pad, the five lines of single notes and the three drums.
+/// A playhead keeps a place for each, and a track without one would not
+/// be played.
+pub(crate) const LINES: usize = 10;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Section {
@@ -2627,6 +2630,45 @@ mod tests {
         assert!(most
             .iter()
             .all(|(velocity, _)| (0.08..=1.0).contains(velocity)));
+    }
+
+    #[test]
+    fn every_track_a_section_can_hold_is_played() {
+        // All ten at once, the drums written last: with a place for
+        // eight only, the two leads' second and the snare went unplayed
+        // without a word.
+        let piece = Piece::parse(
+            "tempo 120\n[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
+             sequence: a3:16\nsequence2: e3:16\nbass: a1:16\nlead: a4:16\nlead2: e4:16\n\
+             kick: x\nhat: x\nsnare: x",
+        )
+        .unwrap();
+        assert_eq!(piece.sections[0].tracks.len(), LINES);
+        let heard = play(&piece, 1);
+        let mut layers: Vec<Layer> = Vec::new();
+        let mut drums: Vec<Drum> = Vec::new();
+        let (mut chords, mut stacks) = (0, 0);
+        for (_, event) in &heard {
+            match event {
+                Event::Note { layer, .. } => layers.push(*layer),
+                Event::Drum { drum, .. } => drums.push(*drum),
+                Event::Chord { count, .. } if *count > 0 => chords += 1,
+                Event::Stack { .. } => stacks += 1,
+                _ => {}
+            }
+        }
+        assert_eq!((chords, stacks), (1, 1));
+        assert_eq!(layers.len(), 5, "{layers:?}");
+        for layer in [
+            Layer::Sequence,
+            Layer::Sequence2,
+            Layer::Bass,
+            Layer::Lead,
+            Layer::Lead2,
+        ] {
+            assert!(layers.contains(&layer), "{layer:?}");
+        }
+        assert_eq!(drums.len(), 3, "{drums:?}");
     }
 
     #[test]

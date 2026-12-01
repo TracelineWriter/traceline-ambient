@@ -72,7 +72,7 @@ use crate::groove::{
 use crate::instrument::Instrument;
 use crate::piece::{
     Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
-    Setting, Sits, Slot, Sounds, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
+    Setting, Sits, Slot, Sounds, Track, Vowel, Wave, What, WindProfile, BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2526,6 +2526,17 @@ fn finish(
             }
         }
     }
+    // A playhead keeps a place for so many tracks and would leave the
+    // rest unplayed without a word: a section that holds more is refused
+    // here. No piece can write one while every kind of track has its
+    // place; this speaks the day a kind is added and the place is not.
+    if tracks.len() > LINES {
+        return Err(fail(format!(
+            "section « {} » has {} tracks, and {LINES} at most are played: take one out, or give the engine a place for it, « LINES » in the piece module",
+            draft.name,
+            tracks.len()
+        )));
+    }
     // What the generated loops follow: the chords written for that, or
     // else those the strings play.
     let section_harmony = harmony.clone().or_else(|| strings.clone());
@@ -4540,6 +4551,46 @@ kick: as floor
     }
 
     const THEME: &str = "[motif theme]\na4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |";
+
+    #[test]
+    fn every_kind_of_track_has_a_place_to_be_played_from() {
+        // Every name a track can have. One added to `kind` belongs here
+        // too, and the count below then says to make room for it.
+        const NAMES: [&str; 12] = [
+            "strings",
+            "pad",
+            "sequence",
+            "sequence2",
+            "bass",
+            "lead",
+            "lead2",
+            "kick",
+            "snare",
+            "hat",
+            "chords",
+            "arp",
+        ];
+        for name in NAMES {
+            assert!(kind(name).is_some(), "{name}");
+        }
+        // The harmony and the arpeggiator's motif are kept apart: every
+        // other track takes one of the playhead's places.
+        let played = NAMES
+            .iter()
+            .filter(|name| !matches!(kind(name), Some(Kind::Harmony | Kind::Ranks)))
+            .count();
+        assert_eq!(played, LINES);
+        // All of them in one section: read, and none left unplayed.
+        let piece = Piece::parse(
+            "[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\nsequence2: e3:16\n\
+             bass: a1:16\nlead: a4:16\nlead2: e4:16\nkick: x\nsnare: x\nhat: x\n\
+             chords: [a2 c3 e3]:16\narp: 1:4 2:4 3:4 2:4",
+        )
+        .expect("every kind of track at once");
+        // The arpeggiator plays on the sequence, which is then not written.
+        assert_eq!(piece.sections[0].tracks.len(), LINES - 1);
+        assert!(piece.sections[0].arp.is_some());
+    }
 
     #[test]
     fn a_length_is_steps_or_a_part_of_them() {
