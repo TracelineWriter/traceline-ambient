@@ -331,6 +331,7 @@ commencer par le mot `sound`, `motif`, `part` ou `lofi`, ni être `drone`. Ses r
 | `tempo 110` | Battements par minute pour cette section | 20 à 300 | le `tempo` du morceau, ou 100 |
 | `wind 0.6` | Niveau du vent. `wind: 0.9 > 0.2` le fait bouger : voir [Les courbes](#les-courbes) | 0 à 1 | 0 |
 | `echo 3` | Durée de l'écho à bande, en pas | 0,25 à 16 | 3 |
+| `higher 2` | La section sonne autant de demi-tons au-dessus de là où elle est écrite, et avec `lower 7` autant en dessous : voir [Une autre tonalité pour un passage](#une-autre-tonalité-pour-un-passage) | 1 à 24 | là où elle est écrite |
 
 L’en-tête choisit la couleur, pas le niveau. `classic`, ou l’absence de
 ligne `wind-profile`, garde exactement le vent balayé d’origine. `breeze`
@@ -418,6 +419,47 @@ ou `kick: as floor`, et ne peut pas être nommé dans une ligne `play`. Un
 accompagnement et une section ne peuvent pas porter le même nom. Un
 [album](#un-album) peut contenir des accompagnements : c'est ainsi que les
 parties d'un album partagent leurs accords et leur batterie.
+
+### Une autre tonalité pour un passage
+
+Une section peut sonner plus haut ou plus bas qu'elle n'est écrite.
+`higher 2` déplace tout ce qu'elle joue de deux demi-tons vers le haut, un
+ton, et `lower 7` de sept vers le bas, une quinte. Avec `like`, un thème
+est haussé la dernière fois qu'il revient en deux lignes :
+
+```text
+[last]
+like theme
+higher 2
+```
+
+Chaque hauteur de la section est déplacée : ses notes et ses motifs, ses
+accords, sa basse, et les accords que lit son arpégiateur. La batterie ne
+l'est pas, et le mode non plus : une section en ré mineur déplacée de deux
+demi-tons vers le haut est en mi mineur. Le nombre compte des demi-tons,
+de 1 à 24, et une section le dit une fois.
+
+| Écrit | Où sonne la section |
+| --- | --- |
+| `higher 2` | Un ton au-dessus de là où elle est écrite |
+| `lower 7` | Une quinte en dessous |
+| `like dawn`, quand `dawn` dit `higher 2` | Là où sonne `dawn` : une section reprise par `like` vient avec son déplacement |
+| `like dawn` puis `higher 3` | Trois demi-tons au-dessus de là où sonne `dawn`, cinq au-dessus de là où elle est écrite |
+| `like dawn` puis `lower 2` | Là où `dawn` est écrite |
+| `bass: as dawn` | Comme `dawn` écrit sa basse : une piste reprise seule n'est pas déplacée avec la section d'où elle vient, et la section qui la reprend dit où elle sonne |
+
+La ligne se place n'importe où dans sa section après `like` : ce qui est
+écrit avant elle et ce qui est écrit après sont déplacés de la même façon.
+Un accompagnement peut être déplacé, et toute section qui le reprend part
+de là.
+
+Une note déplacée hors de l'étendue c0 à c9 est refusée. L'est aussi une
+section déplacée qui laisserait derrière elle ce que le moteur invente en
+jouant, qui reste dans la tonalité du morceau : avec des
+[parties](#des-boucles-à-côté-de-sections-écrites), un bourdon ou un
+[groupe](#un-groupe-sous-des-sections-écrites), la section dit
+`parts none`, `drone 0` ou `band none`. Un `tuning` reste construit sur la
+note qu'il nomme.
 
 ## Les pistes
 
@@ -2340,8 +2382,9 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Un motif ne se déplace que par degrés, pas par demi-tons. On ne peut pas
   lui donner d'autres forces que celles avec lesquelles il est écrit :
   `plain` les retire, et rien n'en met d'autres à leur place. `in` change
-  sa gamme et non sa tonique : un motif ne se joue pas dans une autre
-  tonalité le temps d'un passage.
+  sa gamme et non sa tonique : seule une section entière se joue dans une
+  autre tonalité, avec `higher` ou `lower`, et jamais un seul de ses
+  motifs.
 - Un motif ne se renverse qu'autour de sa première note : on ne peut pas
   donner à `mirror` une autre note autour de laquelle tourner.
 - Un choix dans la ligne `play` se fait entre des sections entières : on ne
@@ -2353,7 +2396,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   mesure.
 - Pas de noms d'accords : `Dm` doit s'écrire `[d3 a3 d4 f4]`, ou comme son
   degré sur la piste `chords`.
-- Un passage qui n'est pas un motif ne peut pas être transposé.
+- Un passage qui n'est pas un motif se transpose comme une section
+  entière ou pas du tout. Une section déplacée par `higher` ou `lower`
+  garde son mode, et les boucles, le bourdon et le groupe ne la suivent
+  pas : elle doit s'en passer. Rien d'autre ne met un passage dans une
+  autre tonalité : `key` se dit une fois, pour le morceau.
 - Une note ne peut pas être liée par-dessus la fin d'une section.
 - Les barres de mesure ne sont pas vérifiées dans les grilles de batterie.
 
