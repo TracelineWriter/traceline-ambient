@@ -23,6 +23,11 @@ album nebula-album.txt
 # the sections without a rhythm take the same strings. Neither was in
 # the sketches.
 
+# This part sings the theme at three strengths: the album's theme and its
+# three answers are marked, and the album says how and when that was
+# chosen. Here the first time through is « varied », as it was before
+# the marks, where the sketch they were chosen on has it as written.
+
 # Strings alone, out of the wind.
 [dawn]
 bars 8
@@ -94,13 +99,16 @@ bass: walk varied 0.2
 # First time. A ~ slides into the note that follows it: here, into the long
 # note each line comes to rest on. Each line is « varied »: a passing note,
 # a grace note or a note struck twice slips in, never the same way two
-# passes running, and every line still lands where it is written.
-lead: theme varied 0.3 answer varied 0.3 fall varied 0.3 close varied 0.3
-# Second time, climbing higher before it comes home.
-lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
-lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
-lead: g5:4 a5:4 ~bb5:4 a5:4 | g5:8 ~d5:8 |
-lead: e5:6 c#5:2 e5:4 ~a5:4! | a5:16 |
+# passes running, and every line still lands where it is written. A
+# take keeps the strengths of the notes it keeps.
+lead: theme varied 0.3 answer varied 0.3
+lead: fall varied 0.3 close varied 0.3
+# Second time, climbing higher before it comes home. The weight goes to
+# the notes the melody climbs to, and its last note is left as it was.
+lead: a4:6 d5:2? f5:4 ~a5:4! | g5:8 f5:4 e5:4? |
+lead: f5:6! d5:2? bb4:4 d5:4 | ~f5:12 -:4 |
+lead: g5:4 a5:4 ~bb5:4! a5:4 | g5:8 ~d5:8? |
+lead: e5:6 c#5:2? e5:4 ~a5:4! | a5:16 |
 # The drums say where a phrase ends. Seven bars in eight are one bar: the
 # bass drum on the first beat and the third, with a stroke after it, the
 # snare on the second and the fourth, the hat in eighths. The fourth

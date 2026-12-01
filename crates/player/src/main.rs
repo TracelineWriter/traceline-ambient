@@ -12,9 +12,14 @@ use gpui::{
 };
 use session::{Display, State, elapsed};
 use std::time::Duration;
+use traceline_ambient::Heard;
 use worker::{Command, Worker};
 
 gpui::actions!(player, [Quit]);
+
+/// Open, Play, Stop, Mark and Volume come first in the order of focus;
+/// then the sections, the sounds, the markers and the footer.
+const FIXED: usize = 5;
 
 type Drafts = std::collections::HashMap<(std::path::PathBuf, u64), (u64, markers::Marker)>;
 
@@ -87,6 +92,11 @@ impl PlayerWindow {
         if let Some(worker) = &mut worker {
             worker.finish_on_quit(cx);
         }
+        // A score named on the command line is opened as Open… would open it, and not played.
+        let opened = std::env::args_os()
+            .nth(1)
+            .filter(|path| !path.to_string_lossy().starts_with('-'))
+            .and_then(|path| worker.as_ref()?.send(Command::Open(path.into())).ok());
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| {
             weak.update(cx, |view, cx| {
@@ -127,13 +137,16 @@ impl PlayerWindow {
                                     );
                             let previous_drafts = view.drafts.len();
                             let previous_path = view.display.path.clone();
-                            let focused_marker = view.control.checked_sub(5).and_then(|index| {
-                                view.display
-                                    .ledger
-                                    .markers
-                                    .get(index / 3)
-                                    .map(|marker| (marker.id, index % 3))
-                            });
+                            let focused_marker = view
+                                .control
+                                .checked_sub(view.first_marker())
+                                .and_then(|index| {
+                                    view.display
+                                        .ledger
+                                        .markers
+                                        .get(index / 3)
+                                        .map(|marker| (marker.id, index % 3))
+                                });
                             if !view
                                 .display
                                 .refresh_if_current(display, view.pending_revision)
@@ -157,7 +170,7 @@ impl PlayerWindow {
                                     .iter()
                                     .position(|marker| marker.id == id)
                             {
-                                view.control = 5 + row * 3 + action;
+                                view.control = view.first_marker() + row * 3 + action;
                             }
                             view.next_marker = view.next_marker.max(
                                 view.display
@@ -209,7 +222,7 @@ impl PlayerWindow {
             editing: None,
             edit_subscription: None,
             next_marker: 1,
-            pending_revision: 0,
+            pending_revision: opened.unwrap_or(0),
             marker_scroll: gpui::ScrollHandle::new(),
             drafts: std::collections::HashMap::new(),
             exit: quit::Gate::default(),
@@ -270,8 +283,47 @@ impl PlayerWindow {
         ));
     }
 
+    fn sections(&self) -> &[String] {
+        self.display
+            .context
+            .as_ref()
+            .map_or(&[], |context| &context.sections)
+    }
+
+    fn first_sound(&self) -> usize {
+        FIXED + self.sections().len()
+    }
+
+    fn first_marker(&self) -> usize {
+        self.first_sound() + self.display.sounds.len()
+    }
+
+    /// Goes to a section and stays in it; asked of the one stayed in, lets the piece move on.
+    fn toggle_loop(&mut self, section: usize, cx: &mut Context<Self>) {
+        self.display.looped = (self.display.looped != Some(section)).then_some(section);
+        self.send(Command::Loop(self.display.looped), cx);
+    }
+
+    /// Takes a sound out of what is heard or brings it back. With `alone`
+    /// it is left alone, and asked again brings everything back.
+    fn toggle_sound(&mut self, index: usize, alone: bool, cx: &mut Context<Self>) {
+        let Some((_, sound)) = self.display.sounds.get(index) else {
+            return;
+        };
+        let heard = self.display.heard;
+        self.display.heard = if alone {
+            if heard == *sound { Heard::ALL } else { *sound }
+        } else if heard.with(*sound) == heard {
+            heard.without(*sound)
+        } else {
+            heard.with(*sound)
+        };
+        self.send(Command::Heard(self.display.heard), cx);
+    }
+
     fn footer_end(&self) -> usize {
-        5 + self.display.ledger.markers.len() * 3
+        self.first_marker()
+            + self.display.ledger.markers.len() * 3
             + usize::from(self.can_retry())
             + usize::from(self.has_unsaved()) * 2
     }
@@ -461,9 +513,16 @@ impl PlayerWindow {
                 self.send(Command::Stop, cx);
             }
             3 => self.mark(false, window, cx),
-            index if index >= 5 => {
-                let row = (index - 5) / 3;
-                let footer = 5 + self.display.ledger.markers.len() * 3;
+            index if (FIXED..self.first_sound()).contains(&index) => {
+                self.toggle_loop(index - FIXED, cx)
+            }
+            index if (self.first_sound()..self.first_marker()).contains(&index) => {
+                self.toggle_sound(index - self.first_sound(), false, cx)
+            }
+            index if index >= self.first_marker() => {
+                let first = self.first_marker();
+                let row = (index - first) / 3;
+                let footer = first + self.display.ledger.markers.len() * 3;
                 if index == self.footer_end() && self.exit.application_pending() {
                     if self.exit.cancel_application() {
                         quit::reply(false);
@@ -485,7 +544,7 @@ impl PlayerWindow {
                     self.save_recovery(cx);
                 } else if let Some(marker) = self.display.ledger.markers.get(row) {
                     let marker = self.local_marker(self.display.path.as_deref(), marker);
-                    match (index - 5) % 3 {
+                    match (index - first) % 3 {
                         0 => self.edit(marker.id, marker.note, window, cx),
                         1 => {
                             if let Some(path) = &self.display.path {
@@ -657,6 +716,12 @@ impl PlayerWindow {
             "o" if event.keystroke.modifiers.control || event.keystroke.modifiers.platform => {
                 self.open(cx)
             }
+            "enter" | "space"
+                if event.keystroke.modifiers.shift
+                    && (self.first_sound()..self.first_marker()).contains(&self.control) =>
+            {
+                self.toggle_sound(self.control - self.first_sound(), true, cx)
+            }
             "enter" | "space" => self.activate(self.control, window, cx),
             "left" | "down" if self.control == 4 => {
                 self.volume(self.display.volume.saturating_sub(5), cx)
@@ -668,9 +733,9 @@ impl PlayerWindow {
             "end" if self.control == 4 => self.volume(100, cx),
             _ => return,
         }
-        if self.control >= 5 {
+        if self.control >= self.first_marker() {
             self.marker_scroll
-                .scroll_to_item(1 + (self.control - 5) / 3);
+                .scroll_to_item(1 + (self.control - self.first_marker()) / 3);
         }
         cx.stop_propagation();
         cx.notify();
@@ -715,6 +780,46 @@ impl PlayerWindow {
             }))
             .child(label)
     }
+
+    /// A small switch: a section to stay in, or a sound that is heard.
+    fn chip(
+        &self,
+        label: &str,
+        index: usize,
+        on: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        div()
+            .id(("chip", index))
+            .px_2()
+            .py_1()
+            .bg(rgb(if on { 0x3f6a47 } else { 0x303731 }))
+            .border_1()
+            .border_color(rgb(
+                if self.control == index && self.focus.is_focused(window) {
+                    0xb7efbf
+                } else {
+                    0x626d63
+                },
+            ))
+            .text_color(rgb(if on { 0xf0f4ef } else { 0x909a92 }))
+            .cursor_pointer()
+            .hover(|style| style.bg(rgb(0x4b574d)))
+            .on_click(
+                cx.listener(move |view, event: &gpui::ClickEvent, window, cx| {
+                    window.focus(&view.focus, cx);
+                    let first = view.first_sound();
+                    if event.modifiers().shift && (first..view.first_marker()).contains(&index) {
+                        view.control = index;
+                        view.toggle_sound(index - first, true, cx);
+                    } else {
+                        view.activate(index, window, cx);
+                    }
+                }),
+            )
+            .child(label.to_owned())
+    }
 }
 
 impl Render for PlayerWindow {
@@ -735,7 +840,7 @@ impl Render for PlayerWindow {
         messages.extend(self.picker_error.clone());
         messages.extend(self.display.error.clone());
         if messages.is_empty() {
-            messages.push("Tab: focus · Enter: activate · Volume: ← → · Ctrl/Cmd+O: open".into());
+            messages.push("Tab: focus · Enter: activate · Volume: ← → · Ctrl/Cmd+O: open · Shift+click or Shift+Enter on a sound: alone".into());
         }
         div()
             .id("player")
@@ -780,7 +885,7 @@ impl Render for PlayerWindow {
                     .gap_4()
                     .p_4()
                     .flex_1()
-                    .min_h(px(152.))
+                    .min_h(px(200.))
                     .bg(rgb(0x101813))
                     .border_1()
                     .border_color(rgb(0x535f54))
@@ -801,8 +906,27 @@ impl Render for PlayerWindow {
                     )
                     .child(
                         div()
+                            .id("listen")
                             .flex()
+                            .flex_col()
                             .flex_1()
+                            .min_h_0()
+                            .gap_1()
+                            .overflow_y_scroll()
+                            .text_size(px(12.))
+                            .when(!self.display.listen.is_empty(), |panel| {
+                                panel.child("Where to listen, read from the text:").children(
+                                    self.display
+                                        .listen
+                                        .iter()
+                                        .map(|line| div().child(format!("· {line}"))),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_shrink_0()
                             .items_end()
                             .justify_between()
                             .gap_4()
@@ -815,10 +939,22 @@ impl Render for PlayerWindow {
                                     )
                                     .child(div().text_size(px(12.)).child("Elapsed")),
                             )
-                            .child(div().child(format!(
-                                "Section: {}",
-                                self.display.section.as_deref().unwrap_or("—")
-                            ))),
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .items_end()
+                                    .when(self.display.reloads > 0, |column| {
+                                        column.child(div().text_size(px(12.)).child(format!(
+                                            "Read again after a save: {}",
+                                            self.display.reloads
+                                        )))
+                                    })
+                                    .child(format!(
+                                        "Section: {}",
+                                        self.display.section.as_deref().unwrap_or("—")
+                                    )),
+                            ),
                     ),
             )
             .child(
@@ -878,6 +1014,48 @@ impl Render for PlayerWindow {
                             .child(format!("{}%", self.display.volume)),
                     ),
             )
+            .when(!self.sections().is_empty(), |panel| {
+                panel.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_1()
+                        .text_size(px(13.))
+                        .child(div().w(px(56.)).child("Loop"))
+                        .children(self.sections().iter().enumerate().map(|(place, name)| {
+                            self.chip(
+                                name,
+                                FIXED + place,
+                                self.display.looped == Some(place),
+                                window,
+                                cx,
+                            )
+                        })),
+                )
+            })
+            .when(!self.display.sounds.is_empty(), |panel| {
+                panel.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_1()
+                        .text_size(px(13.))
+                        .child(div().w(px(56.)).child("Heard"))
+                        .children(self.display.sounds.iter().enumerate().map(
+                            |(place, (name, sound))| {
+                                self.chip(
+                                    name,
+                                    self.first_sound() + place,
+                                    self.display.heard.with(*sound) == self.display.heard,
+                                    window,
+                                    cx,
+                                )
+                            },
+                        )),
+                )
+            })
             .child(
                 div().id("markers").track_scroll(&self.marker_scroll).flex().flex_col().gap_2().h(px(136.)).flex_shrink_0().overflow_y_scroll()
                     .child(format!("Markers ({}) · Shift-M: mark, pause and comment", self.display.ledger.markers.len()))
@@ -887,9 +1065,9 @@ impl Render for PlayerWindow {
                         div().id(("marker", marker.id)).flex().flex_col().gap_1().p_2().bg(rgb(0x101813))
                             .child(div().flex().items_center().gap_2()
                                 .child(div().flex_1().min_w_0().text_ellipsis().child(marker.label()))
-                                .child(self.button("Note", 5 + row * 3, true, window, cx))
-                                .child(self.button("Copy", 6 + row * 3, true, window, cx))
-                                .child(self.button("Replay", 7 + row * 3, !matches!(self.display.state, State::Starting | State::Preparing | State::Stopping), window, cx)))
+                                .child(self.button("Note", self.first_marker() + row * 3, true, window, cx))
+                                .child(self.button("Copy", self.first_marker() + 1 + row * 3, true, window, cx))
+                                .child(self.button("Replay", self.first_marker() + 2 + row * 3, !matches!(self.display.state, State::Starting | State::Preparing | State::Stopping), window, cx)))
                             .when(!note.is_empty(), |row| row.child(div().text_size(px(13.)).child(note.to_owned())))
                             .when(changed, |row| row.child(div().text_size(px(12.)).text_color(rgb(0xf0d0ac)).child("Different engine, score or album version; the original time is unchanged.")))
                     }))
@@ -909,11 +1087,11 @@ impl Render for PlayerWindow {
                     .child(div().id("errors").flex_1().min_w_0().h_full().overflow_y_scroll().flex().flex_col().gap_1().children(messages.into_iter().map(|message| div().child(message))))
                     .child(div().flex().flex_col().gap_1()
                         .when(self.can_retry() || self.exit.application_pending(), |panel| panel.child(div().flex().gap_1()
-                            .when(self.can_retry(), |row| row.child(self.button("Retry save", 5 + self.display.ledger.markers.len() * 3, true, window, cx)))
+                            .when(self.can_retry(), |row| row.child(self.button("Retry save", self.first_marker() + self.display.ledger.markers.len() * 3, true, window, cx)))
                             .when(self.exit.application_pending() && !self.exit.terminating(), |row| row.child(self.button("Cancel Quit", self.footer_end(), true, window, cx)))))
                         .when(self.has_unsaved(), |panel| panel.child(div().flex().gap_1()
-                            .child(self.button("Copy unsaved", 5 + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), true, window, cx))
-                            .child(self.button("Save recovery…", 6 + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), !self.saving_recovery, window, cx))))),
+                            .child(self.button("Copy unsaved", self.first_marker() + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), true, window, cx))
+                            .child(self.button("Save recovery…", self.first_marker() + 1 + self.display.ledger.markers.len() * 3 + usize::from(self.can_retry()), !self.saving_recovery, window, cx))))),
             )
     }
 }
@@ -942,11 +1120,11 @@ fn main() {
             }
         })
         .detach();
-        let bounds = Bounds::centered(None, size(px(820.), px(660.)), cx);
+        let bounds = Bounds::centered(None, size(px(820.), px(760.)), cx);
         if let Err(error) = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(760.), px(620.))),
+                window_min_size: Some(size(px(760.), px(720.))),
                 titlebar: Some(gpui::TitlebarOptions {
                     title: Some("Traceline Ambient".into()),
                     ..Default::default()

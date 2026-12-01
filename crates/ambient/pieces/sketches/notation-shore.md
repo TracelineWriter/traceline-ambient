@@ -16,6 +16,14 @@ more of it: `notation-mirage-definitions.txt` and
 [Mirage](#definitions-tried-on-mirage) and
 [Tide](#definitions-tried-on-tide).
 
+A last one, `notation-solstice-sounds.txt`, tries a sound that has a name,
+on the first part of Solstice, and `notation-instruments.txt` writes out
+what an instrument says of itself. Both are under
+[Solstice](#sounds-with-a-name-tried-on-solstice).
+`notation-solstice-forms.txt` is that sketch again with the writing brought
+to one form, as a rule: see
+[one form](#one-form-as-a-rule-tried-on-solstice).
+
 What a piece is made of, whatever the writing, is in two notes beside this
 one. `notation-kinds.md` has the kinds of thing a piece holds, what each
 instrument takes and what may be done to a line. `notation-settings.md`
@@ -23,11 +31,15 @@ has its settings: what each is, where it may be written and whether it may
 move. Both were passed over the 25 shipped pieces, to see what their rules
 would refuse.
 
-The sketches, and what was measured of them below, are of commit
-`b0e91b6`. The main branch has moved since: Tide now has a `wind-profile
-gusts` line and Mirage a `tuning just` line that the sketches do not have,
-and the two were not measured again. The two notes were counted afresh on
-the main branch at `2c593ea`, with Solstice and the words it brought.
+The sketches of Shore, Mirage and Tide, and what was measured of them
+below, are of commit `b0e91b6`. The main branch has moved since: Tide now
+has a `wind-profile gusts` line and Mirage a `tuning just` line that the
+sketches do not have, and the two were not measured again. The two
+sketches of Solstice and the two notes are of the main branch at
+`2c593ea`. It has moved since as well: the lead of Solstice now has
+`detune 0` and `still 1`, a setting the notes do not count, and its second
+lead a block of its own that says the same two lines. The sketches have
+none of that, and were not measured again.
 
 They answer the roadmap's entry « How a piece is played has no way of its
 own to be said », and two kinds of gap among those `notation.md` lists
@@ -251,7 +263,161 @@ Not tried in any of the three: `like` and a backing, which the parts of
 Nebula use; an album; a groove; `arp.turn` and `arp.fill`; a tempo of a
 section's own.
 
-## The three trials, counted
+## Sounds with a name, tried on Solstice
+
+`notation-solstice-sounds.txt` is the first part of Solstice, in
+*definitions* as `notation-kinds.md` asks for it: a value is given with
+`let`, and a part or a section is written under its own word. It was
+chosen for its voice. One viola sings both sisters, and in four sections
+it is heard from far off, which format 1 says with two curves that do not
+move.
+
+**Measured, on 2026-11-29.** Unfolded into format 1 by a script, the
+sketch gives the 215 written lines of `pieces/solstice-1.txt`, in the same
+order. Five minutes of each, rendered with seed 1 at 48 kHz and 16 bits,
+are identical to the bit. They were rendered without a bank, so the
+stand-ins played. Nothing was heard. The script is a check and is not
+kept.
+
+**What held.**
+
+- *A sound is a value.* `let voice = sound { … }` is given once and two
+  parts take it: `part lead { sound voice }`, `part lead2 { sound voice
+  }`. Format 1 says the same by a rule, that a second lead with no block
+  of its own is the first.
+- *A sound taken with what changes of it is a sound.* `let far = voice {
+  reverb 2 / level 0.44 }`, and a section says `lead.sound far`. Eight
+  curves that do not move become four lines, and the far voice has a
+  name. The prayer, less deep, is `lead.sound far { reverb 1.8 }`.
+- *A lot.* The backing is `let march = lot { … }`, and four sections take
+  it with `like`. What is left out is named by its part: `without bass
+  drums`, where format 1 names the kick and the snare.
+- *A figure that waits for a figure*, a second time after Mirage:
+  `close(theme mirror)` is the plain close of either voice.
+- *Values and instances apart.* Six things are given with `let`: a theme,
+  two figures, two sounds, a lot. Parts, sections and the drone have their
+  own word.
+
+**What it cost.**
+
+- *It is longer again*: 247 lines against 215. The braces that close 11
+  parts and 12 sections are most of it.
+- *A part has its sound in two ways*, by a name or written in the part.
+  The sketch keeps the name for what is taken twice; nothing in the
+  writing says so.
+- *A value and a section took one name without meaning to.* `voice` is
+  the sound and a section of the piece. The two lists of names allow it,
+  as they allow `call` in Mirage, and it was done here without noticing.
+- *Which lines of a sound the viola takes is not on the page.* `voice`
+  names a viola and then sets a filter, which only the synthesiser that
+  stands in for it has. The reader has to know that a recorded instrument
+  takes the level, the reverberation and the vibrato, and no more.
+- *A section may only give a part a sound that differs by what can move.*
+  `far` changes two numbers. One that changed a `wave` would have to be
+  refused, with a sentence, and the reader cannot tell which without a
+  table.
+
+The last two are why `notation-instruments.txt` is there. It writes out,
+for the drums, the string machine and a recorded instrument, what each
+takes, what can be set on it, what it is when left out and whether a curve
+may move it; and for the recorded one, what it needs and who plays without
+it. With that table the two costs are a sentence from the reader. It says
+nothing of how a sound is made: an instrument added to the engine, or
+brought from outside it, would say that much and no more.
+
+**Not tried.** A sound shared by the pieces of an album, as Nebula's are;
+a sound whose making is written in the piece, wired from oscillators and
+filters; the declaration of a synthesiser, which is 34 numbers and 4
+words.
+
+## One form, as a rule, tried on Solstice
+
+`notation-solstice-forms.txt` is the sketch above again, with the same
+names in the same order, and the writing brought to one form. A reader of
+it knows five things and not one word:
+
+1. An instruction is a word and what it is given, on one line: `bars 16`.
+2. A block is an instruction that ends on `{`, and holds what comes until
+   its `}`: `section vigil {`.
+3. A word may say whose it is, with a dot: `lead.sound`, `drums.kick`.
+4. What a block holds is said by its word: instructions, or, in a line of
+   music, music.
+5. In a line of music a thing is an event, a name, or a name and what it
+   waits for between parentheses; the words after it change it.
+
+The words are in tables beside the reader, not in it.
+
+| The sketch before | This one | The rule behind it |
+| --- | --- | --- |
+| `let theme = notes { … }` | `notes theme { … }` | a block is a word, a name, and what it holds |
+| `let far = voice { reverb 2 }` | `sound far { like voice / reverb 2 }` | no braces after a name: `like` takes a sound as it takes a lot |
+| `lead: theme first 3` | `lead theme first 3` | a part that plays is a word like another |
+| `lead.sound far { reverb 1.8 }` | `lead.sound far`, then `lead.reverb 1.8` | a setting is written where it holds, and the nearer wins |
+
+**Measured, on 2026-12-01.** A script of some thirty lines that knows the
+five rules, and no word, reads the whole sketch into a tree. With the
+tables of words beside it, the sketch unfolds into the 215 written lines of
+`pieces/solstice-1.txt`, in the same order, and five minutes rendered
+without a bank, with seed 1 at 48 kHz and 16 bits, are identical to the
+bit. Nothing was heard. The script is a check and is not kept.
+
+What that reader makes of a section, printed as lists, which is what a tool
+would hand an editor:
+
+```text
+(section vigil
+  (bars 16)
+  (echo 6)
+  (wind 0.25)
+  (parts cellos:0.8 body reed bell:0.8 flame:0.6)
+  (chords [a2 e3 a3 c4]:128 [f2 c3 f3 a3]:128)
+  (lead.sound far)
+  (lead -:96 theme first 3 -:145)
+  (or -:16))
+```
+
+**What the rule gave.**
+
+- *A word the engine gains is a row in a table.* Nothing in the reader
+  names `bars`, `section` or `lead`.
+- *Three writings are gone*: `let` and its `=`, the colon after a part,
+  and braces after a name. Each was a second way to say something.
+- *A value and an instance are told apart by their word*, `notes`, `sound`
+  and `lot` on one side, `part`, `section` and `drone` on the other. It is
+  what `notation-kinds.md` asked, without `let`.
+- *The file is a tree to a tool*, and each line of it a list.
+- *It is no longer than the sketch before it*: 249 lines for 247, and
+  4,347 characters of writing for 4,408. The shipped piece is 215 lines
+  and 4,224 characters.
+
+**Where the rule strains.**
+
+- *A line of music is not an instruction.* Inside `notes theme { … }` a
+  line begins on an event, not on a word. The reader takes `5:7` for a
+  word and no harm comes of it, since the block's own word says what it
+  holds, but the fourth rule is an exception: the one that keeps notes
+  written as notes.
+- *`or` leans on the line above it.* What it means is in the instruction
+  before it, and the tree does not show that it belongs to the lead. An
+  editor that moves lines has to know.
+- *A part cannot take a section's word for its name.* With no colon,
+  `wind`, `drone`, `echo`, `parts`, `bars`, `chords`, `like` and `or` are
+  taken. And nothing marks, to the eye, the lines that hold music: whether
+  that reads worse is for the eye to say.
+- *What a word is given has writings of its own*: `parts cellos:0.8 body`,
+  `layer -12 2 0.07`, `instrument sampled viola or lead`, a curve
+  `0.7 > 0.35`. The form stops at the word, and each of these is a small
+  notation that the table of its word has to describe.
+- *The dot does two jobs.* `lead.sound` is a setting of a part and
+  `drums.kick` an entry of one. Only the tables tell them apart.
+- *`voice` is still a sound and a section.* It now shows at a glance, each
+  standing after its word.
+
+**Not tried.** The tree written back to a file; a part opened again inside
+a section, `lead { … }`, in place of the dot; names for what a word is
+given, as `layer` would need.
+
+## The trials, counted
 
 Written lines, comments and blank lines not counted. A count, which says
 nothing of which reads best.
@@ -261,6 +427,8 @@ nothing of which reads best.
 | Shore | 77 | 96 | the two bass lines |
 | Mirage | 198 | 205 | three sections on one backing, 66 lines to 33 |
 | Tide | 63 | 81 | the versions of the voice, in their section |
+| Solstice | 215 | 247 | the far voice, eight curves to four lines |
+| Solstice, in one form | 215 | 249 | the same; 61 characters fewer than the line above |
 
 *Definitions* is shorter where a piece says something twice and longer
 everywhere else. Most of what the trials found is not about the way of

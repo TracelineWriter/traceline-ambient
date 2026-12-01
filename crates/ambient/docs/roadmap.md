@@ -39,6 +39,10 @@ What a day of listening settled, and should not be undone without an ear:
   ear; slides are used sparingly in them.
 - What plays behind a melody must vary from piece to piece in what it
   plays, not only in its sound.
+- What is played to its end, an album or a piece, ends without a tail:
+  after its last chord the sound dies in a few seconds, and nothing
+  comes up over it, the wind least of all. A wind coming up is for
+  leaving a part that another follows.
 
 Read on 2026-11-29 against what a tool for making records is asked for,
 which this is not yet. Four entries came of it: a way in and a way out, a
@@ -95,7 +99,17 @@ A first desktop player lives beside the engine in `crates/player`, using
 GPUI directly. It opens local scores with a native file picker and shows
 the title, state, elapsed time and section, with Play, Stop and Volume.
 The charcoal-and-green window uses the existing player and built-in
-sounds; it neither edits nor reloads scores. The native window and
+sounds; it does not edit scores. Since 2026-12-01 it reads the open score
+again each time it is saved, and has a switch per section to stay in one
+and a switch per sound to take it out of what is heard or leave it alone:
+what the `play` example does from typed lines, for whoever changes a
+score in a text editor beside the window. Its display says where to
+listen in the harmony of what is written, as `check` reads it from the
+text, and says it again with each saved version. Its tests cover the
+reading again, the state kept and that reading; the switches and the
+reading were seen in the native window on macOS. The author tried it on
+Landing and on Lantern the same day and found it good; what was found
+wanting on Landing is below. The native window and
 controls were checked on Linux with X11 and a clocked null output, and
 on macOS with a runtime-shader debug build driven by events posted inside
 the app. The Mac check opened a score, played, stopped, changed volume,
@@ -118,6 +132,21 @@ audio; that launch is not a listening check.
 A piece is still written in a text editor; a graphical score editor is
 left for later.
 
+Left, of the switches for sounds, and noticed by the author on Landing
+on 2026-12-01:
+
+- **The band of a groove is one sound.** In a lofi piece the piano, the
+  bass, the drums and the melody are all the band's, so its switch takes
+  out nearly everything, and nothing leaves the bass alone or the drums
+  out. Wanted: a name for each of the band's players, which `heard`
+  decides and the band's mix has to obey, with a render identical to the
+  bit when everything is heard.
+- **Every machine is listed, used or not.** A piece that writes nothing
+  for the strings still has their switch, which does nothing; on a lofi
+  piece `bass` and `drums` are the synthesisers the piece does not use,
+  not the band's. Wanted: only the sounds the piece has, which is for
+  `heard` to say too.
+
 Wanted: an editor for piece files with some graphics to it, built with
 [GPUI](https://www.gpui.rs/), the Rust interface toolkit of the Zed editor.
 The text file stays the piece: the editor is another way to read and write
@@ -128,10 +157,12 @@ it, not a second format.
   language. Neither is a dependency.
 - Open questions: what is drawn and what stays text (the sections along a
   timeline, the drum grids, the curves, the parts and their levels per
-  section are the obvious candidates); whether it plays the piece itself,
-  with the hot reload the `play` example has, and shows where the playhead
-  is. The player already lives in a separate app crate, keeping GPUI out
-  of the engine's default dependencies.
+  section are the obvious candidates); whether the text is edited in the
+  window, which needs a text area of several lines that the player does
+  not have; where the playhead is shown. It plays the piece itself, with
+  the hot reload the `play` example has. The player already lives in a
+  separate app crate, keeping GPUI out of the engine's default
+  dependencies.
 
 ## A format a musician composes in
 
@@ -143,9 +174,10 @@ Wanted: that a musician can sit down with the reference and compose, not
 only tweak a shipped piece.
 
 Built: named motifs, moved by degrees of any of twelve scales, slowed,
-quickened, turned over, reversed, cut down or varied; an album file that
-several pieces take their motifs and sounds from; sections that take
-from one another, and backings written to be taken.
+quickened, turned over, reversed, cut down, varied, or played without
+the strengths they are written with; an album file that several pieces
+take their motifs and sounds from; sections that take from one another,
+and backings written to be taken.
 
 What is left:
 
@@ -356,6 +388,31 @@ What is left:
   finale's women and men and of the chime of Nebula III: nothing was
   said of them. The notation said that a register is the lowest and
   highest note: it now says what the engine does.
+- **A loop does not know the melody.** It reads the chords, now and
+  ahead, and neither the notes a written line sings nor when it sings.
+  Measured on 2026-12-01 in the eight pieces that have loops and a
+  written line, with the seeds the playlists give them and Mirage with
+  the default one, each played twice through and the parts of Solstice
+  once, the colour parts left out. A loop holds a note a semitone from
+  a note of a line for half a second in each of the first two parts of
+  Solstice and 9.6 s in its finale, 4.7 s in Nebula III, under a second
+  in Nebula VI and in VII, never in Shore, and 78 s in Mirage, most of
+  it in stretches shorter than a second. In stretches of a second or
+  more that is 5.6 s in the finale, 2.9 s in Nebula III and 10.5 s in
+  Mirage, the longest of them 2.8 s. Heard: the finale's alone, the
+  cello's F under the E of both voices. The repository's measure reads
+  Solstice only: the five other pieces were measured the same way
+  outside it. Nothing is wanted of this. Where chords are written a loop
+  holds a note of the chord and no other, so a line that passes a
+  semitone from a loop passes a semitone from the chord: a tension
+  written with the line. Two things would be possible, and neither
+  before an ear points at a place:
+  - **A loop that keeps clear of the line.** It stays out of the octave
+    a line sings in, or waits while the line sings. No one asked for it,
+    and no measure calls for it.
+  - **The long notes of a line read as the chords are.** The reading
+    ahead already knows where the playhead is, so by the look of it this
+    is little work, the day a held note is heard to rub against one.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album. Built on
@@ -365,8 +422,9 @@ What is left:
   that wrote that figure out: taken by the word, each renders as it did,
   to the bit. Not tried on the three pieces, which still write theirs
   out. Left: the scale changes and not the tonic, so a motif is not
-  played in another key for a passage; and the scale asked for has as
-  many notes as the key's.
+  played in another key for a passage, though a whole section now is,
+  under *Music that marches and rises* below; and the scale asked for
+  has as many notes as the key's.
 - **What a take adds, read and not heard.** Built on 2026-11-30: `check`
   reads the harmony of what is written, without rendering it. It says
   where a chord starts over a bass note it does not have, and what the
@@ -395,7 +453,7 @@ What is left:
   note and no fault. So nothing asks for a rule in how a take is made,
   and both marks stay what `check` says they are: places to listen.
 - **How a section and a piece end, read and measured, not heard.** Built
-  on 2026-11-30, after the first draft of an album was heard through. A
+  on 2026-11-30, after a piece in four parts was first heard through. A
   kick written four bars long in a section of eight came round, and its
   three strokes were heard a second time under the last chord as it
   died; and the choir took ten seconds to die where five were kept.
@@ -561,9 +619,66 @@ heard only where a line says so:
   the four eighth notes it took the place of. The march was turned down
   as a whole by a little over a decibel, its level from 0.7 to 0.6: on
   one seed in five its last chord reached the limiter.
+- **Every track of a section is played.** Found on 2026-11-30, writing
+  the piece below: a section may hold ten tracks, the strings, the pad,
+  five lines and three drums, and a playhead kept a place for eight. The
+  ninth and the tenth went unplayed without a word. It keeps ten, and a
+  section with more tracks than there are places is now refused as it is
+  read, which none can be while every kind of track has its place: a
+  test counts the kinds against the places. No shipped piece had more
+  than eight: every piece and sketch that was there renders as it did,
+  to the bit, on a hundred and thirty renders. The epic sketches had a
+  snare written ninth under their fullest sections, which the author
+  therefore never heard: it is taken out of those already listened to,
+  so that they stay what was heard.
+- **A piece in four parts, in draft.** The author heard four themes
+  written over the march's ground on 2026-11-30,
+  `pieces/sketches/epic-theme-*.txt`, and kept all four; heard the four
+  at once, which was too loaded; and kept, of three lighter ways for
+  them to meet, two at a time, `epic-finale-pairs.txt`. A first draft of
+  the piece is beside them, `blazing-rides-*.txt` and a playlist, four
+  parts of six and a half minutes in all, under a working title: a
+  march, a gallop, a chorale and a last part that ends on the two pairs.
+  The author heard it through once that day and said two things, both
+  of its last seconds: three strokes of the kick came round again under
+  the choir as it died, a grid written shorter than its section, which
+  is corrected; and the choir took too long to die under a wind coming
+  up, so it is let go soon after the brass and the wind stays down,
+  which the author heard and kept. **The author heard it through again
+  on 2026-12-01 and said it holds for this version**, which may be
+  reworked later; nothing was said of one part apart from the others. It
+  was heard from the player, on headphones, and so placed around the
+  listener. Its levels are a measure's. It was first called a small
+  album: on 2026-12-01 the author said that, if it is published, it will
+  be as a piece, because of its length.
+- **A section in another key.** Asked for on 2026-12-01, once the piece
+  above had been heard. A key is said once, for the piece, and a motif
+  moves by degrees: the lift a theme is given the last time it comes
+  round could not be written, and the second and third parts of the
+  piece each write the ground out again, a fifth away. The author chose
+  how it is written that day, among three wordings of one passage: a
+  section says how far it sounds from where it is written, `higher 2`
+  or `lower 7`, in semitones, rather than its key, or a key for each of
+  its motifs. Every pitch of the section is moved, what it takes with
+  `like` as well, and its mode is not. Every piece and sketch there was
+  renders as it did, to the bit, on a hundred and fifty-one renders.
+  `pieces/sketches/epic-lift.txt` plays the end of the piece as it is
+  and then with its second pair of themes and its close a tone higher,
+  two sections of two lines each: **the author heard it on 2026-12-01
+  and said the lift holds**. The piece itself is not changed by it and
+  still ends in D minor. Measured: where D and A stood out in the first,
+  E and B do in the second, by 8 dB at least, and `check` finds the bass
+  on its chord at every place a chord starts.
 
 What is left, in the order proposed:
 
+- **Of the piece in four parts**: it is still a sketch under a working
+  title, and the author may rework it. Its brass is tongued, each note
+  let go at nine tenths, because a note said again on a recorded line
+  was silenced by the end of the one before; and `check` still marks
+  four held notes in it, since it reads a held note with the settings of
+  its sound and not with a section's curve, which is how those notes are
+  sent to the room that holds still.
 - **Of notes shorter than a step**: a drum grid writes them since
   2026-12-01, as a group that fills a beat, under *Electronic music
   with a beat* below; a motif played `varied` must be in whole
@@ -571,19 +686,22 @@ What is left, in the order proposed:
   a note shorter than a sixteenth is never as late as it is long,
   whatever `late` and `loose` ask, because a line holds one note that
   waits and the next would silence it.
-- **Of the march**: the snare written in its last two sections was
-  never played, a section having played eight tracks and no more. It
-  is left out of the file, so that the march sounds as it did: see
-  *Electronic music with a beat* below.
 - **Of the short strings**: they have all a level can give in the march
   and no more to give if they are wanted louder; and a general bank that
   keeps a variation of its own in its bank 1 under the section's number
   would be played for ours. The bank has no recording of a tremolo
   either: its « Strings Tremolo » is the same section with its level and
   brightness wavered eleven to fourteen times a second.
+- **Of a section in another key**: the loops, the drone and the band
+  stay in the key of the piece, so a moved section must be without them
+  and is refused otherwise; its mode cannot change; a passage shorter
+  than a section is not moved; and nothing prepares a lift but what the
+  piece writes before it.
 - Beyond these: chords on a recorded instrument, more than five lines,
-  drums other than the three of one kit, and a room shorter than the one
-  there is. The first two are the entry on the desk.
+  drums other than the three of one kit, a room shorter than the one
+  there is, and a tempo that broadens or presses, which jumps from one
+  section to the next and cannot glide. The first two are the entry on
+  the desk.
 
 ## Electronic music with a beat
 
@@ -739,22 +857,14 @@ so:
   stroke to an accented one or back, no less far, and starts over with
   each group.
 
-- **A section played its first eight tracks, and no more.** Found on
-  2026-12-01, on the way to more drums. A playhead kept a place for
-  eight tracks, from when a section could hold no more, and there are
-  ten kinds: a ninth and a tenth were read, kept and never played,
-  with no message. No shipped piece writes more than eight in a
-  section. Two sketches do: the refrain of `electro-hook`, whose hat
-  was silent, and two sections of `epic-march`, whose snare was.
-  Corrected: a playhead has a place for one track of each kind, and a
-  test plays a section that writes all ten. Every other piece and
-  sketch renders as it did, to the bit, checked on a hundred and two
-  renders of ten minutes. The hat of `electro-hook` is now played: its refrain
-  had not been heard without it either. The two snare lines of the
-  march are left out, with a note beside each, and the march renders
-  as it did, to the bit: its short strings and its roll were judged by
-  ear without that snare, which nobody has heard. For an ear to say:
-  whether the march wants it.
+- **The hat of a refrain, silent until now.** The refrain of
+  `electro-hook` writes nine tracks, its hat the ninth, and this work
+  was begun before *Every track of a section is played* above: the hat
+  was written and not played. The same defect was found again on the
+  way to more drums, on 2026-12-01, and what was done for it here gave
+  way to what was already there. The hat is played now, and the sketch
+  stays under the limiter over three seeds. Its refrain had not been
+  heard without it either.
 
 What is left, in the order proposed: of the drums, a clap, an open hat
 and a cymbal, then a level and a kit for each drum, then a kit that
@@ -1058,6 +1168,47 @@ the drums are the same to the bit up to the fourth bar of the first
 return; over the return the whole is as loud as it was, to a hundredth
 of a decibel, and over the fade a tenth louder, by the one stroke.
 
+The theme of the first part is played at three strengths. It had one
+accent in sixteen bars, every other note as hard as the one before. Now
+a phrase leans on its highest note, lets its short note pass softly and
+comes to rest softly, but for the fourth, which is left open; the second
+time the weight goes to the notes the melody climbs to. Chosen by ear on
+2026-11-30 among three sketches of the theme and over the melody played
+level: `pieces/sketches/nebula-phrase-marked.txt`, with `-plain`,
+`-hand` and `-breath` beside it. In the sketch the first time through is
+as written. In the part it is `varied`, as it was: a take depends on the
+strengths of the notes it is made from, so the takes of the marked lines
+are not the ones the part had. Heard by the author on 2026-12-01, on an
+excerpt of the part with seed 1, from the two bars before the theme into
+the section after it, and kept. That is one take of the eight; the
+others were not heard. Measured over four and a
+half minutes with seed 1: without its lead the part renders as it did,
+to the bit, and over the theme the whole is as loud as it was, to a
+hundredth of a decibel. `check` finds no note that a take adds a
+semitone from another line.
+
+The return of the last part, which says it is the first theme as the
+first part played it, sings it at the same strengths: asked for by the
+author on 2026-12-01, and not heard in its place. There the first time
+through is as written, as on the sketch the marks were chosen on; the
+lead of five oscillators is not on the sketch. Measured over five and a
+half minutes of VIII with
+seed 1: without its lead the part renders as it did, to the bit; the
+lead is the same to the bit up to the first marked note of the first
+return; over the return the whole is as loud as it was, to a hundredth
+of a decibel. The first part, and the six parts between and the run,
+render as they did, to the bit.
+
+The theme is written once, with its marks. A motif can be played
+`plain`, without the strengths it is written with: the first part and
+the return of the last play the album's four phrases as they are, and
+every line that plays them turned over, read backwards, slowed,
+quickened for the sequence or cut down says `plain`. Before that word
+the album held the four phrases twice, level and marked. Nothing of it
+is for an ear: the twenty-six files that read the album, nine pieces and
+seventeen sketches, render as they did, to the bit, and so do four
+pieces that do not read it.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -1097,6 +1248,14 @@ What is left:
   section is about to. The sketches `nebula-beat-two.txt` and `-grow`
   are kept: one changes the inside of the bar, the other the sixteen
   bars as a whole, and either may be laid over the turn.
+- **A motif cannot be given strengths where it is played.** `plain` takes
+  away the ones it is written with, and nothing puts others in their
+  place: a theme marked for the place where it is sung is marked or
+  plain elsewhere, and cannot lean on other notes when it is turned
+  over. Every other melody of the album is level. The sketches
+  `nebula-phrase-hand.txt` and `-breath` are kept: a hand left to
+  chance, and notes parted where a player breathes, which may be laid
+  over the marks.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did

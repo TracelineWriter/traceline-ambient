@@ -72,8 +72,9 @@ use crate::groove::{
 };
 use crate::instrument::Instrument;
 use crate::piece::{
-    Aim, Arp, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass, Piece, Played,
-    Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile, BAR, CHORD,
+    note_name, Aim, Arp, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass, Piece,
+    Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile,
+    BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -123,6 +124,10 @@ const MOST_RANK: usize = 24;
 
 /// The most times in a row the play line may repeat a section.
 const MOST_TIMES: usize = 64;
+
+/// The furthest one line moves a section from where it is written, in
+/// semitones: two octaves.
+const MOST_MOVED: i32 = 24;
 
 /// A note name as a MIDI note: `a4` is 69.
 fn note(name: &str) -> Read<i32> {
@@ -337,8 +342,9 @@ struct Motifs {
 
 /// The words that follow a motif's name in a track and change how it is
 /// played. A motif cannot be called by one of them.
-const TRANSFORMS: [&str; 11] = [
-    "up", "down", "slower", "faster", "mirror", "reversed", "first", "last", "varied", "busy", "in",
+const TRANSFORMS: [&str; 12] = [
+    "up", "down", "slower", "faster", "mirror", "reversed", "first", "last", "plain", "varied",
+    "busy", "in",
 ];
 
 /// A motif a track asked for `varied`: where it sits in the version being
@@ -699,6 +705,15 @@ impl Motifs {
                     } else {
                         notes[sounding[sounding.len() - wanted]..].to_vec()
                     };
+                }
+                "plain" => {
+                    // Without the strengths it is written with. A motif is
+                    // marked for the place where it is sung as it is;
+                    // turned over, read backwards or played by another
+                    // sound, the same accents fall on other notes.
+                    for note in &mut notes {
+                        note.velocity = NORMAL;
+                    }
                 }
                 other => return Err(format!("« {other} » does not change a motif")),
             }
@@ -1367,6 +1382,12 @@ struct SectionDraft {
     drone: Option<(usize, f32)>,
     /// The band's players, and the line that says so.
     band: Option<(usize, [f32; PLAYERS])>,
+    /// How many semitones higher than it is written the section sounds:
+    /// what a `like` line brought, and what its own `higher` or `lower`
+    /// line adds to that.
+    moved: i32,
+    /// The line of that `higher` or `lower`: a section says it once.
+    moved_at: Option<usize>,
 }
 
 /// A name with an optional level after a colon, as in `bass:0.8`.
@@ -2707,6 +2728,17 @@ fn finish(
             }
         }
     }
+    // A playhead keeps a place for so many tracks and would leave the
+    // rest unplayed without a word: a section that holds more is refused
+    // here. No piece can write one while every kind of track has its
+    // place; this speaks the day a kind is added and the place is not.
+    if tracks.len() > LINES {
+        return Err(fail(format!(
+            "section « {} » has {} tracks, and {LINES} at most are played: take one out, or give the engine a place for it, « LINES » in the piece module",
+            draft.name,
+            tracks.len()
+        )));
+    }
     // What the generated loops follow: the chords written for that, or
     // else those the strings play.
     let section_harmony = harmony.clone().or_else(|| strings.clone());
@@ -2737,7 +2769,8 @@ fn finish(
             })
         }
     };
-    Ok(Section {
+    let (moved, moved_at) = (draft.moved, draft.moved_at.unwrap_or(draft.line));
+    let mut section = Section {
         name: draft.name,
         steps,
         fine,
@@ -2751,7 +2784,54 @@ fn finish(
         parts: Vec::new(),
         drone: draft.drone.map_or(1.0, |(_, level)| level),
         band: draft.band.map_or([1.0; PLAYERS], |(_, band)| band),
-    })
+    };
+    // A section that is moved sounds so many semitones from where it is
+    // written, every pitch of it: its lines, and the chords its
+    // arpeggiator and the loops read. It is done last, so that a motif
+    // played `varied` is varied in the key it was written in.
+    if moved != 0 {
+        let lines = section
+            .tracks
+            .iter_mut()
+            .flat_map(|line| &mut line.versions);
+        let read = section.arp.iter_mut().map(|arp| &mut arp.harmony);
+        for track in lines.chain(read).chain(section.harmony.as_mut()) {
+            if let Err(note) = raise(&mut track.marks, moved) {
+                let (by, way, back) = match moved {
+                    1.. => (moved, "higher", "lower"),
+                    _ => (-moved, "lower", "higher"),
+                };
+                return Err(PieceError {
+                    line: moved_at,
+                    message: format!(
+                        "moved {by} semitones {way}, « {} » would play {}, outside the range c0 to c9: move the section less, or write that note an octave {back}",
+                        section.name,
+                        note_name(note)
+                    ),
+                });
+            }
+        }
+    }
+    Ok(section)
+}
+
+/// Moves every pitch the marks hold by so many semitones. The error is
+/// the first pitch that leaves the range a note is written in.
+fn raise(marks: &mut [Mark], by: i32) -> Result<(), i32> {
+    for mark in marks {
+        let notes = match &mut mark.what {
+            What::Note { note, .. } => std::slice::from_mut(note),
+            What::Chord { notes, count, .. } | What::Stack { notes, count } => &mut notes[..*count],
+            What::Drum { .. } | What::Rank { .. } => continue,
+        };
+        for note in notes {
+            *note += by;
+            if !(12..=120).contains(note) {
+                return Err(*note);
+            }
+        }
+    }
+    Ok(())
 }
 
 impl Piece {
@@ -3023,6 +3103,8 @@ impl Piece {
                         parts: None,
                         drone: None,
                         band: None,
+                        moved: 0,
+                        moved_at: None,
                     });
                     block = Block::Section;
                 }
@@ -3308,6 +3390,9 @@ impl Piece {
                         parts: source.parts.clone().map(|(_, parts)| (line, parts)),
                         drone: source.drone.map(|(_, drone)| (line, drone)),
                         band: source.band.map(|(_, band)| (line, band)),
+                        // How far the other is moved comes with it, and
+                        // this one may still say its own line.
+                        moved_at: None,
                         ..source.clone()
                     };
                     for track in &mut taken.tracks {
@@ -3358,6 +3443,24 @@ impl Piece {
                             }
                             draft.echo = echo;
                         }
+                        "higher" | "lower" => {
+                            if draft.moved_at.is_some() {
+                                return Err(fail(
+                                    "a section says once how far it is moved: write one line for the whole way, as in « higher 5 »".into(),
+                                ));
+                            }
+                            let semitones = value
+                                .parse::<i32>()
+                                .ok()
+                                .filter(|semitones| (1..=MOST_MOVED).contains(semitones))
+                                .ok_or_else(|| {
+                                    fail(format!(
+                                        "« {key} {value} »: a section is moved by a whole number of semitones, from 1 to {MOST_MOVED}, as in « higher 2 » for a tone up or « lower 7 » for a fifth down"
+                                    ))
+                                })?;
+                            draft.moved += if key == "higher" { semitones } else { -semitones };
+                            draft.moved_at = Some(line);
+                        }
                         "arp.octave" => {
                             let octave: i32 = number(value, "a number of octaves").map_err(fail)?;
                             if !(-3..=4).contains(&octave) {
@@ -3386,7 +3489,7 @@ impl Piece {
                         }
                         _ => {
                             return Err(fail(format!(
-                                "« {key} » means nothing in a section: expected bars, tempo, wind, echo, like, arp.octave, arp.vary, arp.fill, arp.turn, or a track such as « lead: a4:4 »"
+                                "« {key} » means nothing in a section: expected bars, tempo, wind, echo, like, higher, lower, arp.octave, arp.vary, arp.fill, arp.turn, or a track such as « lead: a4:4 »"
                             )))
                         }
                     }
@@ -3405,6 +3508,8 @@ impl Piece {
         // The line each section starts on, for what can only be said of a
         // section once the whole piece is read.
         let mut section_lines: Vec<usize> = Vec::new();
+        // For each section, how far it is moved and the line that says so.
+        let mut moved: Vec<(i32, usize)> = Vec::new();
         // The first section to ask something of a band, if any does.
         let band_line = drafts
             .iter()
@@ -3419,6 +3524,7 @@ impl Piece {
                 drone_line: draft.drone.map(|(line, _)| line),
             });
             section_lines.push(draft.line);
+            moved.push((draft.moved, draft.moved_at.unwrap_or(draft.line)));
             sections.push(finish(draft, tempo, piece_key)?);
         }
         if let Some((line, _)) = wind_profile {
@@ -3563,6 +3669,47 @@ impl Piece {
                 line,
                 message: "the piece has no band to speak of: give it one with a [lofi] block, which may be empty"
                     .into(),
+            });
+        }
+        // What the engine makes up as it plays is in the key of the piece,
+        // and a section that is moved leaves that key: the loops, the
+        // drone and the band would stay behind. Such a section must be
+        // without them.
+        for (section, (by, line)) in sections.iter().zip(&moved) {
+            if *by == 0 {
+                continue;
+            }
+            let score = score.as_ref();
+            let parts = score.is_some_and(|score| {
+                (0..score.parts.len())
+                    .any(|part| section.parts.get(part).is_none_or(|level| *level > 0.0))
+            });
+            let drone = score.is_some_and(|score| !score.drone.is_empty()) && section.drone > 0.0;
+            let band = rules.is_some() && section.band.iter().any(|level| *level > 0.0);
+            let stays = match (parts, drone, band) {
+                (true, ..) => (
+                    "the parts are",
+                    "their loops stay in the key of the piece",
+                    "parts none",
+                ),
+                (_, true, _) => (
+                    "the drone is",
+                    "it stays on the tonic of the piece",
+                    "drone 0",
+                ),
+                (.., true) => (
+                    "the band is",
+                    "it plays in the key of the piece",
+                    "band none",
+                ),
+                _ => continue,
+            };
+            return Err(PieceError {
+                line: *line,
+                message: format!(
+                    "« {} » is moved and {} not: {}. Add « {} » to the section, or write it where it is to sound",
+                    section.name, stays.0, stays.1, stays.2
+                ),
             });
         }
         // The band changes chord at the bar line. A chord written for it
@@ -3831,6 +3978,155 @@ lead.cutoff: 200 > 800
         assert_eq!(section(&piece, "bare").tracks.len(), 1);
         let wrong = Piece::parse(&format!("{TAKING}[bare]\nlike dawn without hat\n")).unwrap_err();
         assert!(wrong.message.contains("no hat track"), "{wrong}");
+    }
+
+    /// Every pitch a section plays, track by track, in the first version
+    /// of each: what `higher` and `lower` move.
+    fn pitches(section: &Section) -> Vec<Vec<i32>> {
+        let of = |track: &Track| {
+            let mut found = Vec::new();
+            for mark in &track.marks {
+                match mark.what {
+                    What::Note { note, .. } => found.push(note),
+                    What::Chord { notes, count, .. } | What::Stack { notes, count } => {
+                        found.extend(&notes[..count]);
+                    }
+                    What::Drum { .. } | What::Rank { .. } => {}
+                }
+            }
+            found
+        };
+        let lines = section.tracks.iter().map(|line| &line.versions[0]);
+        lines.chain(&section.harmony).map(of).collect()
+    }
+
+    const MOVING: &str = "tempo 100
+key d minor
+[motif theme]
+1:8 3:8 | 5:16 |
+[first]
+bars 2
+strings: [d3 a3 d4 f4]:32
+pad: [d2 a2]:32
+bass: d2:16 a1:16
+lead: theme
+kick: x... x... x... x...
+";
+
+    #[test]
+    fn a_section_sounds_higher_or_lower_than_it_is_written() {
+        let text = format!(
+            "{MOVING}[second]\nlike first\nhigher 2\n[low]\nbars 2\nlower 7\nlead: theme\nbass: d2:32\n"
+        );
+        let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+        let (first, second) = (section(&piece, "first"), section(&piece, "second"));
+        let written = pitches(first);
+        // The chords, the pad, the bass, the motif, and what the loops read.
+        assert_eq!(written.len(), 6);
+        assert_eq!(written[3], [62, 65, 69]);
+        let a_tone_up: Vec<Vec<i32>> = written
+            .iter()
+            .map(|track| track.iter().map(|note| note + 2).collect())
+            .collect();
+        assert_eq!(pitches(second), a_tone_up);
+        // The drum is the drum, and the rest of the section is as it was.
+        assert_eq!(second.tracks[4], first.tracks[4]);
+        assert_eq!((second.steps, second.tempo), (first.steps, first.tempo));
+        // The line may come anywhere in its section: what is written
+        // after it is moved as what is written before.
+        assert_eq!(
+            pitches(section(&piece, "low")),
+            [vec![55, 58, 62], vec![31]]
+        );
+        // A piece that moves nothing is what it was.
+        let plain = Piece::parse(MOVING).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(section(&plain, "first"), first);
+    }
+
+    #[test]
+    fn a_section_like_a_moved_one_starts_from_where_that_one_sounds() {
+        let text = format!(
+            "{MOVING}[second]\nlike first\nhigher 2\n[third]\nlike second\nhigher 3\n[back]\nlike second\nlower 2\n[same]\nlike second\n[taking]\nbars 2\nbass: as second\n"
+        );
+        let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+        let bass = |name: &str| pitches(section(&piece, name))[2].clone();
+        assert_eq!(bass("first"), [38, 33]);
+        assert_eq!(bass("second"), [40, 35]);
+        assert_eq!(bass("third"), [43, 38]);
+        assert_eq!(bass("back"), [38, 33]);
+        assert_eq!(bass("same"), [40, 35]);
+        // One track taken alone comes as it is written: the section that
+        // takes it says for itself where it sounds.
+        assert_eq!(pitches(section(&piece, "taking")), [[38, 33]]);
+    }
+
+    #[test]
+    fn an_arpeggiator_follows_the_chords_of_a_moved_section() {
+        let text =
+            "[low]\nbars 1\nstrings: [c3 e3 g3]:16\narp: 1 2 3 2\n[high]\nlike low\nhigher 12\n";
+        let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+        let chords = |name: &str| {
+            let arp = section(&piece, name).arp.as_ref().expect("an arp");
+            match arp.harmony.marks[0].what {
+                What::Chord { notes, count, .. } => notes[..count].to_vec(),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(chords("low"), [48, 52, 55]);
+        assert_eq!(chords("high"), [60, 64, 67]);
+        let motif = |name: &str| {
+            section(&piece, name)
+                .arp
+                .as_ref()
+                .map(|arp| arp.motif.clone())
+        };
+        assert_eq!(motif("high"), motif("low"));
+    }
+
+    #[test]
+    fn a_section_is_not_moved_out_of_reach_nor_away_from_what_stays() {
+        let cases = [
+            ("[a]\nbars 1\nhigher 2\nlower 2", 4, "says once how far"),
+            ("[a]\nbars 1\nhigher 0", 3, "from 1 to 24"),
+            ("[a]\nbars 1\nlower 25", 3, "from 1 to 24"),
+            ("[a]\nbars 1\nhigher 1.5", 3, "a whole number of semitones"),
+            ("[a]\nbars 1\nhigher a tone", 3, "as in « higher 2 »"),
+            (
+                "[a]\nbars 1\nlead: c9:16\nhigher 1",
+                4,
+                "would play c#9, outside the range c0 to c9",
+            ),
+            (
+                "[a]\nbars 1\nbass: c0:16\n[b]\nlike a\nlower 12",
+                6,
+                "moved 12 semitones lower, « b » would play c-1",
+            ),
+        ];
+        for (text, line, expected) in cases {
+            let error = Piece::parse(text).unwrap_err();
+            assert_eq!(error.line, line, "{error}");
+            assert!(error.message.contains(expected), "{error}");
+        }
+        // Loops and a drone are in the key of the piece and stay there.
+        let mixed = GENERATED.replace("title Loops", "key f# dorian");
+        let moved = |section: &str| Piece::parse(&format!("{mixed}\n[walk]\nbars 4\n{section}"));
+        let error = moved("higher 2").unwrap_err();
+        assert!(error.message.contains("the parts are not"), "{error}");
+        assert!(error.message.contains("« parts none »"), "{error}");
+        let error = moved("higher 2\nparts none").unwrap_err();
+        assert!(error.message.contains("the drone is not"), "{error}");
+        assert!(error.message.contains("« drone 0 »"), "{error}");
+        moved("higher 2\nparts none\ndrone 0").unwrap_or_else(|error| panic!("{error}"));
+        // So is a band.
+        let band = |section: &str| {
+            Piece::parse(&format!(
+                "key d minor\n[lofi]\n[a]\nbars 1\nchords: 1:16\n{section}"
+            ))
+        };
+        let error = band("higher 2").unwrap_err();
+        assert_eq!(error.line, 6, "{error}");
+        assert!(error.message.contains("the band is not"), "{error}");
+        band("higher 2\nband none").unwrap_or_else(|error| panic!("{error}"));
     }
 
     #[test]
@@ -4870,6 +5166,46 @@ kick: as floor
     const THEME: &str = "[motif theme]\na4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |";
 
     #[test]
+    fn every_kind_of_track_has_a_place_to_be_played_from() {
+        // Every name a track can have. One added to `kind` belongs here
+        // too, and the count below then says to make room for it.
+        const NAMES: [&str; 12] = [
+            "strings",
+            "pad",
+            "sequence",
+            "sequence2",
+            "bass",
+            "lead",
+            "lead2",
+            "kick",
+            "snare",
+            "hat",
+            "chords",
+            "arp",
+        ];
+        for name in NAMES {
+            assert!(kind(name).is_some(), "{name}");
+        }
+        // The harmony and the arpeggiator's motif are kept apart: every
+        // other track takes one of the playhead's places.
+        let played = NAMES
+            .iter()
+            .filter(|name| !matches!(kind(name), Some(Kind::Harmony | Kind::Ranks)))
+            .count();
+        assert_eq!(played, LINES);
+        // All of them in one section: read, and none left unplayed.
+        let piece = Piece::parse(
+            "[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\nsequence2: e3:16\n\
+             bass: a1:16\nlead: a4:16\nlead2: e4:16\nkick: x\nsnare: x\nhat: x\n\
+             chords: [a2 c3 e3]:16\narp: 1:4 2:4 3:4 2:4",
+        )
+        .expect("every kind of track at once");
+        // The arpeggiator plays on the sequence, which is then not written.
+        assert_eq!(piece.sections[0].tracks.len(), LINES - 1);
+        assert!(piece.sections[0].arp.is_some());
+    }
+
+    #[test]
     fn a_length_is_steps_or_a_part_of_them() {
         assert_eq!(Length::written("4"), Ok(Length::steps(4)));
         assert_eq!(Length::written("3/3"), Ok(Length::steps(1)));
@@ -5091,6 +5427,68 @@ kick: as floor
         assert_eq!(moved, [74, 71, 67]);
         let same: Vec<i32> = lead_of(sharp, "close").iter().map(|n| n.2).collect();
         assert_eq!(same, [76, 73, 69]);
+    }
+
+    #[test]
+    fn a_motif_played_plain_loses_its_strengths_and_nothing_else() {
+        // A marked line: a soft note, an accent, and a soft note slid into.
+        const MARKED: &str = "[motif call]\na4:6 d5:2? f5:4! e5:4 | ~d5:12? -:4 |";
+        // Where each note starts, how long it is, its pitch, how hard it
+        // is struck and whether it is slid into.
+        let heard = |motifs: &str, line: &str| -> Vec<(usize, usize, i32, f32, bool)> {
+            let text = format!("key d minor\n{motifs}\n[a]\nbars 16\nlead: {line}");
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{line}: {error}"));
+            piece.sections[0].tracks[0].versions[0]
+                .marks
+                .iter()
+                .map(|mark| match mark.what {
+                    What::Note { note, slide, .. } => {
+                        (mark.at, mark.steps, note, mark.velocity, slide)
+                    }
+                    _ => panic!("a lead plays notes"),
+                })
+                .collect()
+        };
+        let strengths =
+            |line: &str| -> Vec<f32> { heard(MARKED, line).iter().map(|note| note.3).collect() };
+        // As it is, it is played as it is marked.
+        assert_eq!(strengths("call"), [NORMAL, SOFT, ACCENT, NORMAL, SOFT]);
+        // Plain, every note is at one strength, and the line is the one
+        // the same notes make with no mark on them: its lengths, its
+        // pitches and its slide are where they were.
+        assert_eq!(strengths("call plain"), [NORMAL; 5]);
+        assert_eq!(heard(MARKED, "call plain"), heard(THEME, "theme"));
+        // A motif with no mark is not changed by it.
+        assert_eq!(heard(THEME, "theme plain"), heard(THEME, "theme"));
+        // Wherever it stands among the other words, the notes come out
+        // the same: the strengths are dropped, not moved.
+        for (one, other) in [
+            ("call plain reversed", "call reversed plain"),
+            (
+                "call plain mirror up 7 slower",
+                "call mirror up 7 slower plain",
+            ),
+            ("call plain first 3", "call first 3 plain"),
+        ] {
+            assert_eq!(heard(MARKED, one), heard(MARKED, other), "{one}");
+            assert!(heard(MARKED, one).iter().all(|note| note.3 == NORMAL));
+        }
+        // Without it, a turned or a cut line keeps its marks, on the
+        // notes they were written on.
+        assert_eq!(
+            strengths("call reversed"),
+            [SOFT, NORMAL, ACCENT, SOFT, NORMAL]
+        );
+        assert_eq!(strengths("call first 3"), [NORMAL, SOFT, ACCENT]);
+        // And a varied line may be plain: the takes are then made from
+        // notes of one strength.
+        let text = format!("key d minor\n{MARKED}\n[a]\nbars 4\nlead: call plain varied 0.3");
+        let piece = Piece::parse(&text).unwrap();
+        assert_eq!(piece.sections[0].tracks[0].versions.len(), TAKES);
+        assert!(piece.sections[0].tracks[0].versions[0]
+            .marks
+            .iter()
+            .all(|mark| mark.velocity == NORMAL));
     }
 
     #[test]
@@ -5481,6 +5879,7 @@ kick: as floor
             (piece(THEME, "theme down 20 down 20"), "outside the range"),
             (piece("[motif up]\na4", "up"), "cannot name a motif"),
             (piece("[motif in]\na4", "in"), "cannot name a motif"),
+            (piece("[motif plain]\na4", "plain"), "cannot name a motif"),
             (piece("[motif a4]\na4", "a4"), "cannot name a motif"),
             (
                 piece(&format!("{THEME}\n{THEME}"), "theme"),

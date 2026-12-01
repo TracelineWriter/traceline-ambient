@@ -1460,11 +1460,11 @@ pub(crate) struct Slot {
     pub choices: Vec<usize>,
 }
 
-/// The most tracks a section may hold, one of each kind: the strings,
-/// and those that sit on their own. The arpeggiator is not counted. A
-/// playhead keeps the version picked of each, and plays no track it has
-/// no place for.
-pub(crate) const LINES: usize = Sits::TRACKS + 1;
+/// The most tracks a section may hold, the arpeggiator not counted: the
+/// strings, the pad, the five lines of single notes and the three drums.
+/// A playhead keeps a place for each, and a track without one would not
+/// be played.
+pub(crate) const LINES: usize = 10;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Section {
@@ -3160,6 +3160,45 @@ mod tests {
     }
 
     #[test]
+    fn every_track_a_section_can_hold_is_played() {
+        // All ten at once, the drums written last: with a place for
+        // eight only, the two leads' second and the snare went unplayed
+        // without a word.
+        let piece = Piece::parse(
+            "tempo 120\n[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
+             sequence: a3:16\nsequence2: e3:16\nbass: a1:16\nlead: a4:16\nlead2: e4:16\n\
+             kick: x\nhat: x\nsnare: x",
+        )
+        .unwrap();
+        assert_eq!(piece.sections[0].tracks.len(), LINES);
+        let heard = play(&piece, 1);
+        let mut layers: Vec<Layer> = Vec::new();
+        let mut drums: Vec<Drum> = Vec::new();
+        let (mut chords, mut stacks) = (0, 0);
+        for (_, event) in &heard {
+            match event {
+                Event::Note { layer, .. } => layers.push(*layer),
+                Event::Drum { drum, .. } => drums.push(*drum),
+                Event::Chord { count, .. } if *count > 0 => chords += 1,
+                Event::Stack { .. } => stacks += 1,
+                _ => {}
+            }
+        }
+        assert_eq!((chords, stacks), (1, 1));
+        assert_eq!(layers.len(), 5, "{layers:?}");
+        for layer in [
+            Layer::Sequence,
+            Layer::Sequence2,
+            Layer::Bass,
+            Layer::Lead,
+            Layer::Lead2,
+        ] {
+            assert!(layers.contains(&layer), "{layer:?}");
+        }
+        assert_eq!(drums.len(), 3, "{drums:?}");
+    }
+
+    #[test]
     fn a_section_counted_finer_keeps_its_time_and_its_sixteenths() {
         // At 120 a sixteenth is an eighth of a second. Four notes of
         // half a step, then one of fourteen steps; a hat on every step.
@@ -3393,51 +3432,6 @@ mod tests {
         // Outside the section it holds its ends.
         assert_eq!(curve.at(-1.0), 0.0);
         assert_eq!(curve.at(2.0), 0.5);
-    }
-
-    #[test]
-    fn a_section_plays_every_track_it_writes() {
-        // One of each kind of track, the drums written last: ten of
-        // them, where a playhead once had a place for eight and played
-        // no more.
-        let piece = Piece::parse(
-            "tempo 120
-             [all]
-             bars 1
-             strings: [a2 e3 a3]:16
-             pad: [a3 c4 e4]:16
-             sequence: a3:16
-             bass: a1:16
-             lead: a4:16
-             sequence2: e4:16
-             lead2: c5:16
-             kick: x...
-             snare: ....x...
-             hat: ..x.",
-        )
-        .unwrap();
-        assert_eq!(piece.sections[0].tracks.len(), LINES);
-        let mut playhead = Playhead::new();
-        let mut events = Events::new();
-        let mut lines = [0usize; 5];
-        let (mut chords, mut stacks) = (0, 0);
-        let mut drums = [0usize; 3];
-        for _ in 0..piece.sections[0].steps {
-            playhead.advance(&piece, &mut events);
-            for event in events.iter() {
-                match *event {
-                    Event::Note { layer, .. } => lines[layer as usize] += 1,
-                    Event::Chord { .. } => chords += 1,
-                    Event::Stack { .. } => stacks += 1,
-                    Event::Drum { drum, .. } => drums[Sits::of_drum(drum) - 6] += 1,
-                    _ => {}
-                }
-            }
-        }
-        assert_eq!(lines, [1; 5]);
-        assert_eq!((chords, stacks), (1, 1));
-        // Four kicks, two snares and four hats in the bar.
-        assert_eq!(drums, [4, 2, 4]);
     }
 
     #[test]

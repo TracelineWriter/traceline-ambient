@@ -60,7 +60,7 @@ sequence: pulse down 2 pulse down 2
 sequence: pulse down 4 pulse down 4
 sequence: pulse down 3 pulse down 3
 bass: walk
-lead: theme answer fall close
+lead: theme plain answer plain fall plain close plain
 lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
 lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
 lead: g5:4 a5:4 ~bb5:4 a5:4 | g5:8 ~d5:8 |

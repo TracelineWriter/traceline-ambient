@@ -1,0 +1,73 @@
+# What an instrument says of itself, written in a notation that does not
+# exist yet: a sketch, to judge by eye. Nothing reads this file, and it is
+# not a piece.
+#
+# A piece names instruments: « instrument drums », « instrument sampled
+# viola ». This is the other side, what each of those names stands for:
+# what the instrument takes, what can be set on it, and what it needs.
+# Today the engine holds this in several places, « Sounds::slot » and
+# « Setting::range » for the numbers, the reader for the rest. A table of
+# it would hold what is written below, one block an instrument.
+#
+# Nothing here says how the sound is made. That is the point: an
+# instrument added to the engine, or one day brought from outside it, would
+# say this much to the notation and no more.
+#
+# Three are written out, each for what it shows: the drums, which take
+# three lines; the string machine, which is held to the step; a recorded
+# instrument, which is neither in the engine nor in the piece. The bounds
+# and what a setting is when left out are those of the engine today. A
+# synthesiser would be written the same way, in 34 numbers and 4 words.
+#
+# A line is: the word, the kind of value, its unit, its bounds, what it is
+# when left out, and « moves » if a curve may move it through a section.
+
+# The rhythm box and the recorded kits. Three entries, each a line of
+# hits. A drum may be late, loose and uneven: the piece says how.
+instrument drums {
+    takes kick: hits
+    takes snare: hits
+    takes hat: hits
+
+    level   number  1 is the usual  0 to 2   left out 1   moves
+    echo    number  1 is the usual  0 to 2   left out 0   moves
+    reverb  number  1 is the usual  0 to 2   left out 0   moves
+    drive   number  a share         0 to 1   left out 0   moves
+    pump    number  a share         0 to 1   left out 0   moves
+    kit     word    box deep dry recorded hand   left out box
+}
+
+# The string machine, as « [sound strings] » sets it. One entry, of
+# chords. It changes chord on the step, at one strength, and a piece
+# cannot make it late, loose or uneven: its entry says so.
+# A line of single notes may also name an ensemble of its own; what that
+# one takes of the line's settings is said in docs/notation.md.
+instrument ensemble {
+    takes chords, on the step
+
+    tone    number  hertz           40 to 12000   left out 2500   moves
+    phaser  number  times a second  0.01 to 5     left out 0.14   moves
+    level   number  1 is the usual  0 to 2        left out 1      moves
+    echo    number  1 is the usual  0 to 2        left out 0      moves
+    reverb  number  1 is the usual  0 to 2        left out 1      moves
+    vowel   word    off a e i o u                 left out off
+}
+
+# A recorded instrument, from a bank. Its sound is not in the engine and
+# not in the piece, and so it says two things the others do not: what it
+# needs, and who plays when that is missing. A piece must still be read
+# and played without it.
+#
+# It takes what it can of the settings of the line it plays: these four,
+# by docs/notation.md, which says a curve moves the level and does not say
+# of the three others. What it is when left out is the line's own.
+instrument sampled {
+    takes pitches
+    needs a bank
+    stands in: the line's synthesiser, or the instrument named after « or »
+
+    level         number  1 is the usual  0 to 2      moves
+    reverb        number  1 is the usual  0 to 2
+    vibrato       number  a ratio         0 to 0.05
+    vibrato_rate  number  times a second  0.5 to 12
+}
