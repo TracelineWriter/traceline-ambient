@@ -32,6 +32,10 @@
 #   and speaks late. To hear the cello again, write « cello » for
 #   « short-strings » in [sound sequence] and set its level to 1.55.
 #   Plucked, it is « pizzicato » at 0.35.
+# - A snare was written under the theme in full and under the last chord,
+#   and never sounded: the engine played the first eight tracks of a
+#   section, and it was the ninth. The engine now plays all ten; the
+#   snare is taken out here, so that the march stays what was heard.
 # - The timpani roll once, at the end of the middle: half a bar of
 #   thirty-second notes, soft and then full, which is a motif played
 #   « faster ». Nothing was shorter than a sixteenth when this was first
@@ -239,7 +243,6 @@ lead.strike: 1.15 > 1.25
 lead: oath
 lead2: oath down 7
 kick: X..x..x.x..x..x.
-snare: ........X....... ........X....... ........X....... ........X...x.xx
 
 # One chord with no third in it, and the wind comes back.
 [close]
@@ -253,4 +256,3 @@ sequence2: d2:6! d2:2 d2:8 | d2:6! d2:2 d2:8 | d2:16! | -:16 |
 lead: d4:44 -:20
 lead2: d3:44 -:20
 kick: X.......x....... X.......x....... X............... ................
-snare: ................ ..............xx ................ ................

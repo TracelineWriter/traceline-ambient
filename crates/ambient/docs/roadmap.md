@@ -39,6 +39,9 @@ What a day of listening settled, and should not be undone without an ear:
   ear; slides are used sparingly in them.
 - What plays behind a melody must vary from piece to piece in what it
   plays, not only in its sound.
+- An album ends without a tail: after its last chord the sound dies in
+  a few seconds, and nothing comes up over it, the wind least of all. A
+  wind coming up is for leaving a part that another follows.
 
 Read on 2026-11-29 against what a tool for making records is asked for,
 which this is not yet. Four entries came of it: a way in and a way out, a
@@ -383,6 +386,31 @@ What is left:
   finale's women and men and of the chime of Nebula III: nothing was
   said of them. The notation said that a register is the lowest and
   highest note: it now says what the engine does.
+- **A loop does not know the melody.** It reads the chords, now and
+  ahead, and neither the notes a written line sings nor when it sings.
+  Measured on 2026-12-01 in the eight pieces that have loops and a
+  written line, with the seeds the playlists give them and Mirage with
+  the default one, each played twice through and the parts of Solstice
+  once, the colour parts left out. A loop holds a note a semitone from
+  a note of a line for half a second in each of the first two parts of
+  Solstice and 9.6 s in its finale, 4.7 s in Nebula III, under a second
+  in Nebula VI and in VII, never in Shore, and 78 s in Mirage, most of
+  it in stretches shorter than a second. In stretches of a second or
+  more that is 5.6 s in the finale, 2.9 s in Nebula III and 10.5 s in
+  Mirage, the longest of them 2.8 s. Heard: the finale's alone, the
+  cello's F under the E of both voices. The repository's measure reads
+  Solstice only: the five other pieces were measured the same way
+  outside it. Nothing is wanted of this. Where chords are written a loop
+  holds a note of the chord and no other, so a line that passes a
+  semitone from a loop passes a semitone from the chord: a tension
+  written with the line. Two things would be possible, and neither
+  before an ear points at a place:
+  - **A loop that keeps clear of the line.** It stays out of the octave
+    a line sings in, or waits while the line sings. No one asked for it,
+    and no measure calls for it.
+  - **The long notes of a line read as the chords are.** The reading
+    ahead already knows where the playhead is, so by the look of it this
+    is little work, the day a held note is heard to rub against one.
 - A motif whose notes are not in the key cannot be moved onto a chord.
   Three pieces write out a figure for one chord for that reason: where
   the sequence sits on F in Mirage, on C and on A in the album. Built on
@@ -588,9 +616,42 @@ heard only where a line says so:
   the four eighth notes it took the place of. The march was turned down
   as a whole by a little over a decibel, its level from 0.7 to 0.6: on
   one seed in five its last chord reached the limiter.
+- **Every track of a section is played.** Found on 2026-11-30, writing
+  the album below: a section may hold ten tracks, the strings, the pad,
+  five lines and three drums, and a playhead kept a place for eight. The
+  ninth and the tenth went unplayed without a word. It keeps ten, and a
+  section with more tracks than there are places is now refused as it is
+  read, which none can be while every kind of track has its place: a
+  test counts the kinds against the places. No shipped piece had more
+  than eight: every piece and sketch that was there renders as it did,
+  to the bit, on a hundred and thirty renders. The epic sketches had a
+  snare written ninth under their fullest sections, which the author
+  therefore never heard: it is taken out of those already listened to,
+  so that they stay what was heard.
+- **An album of four themes, in draft.** The author heard four themes
+  written over the march's ground on 2026-11-30,
+  `pieces/sketches/epic-theme-*.txt`, and kept all four; heard the four
+  at once, which was too loaded; and kept, of three lighter ways for
+  them to meet, two at a time, `epic-finale-pairs.txt`. A first draft of
+  the album is beside them, `blazing-rides-*.txt` and a playlist, four
+  parts of six and a half minutes in all, under a working title: a
+  march, a gallop, a chorale and a last part that ends on the two pairs.
+  The author heard it through once that day and said two things, both
+  of its last seconds: three strokes of the kick came round again under
+  the choir as it died, a grid written shorter than its section, which
+  is corrected; and the choir took too long to die under a wind coming
+  up, so it is let go soon after the brass and the wind stays down,
+  which the author heard and kept. Of the parts themselves nothing has
+  been said yet. Its levels are a measure's.
 
 What is left, in the order proposed:
 
+- **The author's word on the album's four parts.** Left with it: its
+  brass is tongued, each note let go at nine tenths, because a note said
+  again on a recorded line was silenced by the end of the one before; and
+  `check` still marks four held notes in it, since it reads a held note
+  with the settings of its sound and not with a section's curve, which
+  is how those notes are sent to the room that holds still.
 - **Of notes shorter than a step**: a drum grid is still a character a
   step, so a snare cannot roll; a motif played `varied` must be in whole
   steps; a step is cut in 2, 3, 4, 6 or 12, with no five to a beat; and
@@ -904,6 +965,25 @@ the drums are the same to the bit up to the fourth bar of the first
 return; over the return the whole is as loud as it was, to a hundredth
 of a decibel, and over the fade a tenth louder, by the one stroke.
 
+The theme of the first part is played at three strengths. It had one
+accent in sixteen bars, every other note as hard as the one before. Now
+a phrase leans on its highest note, lets its short note pass softly and
+comes to rest softly, but for the fourth, which is left open; the second
+time the weight goes to the notes the melody climbs to. Chosen by ear on
+2026-11-30 among three sketches of the theme and over the melody played
+level: `pieces/sketches/nebula-phrase-marked.txt`, with `-plain`,
+`-hand` and `-breath` beside it. In the sketch the first time through is
+as written. In the part it is `varied`, as it was: a take depends on the
+strengths of the notes it is made from, so the takes of the marked lines
+are not the ones the part had. Heard by the author on 2026-12-01, on an
+excerpt of the part with seed 1, from the two bars before the theme into
+the section after it, and kept. That is one take of the eight; the
+others were not heard. Measured over four and a
+half minutes with seed 1: without its lead the part renders as it did,
+to the bit, and over the theme the whole is as loud as it was, to a
+hundredth of a decibel. `check` finds no note that a take adds a
+semitone from another line.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -943,6 +1023,17 @@ What is left:
   section is about to. The sketches `nebula-beat-two.txt` and `-grow`
   are kept: one changes the inside of the bar, the other the sixteen
   bars as a whole, and either may be laid over the turn.
+- **The theme is marked in one part, and written there a second time.**
+  A motif cannot be played softer or louder than it is written, so the
+  first part holds marked copies of the album's four phrases: a note
+  changed in the album is changed there by hand. To mark the album's
+  would mark the theme wherever it is played, turned over, read
+  backwards or by the sequence, which nobody has heard. VIII says of
+  its return that it is the first theme as the first part played it,
+  and plays it level. Every other melody of the album is level too. The
+  sketches `nebula-phrase-hand.txt` and `-breath` are kept: a hand left
+  to chance, and notes parted where a player breathes, which may be
+  laid over the marks.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
