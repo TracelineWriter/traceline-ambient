@@ -1,6 +1,6 @@
 use crate::markers::{CaptureContext, Identity, Ledger, SaveWarning};
 use std::path::{Path, PathBuf};
-use traceline_ambient::{Piece, Player, PositionReader};
+use traceline_ambient::{Heard, Piece, Player, PositionReader};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -47,6 +47,15 @@ pub struct Display {
     pub save_warnings: std::sync::Arc<Vec<SaveWarning>>,
     pub position: Option<PositionReader>,
     pub context: Option<CaptureContext>,
+    /// The section the piece stays in, by its place among the score's.
+    pub looped: Option<usize>,
+    pub heard: Heard,
+    /// The score's sounds by name, each with what it is in a `Heard`.
+    pub sounds: std::sync::Arc<Vec<(String, Heard)>>,
+    /// How many saved versions took the place of the opened one.
+    pub reloads: u64,
+    /// Where to listen in the harmony of what the score writes.
+    pub listen: std::sync::Arc<Vec<String>>,
 }
 
 impl Default for Display {
@@ -68,8 +77,53 @@ impl Default for Display {
             save_warnings: std::sync::Arc::new(Vec::new()),
             position: None,
             context: None,
+            looped: None,
+            heard: Heard::ALL,
+            sounds: std::sync::Arc::new(Vec::new()),
+            reloads: 0,
+            listen: std::sync::Arc::new(Vec::new()),
         }
     }
+}
+
+/// A take's added note is looked for where it sounds this many steps or
+/// more with the note it is a semitone from: what `check` looks for unless told otherwise.
+const ADDED_STEPS: usize = 4;
+
+/// Where to listen in the harmony of what a piece writes, a line for each
+/// place: a chord that starts over a bass note it lacks, a note a take
+/// adds a semitone from another. The engine reads it from the text, and
+/// nothing is rendered for it. These are places to listen, not faults.
+fn listen(piece: &Piece) -> Vec<String> {
+    let (off, looked) = piece.bass_off_chord();
+    let mut lines = Vec::new();
+    if looked > 0 && off.is_empty() {
+        lines.push(format!(
+            "The bass is on the chord at each of the {looked} places a chord starts over it."
+        ));
+    }
+    lines.extend(off.into_iter().map(|found| {
+        format!(
+            "{}, bar {}: {} starts over a bass {} it does not have ({} of {looked} chord starts). It may be meant, as another chord.",
+            found.section, found.bar, found.chord, found.bass, found.times
+        )
+    }));
+    lines.extend(piece.added_by_takes(ADDED_STEPS).into_iter().map(|found| {
+        format!(
+            "{}, bar {}: a take of {} adds {} {} {} {}, for {:.2}s, in {} of {} takes. Stay on the section to hear it.",
+            found.section,
+            found.bar,
+            found.line,
+            found.note,
+            if found.above { "over" } else { "under" },
+            found.against.0,
+            found.against.1,
+            found.seconds,
+            found.takes.0,
+            found.takes.1
+        )
+    }));
+    lines
 }
 
 impl Display {
@@ -94,6 +148,8 @@ pub struct Score {
     pub piece: Piece,
     pub title: String,
     pub sections: Vec<String>,
+    pub sounds: Vec<(String, Heard)>,
+    pub listen: Vec<String>,
     pub path: PathBuf,
     pub identity: Identity,
 }
@@ -108,6 +164,14 @@ impl Score {
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
+        Self::read_saying(
+            path,
+            "Choose a readable score and keep its album file beside it.",
+        )
+    }
+
+    /// Reads a score; `advice` follows the parser's own error, since what to do next depends on who asked.
+    pub fn read_saying(path: &Path, advice: &str) -> Result<Self, String> {
         let absolute = if path.is_absolute() {
             path.to_path_buf()
         } else {
@@ -126,9 +190,7 @@ impl Score {
         let path = parent.join(absolute.file_name().ok_or("Choose a score file.")?);
         // Keep the parser's line-numbered error ahead of a fingerprint failure.
         let identity = Identity::read(&path);
-        let piece = Piece::open(&path).map_err(|error| {
-            format!("{error}. Choose a readable score and keep its album file beside it.")
-        })?;
+        let piece = Piece::open(&path).map_err(|error| format!("{error}. {advice}"))?;
         let identity = identity?;
         if identity != Identity::read(&path)? {
             return Err("The score or album changed while loading. Open it again to capture its current version.".into());
@@ -156,10 +218,21 @@ impl Score {
             .into_iter()
             .map(|(name, _)| name.to_owned())
             .collect();
+        // The names are the engine's, and only those the piece gives
+        // something to play; a name it would not take back is left out.
+        let sounds = Heard::used(&piece)
+            .into_iter()
+            .filter_map(|name| {
+                let heard = Heard::only(Some(&piece), &[name.as_str()]).ok()?;
+                Some((name, heard))
+            })
+            .collect();
         Self {
+            listen: listen(&piece),
             piece,
             title,
             sections,
+            sounds,
             path: PathBuf::new(),
             identity: Identity {
                 engine: env!("TRACELINE_ENGINE_ID").into(),
@@ -198,6 +271,11 @@ impl Session {
                 self.display.worst_load = 0.0;
                 self.display.callbacks = 0;
                 self.display.late = 0;
+                self.display.looped = None;
+                self.display.heard = Heard::ALL;
+                self.display.sounds = std::sync::Arc::new(score.sounds.clone());
+                self.display.reloads = 0;
+                self.display.listen = std::sync::Arc::new(score.listen.clone());
                 self.score = Some(score);
                 true
             }
@@ -206,6 +284,27 @@ impl Session {
                 false
             }
         }
+    }
+
+    /// Takes a saved version of the score that is open: the place, the
+    /// state and the choice of sounds are kept. Returns `false` when the
+    /// section stayed in is gone, and with it the loop.
+    pub fn reload(&mut self, score: Score) -> bool {
+        self.display.title = score.title.clone();
+        self.display.context = Some(score.context());
+        self.display.sounds = std::sync::Arc::new(score.sounds.clone());
+        self.display.error = None;
+        self.display.reloads += 1;
+        self.display.listen = std::sync::Arc::new(score.listen.clone());
+        let kept = self
+            .display
+            .looped
+            .is_none_or(|section| section < score.sections.len());
+        if !kept {
+            self.display.looped = None;
+        }
+        self.score = Some(score);
+        kept
     }
 
     pub fn observe(&mut self, player: &Player) {
@@ -320,6 +419,72 @@ mod tests {
         assert_eq!(session.display.volume, 35);
         assert_eq!(session.display.error, None);
         assert_eq!(session.score.as_ref().unwrap().piece.title(), "Chapel");
+    }
+
+    #[test]
+    fn saved_version_keeps_place_state_and_sounds_and_drops_a_missing_loop() {
+        let mut session = Session::new();
+        assert!(session.accept(shipped("attic.txt")));
+        session.display.state = State::Playing;
+        session.display.seconds = 24;
+        let names: Vec<_> = session
+            .display
+            .sounds
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect();
+        // Only what the score gives something to play: its band and its
+        // wind, and no machine it writes nothing for.
+        assert_eq!(names, ["wind", "band", "place"]);
+        let band = session
+            .display
+            .sounds
+            .iter()
+            .find(|(name, _)| name == "band")
+            .unwrap()
+            .1;
+        session.display.heard = Heard::ALL.without(band);
+        session.display.looped = Some(3);
+        assert!(session.reload(shipped("attic.txt").unwrap()));
+        assert_eq!(session.display.looped, Some(3));
+        let mut shorter = shipped("attic.txt").unwrap();
+        shorter.sections.truncate(2);
+        assert!(!session.reload(shorter));
+        assert_eq!(session.display.looped, None);
+        assert_eq!(session.display.state, State::Playing);
+        assert_eq!(session.display.seconds, 24);
+        assert_eq!(session.display.heard, Heard::ALL.without(band));
+        assert_eq!(session.display.reloads, 2);
+        // Opening another score starts from the piece as it is.
+        assert!(session.accept(shipped("chapel.txt")));
+        assert_eq!(session.display.heard, Heard::ALL);
+        assert_eq!(session.display.reloads, 0);
+    }
+
+    #[test]
+    fn harmony_reading_follows_the_saved_text() {
+        let written = |bass: &str| {
+            let text = format!("[a]\nbars 4\nstrings: [a2 c3 e3]:32 [f2 a2 c3]:32\nbass: {bass}");
+            Score::from_piece(Piece::parse(&text).unwrap(), "written")
+        };
+        // Loops alone write no note: nothing to say.
+        assert!(listen(&Piece::parse(CHAPEL).unwrap()).is_empty());
+        let mut session = Session::new();
+        assert!(session.accept(Ok(written("a1:32 f1:32"))));
+        assert_eq!(
+            *session.display.listen,
+            ["The bass is on the chord at each of the 2 places a chord starts over it."]
+        );
+        // G saved under F, A and C: the reading names the section, the bar, the chord and the note.
+        session.reload(written("a1:32 g1:32"));
+        assert_eq!(session.display.listen.len(), 1);
+        let line = &session.display.listen[0];
+        assert!(
+            line.starts_with("a, bar 3: [f2 a2 c3] starts over a bass g1 it does not have (1 of 2"),
+            "{line}"
+        );
+        session.reload(written("a1:32 f1:32"));
+        assert!(session.display.listen[0].starts_with("The bass is on the chord"));
     }
 
     #[test]

@@ -1,12 +1,14 @@
 use crate::markers::{Ledger, Marker, Store};
 use crate::session::{Display, Score, Session, State};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::time::Duration;
-use traceline_ambient::{AmbientConfig, AmbientEngine, PlaybackError, Player, VolumeControl};
+use std::time::{Duration, SystemTime};
+use traceline_ambient::{
+    AmbientConfig, AmbientEngine, Heard, Piece, PlaybackError, Player, VolumeControl,
+};
 
 pub enum Command {
     Open(PathBuf),
@@ -30,7 +32,23 @@ pub enum Command {
         id: u64,
     },
     Volume(u8),
+    /// Go to a section and stay in it, or let the piece move on.
+    Loop(Option<usize>),
+    Heard(Heard),
     Quit,
+}
+
+/// When the score was last saved: the latest of its own file and of the
+/// album it names, so that a theme changed in the album is heard too.
+fn saved(path: &Path) -> Option<SystemTime> {
+    Piece::sources(path)
+        .iter()
+        .filter_map(|file| {
+            std::fs::metadata(file)
+                .and_then(|file| file.modified())
+                .ok()
+        })
+        .max()
 }
 
 fn start_at(
@@ -38,6 +56,8 @@ fn start_at(
     volume: &VolumeControl,
     seconds: f64,
     seed: u64,
+    looped: Option<usize>,
+    heard: Heard,
 ) -> Result<Player, PlaybackError> {
     let piece = score.piece.clone();
     Player::start_engine_with_shared_volume(
@@ -53,6 +73,11 @@ fn start_at(
                 let rate = f64::from(config.sample_rate);
                 let frame = (seconds * rate).round();
                 engine.start_from((frame + 0.5) / rate);
+            }
+            engine.set_heard(heard);
+            if let Some(section) = looped {
+                engine.go_to(section);
+                engine.stay(true);
             }
             engine
         },
@@ -98,6 +123,10 @@ impl Worker {
             let mut ledgers: HashMap<PathBuf, Ledger> = HashMap::new();
             let diagnostics = std::env::var_os("TRACELINE_PLAYER_DIAGNOSTICS").is_some();
             let mut last_reading = None;
+            // What the open score's files were when last read, and whether a
+            // saved version is waiting for the stream to stop.
+            let mut seen: Option<SystemTime> = None;
+            let mut deferred = false;
             loop {
                 let command = receive.recv_timeout(Duration::from_millis(100)).map(|request: Request| {
                     session.display.revision = request.revision;
@@ -106,6 +135,7 @@ impl Worker {
                 let notes_changed = matches!(&command, Ok(Command::Open(_) | Command::Mark { .. } | Command::Note { .. } | Command::RetrySave));
                 match command {
                     Ok(Command::Open(path)) => {
+                        let stamp = saved(&path);
                         let result = Score::read(&path);
                         if result.is_ok() {
                             session.display.state = State::Stopping;
@@ -113,6 +143,8 @@ impl Worker {
                             if let Some(old) = player.take() { old.stop(); }
                         }
                         if session.accept(result) && let Some(path) = &session.display.path {
+                            seen = stamp;
+                            deferred = false;
                             ledgers.entry(path.clone()).or_insert_with(|| store.load(path));
                         }
                     }
@@ -120,7 +152,7 @@ impl Worker {
                         if player.is_none() && let Some(score) = &session.score {
                                 session.display.state = State::Starting;
                                 let _ = updates.try_send(session.display.clone());
-                                match start_at(score, &requested_volume, 0.0, AmbientConfig::default().seed) {
+                                match start_at(score, &requested_volume, 0.0, AmbientConfig::default().seed, session.display.looped, session.display.heard) {
                                     Ok(started) => {
                                         session.display.position = Some(started.position_reader());
                                         player = Some(started);
@@ -175,7 +207,9 @@ impl Worker {
                             session.display.state = State::Preparing;
                             let _ = updates.try_send(session.display.clone());
                             if let Some(old) = player.take() { old.stop(); }
-                            match start_at(score, &requested_volume, marker.replay_seconds(), marker.seed) {
+                            // A replay is a time in the piece, not a section to stay in.
+                            session.display.looped = None;
+                            match start_at(score, &requested_volume, marker.replay_seconds(), marker.seed, None, session.display.heard) {
                                 Ok(started) => {
                                     session.display.position = Some(started.position_reader());
                                     session.observe(&started);
@@ -199,6 +233,18 @@ impl Worker {
                     Ok(Command::Volume(_)) => {
                         session.display.volume = (requested_volume.get() * 100.0).round() as u8;
                     }
+                    Ok(Command::Loop(section)) => {
+                        let sections = session.score.as_ref().map_or(0, |score| score.sections.len());
+                        session.display.looped = section.filter(|section| *section < sections);
+                        if let Some(playing) = &player {
+                            if let Some(section) = session.display.looped { playing.go_to(section); }
+                            playing.stay(session.display.looped.is_some());
+                        }
+                    }
+                    Ok(Command::Heard(heard)) => {
+                        session.display.heard = heard;
+                        if let Some(playing) = &player { playing.set_heard(heard); }
+                    }
                     Ok(Command::Quit) | Err(RecvTimeoutError::Disconnected) => {
                         if let Some(old) = player.take() { old.stop(); }
                         for (path, ledger) in &ledgers {
@@ -214,6 +260,33 @@ impl Worker {
                         session.display.error = Some("The sound output stopped. Check the default output, then try Play again.".into());
                         session.display.state = State::Stopped;
                         if let Some(old) = player.take() { old.stop(); }
+                    }
+                }
+                if let Some(path) = session.display.path.clone() {
+                    let now = saved(&path);
+                    let due = (now.is_some() && now != seen) || (deferred && player.is_none());
+                    // An editor may still be writing: a file that cannot be read yet is tried again at the next look.
+                    if due && std::fs::read(&path).is_ok() {
+                        seen = now;
+                        deferred = false;
+                        match Score::read_saying(&path, "Still using the last version that could be read; save again once it is fixed.") {
+                            Ok(score) => {
+                                // Loops are cast once, when a piece starts: such a change waits for the next Play.
+                                let swaps = session.score.as_ref().is_none_or(|old| !score.piece.is_generated() && score.piece.keeps_loops_of(&old.piece));
+                                match &player {
+                                    Some(_) if !swaps => {
+                                        deferred = true;
+                                        session.display.error = Some("Saved: the parts, the drone or the key changed, and loops are cast once. Stop, then Play to hear it; still playing the version before.".into());
+                                    }
+                                    Some(playing) => {
+                                        playing.replace_piece(score.piece.clone());
+                                        if !session.reload(score) { playing.stay(false); }
+                                    }
+                                    None => { session.reload(score); }
+                                }
+                            }
+                            Err(error) => session.display.error = Some(error),
+                        }
                     }
                 }
                 if notes_changed {
@@ -858,6 +931,53 @@ mod tests {
         let refresh = until(&worker, |display| display.ledger.markers.len() == 1);
         assert!(Arc::ptr_eq(&changed.ledger, &refresh.ledger));
         assert!(Arc::ptr_eq(&changed.save_warnings, &refresh.save_warnings));
+        drain_before_exit(&worker.commands, worker.thread.take());
+    }
+
+    #[test]
+    fn saved_score_is_read_again_and_a_wrong_one_keeps_the_last_good_version() {
+        let scratch = crate::marker_tests::Scratch::new();
+        let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces/attic.txt");
+        let text = std::fs::read_to_string(source).unwrap();
+        let path = scratch.0.join("attic.txt");
+        std::fs::write(&path, &text).unwrap();
+        worker.send(Command::Open(path.clone())).unwrap();
+        let ready = until(&worker, |display| display.state == State::Ready);
+        assert_eq!(ready.title, "Attic");
+        let revision = worker.send(Command::Loop(Some(1))).unwrap();
+        let looped = until(&worker, |display| display.revision >= revision);
+        assert_eq!(looped.looped, Some(1));
+        // File times can be a second coarse: a save is told by a later time.
+        let later = |seconds| {
+            let file = std::fs::File::options().write(true).open(&path).unwrap();
+            file.set_modified(SystemTime::now() + Duration::from_secs(seconds))
+                .unwrap();
+        };
+        std::fs::write(&path, text.replacen("title Attic", "title Attic, saved", 1)).unwrap();
+        later(2);
+        let reloaded = until(&worker, |display| display.reloads == 1);
+        assert_eq!(reloaded.title, "Attic, saved");
+        assert_eq!(reloaded.state, State::Ready);
+        assert_eq!(reloaded.looped, Some(1));
+        std::fs::write(&path, text.replacen("format 1", "format 999", 1)).unwrap();
+        later(4);
+        let wrong = until(&worker, |display| display.error.is_some());
+        assert_eq!(wrong.title, "Attic, saved");
+        assert_eq!(wrong.reloads, 1);
+        let error = wrong.error.unwrap();
+        assert!(
+            error.contains("line") && error.contains("Still using"),
+            "{error}"
+        );
+        std::fs::write(&path, &text).unwrap();
+        later(6);
+        let fixed = until(&worker, |display| display.reloads == 2);
+        assert_eq!(fixed.title, "Attic");
+        assert_eq!(fixed.error, None);
+        let revision = worker.send(Command::Loop(Some(99))).unwrap();
+        let refused = until(&worker, |display| display.revision >= revision);
+        assert_eq!(refused.looped, None);
         drain_before_exit(&worker.commands, worker.thread.take());
     }
 

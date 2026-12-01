@@ -315,6 +315,7 @@ start with the word `sound`, `motif`, `part` or `lofi`, nor be `drone`. Its sett
 | `tempo 110` | Beats per minute for this section | 20 to 300 | the piece's `tempo`, or 100 |
 | `wind 0.6` | Level of the wind. `wind: 0.9 > 0.2` makes it move: see [Curves](#curves) | 0 to 1 | 0 |
 | `echo 3` | Time of the tape echo, in steps | 0.25 to 16 | 3 |
+| `higher 2` | The section sounds that many semitones above where it is written, and with `lower 7` that many below: see [Another key for a passage](#another-key-for-a-passage) | 1 to 24 | where it is written |
 
 The header chooses the colour, not the level. `classic`, or no
 `wind-profile` line, keeps the original sweeping wind exactly. `breeze` is
@@ -395,6 +396,44 @@ It holds whatever a section holds, is taken with `like floor` or
 `kick: as floor`, and cannot be named in a `play` line. A backing and a
 section cannot share a name. An [album](#an-album) may hold backings, which
 is how the parts of an album share their chords and their drums.
+
+### Another key for a passage
+
+A section may sound higher or lower than it is written. `higher 2` moves
+everything it plays two semitones up, a tone, and `lower 7` seven down, a
+fifth. With `like`, a theme is lifted the last time it comes round in two
+lines:
+
+```text
+[last]
+like theme
+higher 2
+```
+
+Every pitch of the section is moved: its notes and its motifs, its chords,
+its bass, and the chords its arpeggiator reads. The drums are not, and the
+mode is not: a section in D minor moved two semitones up is in E minor.
+The number counts semitones, from 1 to 24, and a section says it once.
+
+| Written | Where the section sounds |
+| --- | --- |
+| `higher 2` | A tone above where it is written |
+| `lower 7` | A fifth below |
+| `like dawn`, when `dawn` says `higher 2` | Where `dawn` sounds: a section taken with `like` comes with how far it is moved |
+| `like dawn` then `higher 3` | Three semitones above where `dawn` sounds, five above where it is written |
+| `like dawn` then `lower 2` | Where `dawn` is written |
+| `bass: as dawn` | As `dawn` writes its bass: one track taken alone is not moved with the section it comes from, and the section that takes it says where it sounds |
+
+The line comes anywhere in its section after `like`: what is written
+before it and what is written after it are moved alike. A backing may be
+moved, and every section like it starts from there.
+
+A note moved outside the range c0 to c9 is refused. So is a moved section
+that would leave behind what the engine makes up as it plays, which stays
+in the key of the piece: with
+[parts](#loops-beside-written-sections), a drone or a
+[band](#a-band-under-written-sections), the section says `parts none`,
+`drone 0` or `band none`. A `tuning` stays built on the note it names.
 
 ## Tracks
 
@@ -517,6 +556,61 @@ kick:  x... .... x... ....
 snare: .... x... .... x...
 hat:   x.x. x.x. x.x. x.X.
 ```
+
+**A roll, and three to a beat.** A group of characters between braces
+takes the place of four of them, one beat, and its strokes share that beat
+between them, however many they are. Three are three to a beat; eight are
+a beat of strokes half a step long. A `.` in a group is a place left
+silent, so a roll that ends a beat is written with the first places of
+the beat empty:
+
+```piece
+format 1
+title Fill
+tempo 100
+
+[turn]
+bars 1
+hat:   {xxx}{xxx}{xxx}{xxx}
+snare: .... X... .... {x...xxxx}
+kick:  x... ..x. x... ....
+```
+
+That hat plays three to a beat all through the bar, and the snare ends it
+on a stroke and four more, twice as fast as the grid. A group holds 2, 3,
+4, 6, 8, 12, 16, 24 or 48 places: what a beat divides into, a step being
+cut in 2, 3, 4, 6 or 12. `X` and `o` mean in a group what they mean
+outside one. A group is opened and closed on one line, and no bar line is
+written inside it. Where a track drags, with `late` or `loose`, a stroke
+shorter than a step is never as late as it is long: the next would take
+its place.
+
+**A roll that rises, or falls.** A `<` in a group makes the strokes after
+it rise, evenly, from a soft one to an accented one; a `>` makes them
+fall, from an accented one to a soft one. A roll that leads to a strong
+beat rises to it; one that follows an accent falls away from it, as a
+stick bounces; one written with neither is level, as a machine plays it.
+
+```piece
+format 1
+title Swell
+tempo 100
+
+[turn]
+bars 1
+hat:   {>xxxxxx} x.x. x.x. x.x.
+snare: .... X... .... {X...<xxxx}
+kick:  x... ..x. x... ....
+```
+
+That hat opens the bar on six strokes that die away. The snare is struck
+on its last beat as it is written, and the four strokes after the sign
+climb to the next bar. From the sign on, a stroke takes its strength from
+its place in the roll, whatever it is written: `x`, `X` and `o` are all a
+stroke there, and a `.` is still silent, and is not counted. A group has
+one sign at most, with two strokes or more after it. On the rhythm box a
+harder stroke is louder and nothing else; on the recorded kit it is
+another recording, and brighter as well.
 
 ## The arpeggiator
 
@@ -727,6 +821,7 @@ it is played, in the order they are written:
 | `slower` | double every length |
 | `faster` | halve every length: a sixteenth becomes a thirty-second, half a step. Refused only where half a note would be finer than a step can be cut, which is in 2, 3, 4, 6 or 12 |
 | `first 2`, `last 2` | keep only that many of its notes, from the start or from the end |
+| `plain` | play every note at its normal strength: the `!` and `?` it is written with are left out. For a motif marked for the place where it is sung as it is, and played elsewhere turned over, backwards or by another sound |
 | `varied 0.3` | play it a little differently each time the section comes round; see below |
 | `busy 0.8` | after `varied`: stray by adding notes (toward 1) or by taking them away (toward 0) |
 | `in major` | play it in another scale, on the piece's own tonic: its degrees stay, the notes are that scale's; see below |
@@ -949,8 +1044,11 @@ filter that opens when a note starts and closes as it dies.
 | `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
 | `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
 | `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
+| `turn` | How many steps the slow oscillator takes to go round once, in place of `rate`: it then keeps time with the piece. 2 is twice a beat, 4 once a beat, 16 once a bar. 0 leaves its pace to `rate` | 0 to 64 | 0 | 0 | 0 |
 | `depth` | How far the slow oscillator moves what it moves | 0 to 1 | 0.5 | 0.5 | 0.5 |
 | `drive` | How hard the sound is driven after its filter: it thickens, then growls. 0 is clean | 0 to 1 | 0 | 0 | 0 |
+| `crush` | How far the sound is crushed onto fewer levels than it has, as an early digital machine kept it: a grain on the sound, then steps, and tails that break off. 0 is whole; 1 keeps it to three bits | 0 to 1 | 0 | 0 | 0 |
+| `downsample` | How far the sound is read fewer times a second than it moves: what it has above that pace folds back under it, as tones that belong to no note. 0 is whole; 1 reads it a thousand times a second | 0 to 1 | 0 | 0 | 0 |
 | `chorus` | How much of a chorus it is given: copies of the sound that drift a little, either side of it | 0 to 1 | 0 | 0 | 0 |
 | `echo` | How much of it goes into the tape echo. 1 is what the sequence and the lead send; 0 keeps it out | 0 to 2 | 1 | 0 | 1 |
 | `reverb` | How much of it goes into the reverberation. 0 is close and dry; 2 is far away | 0 to 2 | 1 | 0 | 1 |
@@ -1177,6 +1275,50 @@ does not start again with each note or each section, so a short motif
 played round and round is never twice at the same place in it: the notes
 repeat and the sound does not. `pieces/drift.txt` is a study of it.
 
+The path it takes as it goes round is its **shape**, `lfo_shape`:
+
+| `lfo_shape` | How it goes round | What it sounds like |
+| --- | --- | --- |
+| `sine` | round, with no corner: it rises and falls as a pendulum does. The default | a sway |
+| `square` | at the top for half a turn, then at the bottom for the other | on the level, a sound let through and shut; on the filter, bright then dark; on the pitch, two notes in turn |
+| `fall` | it jumps to the top and falls from there to the bottom | on the filter, a pluck said again every turn; on the level, a note struck and dying every turn |
+| `rise` | it drops to the bottom and climbs from there to the top | on the level, a sound that gives way and comes back, as under a kick; on the filter, a sweep that starts over |
+| `random` | a new place every turn, held for the turn | steps that lead nowhere: on the filter, a machine's chatter; on the pitch, a tune nobody wrote |
+
+It is a choice, so no curve moves it. A shape with a corner is come round
+over a few thousandths of a second, so that a level moved by it does not
+click: the sound is brought down, not cut. What `random` draws is the
+piece's own chance: the same piece steps the same way every time it is
+played, and two synthesisers of it do not step alike.
+
+`turn` counts the oscillator's pace in steps, in place of the turns a
+second of `rate`: `turn 2` goes round twice a beat, `turn 4` once a beat,
+`turn 16` once a bar, and `turn 3` every three sixteenths, across the
+beat. It then **keeps time** with the piece, whatever the tempo, in a
+section that has another tempo as well. And it no longer turns whatever
+the sections do: it starts its turn again with each pass of a section, so
+that the first step of a section finds it where the last pass did. A
+`sine` is then at its top a quarter of a turn in; a `square` and a `fall`
+are there at once.
+
+```text
+[sound bass]
+lfo cutoff
+lfo_shape fall
+turn 2
+depth 0.7
+```
+
+That bass is struck open twice a beat and closes each time, at any tempo.
+
+`turn` is a number, and a curve moves it: `bass.turn: 4 > 0.5` has the
+bass open faster and faster through a section, from once a beat to twice
+a step. A curve holds for its section, so it is also how one section goes
+round at another pace than the rest, `bass.turn: 2 > 2`, and how one
+section alone keeps time in a piece whose oscillator otherwise keeps to
+its `rate`. `turn 0`, the default, leaves the pace to `rate`, and nothing
+goes round faster than four times a step.
+
 Four settings are **effects**, and each synthesiser has its own:
 
 - `drive` pushes the sound into saturation after its filter. A little
@@ -1205,6 +1347,30 @@ Four settings are **effects**, and each synthesiser has its own:
 - `reverb` is how much goes into the reverberation, which is how far away
   the sound seems. At 0 a lead is close and dry, in front of the rest; at
   2 it is at the back of the hall.
+
+Two more **wear** the sound, as the first digital machines wore what they
+kept, each having only so much memory for it:
+
+- `crush` keeps the sound to fewer levels than it has. A little is a
+  grain that rides on it; more, and it is a staircase, with a hiss that
+  follows the sound and stops when it does, and a tail that breaks off
+  instead of dying away: what is quieter than half a level is nothing at
+  all. At 0.25 the sound is kept to ten bits, at 0.5 to seven or eight,
+  at 0.75 to five, at 1 to three.
+- `downsample` reads the sound fewer times a second than it moves, and
+  holds each reading till the next. What the sound has above half that
+  pace is not lost: it folds back under it, as tones that belong to no
+  note, and that go down when the note goes up. On a line it is a ring of
+  metal over the notes; on a hat or a snare, a rasp. At 0.25 the sound is
+  read eleven thousand times a second, at 0.5 five thousand, at 0.75 two
+  thousand, at 1 a thousand.
+
+Both come after the `drive` and before the sound's level, its chorus, its
+echo and its room: what a sound is worn to does not change with how loud
+it is mixed, and its repeats are those of the worn sound. The pad is worn
+as a chord, all its notes together. Both are numbers, and curves move
+them: `sequence.downsample: 0 > 0.7` wears a figure down through a
+section.
 
 A synthesiser may also be given a **cloud of grains**, with `cloud`. The
 cloud remembers the last four seconds of what the sound played, and plays
@@ -1251,7 +1417,9 @@ shallow is a width, fast and deep is a wobble.
 The strings and the drums have part of this. `[sound strings]` has `echo`,
 0 unless told, and `reverb`, 1. `[sound drums]` has `echo` and `reverb`,
 both 0 unless told, so that the kick stays dry, and `drive`, which pushes
-each drum into saturation.
+each drum into saturation. It has `crush` and `downsample` as well, which
+wear each drum as a synthesiser's sound is worn: the drums of a machine
+that kept each of them as a recording.
 
 All of these are numbers, so curves move them: `lead.reverb: 0.3 > 2` walks a
 lead away through a section, and `sequence.echo: 0 > 1` brings its repeats
@@ -1433,7 +1601,8 @@ and in another where there is none. A line given one of the engine's own
 instruments follows the piece's tuning.
 
 The rest belongs to the synthesiser and does nothing to an instrument: the
-filter, the wave, the vowel, the slow oscillator, drive and chorus. The
+filter, the wave, the vowel, the slow oscillator, drive, `crush`,
+`downsample` and chorus. The
 tape echo is the machines': a line on an instrument is not in it. A slide,
 `~`, is played as a plain note. And the instrument is chosen for the whole
 piece: saved while the piece plays, a change of instrument is refused, as a
@@ -2274,8 +2443,12 @@ are not forgotten and so that a writer does not look for what is not there.
 
 **Time and rhythm**
 
-- A drum grid is a character a step: a snare cannot roll, nor a hat play
-  three to a beat. Only a line of notes writes shorter than a step.
+- A group in a drum grid fills one beat, no more and no less: three to
+  *two* beats cannot be written, and a figure that crosses a beat is two
+  groups. A rise or a fall is a group's own: it goes from a soft stroke
+  to an accented one or back, no less far, and starts over with the next
+  group. One that lasts two beats is written as a level group and a
+  group that rises.
 - A motif played `varied` is in whole steps: a variation moves and cuts
   notes by the step, and has nothing to say of a part of one.
 - A step is cut in 2, 3, 4, 6 or 12 and in nothing else: no five to a
@@ -2295,10 +2468,14 @@ are not forgotten and so that a writer does not look for what is not there.
 - Curves are straight lines between evenly spaced values: no smooth bends,
   and no value placed at a chosen bar.
 - A curve cannot run across two sections; it is written again in the next.
-- A synthesiser has one slow oscillator, which moves one thing, as a
-  sine: not two things at once, and not in steps or at random. Its pace
-  is in turns a second, not in beats, so it does not keep time with the
-  tempo. The strings and the drums have none.
+- A synthesiser has one slow oscillator, which moves one thing: not two
+  things at once. Its shapes are the engine's five: none can be drawn,
+  and a `square` is up for half its turn, no more and no less. Counted
+  in steps, with `turn`, it starts again with each pass of a section and
+  cannot run on across two; it counts even steps, and does not swing
+  with the notes. A generated part that plays a synthesiser is not told
+  the steps: its oscillator keeps to its `rate`. The strings and the
+  drums have none.
 - The tempo and the echo cannot follow a curve.
 
 **Writing**
@@ -2308,9 +2485,11 @@ are not forgotten and so that a writer does not look for what is not there.
   from another, or from a backing, a whole track at a time.
 - A motif cannot be made of other motifs, and a generated part cannot play
   one.
-- A motif is moved by degrees only, not by semitones, and it cannot be
-  played louder or softer than it is written. `in` changes its scale and
-  not its tonic: a motif cannot be played in another key for a passage.
+- A motif is moved by degrees only, not by semitones. It cannot be given
+  other strengths than those it is written with: `plain` takes them away,
+  and nothing puts others in their place. `in` changes its scale and not
+  its tonic: only a whole section is played in another key, with
+  `higher` or `lower`, and never one motif of it.
 - A motif is turned over around its first note only: `mirror` cannot be
   given another note to turn around.
 - A choice in the `play` line is between whole sections: places cannot be
@@ -2320,8 +2499,12 @@ are not forgotten and so that a writer does not look for what is not there.
 - A version is picked for a whole pass of its section, not bar by bar.
 - No chord names: `Dm` must be spelled `[d3 a3 d4 f4]`, or written as its
   degree on the `chords` track.
-- A passage that is not a motif cannot be transposed, but for the whole
-  of a synthesiser at once, by its `bend`.
+- A passage that is not a motif is transposed as a whole section or not
+  at all. A section moved with `higher` or `lower` keeps its mode, and
+  the loops, the drone and the band do not follow it: it must be without
+  them. Nothing else puts a passage in another key: `key` is said once,
+  for the piece. A synthesiser's `bend` moves
+  all that it plays at once, and is for a curve.
 - A note cannot be tied across the end of a section.
 - Bar lines are not checked in drum grids.
 
@@ -2340,8 +2523,15 @@ are not forgotten and so that a writer does not look for what is not there.
   machine's own repeats as the piece's does, with the same number of
   repeats and the same dulling. The strings have no chorus or drive of
   their own, and the three drums share their effects. A generated part
-  that plays a synthesiser has its `drive` and its chorus, not its echo
-  or its share of the reverberation.
+  that plays a synthesiser has its `drive`, its `crush`, its
+  `downsample` and its chorus, not its echo or its share of the
+  reverberation.
+- What wears a sound, `crush` and `downsample`, belongs to a
+  synthesiser or to the drums: the strings are not worn, nor a line on
+  a recorded instrument, nor a passage as a whole. Each goes by an
+  amount, not by a number of bits or of readings a second. And nothing
+  rounds the staircase of a sound read slowly, as the filter after an
+  old converter did: it is the sound of a bare one.
 - No left-to-right placement for a track.
 - The three drums share one level, and one kit: a piece cannot take its
   kick from the box and its hat from the recorded kit.

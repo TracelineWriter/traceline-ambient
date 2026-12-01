@@ -15,9 +15,10 @@
 # and an accent as much over it. Nothing is left to chance: it is the
 # same every time.
 #
-# Chosen by ear on 2026-11-30: the first part of the album plays it.
-# There the first time through the theme is « varied », as it was; here
-# it is as written.
+# Chosen by ear on 2026-11-30. The first part of the album plays it,
+# with the first time through the theme « varied », as it was; the
+# return of the last plays it as it is written here. The album file
+# holds the four marked phrases.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \

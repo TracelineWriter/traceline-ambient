@@ -1,0 +1,362 @@
+# Solstice, part one, written in a notation that does not exist yet: a
+# sketch, to judge by eye. Nothing reads this file. The piece that plays is
+# pieces/solstice-1.txt, and this says the same music.
+#
+# It is « definitions », with what notation-kinds.md asks of it: a value
+# is given with « let », and a part or a section, which is there once, is
+# written under its own word. It tries three things no sketch has:
+#
+#   - a sound with a name, taken by two parts, and taken again from far
+#     off in the sections where the voice is far;
+#   - a lot, which is what a backing is: lines put by entry, that a
+#     section takes with « like »;
+#   - a figure that waits for a figure, for the close the two voices share.
+#
+# Its notes are written with a capital, which format 1 reads already:
+# « Bb2 » where the piece has « bb2 ». And its theme is in notes, where
+# the piece has it in degrees: the two say the same pitches.
+#
+# The comments are kept short. Why each thing is as it is, and what was
+# chosen by ear, is said in the piece itself and stays there.
+
+format 2
+title Solstice
+tempo 60
+key A phrygian
+air 0.1
+wind-profile gusts
+play dawn vigil storm|dusk embers|vigil dusk|storm embers voice sister procession exchange prayer solstice ashes
+loop vigil
+
+# The widow: E F E and a fall to C, the same opening upwards to G, then
+# again from the top and a close round the E. The piece writes it in
+# degrees of the scale, 5 6 5 and a fall to 3. Here it is in notes: a
+# theme is known by its pitches, and the letters show them.
+let theme = notes {
+    E5:7 -:1 F5:2 E5:5 -:1 | D5:3 -:1 C5:11 -:1 | E5:7 -:1 F5:2 G5:5 -:1 | F5:3 -:1 E5:3 -:1 D5:7 -:1 |
+    E5:7 -:1 F5:2 E5:3 -:1 E5:2 | G5:7 -:1 F5:5 -:1 E5:2 | D5:11 -:1 F5:4 | E5:8 -:4 C5:2 D5:2 |
+}
+
+# The plain close, for the last statement before a stop: a line up to its
+# last note but one, then E for three beats. It waits for the line.
+let close(line) = notes { line first 20 E5:12 -:4 }
+
+# One soft note of the bass to the bar, on whatever note it is given.
+let step(root) = notes { root:14? -:2 | }
+
+# ---------------------------------------------------------------- the loops
+
+# The floor: cellos, low and long.
+part cellos {
+    instrument sampled cello
+    loops 3
+    register C2 C4
+    level 0.1
+    loop 26 43
+    hold 4 8
+    release 1.6 2.6
+}
+
+# The body: a string section in the middle of the keyboard.
+part body {
+    instrument sampled string-section or ensemble
+    loops 3
+    register G3 G5
+    level 0.11
+    shyness 0.15
+    loop 24 41
+    hold 3 7
+    release 1.6 2.6
+}
+
+# The monk: an english horn that says two to four notes and stops.
+part reed {
+    instrument sampled english-horn or reed
+    loops 2
+    figure phrase 2 4
+    contour wander
+    spacing 1.6 3
+    register A3 C5
+    level 0.1
+    shyness 0.3
+    loop 37 53
+    hold 1.4 2.8
+    release 0.8 1.4
+}
+
+# The war, beyond the walls: a horn on the notes that bring tension.
+part horn {
+    instrument sampled horn or reed
+    notes colour
+    loops 2
+    register A2 E4
+    level 0.09
+    shyness 0.45
+    brightness 0.7
+    loop 43 67
+    hold 3 5.5
+    release 1.2 2
+}
+
+# The bell of the house, rarely.
+part bell {
+    instrument sampled tubular-bells or bowl
+    loops 2
+    register A3 A4
+    level 0.11
+    shyness 0.2
+    loop 37 59
+    hold 6 9
+    release 1 2
+}
+
+# The thin flame: two or three notes of struck glass, high up.
+part flame {
+    instrument glass
+    brightness 0.7
+    loops 3
+    figure phrase 2 3
+    contour wander
+    spacing 0.9 1.8
+    register E5 E7
+    level 0.09
+    shyness 0.25
+    loop 21 34
+    hold 1.2 2.4
+    release 1 1.6
+}
+
+# A bowed drone: the tonic in three octaves, and nothing else.
+drone {
+    instrument strings
+    layer -12 2 0.07
+    layer 0 3 0.08
+    layer -24 1 0.06
+}
+
+# --------------------------------------------------------------- the sounds
+
+# One voice for both sisters: a viola of the bank. Without a bank it is
+# the lead synthesiser as the lines below set it, bowed rather than blown.
+# The sound is a value: it has a name, and nothing plays it until a part
+# takes it.
+let voice = sound {
+    instrument sampled viola or lead
+    cutoff 1500
+    opening 0.8
+    rising 0.08
+    closing 0.9
+    attack 0.06
+    release 0.45
+    vibrato 0.007
+    vibrato_delay 0.9
+    swell 0.5
+    detune 0
+    echo 0.5
+    reverb 1.3
+    still 1
+    level 0.56
+}
+
+# The same voice from far off: deeper in the reverberation, and held down.
+# A sound taken with what changes of it between braces is a sound.
+let far = voice {
+    reverb 2
+    level 0.44
+}
+
+# The two sisters take the one sound. Format 1 says it by a rule, that a
+# second lead starts from the first, and the piece then says two lines of
+# the first again in a block for the second. Here each part takes the
+# sound, and nothing is said twice.
+part lead { sound voice }
+part lead2 { sound voice }
+
+# A sound that one part has is written in the part: the name is for what
+# is taken twice. The strings are a choir, humming.
+part strings {
+    instrument ensemble
+    tone 1700
+    vowel o
+    level 1.1
+}
+
+# The bass holds one soft note to the bar.
+part bass {
+    instrument bass
+    wave triangle
+    cutoff 320
+    sub 0.45
+    level 0.45
+}
+
+# A drum in a nave: low, slow, and not dry.
+part drums {
+    instrument drums
+    kit deep
+    reverb 0.5
+    level 0.55
+}
+
+# ---------------------------------------------------------------- the place
+
+# The wind falls, and the cellos and the bell are found under it.
+section dawn {
+    bars 8
+    wind 0.7 > 0.35
+    parts cellos:0.6 bell:0.7
+}
+
+# The house at rest. Far off, half of the times, a voice tries the first
+# notes of the theme. A section gives a part another sound for as long as
+# it lasts, where format 1 writes two curves that do not move.
+section vigil {
+    bars 16
+    echo 6
+    wind 0.25
+    parts cellos:0.8 body reed bell:0.8 flame:0.6
+    chords: [A2 E3 A3 C4]:128 [F2 C3 F3 A3]:128
+    lead.sound far
+    lead: -:96 theme first 3 -:145
+    or: -:16
+}
+
+# The storm: the wind rises over the chord a semitone above the tonic, and
+# the horn is heard.
+section storm {
+    bars 16
+    wind 0.35 > 0.85 > 0.35
+    parts cellos:0.9 horn flame:0.8
+    drone 1.3
+    chords: [Bb2 D3 F3 Bb3]:128 [A2 E3 A3]:128
+}
+
+# The embers: no wind, the brighter chords of the key, and the other
+# sister's three notes, far off on the other side.
+section embers {
+    bars 16
+    echo 6
+    wind 0.15
+    parts cellos:0.6 body reed flame bell:0.8
+    drone 0.8
+    chords: [F2 C3 F3 A3]:64 [C3 G3 C4 E4]:64 [D3 A3 D4 F4]:64 [A2 E3 A3 C4]:64
+    lead2.sound far
+    lead2: -:200 theme mirror first 3 -:41
+    or: -:16
+}
+
+# Dusk: the low strings and the horn, over the fourth and the chord above
+# the tonic.
+section dusk {
+    bars 16
+    echo 6
+    wind 0.3 > 0.45 > 0.3
+    parts cellos:0.8 body:0.5 horn:1.2
+    drone 1.2
+    chords: [D2 A2 D3 F3]:128 [Bb2 F3 Bb3 D4]:64 [A2 E3 A3]:64
+    lead.sound far
+    lead: -:208 theme first 3 -:33
+    or: -:16
+}
+
+# ---------------------------------------------------------------- the theme
+
+# The shadow: A minor, the chord a semitone above it, and a last chord
+# with no third in it; the bass a note to the bar, and a procession's
+# drum. A lot is never played: it is what a section may take.
+let march = lot {
+    bars 8
+    echo 6
+    wind 0.1
+    strings: [A2 E3 A3 C4]:32 [F2 C3 F3 A3]:16 [D3 A3 D4 F4]:16 [A2 E3 A3 C4]:16 [F2 C3 F3 A3]:16 [Bb2 F3 Bb3 D4]:16 [A2 E3 A3 E4]:16
+    bass: step(A1) step(A1) step(F1) step(D2) step(A1) step(F1) step(Bb1) step(A1)
+    drums.kick:  X.......x....... X.......x...x...
+    drums.snare: ............o... ............o.o.
+}
+
+# One sister, alone over the choir. What is left out is named by its part:
+# the drums go as one, where format 1 names the kick and the snare.
+section voice {
+    like march without bass drums
+    parts cellos:0.5 bell:0.5
+    drone 0.45
+    lead: theme
+}
+
+# The other answers from the other side: the same line turned over around
+# its first note.
+section sister {
+    like march without bass drums
+    parts cellos:0.5 flame:0.5
+    drone 0.45
+    lead2: theme mirror
+}
+
+# The drum and the bass, and the two at once.
+section procession {
+    like march
+    parts cellos:0.6 flame:0.4
+    drone 0.4
+    lead: theme
+    lead2: theme mirror
+}
+
+# Each takes the other's line, and the two end on their E. What the
+# section writes for the drums replaces what the lot wrote.
+section exchange {
+    like march
+    parts cellos:0.6 flame:0.4
+    drone 0.4
+    drums.kick:  X.......x...x...
+    drums.snare: ....o.......o.o.
+    lead: close(theme mirror)
+    lead2: close(theme)
+}
+
+# The prayer. Everything stops, and one voice sings the first half of the
+# theme alone, an octave lower and twice as slowly. It is further off
+# than it was, but not as far as the far voice: the far sound, less deep.
+section prayer {
+    bars 8
+    echo 6
+    wind 0.1 > 0.25 > 0.1
+    parts bell cellos:0.4
+    drone 0.8
+    chords: [A2 E3 A3]:128
+    lead.sound far { reverb 1.8 }
+    lead: theme first 11 slower down 7 -:2
+}
+
+# The solstice. The two voices sing what they sang in the procession; the
+# bass and the choir are on C where they were on A.
+section solstice {
+    bars 8
+    echo 6
+    wind 0.05
+    parts cellos:0.6 body:0.7 flame:1.2
+    drone 0
+    strings.tone 1700 > 2600
+    strings: [C3 G3 C4 E4]:32 [F2 C3 F3 A3]:16 [D3 A3 D4 F4]:16 [C3 G3 C4 E4]:16 [F2 C3 F3 A3]:16 [Bb2 F3 Bb3 D4]:16 [C3 G3 C4 E4]:16
+    bass: step(C2) step(C2) step(F1) step(D2) step(C2) step(F1) step(Bb1) step(C2)
+    drums.kick:  X.......x...x...
+    drums.snare: ....o.......o.o.
+    lead: close(theme)
+    lead2: close(theme mirror)
+}
+
+# Ashes: the bass goes down by step from that C to A, and the two voices
+# say the close once more, twice as slowly. The choir fades and the wind
+# comes back.
+section ashes {
+    bars 8
+    echo 6
+    wind 0.1 > 0.35
+    parts cellos:0.6 bell:0.8
+    strings.tone 2600 > 1700
+    strings.level 1.1 > 0.5
+    strings: [Bb2 F3 Bb3 D4]:32 [A2 E3 A3 E4]:96
+    bass: Bb1:30? -:2 A1:60? -:36
+    drums.kick:  X............... ................ ................ ................ ................ ................ ................ ................
+    lead: -:8 F5:24 E5:32 -:64
+    lead2: -:8 D5:24 E5:32 -:64
+}

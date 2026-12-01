@@ -58,6 +58,21 @@ def heard_at(tones, moments, wide=0.2):
     return np.array(out)
 
 
+def heard_over(tones, stretches):
+    """The partial's level in dB over each stretch of time, from its start
+    to its end in seconds, its tones added as they really add: what it
+    holds there on average."""
+    out = []
+    for start, end in stretches:
+        times = np.linspace(start, end, 257)
+        together = np.zeros(len(times), dtype=complex)
+        for tone in tones:
+            turn = 2 * math.pi * (tone["frequency"] - tones[0]["frequency"]) * times + tone["phase"]
+            together += tone["level"] * np.exp(-tone["dying"] * times + 1j * turn)
+        out.append(10 * math.log10(float(np.mean(np.abs(together) ** 2)) + 1e-30))
+    return np.array(out)
+
+
 def reduce(partial):
     tones = partial["tones"]
     level = level_at(tones, TIMES)

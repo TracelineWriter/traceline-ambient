@@ -17,7 +17,9 @@ Save As feature should suggest `.tlambient` for new scores and preserve
 existing filenames; **Save recovery…** saves notes, not music, as `.txt`.
 Playlists, companion albums, styles and bank recipes also stay `.txt`.
 
-To edit a score, use your text editor's **Open** or **Open With**. Optional
+To edit a score, use your text editor's **Open** or **Open With**: the
+player reads the open score again each time it is saved, as described
+under *Working on a score*. Optional
 [plain-text mapping](../ambient/docs/notation.md#the-file) applies only to
 `.tlambient`; the suffix adds no highlighting or double-click playback.
 No file associations or icons are installed.
@@ -106,6 +108,13 @@ From the project root:
 cargo run -p traceline-player
 ```
 
+A score named after `--` is opened as **Open…** would open it, and not
+played:
+
+```sh
+cargo run -p traceline-player -- crates/ambient/pieces/landing.txt
+```
+
 1. Choose **Open…** and select a text score, for example
    `crates/ambient/pieces/nebula-7.txt`. Opening never starts playback.
 2. Choose **Play** to start at the beginning on the default sound output.
@@ -140,8 +149,53 @@ File reading, parsing, device startup and the stop fade run on a worker,
 not the window thread or the audio callback. The display follows audio
 frames, not a window timer. A generated score has no section to show.
 
+## Working on a score
+
+The player is not an editor, and it is made to sit beside one. Three
+things serve whoever changes a score and listens to what the change did,
+and a fourth says where to listen.
+
+**A saved score is read again.** The player looks at the open score and
+the album it names ten times a second. A saved version takes the place of
+the one playing without a break in the sound, and the piece keeps its
+place; the display counts the versions read. A text that is wrong shows
+the parser's error with its line, and the last version that could be read
+goes on playing. A change to the parts, the drone or the key cannot be
+taken while the piece plays, since loops are cast once: the message says
+so, and the saved version is taken at the next Stop. Markers made before a
+save show the version warning, as they do for any changed source.
+
+**Loop** has one switch per section. Choosing one goes to that section,
+on its next step, and stays in it; choosing it again lets the piece move
+on at the end of the pass. Chosen before Play, the piece starts there.
+Replay goes to a time and lets go of the loop. A generated score has no
+section and no Loop row.
+
+**Heard** has one switch per sound the score gives something to play:
+the machines it writes for, the generated parts by their names, `drone`,
+`band` and `place`. A switch takes its sound out of what is heard or
+brings it back. **Shift+click**, or **Shift+Enter** on the focused
+switch, leaves that sound alone, and asked again brings everything back.
+The names are the engine's, the same as the command-line player's `solo`;
+the three drums go together, and the band of a lofi score is one sound. A
+track added to the text gets its switch at the next save. Opening another
+score starts from everything heard and no loop.
+
+**Where to listen** is in the display, under the title, and is read again
+with each saved version. It is what `check` reads in the harmony of what
+is written, for which nothing is rendered: a chord that starts over a bass
+note it does not have, with its section and bar, and a note that a take of
+a line played `varied` adds a semitone from a note another track plays
+with it for four steps or more. Where chords start over a bass and each
+has its note, it says so and how many were looked at. A score that writes
+neither says nothing. These are places to listen and not faults: a bass
+under a chord that lacks it is also how another chord is written. What
+`check` measures by rendering, the level and a held note that comes back,
+is not shown.
+
 Use **Tab** or **Shift+Tab** to move the outlined focus between Open,
-Play, Stop, Mark, Volume and each marker's Note, Copy and Replay buttons;
+Play, Stop, Mark, Volume, the Loop and Heard switches and each marker's
+Note, Copy and Replay buttons;
 **Enter** or **Space** activates the focused button.
 At Volume, **Left/Down** and **Right/Up** adjust it; **Home/End** choose 0%
 and 100%. **Ctrl+O** (or **Cmd+O**) opens a score.
@@ -229,8 +283,8 @@ Unreadable or externally changed files are never silently overwritten. The
 `TRACELINE_PLAYER_DATA` environment variable selects an isolated data folder for
 checks or recovery. Nothing is uploaded automatically.
 
-This prototype does not edit scores, reload on save, play playlists,
-show a timeline or export audio automatically. The macOS install command
+This prototype does not edit scores, play playlists, show a timeline or
+export audio automatically. The macOS install command
 above packages the player separately.
 Running the unbundled app on macOS can leave
 `traceline-player.plist` in `~/Library/Preferences`; the app does not save
@@ -255,7 +309,11 @@ cargo test -p traceline-player
 cargo clippy -p traceline-player --all-targets --no-deps -- -D warnings
 ```
 
-The unit tests use shipped scores. They check failed-open preservation,
+The unit tests use shipped scores. They check that a saved score is read
+again, that a wrong one keeps the last good version with the parser's
+line, that a loop on a section a save removed is let go, and that the
+choice of sounds survives a save, and that the harmony reading follows the
+saved text. They check failed-open preservation,
 replacement without autoplay, elapsed-time formatting, precise marker
 context, local note retention, score separation, album changes, copied
 context and recovery after write failure. They also preserve an unreadable
@@ -275,6 +333,20 @@ Check that errors do not replace the playing score, elapsed time and
 section follow the music, and focus and error text remain readable at the
 minimum window size. Check the unavailable-output error and retry after
 restoring the output. Close the window while playing to check shutdown.
+
+For the working journey, start the player on a copy of a written score,
+play, and choose a section under Loop: check that the section comes round
+and that choosing it again lets the piece move on. Take a sound out and
+bring it back, then leave one alone with Shift+click. Change a note in a
+text editor and save: the change should be heard without a break, and the
+count of versions read should rise. Save a wrong line: the error names its
+line and the music goes on. The Loop and Heard switches were checked on
+macOS by clicks posted to a debug build with a score loaded and nothing
+playing: the switches showed the choice and kept it. The same build was
+seen to show a bass off its chord in a small score, and to say the bass
+was on its chords once a corrected text was saved. Nothing was heard in
+those two checks. The author then tried the journey on Landing and on
+Lantern and found it good.
 
 For callback readings during the same journey:
 

@@ -13,17 +13,33 @@ format 1
 1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |
 
 # The theme: a call that falls back to the tonic, and its three answers.
+# Each note is at one of the three strengths a note has. A phrase leans
+# on its highest note, lets its short note pass softly, and comes to rest
+# softly; but for the fourth, which stops on the fifth of the key and is
+# left open, at its normal strength. On the album's lead a soft note is
+# about three decibels under a normal one, and an accent as much over it.
+#
+# The marks are for the places where the theme is sung as it is: the
+# first part, and the return of the last. Wherever it is turned over,
+# read backwards, slowed, quickened for the sequence or cut down to its
+# first notes, a line says « theme plain » and it is played without them:
+# the same accents would fall on other notes, or on another sound.
+#
+# Chosen by ear on 2026-11-30 among three sketches of the theme, over the
+# melody played level from end to end: « nebula-phrase-marked.txt »
+# under « sketches/ », with « -plain », « -hand » and « -breath » beside
+# it.
 [motif theme]
-a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |
+a4:6 d5:2? f5:4! e5:4 | ~d5:12? -:4 |
 
 [motif answer]
-f5:6 d5:2 bb4:4 c5:4 | ~d5:12 -:4 |
+f5:6! d5:2? bb4:4 c5:4 | ~d5:12? -:4 |
 
 [motif fall]
-g5:4 f5:4 d5:4 bb4:4 | c5:8 ~d5:8 |
+g5:4! f5:4 d5:4 bb4:4? | c5:8 ~d5:8? |
 
 [motif close]
-e5:6 c#5:2 a4:8 | ~e5:12 -:4 |
+e5:6! c#5:2? a4:8 | ~e5:12 -:4 |
 
 # The second theme. Where the first climbs and falls back, this one starts
 # high and sinks by step, in four phrases.
