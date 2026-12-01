@@ -302,8 +302,9 @@ struct Motifs {
 
 /// The words that follow a motif's name in a track and change how it is
 /// played. A motif cannot be called by one of them.
-const TRANSFORMS: [&str; 11] = [
-    "up", "down", "slower", "faster", "mirror", "reversed", "first", "last", "varied", "busy", "in",
+const TRANSFORMS: [&str; 12] = [
+    "up", "down", "slower", "faster", "mirror", "reversed", "first", "last", "plain", "varied",
+    "busy", "in",
 ];
 
 /// A motif a track asked for `varied`: where it sits in the version being
@@ -664,6 +665,15 @@ impl Motifs {
                     } else {
                         notes[sounding[sounding.len() - wanted]..].to_vec()
                     };
+                }
+                "plain" => {
+                    // Without the strengths it is written with. A motif is
+                    // marked for the place where it is sung as it is;
+                    // turned over, read backwards or played by another
+                    // sound, the same accents fall on other notes.
+                    for note in &mut notes {
+                        note.velocity = NORMAL;
+                    }
                 }
                 other => return Err(format!("« {other} » does not change a motif")),
             }
@@ -4871,6 +4881,68 @@ kick: as floor
     }
 
     #[test]
+    fn a_motif_played_plain_loses_its_strengths_and_nothing_else() {
+        // A marked line: a soft note, an accent, and a soft note slid into.
+        const MARKED: &str = "[motif call]\na4:6 d5:2? f5:4! e5:4 | ~d5:12? -:4 |";
+        // Where each note starts, how long it is, its pitch, how hard it
+        // is struck and whether it is slid into.
+        let heard = |motifs: &str, line: &str| -> Vec<(usize, usize, i32, f32, bool)> {
+            let text = format!("key d minor\n{motifs}\n[a]\nbars 16\nlead: {line}");
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{line}: {error}"));
+            piece.sections[0].tracks[0].versions[0]
+                .marks
+                .iter()
+                .map(|mark| match mark.what {
+                    What::Note { note, slide, .. } => {
+                        (mark.at, mark.steps, note, mark.velocity, slide)
+                    }
+                    _ => panic!("a lead plays notes"),
+                })
+                .collect()
+        };
+        let strengths =
+            |line: &str| -> Vec<f32> { heard(MARKED, line).iter().map(|note| note.3).collect() };
+        // As it is, it is played as it is marked.
+        assert_eq!(strengths("call"), [NORMAL, SOFT, ACCENT, NORMAL, SOFT]);
+        // Plain, every note is at one strength, and the line is the one
+        // the same notes make with no mark on them: its lengths, its
+        // pitches and its slide are where they were.
+        assert_eq!(strengths("call plain"), [NORMAL; 5]);
+        assert_eq!(heard(MARKED, "call plain"), heard(THEME, "theme"));
+        // A motif with no mark is not changed by it.
+        assert_eq!(heard(THEME, "theme plain"), heard(THEME, "theme"));
+        // Wherever it stands among the other words, the notes come out
+        // the same: the strengths are dropped, not moved.
+        for (one, other) in [
+            ("call plain reversed", "call reversed plain"),
+            (
+                "call plain mirror up 7 slower",
+                "call mirror up 7 slower plain",
+            ),
+            ("call plain first 3", "call first 3 plain"),
+        ] {
+            assert_eq!(heard(MARKED, one), heard(MARKED, other), "{one}");
+            assert!(heard(MARKED, one).iter().all(|note| note.3 == NORMAL));
+        }
+        // Without it, a turned or a cut line keeps its marks, on the
+        // notes they were written on.
+        assert_eq!(
+            strengths("call reversed"),
+            [SOFT, NORMAL, ACCENT, SOFT, NORMAL]
+        );
+        assert_eq!(strengths("call first 3"), [NORMAL, SOFT, ACCENT]);
+        // And a varied line may be plain: the takes are then made from
+        // notes of one strength.
+        let text = format!("key d minor\n{MARKED}\n[a]\nbars 4\nlead: call plain varied 0.3");
+        let piece = Piece::parse(&text).unwrap();
+        assert_eq!(piece.sections[0].tracks[0].versions.len(), TAKES);
+        assert!(piece.sections[0].tracks[0].versions[0]
+            .marks
+            .iter()
+            .all(|mark| mark.velocity == NORMAL));
+    }
+
+    #[test]
     fn a_motif_moves_by_the_notes_of_whatever_scale_the_key_names() {
         let notes = |key: &str, motif: &str, line: &str| -> Result<Vec<i32>, String> {
             let text = format!("key {key}\n[motif m]\n{motif}\n[a]\nbars 4\nsequence: {line}");
@@ -5258,6 +5330,7 @@ kick: as floor
             (piece(THEME, "theme down 20 down 20"), "outside the range"),
             (piece("[motif up]\na4", "up"), "cannot name a motif"),
             (piece("[motif in]\na4", "in"), "cannot name a motif"),
+            (piece("[motif plain]\na4", "plain"), "cannot name a motif"),
             (piece("[motif a4]\na4", "a4"), "cannot name a motif"),
             (
                 piece(&format!("{THEME}\n{THEME}"), "theme"),

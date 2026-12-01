@@ -23,11 +23,10 @@ album nebula-album.txt
 # the sections without a rhythm take the same strings. Neither was in
 # the sketches.
 
-# This part sings the theme at three strengths: its four phrases are the
-# album's marked ones, « theme-marked » and the three beside it, and the
-# album says what they are and when they were chosen. Here the first
-# time through is « varied », as it was before the marks, where the
-# sketch they were chosen on has it as written.
+# This part sings the theme at three strengths: the album's theme and its
+# three answers are marked, and the album says how and when that was
+# chosen. Here the first time through is « varied », as it was before
+# the marks, where the sketch they were chosen on has it as written.
 
 # Strings alone, out of the wind.
 [dawn]
@@ -100,11 +99,10 @@ bass: walk varied 0.2
 # First time. A ~ slides into the note that follows it: here, into the long
 # note each line comes to rest on. Each line is « varied »: a passing note,
 # a grace note or a note struck twice slips in, never the same way two
-# passes running, and every line still lands where it is written. The
-# lines are this part's marked ones: a take keeps the strengths of the
-# notes it keeps.
-lead: theme-marked varied 0.3 answer-marked varied 0.3
-lead: fall-marked varied 0.3 close-marked varied 0.3
+# passes running, and every line still lands where it is written. A
+# take keeps the strengths of the notes it keeps.
+lead: theme varied 0.3 answer varied 0.3
+lead: fall varied 0.3 close varied 0.3
 # Second time, climbing higher before it comes home. The weight goes to
 # the notes the melody climbs to, and its last note is left as it was.
 lead: a4:6 d5:2? f5:4 ~a5:4! | g5:8 f5:4 e5:4? |

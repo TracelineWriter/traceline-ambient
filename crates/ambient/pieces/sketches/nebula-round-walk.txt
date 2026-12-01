@@ -48,7 +48,7 @@ bass: d2:6 d2:2 d2:4 e2:4 | f2:6 f2:2 f2:4 a1:4 |
 bass: bb1:6 bb1:2 bb1:4 f2:4 | bb1:6 bb1:2 bb1:4 d2:4 |
 bass: g1:6 g1:2 g1:4 d2:4 | bb1:6 bb1:2 bb1:8 |
 bass: a1:6 a1:2 a1:4 e2:4 | a1:6 a1:2 a1:4 c#2:4 |
-lead: theme answer fall close
+lead: theme plain answer plain fall plain close plain
 lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
 lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
 lead: g5:4 a5:4 ~bb5:4 a5:4 | g5:8 ~d5:8 |
