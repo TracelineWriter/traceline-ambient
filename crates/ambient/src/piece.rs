@@ -1379,8 +1379,11 @@ pub(crate) struct Slot {
     pub choices: Vec<usize>,
 }
 
-/// The most tracks a section may hold, the arpeggiator not counted.
-pub(crate) const LINES: usize = 8;
+/// The most tracks a section may hold, the arpeggiator not counted: the
+/// strings, the pad, the five lines of single notes and the three drums.
+/// A playhead keeps a place for each, and a track without one would not
+/// be played.
+pub(crate) const LINES: usize = 10;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Section {
@@ -1539,6 +1542,55 @@ pub struct AddedNote {
     pub takes: (usize, usize),
 }
 
+/// A track that comes round again in its section, in one of the two ways
+/// worth hearing; see [`Piece::comes_round`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct ComesRound {
+    /// The section it is in.
+    pub section: String,
+    /// The track: `kick`, `lead`, `strings`…
+    pub track: &'static str,
+    /// How long the track is, in bars.
+    pub bars: f64,
+    /// How long its section is, in bars.
+    pub of: usize,
+    /// The bar it comes round on, the first bar being 1: for a track cut
+    /// short, the bar its last pass starts in.
+    pub bar: usize,
+    /// How many notes, chords or strokes it starts from there to the end
+    /// of the section.
+    pub plays: usize,
+    /// Which of the two it is.
+    pub how: Round,
+}
+
+/// How a track comes round; see [`Piece::comes_round`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Round {
+    /// Its length does not divide its section's: its last pass is cut
+    /// short, after this many bars of it.
+    Cut { bars: f64 },
+    /// It comes round once every other track of the section has started
+    /// its last note, and plays.
+    Alone,
+}
+
+/// Where the last thing a piece writes starts, when it is played through;
+/// see [`Piece::ending`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ending {
+    /// When it starts, in seconds from the start of the piece.
+    pub starts: f64,
+    /// How long the piece lasts, played through as asked, in seconds.
+    pub lasts: f64,
+    /// The section it is in.
+    pub section: String,
+    /// The bar of the section it starts in, the first bar being 1.
+    pub bar: usize,
+    /// The track that plays it: `lead`, `strings`, `kick`…
+    pub track: &'static str,
+}
+
 /// The names of the twelve notes, each black key with the sharp or the
 /// flat the shipped pieces write it with.
 const NOTE_NAMES: [&str; 12] = [
@@ -1624,6 +1676,50 @@ fn sounded(track: &Track, steps: usize) -> Vec<Sounded> {
                     notes,
                     count,
                 });
+            }
+        }
+    }
+    found
+}
+
+/// A drum's track, as a piece names it.
+fn drum_name(drum: Drum) -> &'static str {
+    match drum {
+        Drum::Kick => "kick",
+        Drum::Snare => "snare",
+        Drum::Hat | Drum::HatPedal => "hat",
+    }
+}
+
+/// The track as a piece names it, from what it plays: `None` for a track
+/// of silence, and for the ranks of an arpeggiator's motif.
+fn track_name(track: &Track) -> Option<&'static str> {
+    track.marks.iter().find_map(|mark| match mark.what {
+        What::Note { layer, .. } => Some(layer.name()),
+        What::Stack { count, .. } if count > 0 => Some("pad"),
+        What::Chord { count, .. } if count > 0 => Some("strings"),
+        What::Drum { drum } => Some(drum_name(drum)),
+        _ => None,
+    })
+}
+
+/// The steps a track starts something on through a section of `steps`
+/// steps, as often as it comes round: each note, each chord of the
+/// strings or of the pad, each drum stroke. A silence starts nothing.
+fn starts(track: &Track, steps: usize) -> Vec<usize> {
+    let mut found = Vec::new();
+    if track.length == 0 {
+        return found;
+    }
+    for round in (0..steps).step_by(track.length) {
+        for mark in &track.marks {
+            let sounds = match mark.what {
+                What::Note { .. } | What::Drum { .. } => true,
+                What::Stack { count, .. } | What::Chord { count, .. } => count > 0,
+                What::Rank { .. } => false,
+            };
+            if sounds && round + mark.at < steps {
+                found.push(round + mark.at);
             }
         }
     }
@@ -1968,6 +2064,158 @@ impl Piece {
         found
     }
 
+    /// The tracks that come round again in a way worth hearing. A track
+    /// shorter than its section starts again until the section ends,
+    /// which is how a pattern of one bar is written; two of the ways it
+    /// does are said here.
+    ///
+    /// One is a track whose length does not divide its section's: its
+    /// last pass is cut short. The other is a track that comes round once
+    /// every other track of its section has started its last note, chord
+    /// or stroke, and plays: from there on nothing new is heard but what
+    /// it says again. The other tracks are counted in every version they
+    /// may be played in, and the arpeggiator with them; a section with
+    /// one track only is passed over, having nothing to fall silent. What
+    /// is cast and not written, the loops, the band and the drone, is not
+    /// read, and neither is the arpeggiator's motif, which is written to
+    /// come round.
+    ///
+    /// Both are places to listen. A hat of one bar that goes on through
+    /// the last bar of its section is written to; a grid written four
+    /// bars long in a section of eight, whose strokes are heard a second
+    /// time under a last chord as it dies, is a slip. What tells them
+    /// apart is how long the track is beside its section, which is said.
+    pub fn comes_round(&self) -> Vec<ComesRound> {
+        let mut found = Vec::new();
+        for section in &self.sections {
+            let (steps, bar) = (section.steps, BAR * section.fine);
+            // The step each line starts its last note on, whatever
+            // version of it is picked.
+            let mut last: Vec<Option<usize>> = section
+                .tracks
+                .iter()
+                .map(|line| {
+                    line.versions
+                        .iter()
+                        .flat_map(|version| starts(version, steps))
+                        .max()
+                })
+                .collect();
+            // The arpeggiator plays a note of its motif wherever a chord
+            // sounds under it.
+            last.push(section.arp.as_ref().and_then(|arp| {
+                (0..steps).rev().find(|step| {
+                    arp.chord_at(*step).is_some()
+                        && arp.motif.versions.iter().any(|motif| {
+                            let at = step % motif.length;
+                            motif.marks.iter().any(|mark| mark.at == at)
+                        })
+                })
+            }));
+            for (index, line) in section.tracks.iter().enumerate() {
+                let others = last
+                    .iter()
+                    .enumerate()
+                    .filter(|(other, _)| *other != index)
+                    .filter_map(|(_, start)| *start)
+                    .max();
+                let mut said = [false; 2];
+                for version in line.versions.iter().step_by(line.takes.max(1)) {
+                    let Some(track) = track_name(version) else {
+                        continue;
+                    };
+                    let length = version.length;
+                    if length >= steps {
+                        continue;
+                    }
+                    let own = starts(version, steps);
+                    let from = |step: usize| ComesRound {
+                        section: section.name.clone(),
+                        track,
+                        bars: length as f64 / bar as f64,
+                        of: steps / bar,
+                        bar: step / bar + 1,
+                        plays: own.iter().filter(|start| **start >= step).count(),
+                        how: Round::Alone,
+                    };
+                    let left = steps % length;
+                    if left > 0 && !said[0] {
+                        said[0] = true;
+                        found.push(ComesRound {
+                            how: Round::Cut {
+                                bars: left as f64 / bar as f64,
+                            },
+                            ..from(steps - left)
+                        });
+                    }
+                    // The first pass of it that starts after the others
+                    // have nothing left to start, and plays.
+                    let alone = others.and_then(|others| {
+                        (length..steps)
+                            .step_by(length)
+                            .filter(|pass| *pass > others)
+                            .find(|pass| own.iter().any(|start| start >= pass))
+                    });
+                    if let (Some(pass), false) = (alone, said[1]) {
+                        said[1] = true;
+                        found.push(from(pass));
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    /// Where the last thing the piece writes starts, when an engine cast
+    /// from `seed` plays it through `passes` times: the last note of a
+    /// line or of the arpeggiator, chord of the strings or of the pad, or
+    /// drum stroke. It is what a tool measures the end of a piece from:
+    /// past it nothing written is struck, and what is heard is what was
+    /// sounding, dying away. `None` for a piece with no sections, which
+    /// has no end, and for one that writes no note.
+    ///
+    /// The seed picks the sections and the versions as it does when the
+    /// piece is played, so this is the last note of that render. A note
+    /// is counted from the step it is written on: a swing, or a track
+    /// that drags, makes it later by less than a step. What is cast and
+    /// not written, the loops, the band and the drone, is not read.
+    pub fn ending(&self, passes: u32, seed: u64) -> Option<Ending> {
+        let lasts = self.pass_seconds(passes)?;
+        let mut playhead = Playhead::cast_from(seed);
+        playhead.begin(self);
+        let mut events = Events::new();
+        let (mut at, mut found) = (0.0, None);
+        // Half a step short of the end, so that a sum of steps a hair
+        // under it does not play the first step of the next pass.
+        while at + 0.5 * playhead.step_seconds(self) < lasts {
+            let step = playhead.step_seconds(self);
+            playhead.advance(self, &mut events);
+            let track = events
+                .iter()
+                .filter_map(|event| match *event {
+                    Event::Note { layer, .. } => Some(layer.name()),
+                    Event::Stack { count, .. } if count > 0 => Some("pad"),
+                    Event::Chord { count, .. } if count > 0 => Some("strings"),
+                    Event::Drum { drum, .. } => Some(drum_name(drum)),
+                    _ => None,
+                })
+                .last();
+            if let Some(track) = track {
+                let (section, step) = playhead.sounding();
+                let section = &self.sections[section];
+                found = Some(Ending {
+                    starts: at,
+                    lasts,
+                    section: section.name.clone(),
+                    bar: step / (BAR * section.fine) + 1,
+                    track,
+                });
+            }
+            at += step;
+        }
+        found
+    }
+
     /// Whether the piece is generated: made of parts whose loops are cast
     /// from the seed, or of a groove, rather than of sections written note
     /// by note.
@@ -2115,6 +2363,14 @@ impl Playhead {
     #[cfg(test)]
     pub(crate) fn new() -> Self {
         Self::seeded(0)
+    }
+
+    /// The playhead of a piece played from `seed`: its share of chance is
+    /// a stream of its own, taken from the seed without drawing from the
+    /// one that casts the rest of the piece. An engine reads its piece
+    /// with this one, and so does whoever asks what that engine will play.
+    pub(crate) fn cast_from(seed: u64) -> Self {
+        Self::seeded(seed ^ 0x9E37_79B9_7F4A_7C15)
     }
 
     /// A playhead whose share of chance comes from `seed`.
@@ -2748,6 +3004,45 @@ mod tests {
         assert!(most
             .iter()
             .all(|(velocity, _)| (0.08..=1.0).contains(velocity)));
+    }
+
+    #[test]
+    fn every_track_a_section_can_hold_is_played() {
+        // All ten at once, the drums written last: with a place for
+        // eight only, the two leads' second and the snare went unplayed
+        // without a word.
+        let piece = Piece::parse(
+            "tempo 120\n[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
+             sequence: a3:16\nsequence2: e3:16\nbass: a1:16\nlead: a4:16\nlead2: e4:16\n\
+             kick: x\nhat: x\nsnare: x",
+        )
+        .unwrap();
+        assert_eq!(piece.sections[0].tracks.len(), LINES);
+        let heard = play(&piece, 1);
+        let mut layers: Vec<Layer> = Vec::new();
+        let mut drums: Vec<Drum> = Vec::new();
+        let (mut chords, mut stacks) = (0, 0);
+        for (_, event) in &heard {
+            match event {
+                Event::Note { layer, .. } => layers.push(*layer),
+                Event::Drum { drum, .. } => drums.push(*drum),
+                Event::Chord { count, .. } if *count > 0 => chords += 1,
+                Event::Stack { .. } => stacks += 1,
+                _ => {}
+            }
+        }
+        assert_eq!((chords, stacks), (1, 1));
+        assert_eq!(layers.len(), 5, "{layers:?}");
+        for layer in [
+            Layer::Sequence,
+            Layer::Sequence2,
+            Layer::Bass,
+            Layer::Lead,
+            Layer::Lead2,
+        ] {
+            assert!(layers.contains(&layer), "{layer:?}");
+        }
+        assert_eq!(drums.len(), 3, "{drums:?}");
     }
 
     #[test]
@@ -3575,5 +3870,191 @@ mod tests {
             ["c3", "c4"],
             "{under:?}"
         );
+    }
+
+    #[test]
+    fn a_track_that_comes_round_with_nothing_else_left_to_start_is_found() {
+        let read = |section: &str| Piece::parse(section).unwrap().comes_round();
+        // A last chord, a last note, and a kick written four bars long in
+        // a section of eight: its three strokes are heard a second time.
+        let close = "[close]\nbars 8\nstrings: [d3 a3 d4]:52 -:76\nlead: d4:44 -:84\n";
+        let short = "kick: X.......x....... X............... ................ ................";
+        let kick = [ComesRound {
+            section: "close".to_string(),
+            track: "kick",
+            bars: 4.0,
+            of: 8,
+            bar: 5,
+            plays: 3,
+            how: Round::Alone,
+        }];
+        assert_eq!(read(&format!("{close}{short}")), kick);
+        // A chord held under it to the end has still started nothing
+        // since: the strokes come back under it as it dies.
+        let held = close.replace(":52 -:76", ":128");
+        assert_eq!(read(&format!("{held}{short}")), kick);
+        // Written for all eight bars, the grid does not come round.
+        assert!(read(&format!("{close}{short} {}", "................ ".repeat(4))).is_empty());
+        // A pattern of a bar comes round the same way, and is said with
+        // how short it is beside its section: that is what tells it from
+        // a slip.
+        let hat = read(&format!("{close}hat: x.x.x.x.x.x.x.x."));
+        assert_eq!(hat.len(), 1);
+        assert_eq!((hat[0].bars, hat[0].of, hat[0].bar), (1.0, 8, 2));
+        assert_eq!((hat[0].plays, hat[0].how), (56, Round::Alone));
+        // While another track still has a note to start, nothing is said:
+        // here the lead's last note starts in the last bar.
+        let busy = "[a]\nbars 4\nlead: d4:16 e4:16 f4:16 g4:16\nhat: x.x.x.x.x.x.x.x.";
+        assert!(read(busy).is_empty());
+        // Nor when the track comes round on the very step of that note.
+        let together = "[a]\nbars 2\nlead: d4:16 e4:16\nkick: x...............";
+        assert!(read(together).is_empty());
+        // Two patterns that both go on to the end: neither is alone.
+        let two = "[a]\nbars 4\nlead: d4:16 -:48\nkick: x.......x.......\nhat: x.x.x.x.x.x.x.x.";
+        assert!(read(two).is_empty());
+        // An arpeggiator plays for as long as its chords sound.
+        let arp = "[a]\nbars 4\nchords: [a2 c3 e3]:64\narp: 1 2 3 2\nkick: x...............";
+        assert!(read(arp).is_empty());
+        // A track alone in its section has nothing to fall silent.
+        assert!(read("[a]\nbars 4\nkick: x...............").is_empty());
+        // A section counted finer than a sixteenth keeps its bars.
+        let fine = "[a]\nbars 4\nlead: d4:4/3 e4:4/3 f4:4/3 -:60\nkick: x...............";
+        let found = read(fine);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!((found[0].bars, found[0].of, found[0].bar), (1.0, 4, 2));
+        assert_eq!(found[0].plays, 3);
+    }
+
+    #[test]
+    fn a_track_whose_length_does_not_divide_its_section_is_found() {
+        let read = |section: &str| Piece::parse(section).unwrap().comes_round();
+        // Three bars in a section of eight: the third pass is cut after
+        // two bars, and starts two of the track's three notes.
+        let found = read("[a]\nbars 8\nstrings: [a2 c3 e3]:16\nlead: d4:16 e4:16 f4:16");
+        assert_eq!(
+            found,
+            [ComesRound {
+                section: "a".to_string(),
+                track: "lead",
+                bars: 3.0,
+                of: 8,
+                bar: 7,
+                plays: 2,
+                how: Round::Cut { bars: 2.0 },
+            }]
+        );
+        // A bar and a half in four bars, counted finer or not.
+        for lead in ["d4:8 e4:16", "d4:8 e4:4/3 e4:4/3 e4:4/3 -:12"] {
+            let found = read(&format!(
+                "[a]\nbars 4\nstrings: [a2 c3 e3]:16\nlead: {lead}"
+            ));
+            assert_eq!(found.len(), 1, "{lead}: {found:?}");
+            assert_eq!((found[0].bars, found[0].bar), (1.5, 4), "{lead}");
+            assert_eq!(found[0].how, Round::Cut { bars: 1.0 }, "{lead}");
+        }
+        // Cut short, and alone when it comes round: said twice, since
+        // they are two things to hear.
+        let both = read("[a]\nbars 6\nlead: d4:16 -:80\nkick: x............... ................ ................ ................");
+        let how: Vec<Round> = both.iter().map(|found| found.how).collect();
+        assert_eq!(how, [Round::Cut { bars: 2.0 }, Round::Alone]);
+        assert!(both.iter().all(|found| found.bar == 5 && found.plays == 1));
+        // A length that divides the section's is only a pattern.
+        assert!(read("[a]\nbars 8\nstrings: [a2 c3 e3]:16\nlead: d4:16 e4:16").is_empty());
+    }
+
+    #[test]
+    fn the_last_thing_a_piece_writes_is_found_where_its_seed_plays_it() {
+        // A bar of strings, then two bars at 120: the sequence comes
+        // round to the end, and its last note is the last thing struck.
+        let piece = Piece::parse(PIECE).unwrap();
+        let once = piece.ending(1, 1).expect("a last note");
+        assert_eq!(
+            once,
+            Ending {
+                starts: 2.0 + 30.0 * 0.125,
+                lasts: 6.0,
+                section: "main".to_string(),
+                bar: 2,
+                track: "sequence",
+            }
+        );
+        // Twice through: the piece comes back to its loop point, and the
+        // last note is that much later.
+        let twice = piece.ending(2, 1).unwrap();
+        assert_eq!((twice.starts, twice.lasts), (9.75, 10.0));
+        // A chord of the strings or of the pad, and a drum stroke, are
+        // things written that start; a silence is not.
+        let last = |tracks: &str| {
+            let ending = Piece::parse(&format!("tempo 120\n[a]\nbars 2\n{tracks}"))
+                .unwrap()
+                .ending(1, 1)?;
+            Some((ending.track, ending.starts))
+        };
+        assert_eq!(
+            last("lead: d4:8 -:24\nstrings: [a2 c3 e3]:16 [f2 a2 c3]:8 -:8"),
+            Some(("strings", 2.0))
+        );
+        assert_eq!(
+            last("lead: d4:8 -:24\npad: [a2 c3 e3]:20 a3:4 -:8"),
+            Some(("pad", 2.5))
+        );
+        assert_eq!(
+            last("lead: d4:8 -:24\nkick: x............... ..x............."),
+            Some(("kick", 2.25))
+        );
+        assert_eq!(
+            last("lead: d4:8 -:8 e4:4/3 e4:4/3 e4:4/3 -:12"),
+            Some(("lead", 2.0 + 8.0 / 3.0 * 0.125))
+        );
+        // The arpeggiator's notes are the sequence's.
+        assert_eq!(
+            last("chords: [a2 c3 e3]:24 -:8\narp: 1 2 3 2"),
+            Some(("sequence", 23.0 * 0.125))
+        );
+        // Nothing written, nothing found; and a piece with no sections
+        // has no end to be played to.
+        assert_eq!(last("wind 0.5"), None);
+        let cast = "[part body]\nloops 4\nregister c3 c6\nlevel 0.14\nloop 22 41\nhold 2.5 6\nattack 0.6 1.3\nrelease 1.5 2.6";
+        assert_eq!(Piece::parse(cast).unwrap().ending(1, 1), None);
+        // Where the order offers a choice, the seed picks as it does when
+        // the piece is played: the ending is that of the section played.
+        let choice = Piece::parse(
+            "tempo 120
+             play a b|c
+             [a]
+             bars 1
+             lead: d4:16
+             [b]
+             bars 1
+             lead: d4:4 -:12
+             [c]
+             bars 1
+             kick: ........x.......",
+        )
+        .unwrap();
+        let mut met = [false; 2];
+        for seed in 0..16 {
+            let ending = choice.ending(1, seed).unwrap();
+            // What an engine cast from that seed plays second.
+            let mut playhead = Playhead::cast_from(seed);
+            let mut events = Events::new();
+            for _ in 0..17 {
+                playhead.advance(&choice, &mut events);
+            }
+            let played = &choice.sections[playhead.sounding().0].name;
+            assert_eq!(&ending.section, played, "seed {seed}");
+            let (track, starts) = if played == "b" {
+                ("lead", 2.0)
+            } else {
+                ("kick", 3.0)
+            };
+            assert_eq!(
+                (ending.track, ending.starts),
+                (track, starts),
+                "seed {seed}"
+            );
+            met[usize::from(played == "c")] = true;
+        }
+        assert_eq!(met, [true, true]);
     }
 }

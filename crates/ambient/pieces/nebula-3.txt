@@ -128,8 +128,8 @@ strings: [f3 a3 c4 f4]:64 [d3 a3 d4 f4]:64 [bb2 f3 bb3 d4]:64 [c3 g3 c4 e4]:64
 bass: f1:48? -:16 d2:48? -:16 bb1:48? -:16 c2:48? -:16
 # Varied a little: the clearing is heard twice each time round, and not
 # twice alike.
-lead: theme up 2 slower varied 0.2 -:64
-lead: answer up 2 slower varied 0.2 -:64
+lead: theme plain up 2 slower varied 0.2 -:64
+lead: answer plain up 2 slower varied 0.2 -:64
 
 # The memory: the chords of the first part, twice as slow, and the theme
 # where it was written. The bell follows the chords, more quietly, and
@@ -143,5 +143,5 @@ drone 0.2
 strings.level: 0.7 > 0.7
 strings: [d3 a3 d4 f4]:64 [bb2 f3 bb3 d4]:64 [g2 d3 g3 bb3]:64 [a2 e3 a3 c#4]:64
 bass: d2:48? -:16 bb1:48? -:16 g1:48? -:16 a1:48? -:16
-lead: theme slower -:64
-lead: fall slower close slower
+lead: theme plain slower -:64
+lead: fall plain slower close plain slower

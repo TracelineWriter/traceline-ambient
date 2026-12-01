@@ -101,8 +101,9 @@ cargo run -p traceline-ambient --release --features playback --example play -- -
 
 ## What is not settled
 
-- **Whether a piece is written this way.** None is. Attic took
-  `phrase 8 cut` on 2026-11-30, and its band still draws its chords.
+- **Whether a piece is written this way.** None was; Landing is since,
+  a piece of its own. Attic took `phrase 8 cut` on 2026-11-30, and its
+  band still draws its chords.
 - **The closes themselves.** Those of the sketch were written to try the
   idea, one for `join` and one for `air`, and were heard over a few
   minutes at one seed.

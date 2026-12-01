@@ -181,7 +181,11 @@ cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
   whether a held note of one of its lines falls and comes back, as two
   tones nearly alike do, and where to listen in its harmony: a chord
   that starts over a bass note it lacks, a note a take adds a semitone
-  from another. Run it on a piece you changed.
+  from another. It says which tracks come round again once the others
+  have nothing left to start, or with their last pass cut short, and,
+  as a number and no mark, how long the piece rings after its last
+  note; `--playlist FILE` gives that number for an album as it ends.
+  Run it on a piece you changed.
 - Pull requests run the engine tests and the desktop player's unit tests.
   The player also runs clippy; its native playback probe is run by hand.
   See `crates/player/README.md` for its gate and native window journey.

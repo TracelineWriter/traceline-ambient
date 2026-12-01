@@ -767,6 +767,7 @@ son nom changent la façon dont il est joué, dans l'ordre où ils sont écrits 
 | `slower` | doublent chaque durée |
 | `faster` | divisent chaque durée par deux : une double croche devient une triple croche, un demi-pas. Refusé seulement là où la moitié d'une note serait plus fine que ce en quoi un pas se coupe, soit 2, 3, 4, 6 ou 12 |
 | `first 2`, `last 2` | n'en gardent que ce nombre de notes, depuis le début ou depuis la fin |
+| `plain` | jouent chaque note à sa force normale : les `!` et les `?` avec lesquels il est écrit sont laissés de côté. Pour un motif marqué là où il est chanté tel quel, et joué ailleurs renversé, à l'envers ou par un autre son |
 | `varied 0.3` | le jouent un peu différemment chaque fois que la section revient ; voir plus bas |
 | `busy 0.8` | après `varied` : s'écarter en ajoutant des notes (vers 1) ou en en retirant (vers 0) |
 | `in major` | le jouent dans une autre gamme, sur la tonique du morceau : ses degrés restent, les notes sont celles de cette gamme ; voir plus bas |
@@ -2336,10 +2337,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   entière à la fois.
 - Un motif ne peut pas être fait d'autres motifs, et une partie générée ne
   peut pas en jouer un.
-- Un motif ne se déplace que par degrés, pas par demi-tons, et il ne peut
-  pas être joué plus fort ou plus doux qu'il n'est écrit. `in` change sa
-  gamme et non sa tonique : un motif ne se joue pas dans une autre tonalité
-  le temps d'un passage.
+- Un motif ne se déplace que par degrés, pas par demi-tons. On ne peut pas
+  lui donner d'autres forces que celles avec lesquelles il est écrit :
+  `plain` les retire, et rien n'en met d'autres à leur place. `in` change
+  sa gamme et non sa tonique : un motif ne se joue pas dans une autre
+  tonalité le temps d'un passage.
 - Un motif ne se renverse qu'autour de sa première note : on ne peut pas
   donner à `mirror` une autre note autour de laquelle tourner.
 - Un choix dans la ligne `play` se fait entre des sections entières : on ne
