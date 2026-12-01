@@ -92,6 +92,32 @@ It plays two bars of a C major chord on the strings, again and again.
 
 ## The file
 
+Name new standalone scores `my-piece.tlambient`. They remain plain UTF-8
+text with `format 1`; the suffix changes neither the notation nor the
+music. Existing `.txt` scores still open, and both the desktop player's
+Open dialog and the command-line tools accept any suffix. Keep shipped
+filenames and album references unchanged. Renaming or moving a score
+separates it from the desktop player's existing listening notes.
+Playlists, companion albums, styles, bank recipes and note recovery files
+keep `.txt`.
+
+Use your text editor's **Open** or **Open With** to edit `.tlambient`
+files. No highlighting or double-click playback comes with the suffix.
+Optionally map only `*.tlambient` to plain text in your editor's project
+settings. For example, merge this entry into a VS Code workspace's
+`files.associations` setting (not into global settings for `.tla`, which
+is also used by TLA+):
+
+```json
+"files.associations": {
+  "*.tlambient": "plaintext"
+}
+```
+
+The desktop player does not create or save scores. Any future score
+creation or Save As feature should suggest `.tlambient` for new scores
+and preserve existing filenames.
+
 A piece is read line by line. Each line is one of:
 
 | Line | Meaning |
@@ -915,6 +941,8 @@ filter that opens when a note starts and closes as it dies.
 | `index` | For the `fm` wave, how far the note is bent, which is how bright it is. 0 is a pure tone, 1 a soft key, past 4 it clangs | 0 to 12 | 2 | 2 | 2 |
 | `bark` | For the `fm` wave, how much of that brightness is the strike's alone and falls away over `closing` seconds. 0 holds it, as an organ; 1 rings down to a pure tone | 0 to 1 | 0.7 | 0.7 | 0.7 |
 | `tine` | For the `fm` wave, how much of a tine is struck with the note: a ring high above it, gone twice as fast as the brightness falls. With it the sound is an electric piano | 0 to 1 | 0 | 0 | 0 |
+| `scan` | For the `table` wave, where in its table it is read: 0 is its first shape, 1 its last, and a place between two shapes is the two mixed | 0 to 1 | 0 | 0 | 0 |
+| `travel` | For the `table` wave, how far along its table a note carries the place as it opens, over `rising` seconds, and brings it back as it closes, over `closing`. 1 is the whole table further, -1 the whole table back | -1 to 1 | 0 | 0 | 0 |
 | `interval` | How many semitones above the first oscillator the second is tuned: 12 an octave, 7 a fifth, -12 an octave below. Anything but 0 brings the second in | -24 to 24 | 0 | 0 | 0 |
 | `noise` | How much noise is mixed in before the filter: the breath in a sound | 0 to 1 | 0 | 0 | 0 |
 | `rate` | How many times a second the slow oscillator goes round, once `lfo` says what it moves. 0.05 is once every twenty seconds; 5 is a tremolo | 0.005 to 20 | 0.25 | 0.25 | 0.25 |
@@ -924,6 +952,11 @@ filter that opens when a note starts and closes as it dies.
 | `echo` | How much of it goes into the tape echo. 1 is what the sequence and the lead send; 0 keeps it out | 0 to 2 | 1 | 0 | 1 |
 | `reverb` | How much of it goes into the reverberation. 0 is close and dry; 2 is far away | 0 to 2 | 1 | 0 | 1 |
 | `still` | How much of what it sends to the reverberation goes to a room that holds still. The room's lengths move, so that a long tail does not ring like metal; a long dark note that dies in it falls and comes back, and is heard to be played again. For a line of long slow notes: listen to its tails | 0 to 1 | 0 | 0 | 0 |
+| `cloud` | How much of a cloud of grains is laid beside the sound: its last few seconds played back as many short pieces of it at once, spread about it. 1 is about as loud as a full chorus | 0 to 2 | 0 | 0 | 0 |
+| `grain` | Seconds a grain of the cloud lasts. A quarter of a second or more blurs the notes into one another and moves slowly; under a tenth it flutters, and a few hundredths is a buzz | 0.02 to 1 | 0.25 | 0.25 | 0.25 |
+| `scatter` | Seconds back in what the sound played, at the most, a grain is taken from. 0 is the sound as it is, a little late; seconds mix what was played with what is | 0 to 3 | 0.5 | 0.5 | 0.5 |
+| `glitter` | The share of grains played twice as fast, an octave up: sparks above a chord | 0 to 1 | 0 | 0 | 0 |
+| `freeze` | How much of what it holds the cloud's memory keeps: 0 takes in what is played, 1 holds what is there, and a chord goes on as a cloud after its notes have ended | 0 to 1 | 0 | 0 | 0 |
 | `delay` | The time of an echo of its own, in steps. 0 is none: what it sends to the echo goes on the tape the piece shares | 0 to 16 | 0 | 0 | 0 |
 | `chorus_rate` | How fast its chorus drifts, in turns a second | 0.05 to 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
@@ -993,6 +1026,7 @@ before anything is done to it. `wave` chooses it:
 | `triangle` | the odd harmonics, falling away fast | soft and round: a flute, a mellow bass |
 | `sine` | no harmonic at all | a pure tone: a whistle, a sub-bass, a bell with an `interval` |
 | `fm` | a pure tone whose pitch another pure tone bends, many times a cycle | struck things: an electric piano, bells, glass, a bass with metal in it |
+| `table` | one cycle read from a row of shapes that are kin, anywhere between two of them | held things that move: a pad whose colour travels, a voice that opens, an organ filling out |
 
 It is a choice and not a number, so no curve moves it. The settings that
 go with it are numbers, and curves do move them: `sequence.width:
@@ -1000,6 +1034,30 @@ go with it are numbers, and curves do move them: `sequence.width:
 
 - `width` and `pwm` are for a square wave. A width that sways is the sound
   of a pulse being swept, moving even on one held note.
+- `table`, `scan` and `travel` are for the `table` wave. The other waves are one
+  shape each, and what moves in them is a filter; a table is a row of
+  eight shapes, each a little further than the last, and `scan` is the
+  place it is read at. Moving it moves the harmonics themselves, each
+  its own way, which no filter does: leave the filter open, with a high
+  `cutoff` and an `opening` of 0, to hear only that. `scan` is a
+  number, so a curve moves it, `pad.scan: 0 > 1` from one end of the
+  table to the other through a section, and so does the slow
+  oscillator, with `lfo scan`. Both move it for every note alike;
+  `travel` is each note's own: it carries the place further as the
+  note opens and brings it back as it closes, at the pace of `rising`
+  and `closing`, so a chord of the pad opens and closes whatever the
+  slow oscillator is doing under it. `table` names the row, and is a
+  choice:
+
+  | `table` | What its shapes are | What moving through it sounds like |
+  | --- | --- | --- |
+  | `formant` | a peak that climbs the harmonics, from the note to its twelfth. The default | a mouth that opens: it follows the note, so a chord opens as one voice |
+  | `drawbars` | an organ's stops pulled out one after another, from the note alone to ten of them | an organ filling out, octave and fifth by octave and fifth |
+  | `fold` | a pure tone folded over on itself, further and further | glassy and metallic: odd harmonics that rise and fall each at its own moment |
+
+  A high note is read from a copy of its shape with fewer harmonics, so
+  that none folds back into tones that belong to no note. Every shape
+  is as loud as a sawtooth, so the level does not move with the place.
 - `ratio`, `index`, `bark` and `tine` are for the `fm` wave. The other waves are
   full, and a filter takes harmonics away from them; this one starts
   pure, and bending it calls harmonics up. Which ones is the `ratio`:
@@ -1059,6 +1117,7 @@ sections do. `lfo` says what it moves:
 | `pitch` | the pitch | a semitone either side | slowly, a drift out of tune and back; fast, a wide vibrato |
 | `level` | the loudness | down to silence and back | a tremolo |
 | `width` | the width of a square wave | from one end to the other | what `pwm` does, at a pace of your choosing |
+| `scan` | where the `table` wave is read in its table | half the table either side of its `scan` | a colour that travels by itself: slowly, a pad that is never still; fast, a shimmer |
 
 `rate` is how fast it goes round and `depth` how far it moves. Both are
 numbers, so curves move them: `sequence.depth: 0 > 0.8` brings the
@@ -1093,6 +1152,41 @@ Four settings are **effects**, and each synthesiser has its own:
 - `reverb` is how much goes into the reverberation, which is how far away
   the sound seems. At 0 a lead is close and dry, in front of the rest; at
   2 it is at the back of the hall.
+
+A synthesiser may also be given a **cloud of grains**, with `cloud`. The
+cloud remembers the last four seconds of what the sound played, and plays
+them back as grains: short stretches, each `grain` seconds long and faded
+in and out, about eight of them at any moment, each taken from up to
+`scatter` seconds back and each leaning a little to one side. It is the
+sound
+with its time taken out: its colour stays, its notes run into one
+another, with neither the repeats of an echo nor the tail of a room. The
+sound itself stays where it is, and the cloud is spread wide beside it,
+where the strings are, and goes into the reverberation with them.
+
+`glitter` plays a share of the grains twice as fast, an octave up, at no
+pulse. `freeze` holds the memory: at 1 the cloud takes in nothing new and
+goes on with what it has, for as long as it is held, so a chord lasts
+after its notes have ended and something else may be played over it. All
+five are numbers, and curves move them. A curve lets go of a setting
+when its section ends, so a hold that lasts takes a line in each section
+it lasts through:
+
+```text
+[said]
+bars 8
+pad.freeze: 0 > 0 > 0 > 0 > 1
+pad: [d3 a3 d4 f4]:64 | [bb2 f3 bb3 d4]:64
+
+[held]
+bars 16
+pad.freeze: 1 > 1
+lead: a4:32 f4:16 d5:16 | d5:24 c5:8 bb4:32
+```
+
+A cloud is run only while its sound asks for some of it, and starts
+empty. Which grain starts when, and from where, is the piece's own
+chance: the same piece is the same cloud every time.
 
 Three more go with them. `delay` gives a synthesiser an echo of its own,
 with its own time in steps: `delay 3` under a section whose `echo` is 6
@@ -1410,7 +1504,7 @@ given, the smaller first; one number alone means every loop gets that value.
 | Line of a part | Meaning | If left out |
 | --- | --- | --- |
 | `loops 5` | how many loops the part has, 1 to 32 | required |
-| `register c3 c6` | the lowest and highest note, at least an octave apart | required |
+| `register c3 c6` | the lowest and highest note the loops are given, at least an octave apart. A loop then plays the note nearest to its own that the harmony allows, which may lie outside by six semitones at most | required |
 | `loop 22 41` | the length of a loop, in seconds | required |
 | `hold 2.5 6` | how long a note is held, in seconds | required |
 | `notes consonant` | `consonant`: the notes of the scale that never clash; `colour`: the two that bring tension | `consonant` |
@@ -1665,9 +1759,13 @@ Two section settings say what the generated side does there:
 **The loops follow the chords.** Where a section writes chords, on a
 `chords` track or else on its `strings`, a loop that comes round takes the
 note of the chord nearest to its own, so that it never holds a note against
-the bass. Only the parts on the `consonant` notes do this; a `colour` part
-keeps to the scale, tension being what it is for. Where a section writes no
-chord, the loops keep to the scale of the key.
+the bass. That note may lie outside the part's `register`, by six semitones
+at most: the register says which notes the loops are given, and the nearest
+note of the chord is taken wherever it is. A cello given the C at the bottom
+of `register c2 c4` plays the B flat below it on a chord of B flat. Only the
+parts on the `consonant` notes do this; a `colour` part keeps to the scale,
+tension being what it is for. Where a section writes no chord, the loops
+keep to the scale of the key.
 
 **A loop reads the chords it will be held over.** A note already sounding
 when the chord changes is not moved: it rings on over the new chord, as a
@@ -1775,12 +1873,20 @@ at, leaned by the atmosphere and the intensity.
 
 | Line | Meaning |
 | --- | --- |
-| `phrase 16` | bars in a phrase of chords, 1 to 64 |
+| `phrase 16` | bars in a phrase of chords, 1 to 64, which it may run over; `phrase 16 cut` keeps it to them |
 | `returns 0.4` | the chance that a finished phrase is played again rather than replaced |
 | `ninths 0.6` | the chance that a chord keeps its ninth, where the scale gives it a major one |
 | `open 1:3 6:2` | the degrees a phrase may open on, each with its weight |
 | `lasts 2:6 1:1.2` | how many bars a chord may last, 1 to 16, each length with its weight |
 | `from 2 to 5:4 1:0.5` | from a chord on one degree, the degrees the next may be built on, each with its weight. One line for each of the seven degrees |
+
+A phrase is at least its bars. The band draws chords, each with a length
+of its own, until they fill the phrase, and plays the last to its end:
+where a chord lasts one, two or four bars, as in the shipped style, a
+phrase runs over by one to three bars four or five times in ten. `cut`,
+after the bars, cuts that last chord where the phrase ends: `phrase 8 cut`
+is eight bars and no more. Write it where the phrases should open with
+sections of as many bars.
 
 `[lofi keys]` is the electric piano. It plays each chord one of two ways,
 picked for the chord: it strikes it whole on a few steps of the bar, or
@@ -2157,6 +2263,22 @@ are not forgotten and so that a writer does not look for what is not there.
   another, so a whistle cannot be kept for one passage. And the four are
   not as loud as one another at the same `wind`: a colour changed wants
   its levels set again.
+- A cloud of grains is made of its own sound's last four seconds, and
+  of nothing else: not of a recording, nor of another sound of the
+  piece. Only the six synthesisers have one; the strings, the drums, a
+  generated part and a line on a recorded instrument do not. Its grains
+  are played as they were or an octave up, never slower nor backwards,
+  and about eight at once, which cannot be set. Grains of a held note
+  are that note many times over, and what they add up to rises and
+  falls a little as one gives way to the next: slowly with long grains,
+  as a flutter with short ones. It is laid beside the
+  sound: to hear the cloud alone, hold it and let the sound stop.
+- The `table` wave has three tables, and they are the engine's: a piece
+  cannot draw its own, nor read one from a recording. A table has eight
+  shapes of at most sixty-four harmonics. The place it is read at is
+  one for all the oscillators of a note. A note carries it as it opens
+  and closes, with `travel`, but how hard the note is struck does not
+  move it.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend
@@ -2219,8 +2341,10 @@ are not forgotten and so that a writer does not look for what is not there.
   band a chord outside the key, other notes than the scale stacks on a
   degree, or another note than the root for the bass; and a chord for the
   band lasts whole bars. Written chords are the same each time their
-  section is played, a `chords` track having one version. Nothing writes
-  notes for the electric piano.
+  section is played, a `chords` track having one version: for chords that
+  change from one pass to the next, write a second section, `like` the
+  first, with other chords, and let the `play` line choose between the
+  two. Nothing writes notes for the electric piano.
 - A section sets the level of a player, not what it plays: the keys cannot
   be told to strike rather than walk here, nor the drums to play half-time.
 - The band's rules, like the parts, are not reloaded while the piece plays.

@@ -6,8 +6,9 @@ yet*: « a section cannot write the chords the band should follow ».
 
 One of them, *degrees*, was built on 2026-11-30, and its file plays what
 it writes. The two others are read by eye, and the engine does not follow
-them. Nothing here was heard. The shipped piece is still
-`pieces/attic.txt`, unchanged, whose band draws its chords.
+them. The author listened to *degrees* that day and found it convincing:
+see *What is not settled*. Nothing else here was heard. The shipped piece
+is still `pieces/attic.txt`, unchanged, whose band draws its chords.
 
 The idea is that of Band-in-a-Box, a program that plays a band from a
 chord chart: the writer says the harmony, bar by bar, and a style says how
@@ -122,8 +123,10 @@ sketches are:
   asks for `phrase 8` « so that the chords come round within a section »,
   which holds for as long as the seed gives phrases of exactly eight
   bars. A phrase of nine is drawn at bar 65 at seed 1, at bar 25 at seed
-  3, and at the first bar at seed 2. From the section after it, every
-  section opens inside a chord, a bar late or more.
+  3, and at the first bar at seed 2. From the section after it, a
+  section seldom opens on a phrase: it opens on a chord further into the
+  phrase, or inside one. `attic-phrase.md` counts them, and says which of
+  two ways to keep a phrase to its bars the author kept.
 
 And of the two sketches that are not built, read by the engine:
 
@@ -177,8 +180,13 @@ track.
   join` for as long as it is left to, and its harmony does not come
   round. With a grid it comes round every four sections, 104 seconds,
   but for the choice between `full` and `air`. A `chords` track has one
-  version: an `or:` is refused under it. This is the first thing to
-  listen for.
+  version: an `or:` is refused under it. Heard on 2026-11-30: asked
+  whether sections that open on their own chords are worth a harmony
+  that comes round the same every 104 seconds, the author found the
+  sketch convincing. Chords that change from one pass to the next need
+  nothing built: the notation's way is another section and a choice in
+  the `play` line, and `attic-chords-vary.md` proposes two sketches that
+  take it.
 - **A chord shorter than a bar.** Refused for the band, not built.
 - **What the writer says of how a chord is played.** Band-in-a-Box
   writes it on the chord: a rest, a chord struck once and left, a chord

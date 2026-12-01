@@ -95,6 +95,33 @@ Il joue deux mesures d'un accord de do majeur aux cordes, indéfiniment.
 
 ## Le fichier
 
+Nommez les nouveaux morceaux autonomes `mon-morceau.tlambient`. Ils restent
+du texte UTF-8 avec `format 1` ; l'extension ne change ni la notation ni la
+musique. Les morceaux `.txt` s'ouvrent toujours, et le dialogue Open du
+lecteur de bureau comme les outils en ligne de commande acceptent toute
+extension. Gardez les noms fournis et les références aux albums inchangés.
+Renommer ou déplacer un morceau le sépare de ses notes d'écoute existantes
+dans le lecteur de bureau. Les playlists, albums compagnons, styles,
+recettes de banques et fichiers de récupération des notes gardent `.txt`.
+
+Utilisez **Ouvrir** ou **Ouvrir avec** dans votre éditeur de texte pour
+modifier un fichier `.tlambient`. L'extension n'apporte ni coloration
+syntaxique ni lecture par double-clic. Vous pouvez associer uniquement
+`*.tlambient` au texte brut dans les réglages du projet de votre éditeur.
+Par exemple, ajoutez cette entrée au réglage `files.associations` d'un
+espace de travail VS Code (pas aux réglages globaux pour `.tla`, également
+utilisé par TLA+) :
+
+```json
+"files.associations": {
+  "*.tlambient": "plaintext"
+}
+```
+
+Le lecteur de bureau ne crée ni n'enregistre de morceaux. Une future
+fonction de création ou Enregistrer sous devrait proposer `.tlambient`
+pour les nouveaux morceaux et conserver les noms existants.
+
 Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 
 | Ligne | Sens |
@@ -969,6 +996,8 @@ qu'elle s'éteint.
 | `index` | Pour l'onde `fm`, de combien la note est tordue, donc sa brillance. 0 est un son pur, 1 une touche douce, au-delà de 4 ça claque | 0 à 12 | 2 | 2 | 2 |
 | `bark` | Pour l'onde `fm`, la part de cette brillance qui n'appartient qu'à la frappe et retombe en `closing` secondes. 0 la tient, comme un orgue ; 1 redescend jusqu'au son pur | 0 à 1 | 0.7 | 0.7 | 0.7 |
 | `tine` | Pour l'onde `fm`, la part de lame frappée avec la note : un tintement très au-dessus d'elle, parti deux fois plus vite que la brillance ne retombe. Avec elle le son est un piano électrique | 0 à 1 | 0 | 0 | 0 |
+| `scan` | Pour l'onde `table`, l'endroit de sa table où elle est lue : 0 est sa première forme, 1 sa dernière, et un endroit entre deux formes est le mélange des deux | 0 à 1 | 0 | 0 | 0 |
+| `travel` | Pour l'onde `table`, de combien une note emmène l'endroit le long de sa table en s'ouvrant, sur `rising` secondes, et le ramène en se refermant, sur `closing`. 1 est toute la table plus loin, -1 toute la table en arrière | -1 à 1 | 0 | 0 | 0 |
 | `interval` | Le nombre de demi-tons dont le second oscillateur est accordé au-dessus du premier : 12 une octave, 7 une quinte, -12 une octave en dessous. Toute valeur autre que 0 fait entrer le second | -24 à 24 | 0 | 0 | 0 |
 | `noise` | La part de bruit mélangée avant le filtre : le souffle dans un son | 0 à 1 | 0 | 0 | 0 |
 | `rate` | Le nombre de tours par seconde de l'oscillateur lent, une fois que `lfo` a dit ce qu'il fait bouger. 0.05 fait un tour toutes les vingt secondes ; 5 est un trémolo | 0.005 à 20 | 0.25 | 0.25 | 0.25 |
@@ -978,6 +1007,11 @@ qu'elle s'éteint.
 | `echo` | La part qui va dans l'écho à bande. 1 est ce qu'envoient la séquence et le soliste ; 0 l'en tient à l'écart | 0 à 2 | 1 | 0 | 1 |
 | `reverb` | La part qui va dans la réverbération. 0 est proche et sec ; 2 est lointain | 0 à 2 | 1 | 0 | 1 |
 | `still` | La part de ce qu'il envoie à la réverbération qui va dans une salle immobile. Les longueurs de la salle bougent, pour qu'une longue queue ne sonne pas métallique ; une note longue et sombre qui s'y éteint retombe puis revient, et s'entend comme rejouée. Pour une ligne de notes longues et lentes : écoutez ses queues | 0 à 1 | 0 | 0 | 0 |
+| `cloud` | La part de nuage de grains posée à côté du son : ses dernières secondes rejouées en beaucoup de courts morceaux à la fois, étalés autour de lui. 1 est à peu près aussi fort qu'un chorus complet | 0 à 2 | 0 | 0 | 0 |
+| `grain` | La durée d'un grain du nuage, en secondes. Un quart de seconde ou plus fond les notes les unes dans les autres et bouge lentement ; sous un dixième il papillote, et quelques centièmes sont un bourdonnement | 0.02 à 1 | 0.25 | 0.25 | 0.25 |
+| `scatter` | Jusqu'à combien de secondes en arrière, dans ce que le son a joué, un grain est pris. 0 est le son tel qu'il est, un peu en retard ; des secondes mêlent ce qui a été joué à ce qui l'est | 0 à 3 | 0.5 | 0.5 | 0.5 |
+| `glitter` | La part des grains joués deux fois plus vite, une octave au-dessus : des étincelles au-dessus d'un accord | 0 à 1 | 0 | 0 | 0 |
+| `freeze` | Ce que la mémoire du nuage garde de ce qu'elle tient : 0 prend ce qui est joué, 1 retient ce qui s'y trouve, et un accord continue en nuage après la fin de ses notes | 0 à 1 | 0 | 0 | 0 |
 | `delay` | La durée d'un écho à lui, en pas. 0 : aucun, ce qu'il envoie à l'écho va sur la bande que le morceau partage | 0 à 16 | 0 | 0 | 0 |
 | `chorus_rate` | La vitesse à laquelle son chorus dérive, en tours par seconde | 0.05 à 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
@@ -1050,6 +1084,7 @@ qu'il sonne avant tout traitement. `wave` la choisit :
 | `triangle` | les harmoniques impairs, qui s'effacent vite | doux et rond : une flûte, une basse moelleuse |
 | `sine` | aucun harmonique | un son pur : un sifflement, une sous-basse, une cloche avec un `interval` |
 | `fm` | un son pur dont un autre son pur tord la hauteur, plusieurs fois par cycle | ce qui est frappé : un piano électrique, des cloches, du verre, une basse avec du métal dedans |
+| `table` | un cycle lu dans une rangée de formes parentes, n'importe où entre deux d'entre elles | ce qui est tenu et qui bouge : une nappe dont la couleur voyage, une voix qui s'ouvre, un orgue qui s'étoffe |
 
 C'est un choix et non un nombre : aucune courbe ne le déplace. Les
 réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
@@ -1057,6 +1092,32 @@ réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :
 
 - `width` et `pwm` concernent l'onde carrée. Une largeur qui se balance est
   le son d'un carré qu'on balaie, qui bouge même sur une note tenue.
+- `table`, `scan` et `travel` concernent l'onde `table`. Les autres ondes ont chacune
+  une seule forme, et ce qui y bouge est un filtre ; une table est une
+  rangée de huit formes, chacune un peu plus loin que la précédente, et
+  `scan` est l'endroit où elle est lue. Le déplacer déplace les
+  harmoniques eux-mêmes, chacun à sa façon, ce qu'aucun filtre ne fait :
+  laissez le filtre ouvert, avec un `cutoff` haut et un `opening` de 0,
+  pour n'entendre que cela. `scan` est un nombre, donc une courbe le
+  déplace, `pad.scan: 0 > 1` d'un bout de la table à l'autre au fil d'une
+  section, et l'oscillateur lent aussi, avec `lfo scan`. Tous deux le
+  déplacent pour toutes les notes à la fois ; `travel` est propre à
+  chaque note : il emmène l'endroit plus loin quand la note s'ouvre et
+  le ramène quand elle se referme, à l'allure de `rising` et de
+  `closing`, si bien qu'un accord du pad s'ouvre et se referme quoi que
+  fasse l'oscillateur lent en dessous. `table` nomme la rangée, et
+  c'est un choix :
+
+  | `table` | Ce que sont ses formes | Ce qu'on entend en la parcourant |
+  | --- | --- | --- |
+  | `formant` | un pic qui monte dans les harmoniques, de la note à son douzième. Par défaut | une bouche qui s'ouvre : il suit la note, donc un accord s'ouvre comme une seule voix |
+  | `drawbars` | les tirettes d'un orgue tirées l'une après l'autre, de la note seule à dix d'entre elles | un orgue qui s'étoffe, octave et quinte après octave et quinte |
+  | `fold` | un son pur replié sur lui-même, de plus en plus loin | vitreux et métallique : des harmoniques impairs qui montent et retombent chacun à son moment |
+
+  Une note aiguë est lue dans une copie de sa forme qui a moins
+  d'harmoniques, pour qu'aucun ne se replie en sons qui n'appartiennent
+  à aucune note. Chaque forme est aussi forte qu'une dent de scie, donc
+  le niveau ne bouge pas avec l'endroit.
 - `ratio`, `index`, `bark` et `tine` concernent l'onde `fm`. Les autres ondes sont
   pleines, et un filtre leur retire des harmoniques ; celle-ci part pure,
   et la tordre fait apparaître des harmoniques. Lesquels, c'est le
@@ -1119,6 +1180,7 @@ et les sections. `lfo` dit ce qu'il fait bouger :
 | `pitch` | la hauteur | un demi-ton de part et d'autre | lentement, une dérive hors du ton et retour ; vite, un large vibrato |
 | `level` | le volume | jusqu'au silence et retour | un trémolo |
 | `width` | la largeur d'une onde carrée | d'un bout à l'autre | ce que fait `pwm`, à l'allure de votre choix |
+| `scan` | l'endroit où l'onde `table` est lue dans sa table | la moitié de la table de part et d'autre de son `scan` | une couleur qui voyage toute seule : lentement, une nappe jamais immobile ; vite, un scintillement |
 
 `rate` est sa vitesse et `depth` l'ampleur de son mouvement. Ce sont des
 nombres, donc des courbes les déplacent : `sequence.depth: 0 > 0.8` fait
@@ -1153,6 +1215,42 @@ Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
 - `reverb` est la part qui va dans la réverbération, c'est-à-dire la
   distance à laquelle le son paraît. À 0 un soliste est proche et sec,
   devant le reste ; à 2 il est au fond de la salle.
+
+Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`.
+Le nuage se souvient des quatre dernières secondes de ce que le son a
+joué, et les rejoue en grains : de courts passages, chacun long de `grain`
+secondes et fondu à ses deux bouts, environ huit à la fois, chacun pris
+jusqu'à `scatter` secondes en arrière et chacun penché un peu d'un
+côté. C'est le son dont on a retiré le temps : sa couleur reste, ses
+notes se fondent les unes dans les autres, sans les répétitions d'un écho
+ni la queue d'une salle. Le son lui-même reste où il est, et le nuage est
+étalé à côté de lui, là où sont les cordes, et va avec elles dans la
+réverbération.
+
+`glitter` joue une part des grains deux fois plus vite, une octave
+au-dessus, sans aucune pulsation. `freeze` retient la mémoire : à 1 le
+nuage ne prend plus rien de nouveau et continue avec ce qu'il a, aussi
+longtemps qu'on le retient, si bien qu'un accord dure après la fin de ses
+notes et qu'on peut jouer autre chose par-dessus. Les cinq sont des
+nombres, et les courbes les déplacent. Une courbe lâche un réglage à la
+fin de sa section, donc une retenue qui dure prend une ligne dans chaque
+section qu'elle traverse :
+
+```text
+[said]
+bars 8
+pad.freeze: 0 > 0 > 0 > 0 > 1
+pad: [d3 a3 d4 f4]:64 | [bb2 f3 bb3 d4]:64
+
+[held]
+bars 16
+pad.freeze: 1 > 1
+lead: a4:32 f4:16 d5:16 | d5:24 c5:8 bb4:32
+```
+
+Un nuage ne tourne que tant que son son en demande, et commence vide.
+Quel grain part quand, et d'où, relève du hasard propre au morceau : le
+même morceau donne le même nuage à chaque fois.
 
 Trois autres les accompagnent. `delay` donne à un synthétiseur un écho à
 lui, avec sa propre durée en pas : `delay 3` sous une section dont l'`echo`
@@ -1487,7 +1585,7 @@ donne cette valeur à toutes les boucles.
 | Ligne d'une partie | Sens | Si elle manque |
 | --- | --- | --- |
 | `loops 5` | le nombre de boucles de la partie, de 1 à 32 | obligatoire |
-| `register c3 c6` | la note la plus basse et la plus haute, à une octave d'écart au moins | obligatoire |
+| `register c3 c6` | la note la plus basse et la plus haute données aux boucles, à une octave d'écart au moins. Une boucle joue ensuite la note la plus proche de la sienne que l'harmonie permet, qui peut en sortir de six demi-tons au plus | obligatoire |
 | `loop 22 41` | la longueur d'une boucle, en secondes | obligatoire |
 | `hold 2.5 6` | la durée pendant laquelle une note est tenue, en secondes | obligatoire |
 | `notes consonant` | `consonant` : les notes de la gamme qui ne frottent jamais ; `colour` : les deux qui apportent de la tension | `consonant` |
@@ -1759,10 +1857,14 @@ endroit :
 **Les boucles suivent les accords.** Là où une section écrit des accords,
 sur une piste `chords` ou sinon sur ses `strings`, une boucle qui revient
 prend la note de l'accord la plus proche de la sienne : elle ne tient donc
-jamais une note contre la basse. Seules les parties sur les notes
-`consonant` le font ; une partie `colour` reste dans la gamme, la tension
-étant son rôle. Là où une section n'écrit aucun accord, les boucles restent
-dans la gamme de la tonalité.
+jamais une note contre la basse. Cette note peut sortir du `register` de la
+partie, de six demi-tons au plus : le registre dit quelles notes sont
+données aux boucles, et la note de l'accord la plus proche est prise où
+qu'elle soit. Un violoncelle qui a reçu le do du bas de `register c2 c4`
+joue le si bémol en dessous sur un accord de si bémol. Seules les parties
+sur les notes `consonant` le font ; une partie `colour` reste dans la gamme,
+la tension étant son rôle. Là où une section n'écrit aucun accord, les
+boucles restent dans la gamme de la tonalité.
 
 **Une boucle lit les accords sur lesquels elle sera tenue.** Une note qui
 sonne déjà quand l'accord change n'est pas déplacée : elle continue sur le
@@ -1877,12 +1979,20 @@ il est joué, infléchie par l'atmosphère et l'intensité.
 
 | Ligne | Sens |
 | --- | --- |
-| `phrase 16` | le nombre de mesures d'une phrase d'accords, de 1 à 64 |
+| `phrase 16` | le nombre de mesures d'une phrase d'accords, de 1 à 64, qu'elle peut dépasser ; `phrase 16 cut` l'y tient |
 | `returns 0.4` | la chance qu'une phrase terminée soit rejouée plutôt que remplacée |
 | `ninths 0.6` | la chance qu'un accord garde sa neuvième, là où la gamme lui en donne une majeure |
 | `open 1:3 6:2` | les degrés sur lesquels une phrase peut s'ouvrir, chacun avec son poids |
 | `lasts 2:6 1:1.2` | le nombre de mesures que peut durer un accord, de 1 à 16, chaque durée avec son poids |
 | `from 2 to 5:4 1:0.5` | depuis un accord sur un degré, les degrés où le suivant peut se construire, chacun avec son poids. Une ligne pour chacun des sept degrés |
+
+Une phrase fait au moins ses mesures. Le groupe tire des accords, chacun
+avec sa durée, jusqu'à remplir la phrase, et joue le dernier jusqu'au bout :
+là où un accord dure une, deux ou quatre mesures, comme dans le style
+livré, une phrase déborde d'une à trois mesures quatre ou cinq fois sur dix.
+`cut`, après les mesures, coupe ce dernier accord là où la phrase finit :
+`phrase 8 cut` fait huit mesures et pas davantage. À écrire là où les
+phrases doivent s'ouvrir avec des sections d'autant de mesures.
 
 `[lofi keys]` est le piano électrique. Il joue chaque accord de l'une de
 deux façons, choisie pour l'accord : il le plaque en entier sur quelques pas
@@ -2281,6 +2391,23 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   pour un seul passage. Et les quatre n'ont pas le même niveau pour un
   même `wind` : une couleur changée demande de régler à nouveau ses
   niveaux.
+- Un nuage de grains est fait des quatre dernières secondes de son
+  propre son, et de rien d'autre : ni d'un enregistrement, ni d'un autre
+  son du morceau. Seuls les six synthétiseurs en ont un ; les cordes, la
+  batterie, une partie générée et une ligne sur un instrument enregistré
+  n'en ont pas. Ses grains sont joués tels quels ou une octave au-dessus,
+  jamais plus lentement ni à l'envers, et environ huit à la fois, ce
+  qui ne se règle pas. Les grains d'une note tenue sont cette note
+  plusieurs fois, et leur somme monte et retombe un peu quand l'un cède
+  la place au suivant : lentement avec des grains longs, en
+  papillotement avec des grains courts. Il est posé à côté du son : pour entendre le nuage
+  seul, retenez-le et laissez le son s'arrêter.
+- L'onde `table` a trois tables, et ce sont celles du moteur : un morceau
+  ne peut pas dessiner la sienne, ni en lire une dans un enregistrement.
+  Une table a huit formes d'au plus soixante-quatre harmoniques.
+  L'endroit où elle est lue est le même pour tous les oscillateurs
+  d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
+  `travel`, mais la force de sa frappe ne le déplace pas.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un
@@ -2348,8 +2475,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   notes que celles que la gamme pose sur un degré, ni une autre note que la
   fondamentale pour la basse ; et un accord pour le groupe dure des mesures
   entières. Des accords écrits sont les mêmes chaque fois que leur section
-  est jouée, une piste `chords` n'ayant qu'une version. Rien n'écrit de
-  notes pour le piano électrique.
+  est jouée, une piste `chords` n'ayant qu'une version : pour des accords
+  qui changent d'un passage à l'autre, écrivez une seconde section, `like`
+  la première, avec d'autres accords, et laissez la ligne `play` choisir
+  entre les deux. Rien n'écrit de notes pour le piano électrique.
 - Une section règle le niveau d'un musicien, pas ce qu'il joue : on ne peut
   pas demander au piano de plaquer plutôt que de parcourir ici, ni à la
   batterie de jouer à demi-temps.

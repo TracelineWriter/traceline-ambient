@@ -17,16 +17,18 @@
 //! A written piece says what is played; nothing here decides a note.
 
 use crate::band::{self, Kit};
+use crate::cloud::{self, Cloud};
 use crate::dsp::{Filter, Noise, Widen};
 use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
 use crate::piece::{
-    DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Vowel, Wave, WindProfile,
+    DrumKit, Event, Layer, Lfo, Pass, Patch, Played, Sounds, Table, Vowel, Wave, WindProfile,
 };
 use crate::rng::Rng;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
+use crate::wavetable::{waves, Waves};
 use std::f32::consts::{PI, TAU};
 
 // Levels, set by measurement rather than by ear.
@@ -114,8 +116,9 @@ impl Saw {
                 SQUARE_LEVEL * (value - (2.0 * width - 1.0))
             }
             Wave::Triangle => 4.0 * (t - 0.5).abs() - 1.0,
-            // Unbent, the `fm` wave is the pure tone it starts from.
-            Wave::Sine | Wave::Fm => SINE_LEVEL * (t * TAU).sin(),
+            // Unbent, the `fm` wave is the pure tone it starts from; and
+            // the `table` wave is read by [`Saw::read`], not here.
+            Wave::Sine | Wave::Fm | Wave::Table => SINE_LEVEL * (t * TAU).sin(),
         }
     }
 
@@ -134,16 +137,43 @@ impl Saw {
         SINE_LEVEL * value
     }
 
-    /// One frame in the patch's shape, whichever it is: `bend` is the
-    /// ratio and the index of the `fm` wave at this moment.
-    fn voiced(&mut self, step: f32, wave: Wave, width: f32, bend: (f32, f32)) -> f32 {
-        if wave == Wave::Fm {
-            self.bent(step, bend.0, bend.1)
-        } else {
-            self.shaped(step, wave, width)
+    /// One frame of the oscillator read from a table of shapes, at
+    /// `place` along it.
+    fn read(&mut self, step: f32, waves: &Waves, table: Table, place: f32) -> f32 {
+        let value = waves.read(table, place, step, self.phase);
+        self.phase += step;
+        if self.phase >= 1.0 {
+            self.phase -= 1.0;
+        }
+        value
+    }
+
+    /// One frame in the patch's shape, whichever it is, as `voicing`
+    /// says it is made at this moment.
+    fn voiced(&mut self, step: f32, wave: Wave, width: f32, voicing: &Voicing) -> f32 {
+        match wave {
+            Wave::Fm => self.bent(step, voicing.ratio, voicing.index),
+            Wave::Table => self.read(step, voicing.waves, voicing.table, voicing.place),
+            _ => self.shaped(step, wave, width),
         }
     }
 }
+
+/// What makes a wave at this moment, for the two that are not one fixed
+/// shape: the ratio and the index of the `fm` wave, and the table of the
+/// `table` wave with the place it is read at.
+struct Voicing {
+    ratio: f32,
+    index: f32,
+    waves: &'static Waves,
+    table: Table,
+    place: f32,
+}
+
+/// How far a slow oscillator at full depth moves the place a `table`
+/// wave is read at, either side: half the table, so that from its middle
+/// it goes from one end to the other.
+const LFO_SCAN: f32 = 0.5;
 
 /// The highest a partial of the `fm` wave may be, as a share of the
 /// sample rate: a little under half of it, where nothing is carried.
@@ -648,6 +678,8 @@ struct Mono {
     fm_room: f32,
     tine_room: f32,
     tine: Saw,
+    /// For the `table` wave: the tables it is read from.
+    waves: &'static Waves,
     patch: Patch,
     /// Where the piece puts each of the twelve notes.
     tuning: Tuning,
@@ -763,6 +795,7 @@ impl Mono {
                 phase: 0.61,
                 bender: 0.0,
             },
+            waves: waves(),
             patch,
             tuning: Tuning::EQUAL,
         }
@@ -952,7 +985,7 @@ impl Mono {
         // For the `fm` wave: how far the note is bent right now. All of
         // it at the strike, and what the patch's `bark` leaves of it as
         // the filter closes; more of it the harder the note was struck.
-        let bend_fm = if shape == Wave::Fm {
+        let (ratio, index) = if shape == Wave::Fm {
             let touch = FM_TOUCH + (1.0 - FM_TOUCH) * self.peak.min(1.0);
             let rung = 1.0 - self.patch.bark * (1.0 - self.open.min(1.0));
             (
@@ -962,6 +995,26 @@ impl Mono {
         } else {
             (1.0, 0.0)
         };
+        // For the `table` wave: where it is read right now, which the
+        // slow oscillator may move, for every note alike, and each note
+        // for itself as it opens and closes.
+        let place = if moved == Lfo::Scan {
+            self.patch.scan + LFO_SCAN * swing
+        } else {
+            self.patch.scan
+        };
+        let place = if self.patch.travel != 0.0 {
+            place + self.patch.travel * self.open.min(1.0)
+        } else {
+            place
+        };
+        let voicing = Voicing {
+            ratio,
+            index,
+            waves: self.waves,
+            table: self.patch.table,
+            place,
+        };
         let wave = if self.patch.interval != 0.0 {
             // The second oscillator stands an interval above the first,
             // or below it: a fifth, an octave. The detune, if there is
@@ -969,10 +1022,10 @@ impl Mono {
             // first one's.
             let apart = 1.0 + (self.spread * self.spread - 1.0) * high;
             TWO_AS_ONE
-                * (self.saw.voiced(step, shape, width, bend_fm)
+                * (self.saw.voiced(step, shape, width, &voicing)
                     + self
                         .second
-                        .voiced(step * self.above * apart, shape, width, bend_fm))
+                        .voiced(step * self.above * apart, shape, width, &voicing))
         } else if self.patch.detune > 0.0 && self.patch.voices >= 2.5 {
             // A wall of them, spread evenly from one end of the detune to
             // the other. Two beat against each other; seven no longer
@@ -990,9 +1043,9 @@ impl Mono {
                 let place = even * index as f32 - 1.0 + even * off;
                 let tuned = step * (1.0 + place * reach);
                 sum += match index {
-                    0 => self.saw.voiced(tuned, shape, width, bend_fm),
-                    1 => self.second.voiced(tuned, shape, width, bend_fm),
-                    more => self.more[more - 2].voiced(tuned, shape, width, bend_fm),
+                    0 => self.saw.voiced(tuned, shape, width, &voicing),
+                    1 => self.second.voiced(tuned, shape, width, &voicing),
+                    more => self.more[more - 2].voiced(tuned, shape, width, &voicing),
                 };
             }
             // As loud as one, as two are.
@@ -1007,10 +1060,10 @@ impl Mono {
             // brought closer, and beat no faster than they did there.
             let spread = 1.0 + (self.spread - 1.0) * high;
             TWO_AS_ONE
-                * (self.saw.voiced(step / spread, shape, width, bend_fm)
-                    + self.second.voiced(step * spread, shape, width, bend_fm))
+                * (self.saw.voiced(step / spread, shape, width, &voicing)
+                    + self.second.voiced(step * spread, shape, width, &voicing))
         } else {
-            self.saw.voiced(step, shape, width, bend_fm)
+            self.saw.voiced(step, shape, width, &voicing)
         };
         // The breath: noise, mixed in before the filter so that the
         // filter shapes it with the rest.
@@ -1262,6 +1315,16 @@ fn drifts(sounds: &Sounds) -> [(f32, f32); SYNTHS] {
     synths(sounds).map(|patch| (patch.chorus_rate, patch.chorus_depth))
 }
 
+/// How the cloud of each synthesiser is set.
+fn shapes(sounds: &Sounds) -> [cloud::Shape; SYNTHS] {
+    synths(sounds).map(|patch| cloud::Shape {
+        size: patch.grain,
+        scatter: patch.scatter,
+        glitter: patch.glitter,
+        freeze: patch.freeze,
+    })
+}
+
 /// The synthesisers that have effects of their own, in the order their
 /// amounts are kept: the sequence, the bass, the lead, the second
 /// sequence, the second lead, the pad.
@@ -1277,6 +1340,8 @@ struct Mix {
     /// How much of what each sends to the reverberation goes to the room
     /// that holds still.
     still: [f32; SYNTHS],
+    /// How much of a cloud of grains each has beside it.
+    cloud: [f32; SYNTHS],
     /// The same for the strings and the drums, and the drums' drive.
     strings_echo: f32,
     strings_reverb: f32,
@@ -1309,6 +1374,7 @@ impl Mix {
             reverb: synths.map(|patch| patch.reverb),
             chorus: synths.map(|patch| patch.chorus),
             still: synths.map(|patch| patch.still),
+            cloud: synths.map(|patch| patch.cloud),
             strings_echo: sounds.strings_echo,
             strings_reverb: sounds.strings_reverb,
             drums_echo: sounds.drums_echo,
@@ -1332,6 +1398,7 @@ impl Mix {
         let usual = Mix::of(&Sounds::default());
         self.chorus.iter().any(|chorus| *chorus > 0.0)
             || self.still.iter().any(|still| *still > 0.0)
+            || self.cloud.iter().any(|cloud| *cloud > 0.0)
             || self.echo != usual.echo
             || self.reverb != usual.reverb
             || (self.strings_echo, self.strings_reverb)
@@ -1370,6 +1437,7 @@ impl Mix {
             step(&mut self.reverb[index], goal.reverb[index]);
             step(&mut self.chorus[index], goal.chorus[index]);
             step(&mut self.still[index], goal.still[index]);
+            step(&mut self.cloud[index], goal.cloud[index]);
         }
         step(&mut self.strings_echo, goal.strings_echo);
         step(&mut self.strings_reverb, goal.strings_reverb);
@@ -1867,6 +1935,10 @@ pub(crate) struct Machines {
     effects: bool,
     /// How each synthesiser's chorus drifts: its pace and its depth.
     drifts: [(f32, f32); SYNTHS],
+    /// A cloud of grains for each synthesiser, and how each is set. One
+    /// is run only while its sound asks for some of it.
+    clouds: [Cloud; SYNTHS],
+    shapes: [cloud::Shape; SYNTHS],
     /// An echo for each synthesiser that asks for a time of its own, the
     /// time each asks for in steps, and how long a step is in seconds.
     own: [Echo; SYNTHS],
@@ -1934,6 +2006,8 @@ impl Machines {
             chorus: std::array::from_fn(|_| Chorus::new(rate)),
             effects: Mix::of(sounds).has_effects() || delays(sounds).iter().any(|d| *d > 0.0),
             drifts: drifts(sounds),
+            clouds: std::array::from_fn(|which| Cloud::new(rate, which as u64)),
+            shapes: shapes(sounds),
             own: std::array::from_fn(|_| Echo::new(rate)),
             delays: delays(sounds),
             step_seconds: 0.125,
@@ -2014,6 +2088,7 @@ impl Machines {
         // amount gliding back to the usual gets there.
         self.effects |= self.mix_goal.has_effects();
         self.drifts = drifts(sounds);
+        self.shapes = shapes(sounds);
         self.delays = delays(sounds);
         self.effects |= self.delays.iter().any(|delay| *delay > 0.0);
         self.time_own_echoes();
@@ -2375,6 +2450,11 @@ impl Machines {
                     wet.0 += CHORUS_LEVEL * mix.chorus[index] * copies.0;
                     wet.1 += CHORUS_LEVEL * mix.chorus[index] * copies.1;
                 }
+                if mix.cloud[index] > 1e-4 {
+                    let grains = self.clouds[index].tick(dry[index], &self.shapes[index]);
+                    wet.0 += mix.cloud[index] * grains.0;
+                    wet.1 += mix.cloud[index] * grains.1;
+                }
             }
             let into = (poly.0 * mix.echo[5], poly.1 * mix.echo[5]);
             if self.delays[5] > 0.0 {
@@ -2395,6 +2475,11 @@ impl Machines {
                 let copies = self.chorus[5].tick(0.5 * (poly.0 + poly.1), rate, depth);
                 wet.0 += CHORUS_LEVEL * mix.chorus[5] * copies.0;
                 wet.1 += CHORUS_LEVEL * mix.chorus[5] * copies.1;
+            }
+            if mix.cloud[5] > 1e-4 {
+                let grains = self.clouds[5].tick(0.5 * (poly.0 + poly.1), &self.shapes[5]);
+                wet.0 += mix.cloud[5] * grains.0;
+                wet.1 += mix.cloud[5] * grains.1;
             }
             let pad_room = (poly.0 * mix.reverb[5], poly.1 * mix.reverb[5]);
             let pad_room = if mix.still[5] > 0.0 {
@@ -3141,6 +3226,106 @@ mod tests {
     }
 
     #[test]
+    fn a_table_wave_moves_its_harmonics_with_no_filter() {
+        // How strong the harmonic `n` of a note of 220 Hz is on the
+        // `table` wave, over a fifth of a second from `from` seconds in,
+        // behind a filter left wide open.
+        let strength = |scan: f32, lfo: Lfo, from: f32, n: u32| -> f32 {
+            let patch = Patch {
+                wave: Wave::Table,
+                table: Table::Drawbars,
+                scan,
+                lfo,
+                rate: 0.5,
+                depth: 1.0,
+                cutoff: 12_000.0,
+                detune: 0.0,
+                vibrato: 0.0,
+                attack: 0.002,
+                ..Sounds::default().lead
+            };
+            let mut mono = Mono::new(patch, RATE as f32);
+            mono.play(57, 0.9, 8.0, 0.0, false);
+            let skip = (from * RATE as f32) as usize;
+            let frames = 9_600;
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for frame in 0..skip + frames {
+                let value = mono.tick(1.0);
+                if frame >= skip {
+                    let turns = 220.0 * f64::from(n) * frame as f64 / RATE;
+                    let angle = TAU * turns.fract() as f32;
+                    real += value * angle.cos();
+                    imaginary += value * angle.sin();
+                }
+            }
+            2.0 * (real * real + imaginary * imaginary).sqrt() / frames as f32
+        };
+        // Where it is read is what it is: the note alone at one end of
+        // the organ, its octave with it at the other.
+        assert!(strength(0.0, Lfo::Off, 0.5, 2) < 0.002);
+        assert!(strength(1.0, Lfo::Off, 0.5, 2) > 0.05);
+        // The slow oscillator, once round in two seconds from the middle
+        // of the table: at its top the last stops are out, at its bottom
+        // they are in.
+        let (top, bottom) = (
+            strength(0.5, Lfo::Scan, 0.4, 16),
+            strength(0.5, Lfo::Scan, 1.4, 16),
+        );
+        assert!(top > 0.02, "{top}");
+        assert!(bottom < 0.1 * top, "{bottom} against {top}");
+        // Left alone, the place stays where it is set: those stops are
+        // in, at one moment as at the other.
+        for from in [0.4, 1.4] {
+            assert!(strength(0.5, Lfo::Off, from, 16) < 0.001);
+        }
+    }
+
+    #[test]
+    fn a_note_carries_the_place_of_its_table_as_it_opens_and_closes() {
+        // The octave stop of the organ, in a note of 220 Hz that starts
+        // on the note alone: how strong it is over a fifth of a second
+        // from `from` seconds in.
+        let octave = |travel: f32, from: f32| -> f32 {
+            let patch = Patch {
+                wave: Wave::Table,
+                table: Table::Drawbars,
+                scan: 0.0,
+                travel,
+                rising: 0.0,
+                closing: 0.5,
+                cutoff: 12_000.0,
+                opening: 0.0,
+                detune: 0.0,
+                vibrato: 0.0,
+                attack: 0.002,
+                ..Sounds::default().lead
+            };
+            let mut mono = Mono::new(patch, RATE as f32);
+            mono.play(57, 0.9, 8.0, 0.0, false);
+            let skip = (from * RATE as f32) as usize;
+            let frames = 9_600;
+            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+            for frame in 0..skip + frames {
+                let value = mono.tick(1.0);
+                if frame >= skip {
+                    let turns = 440.0 * frame as f64 / RATE;
+                    let angle = TAU * turns.fract() as f32;
+                    real += value * angle.cos();
+                    imaginary += value * angle.sin();
+                }
+            }
+            2.0 * (real * real + imaginary * imaginary).sqrt() / frames as f32
+        };
+        // Struck, the stop is out; four seconds on, the note has closed
+        // and it is back in.
+        let (struck, later) = (octave(0.5, 0.0), octave(0.5, 4.0));
+        assert!(struck > 0.05, "{struck}");
+        assert!(later < 0.1 * struck, "{later} against {struck}");
+        // A note that carries nothing stays on the note alone.
+        assert!(octave(0.0, 0.0) < 0.002);
+    }
+
+    #[test]
     fn a_tine_rings_high_above_the_note_at_the_strike_and_is_gone_first() {
         // How strong the tone at `hertz` is in a stretch of a note of 220
         // Hz on the `fm` wave, from `from` seconds in, for a fifth of a
@@ -3228,6 +3413,61 @@ mod tests {
             let ratio = loudness(wave) / saw;
             assert!((0.7..1.42).contains(&ratio), "{wave:?}: {ratio}");
         }
+    }
+
+    #[test]
+    fn a_cloud_goes_on_after_its_note_once_its_memory_is_held() {
+        // One note of the lead of a second, no echo and no room of its
+        // own to carry it; then, half a second after it, the sound's
+        // « freeze » is set or left. What reaches the listener between
+        // the eighth second and the tenth.
+        let after = |cloud: f32, freeze: f32| -> f32 {
+            let lead = Patch {
+                cloud,
+                echo: 0.0,
+                reverb: 0.0,
+                release: 0.05,
+                ..Sounds::default().lead
+            };
+            let sounds = Sounds {
+                lead,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Note {
+                layer: Layer::Lead,
+                note: 69,
+                velocity: 0.6,
+                seconds: 1.0,
+                late: 0.0,
+                slide: false,
+            });
+            let mut energy = 0.0f32;
+            for frame in 0..480_000 {
+                if frame % 32 == 0 {
+                    machines.control(32.0 / RATE, 0.5);
+                }
+                if frame == 72_000 {
+                    machines.set_sounds(&Sounds {
+                        lead: Patch { freeze, ..lead },
+                        ..Sounds::default()
+                    });
+                }
+                let out = machines.tick().direct;
+                assert!(out.0.is_finite() && out.0.abs() < 1.0);
+                if frame >= 384_000 {
+                    energy += out.0 * out.0 + out.1 * out.1;
+                }
+            }
+            (energy / 96_000.0).sqrt()
+        };
+        // Held, the note is still there as grains; let go, the memory
+        // has gone round and it is gone; and with no cloud there was
+        // never anything.
+        let (held, let_go, none) = (after(1.0, 1.0), after(1.0, 0.0), after(0.0, 1.0));
+        assert!(held > 0.01, "{held}");
+        assert!(let_go < 1e-4, "{let_go}");
+        assert!(none < 1e-4, "{none}");
     }
 
     #[test]

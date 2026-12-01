@@ -67,12 +67,13 @@
 use crate::conductor::{Harmony, Notes, Scale};
 use crate::groove::Drum;
 use crate::groove::{
-    stacked, Entrances, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS, SEVENTH,
+    stacked, Entrances, PhraseEnd, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS,
+    SEVENTH,
 };
 use crate::instrument::Instrument;
 use crate::piece::{
     Aim, Arp, Curve, DrumKit, Layer, Lfo, Line, Machine, Mark, Pass, Piece, Played, Section,
-    Setting, Sits, Slot, Sounds, Track, Vowel, Wave, What, WindProfile, BAR, CHORD, LINES,
+    Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What, WindProfile, BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -1411,6 +1412,7 @@ struct RulesDraft {
     swing: Option<(f64, f64)>,
     entrances: [Option<f64>; 4],
     phrase_bars: Option<usize>,
+    phrase_end: Option<PhraseEnd>,
     phrase_returns: Option<f64>,
     ninths: Option<f64>,
     openings: Option<Weighted<usize>>,
@@ -1508,12 +1510,28 @@ fn set_groove(rules: &mut RulesDraft, block: GrooveBlock, key: &str, value: &str
         },
         GrooveBlock::Chords => match key {
             "phrase" => {
-                let bars: usize = number(value, "a number of bars")?;
+                let (bars, end) = match value.split_once(char::is_whitespace) {
+                    Some((bars, end)) => (bars, end.trim()),
+                    None => (value, ""),
+                };
+                let bars: usize = number(bars, "a number of bars")?;
                 if !(1..=MOST_PHRASE_BARS).contains(&bars) {
                     return Err(format!(
                         "a phrase lasts between 1 and {MOST_PHRASE_BARS} bars"
                     ));
                 }
+                // The line says both: a piece that writes « phrase 8 »
+                // and no more plays its last chord to its end, whatever
+                // the style it takes the rest from does.
+                rules.phrase_end = Some(match end {
+                    "" => PhraseEnd::Over,
+                    "cut" => PhraseEnd::Cut,
+                    other => {
+                        return Err(format!(
+                            "« {other} » has no place after the bars of a phrase: write « cut » there, as in phrase 8 cut, to cut the last chord where the phrase ends, or nothing, and that chord is played to its end"
+                        ))
+                    }
+                });
                 rules.phrase_bars = Some(bars);
             }
             "returns" => rules.phrase_returns = Some(chance(value, "a chance")?),
@@ -1684,6 +1702,7 @@ fn finish_rules(draft: RulesDraft, shipped: Option<&Rules>) -> Result<Rules, Pie
         tempo: rule!(draft.tempo, tempo, "its tempo"),
         swing: rule!(draft.swing, swing, "its swing"),
         phrase_bars: rule!(draft.phrase_bars, phrase_bars, "how long a phrase is"),
+        phrase_end: rule!(draft.phrase_end, phrase_end, "how long a phrase is"),
         phrase_returns: rule!(
             draft.phrase_returns,
             phrase_returns,
@@ -2171,7 +2190,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .map(|(_, lfo)| *lfo)
             .ok_or_else(|| {
                 format!(
-                    "« {value} » is not something a slow oscillator moves: it moves cutoff, pitch, level or width, or is off"
+                    "« {value} » is not something a slow oscillator moves: it moves cutoff, pitch, level, width or scan, or is off"
                 )
             })?;
         return Ok(());
@@ -2213,7 +2232,29 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .map(|(_, wave)| *wave)
             .ok_or_else(|| {
                 format!(
-                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle, sine or fm"
+                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle, sine, fm or table"
+                )
+            })?;
+        return Ok(());
+    }
+    // Which table the `table` wave is read from is a choice as well.
+    if name == "table" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            "pad" => &mut sounds.pad,
+            _ => return Err(format!("the {machine} has no setting called « table »")),
+        };
+        patch.table = Table::NAMED
+            .iter()
+            .find(|(known, _)| *known == value)
+            .map(|(_, table)| *table)
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » is not a table: the « table » wave is read from formant, drawbars or fold"
                 )
             })?;
         return Ok(());
@@ -4207,6 +4248,17 @@ kick: as floor
         assert_eq!(rules.entrances.melody, 0.9);
         assert_eq!(rules.entrances.bass, shipped.entrances.bass);
         assert_eq!(rules.phrase_bars, 8);
+        // Its last chord is played to its end, as the style's is, unless
+        // the line says how the phrase is kept to its bars.
+        assert_eq!(
+            (rules.phrase_end, shipped.phrase_end),
+            (PhraseEnd::Over, PhraseEnd::Over)
+        );
+        let cut = Piece::parse(&text.replace("phrase 8", "phrase 8  cut"))
+            .expect("a phrase kept to its bars")
+            .rules
+            .expect("rules");
+        assert_eq!((cut.phrase_bars, cut.phrase_end), (8, PhraseEnd::Cut));
         assert_eq!(rules.chord_moves[4], vec![(0, 1.0)]);
         assert_eq!(rules.chord_moves[0], shipped.chord_moves[0]);
         // Its own ways of striking replace the style's; the walks stay.
@@ -4219,6 +4271,8 @@ kick: as floor
         for (wrong, said) in [
             (with("tempo 70", "tempo 500"), "between 20 and 300"),
             (with("tempo 70", "speed 70"), "means nothing here"),
+            (with("phrase 8", "phrase 8 held"), "as in phrase 8 cut"),
+            (with("phrase 8", "phrase eight"), "is not a number of bars"),
             (
                 with("from 5 to 1:1", "from 8 to 1:1"),
                 "from 1, the tonic, to 7",
@@ -5468,6 +5522,66 @@ kick: as floor
             (lead.width, lead.pwm, lead.interval, lead.noise),
             (0.2, 0.1, -12.0, 0.3)
         );
+        // The `table` wave names its table, and where it is read.
+        assert_eq!((plain.table, plain.scan), (Table::Formant, 0.0));
+        for (name, table) in Table::NAMED {
+            let lead = Piece::parse(&piece(&format!("wave table\ntable {name}\nscan 0.4")))
+                .unwrap()
+                .sounds
+                .lead;
+            assert_eq!(
+                (lead.wave, lead.table, lead.scan),
+                (Wave::Table, table, 0.4)
+            );
+        }
+        let lead = Piece::parse(&piece("wave table\ntravel -0.4"))
+            .unwrap()
+            .sounds
+            .lead;
+        assert_eq!((plain.travel, lead.travel), (0.0, -0.4));
+        for (lines, said) in [
+            ("table organ", "is not a table"),
+            ("scan 2", "scan must be between"),
+            ("travel 2", "travel must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        // A cloud of grains, and how it is set.
+        assert_eq!(
+            (
+                plain.cloud,
+                plain.grain,
+                plain.scatter,
+                plain.glitter,
+                plain.freeze
+            ),
+            (0.0, 0.25, 0.5, 0.0, 0.0)
+        );
+        let lead = Piece::parse(&piece(
+            "cloud 0.8\ngrain 0.2\nscatter 2\nglitter 0.3\nfreeze 1",
+        ))
+        .unwrap()
+        .sounds
+        .lead;
+        assert_eq!(
+            (
+                lead.cloud,
+                lead.grain,
+                lead.scatter,
+                lead.glitter,
+                lead.freeze
+            ),
+            (0.8, 0.2, 2.0, 0.3, 1.0)
+        );
+        for (lines, said) in [
+            ("grain 2", "grain must be between"),
+            ("scatter 9", "scatter must be between"),
+            ("freeze 2", "freeze must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
         // The other two synthesisers have it too; the strings do not.
         let bass = "[sound bass]\nwave triangle\n[a]\nbars 1\nbass: a2:16";
         assert_eq!(Piece::parse(bass).unwrap().sounds.bass.wave, Wave::Triangle);
@@ -6153,6 +6267,7 @@ kick: as floor
             ("Tide", 3, include_str!("../pieces/tide.txt")),
             ("Shore", 4, include_str!("../pieces/shore.txt")),
             ("Attic", 4, include_str!("../pieces/attic.txt")),
+            ("Landing", 7, include_str!("../pieces/landing.txt")),
             ("Nebula II", 4, include_str!("../pieces/nebula-2.txt")),
             ("Nebula III", 3, include_str!("../pieces/nebula-3.txt")),
             ("Nebula IV", 5, include_str!("../pieces/nebula-4.txt")),

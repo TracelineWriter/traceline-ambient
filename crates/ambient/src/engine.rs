@@ -702,9 +702,7 @@ impl AmbientEngine {
                     }
                     machines
                 },
-                // A stream of its own, taken from the seed without drawing from
-                // the one that casts the rest of the piece.
-                playhead: Playhead::seeded(config.seed ^ 0x9E37_79B9_7F4A_7C15),
+                playhead: Playhead::cast_from(config.seed),
                 events: Events::new(),
                 next_step: 0.0,
                 step_frames: 0.0,
@@ -2275,6 +2273,49 @@ mod tests {
         }
     }
 
+    #[test]
+    fn with_a_measured_piano_a_piano_part_is_played_from_it_whatever_the_block_size() {
+        let bank =
+            SoundBank::measured_piano(&crate::piano::small_table()).expect("a table of a piano");
+        let config = AmbientConfig {
+            seed: 3,
+            sample_rate: RATE,
+            density: 1.0,
+            ..AmbientConfig::default()
+        };
+        let render = |instrument: &str, bank: Option<&SoundBank>, block_frames: usize| {
+            let piece = one_part(instrument);
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(piece), bank),
+                None => AmbientEngine::with_piece(config, piece),
+            };
+            let mut out = vec![0.0; 20 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // It needs no feature, and plays at a rate no SoundFont is played
+        // at: the piece says its piano is played as asked.
+        let piano = one_part("sampled piano");
+        assert_eq!(piano.players(Some(&bank), RATE)[0].2, "sampled piano");
+        assert_eq!(piano.players(None, RATE)[0].2, "keys");
+        let measured = render("sampled piano", Some(&bank), 512);
+        assert!(measured.iter().all(|sample| sample.is_finite()));
+        // Not the stand-in: the table.
+        assert_ne!(measured, render("sampled piano", None, 512));
+        // It is rendered in blocks of its own: the engine's caller may
+        // cut its buffers as it likes.
+        assert_eq!(measured, render("sampled piano", Some(&bank), 64));
+        assert_eq!(measured, render("sampled piano", Some(&bank), 477));
+        // It does not disturb a part that asks nothing of it.
+        assert_eq!(
+            render("sampled cello", Some(&bank), 512),
+            render("sampled cello", None, 512)
+        );
+        assert_eq!(render("pad", Some(&bank), 512), render("pad", None, 512));
+    }
+
     /// The bank the trial was made with, if this machine has it: it is
     /// 200 MB and not in the repository, so the tests that need it pass
     /// by doing nothing where it is absent.
@@ -2865,10 +2906,10 @@ mod tests {
 
     /// Diagnosis, not a check: where, in the three parts of Solstice, a
     /// note a loop plays stands a semitone from the chord its section is
-    /// on or from a note a written line plays over it, and where the drone
-    /// does. Each part is played once through with the seed the album
-    /// gives it, at the renderer's own rate, so that a time printed here
-    /// is a time to go to in the player.
+    /// on or from a note a written line plays over it, and where a note of
+    /// the drone does. Each part is played once through with the seed the
+    /// album gives it, at the renderer's own rate, so that a time printed
+    /// here is a time to go to in the player.
     ///
     /// It says where to listen and nothing of how it sounds: a section may
     /// be written for that very clash, as the storm is. Run with
@@ -3043,27 +3084,43 @@ mod tests {
             print(&mut rows);
             println!("    in all: {held:.1} s; {shorter} stretches under {WORTH_A_LINE} s are not listed");
 
-            let tonic = engine.conductor.root();
-            println!("  the drone, on {}, against the chord", class(tonic));
+            // The drone is held where its layers put it, which need not be
+            // the tonic: the finale's is on the fifth alone.
+            let root = score::drone_root(engine.conductor.root());
+            let layers = &piece.score.as_ref().expect("parts").drone;
+            let mut drone: Vec<i32> = layers
+                .iter()
+                .map(|layer| (root + layer.interval).rem_euclid(12))
+                .collect();
+            drone.sort_unstable();
+            drone.dedup();
+            let on: Vec<&str> = drone.iter().map(|note| class(*note)).collect();
+            println!("  the drone, on {}, against the chord", on.join(" "));
             let mut rows = Vec::new();
             for (at, &(from, chord)) in chords.iter().enumerate() {
-                let near = beside(chord, tonic);
                 let section = section_at(from);
                 let span = spans(at);
-                if near.is_empty() || section.drone <= 0.0 || span.1 <= span.0 {
+                if section.drone <= 0.0 || span.1 <= span.0 {
                     continue;
                 }
-                rows.push((
-                    from,
-                    format!(
-                        "{:<11} against {:<5} of [{}]: {:.1} s, the drone at {}",
-                        section.name,
-                        near.join(" "),
-                        spelled(chord),
-                        together(span, span),
-                        section.drone,
-                    ),
-                ));
+                for &note in &drone {
+                    let near = beside(chord, note);
+                    if near.is_empty() {
+                        continue;
+                    }
+                    rows.push((
+                        from,
+                        format!(
+                            "{:<11} {:<2} against {:<5} of [{}]: {:.1} s, the drone at {}",
+                            section.name,
+                            class(note),
+                            near.join(" "),
+                            spelled(chord),
+                            together(span, span),
+                            section.drone,
+                        ),
+                    ));
+                }
             }
             print(&mut rows);
         }
@@ -3828,6 +3885,66 @@ mod tests {
         let doubled = alone("level 0.4\nstrike 1");
         let as_struck = apart(&doubled, quiet.iter().map(|v| 2.0 * v));
         assert!(as_struck < 0.02, "{as_struck}");
+    }
+
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn with_a_bank_a_note_said_again_on_a_recorded_line_is_heard_like_any_other() {
+        let Some(bank) = bank() else {
+            eprintln!("no SoundFont on this machine: nothing checked");
+            return;
+        };
+        const BANK_RATE: u32 = 32_000;
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: BANK_RATE,
+            ..AmbientConfig::default()
+        };
+        // A lead alone on the bank's horns, with no room around it. A
+        // lead joins its notes: each is held until a little after the
+        // next has started. At 100 a step is 0.15 s; the notes come
+        // after a bar of silence, a piece fading in as it starts.
+        let render = |line: &str| -> Vec<f32> {
+            let text = format!(
+                "format 1\ntempo 100\n[sound lead]\ninstrument sampled horn\n\
+                 echo 0\nreverb 0\n[a]\nbars 3\nlead: -:16 {line}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{line}: {error}"));
+            let alone = Heard::only(Some(&piece), &["lead"]).expect("a sound of the piece");
+            let mut engine = AmbientEngine::with_bank(config, Some(piece), &bank);
+            engine.set_heard(alone);
+            let mut out = vec![0.0; 6 * BANK_RATE as usize * 2];
+            for block in out.chunks_mut(512) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud the line is from one step to another, counted from
+        // its first note.
+        let loud = |out: &[f32], from: f64, to: f64| -> f64 {
+            let frames = |step: f64| ((16.0 + step) * 0.15 * f64::from(BANK_RATE)) as usize * 2;
+            let heard = &out[frames(from)..frames(to)];
+            (heard.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // A long note and a short one. The second half of the short one
+        // is as loud said again as on the next note of the scale: it was
+        // 8 dB under and then silent, let go with the note before it.
+        let moved = render("d4:6 e4:2 -:24");
+        let again = render("d4:6 d4:2 -:24");
+        let (other, same) = (loud(&moved, 7.0, 8.0), loud(&again, 7.0, 8.0));
+        assert!(other > 1e-3, "{other}");
+        assert!(same > 0.7 * other, "{same} {other}");
+        // Up to the second note the two are one line.
+        let until = (16.0 + 6.0) * 0.15 * f64::from(BANK_RATE);
+        assert_eq!(again[..until as usize * 2], moved[..until as usize * 2]);
+        // A held note and a triplet on it: three strokes, where the last
+        // two were 25 dB down.
+        let triplet = render("a4:12 a4:4/3 a4:4/3 a4:4/3 -:16");
+        let strokes = [12.0, 12.0 + 4.0 / 3.0, 12.0 + 8.0 / 3.0]
+            .map(|start| loud(&triplet, start + 0.5, start + 4.0 / 3.0));
+        for stroke in strokes {
+            assert!(stroke > 0.5 * strokes[0], "{strokes:?}");
+        }
     }
 
     #[test]

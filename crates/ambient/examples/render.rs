@@ -17,6 +17,11 @@
 //! by the names the player's `solo` lists: one sound of a piece in a file
 //! of its own, to be measured or mixed elsewhere.
 //!
+//! `--soundfont FILE.sf2` gives the sampled instruments a piece asks for,
+//! with the `soundfont` feature, and `--piano FILE` a piano measured and
+//! written down as a table by `tools/piano-model`, which then plays the
+//! piano in place of the bank's.
+//!
 //! `--playlist FILE` renders a playlist instead. One that ends, its last
 //! entry counted in passes and `repeat no`, is rendered whole and to its
 //! end unless `--minutes` says otherwise: an album, in one file.
@@ -137,6 +142,22 @@ fn main() -> std::io::Result<()> {
                     std::process::exit(1);
                 }
             },
+            "--piano" => match SoundBank::open_measured_piano(&value) {
+                // A measured piano is laid over the bank, wherever it
+                // comes among the banks: it plays the piano in place of
+                // theirs.
+                Ok(read) => {
+                    bank = Some(match bank.take() {
+                        Some(under) => under.improved_by(read),
+                        None => read,
+                    });
+                    true
+                }
+                Err(error) => {
+                    eprintln!("{error}");
+                    std::process::exit(1);
+                }
+            },
             "--minutes" => value.parse().map(|v| minutes = Some(v)).is_ok(),
             "--bits" => match value.as_str() {
                 "16" => {
@@ -181,7 +202,7 @@ fn main() -> std::io::Result<()> {
         if !ok {
             let names: Vec<&str> = Atmosphere::NAMED.iter().map(|(name, _)| *name).collect();
             eprintln!(
-                "usage: render [--seed N] [--minutes M] [--rate HZ] [--binaural] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--playlist FILE] \
+                "usage: render [--seed N] [--minutes M] [--rate HZ] [--binaural] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--playlist FILE] \
                  [--atmosphere {}] [--intensity 0..1] [--density 0..1] \
                  [--from TIME] [--solo NAMES] [--mute NAMES] \
                  [--finish] [--loudness LUFS] [--ceiling DB] [--glue 0..1] [--bits 16|32] [--out FILE]",

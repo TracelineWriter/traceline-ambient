@@ -15,36 +15,13 @@ loop pulse            # the dawn and the air are heard once; the rest comes roun
 # the theme and its three answers.
 album nebula-album.txt
 
-# The four chords are the album's, and this part walks them. The album
-# has them as one shape moved from root to root, over a bass on that
-# root. Here the bass is a line, in the rhythm of the album's ground.
-# Under D minor it climbs to the third of the chord, F, in the second
-# bar, and falls a fifth from there to B flat. Under G minor it goes to
-# that chord's third, B flat, and comes down a semitone onto A. The last
-# beat of each chord leads to the next: an E on the way up to F, an A
-# under B flat, a D that falls to G, and a C sharp that rises to D when
-# the chords come round.
-#
-# Chosen by ear on 2026-11-30, on the theme, among three sketches and
-# over the chords as the album has them: « nebula-round-walk.txt » under
-# « sketches/ », with « -plain », « -held » and « -colour » beside it.
-# There the bass is as written. Here it is « varied », as the ground it
-# replaces was; and the sections without a rhythm take the same strings.
-# Neither was in the sketches.
-[motif walk]
-d2:6 d2:2 d2:4 e2:4 | f2:6 f2:2 f2:4 a1:4 |
-bb1:6 bb1:2 bb1:4 f2:4 | bb1:6 bb1:2 bb1:4 d2:4 |
-g1:6 g1:2 g1:4 d2:4 | bb1:6 bb1:2 bb1:8 |
-a1:6 a1:2 a1:4 e2:4 | a1:6 a1:2 a1:4 c#2:4 |
-
-# The strings follow that bass: their lowest note is the bass's, and
-# above it a note two chords share stays where it is. From D minor to B
-# flat the D and the F are held and the A rises a semitone; into A two
-# voices fall a semitone, and the C sharp then rises to D.
-[backing path]
-bars 8
-strings: [d3 a3 d4 f4]:16 [f3 a3 d4 f4]:16 [bb2 bb3 d4 f4]:32
-strings: [g2 bb3 d4 g4]:16 [bb2 g3 d4 g4]:16 [a2 a3 c#4 e4]:32
+# This part walks the four chords: its bass is the album's « walk », a
+# line where the ground keeps to the root, and its strings the album's
+# « path », which follow that bass. The album says what they are and
+# when they were chosen. The sketches they were chosen on have the bass
+# as written. Here it is « varied », as the ground it replaces was; and
+# the sections without a rhythm take the same strings. Neither was in
+# the sketches.
 
 # Strings alone, out of the wind.
 [dawn]
@@ -94,6 +71,12 @@ sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
 sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
 sequence: pulse down 3 varied 0.25 busy 0.8 pulse down 3 varied 0.25 busy 0.8
 bass: walk varied 0.2
+# Two strokes of the snare as the section ends: the drums say that they
+# are coming.
+snare: .... .... .... ....  .... .... .... ....
+snare: .... .... .... ....  .... .... .... ....
+snare: .... .... .... ....  .... .... .... ....
+snare: .... .... .... ....  .... .... .... ..ox
 
 # The theme, twice, over the rhythm box.
 [theme]
@@ -118,11 +101,36 @@ lead: a4:6 d5:2 f5:4 ~a5:4 | g5:8 f5:4 e5:4 |
 lead: f5:6 d5:2 bb4:4 d5:4 | ~f5:12 -:4 |
 lead: g5:4 a5:4 ~bb5:4 a5:4 | g5:8 ~d5:8 |
 lead: e5:6 c#5:2 e5:4 ~a5:4! | a5:16 |
-kick:  x... .... x.x. ....
-snare: .... x... .... x...
-hat:   x.x. x.x. x.x. x.X.
+# The drums say where a phrase ends. Seven bars in eight are one bar: the
+# bass drum on the first beat and the third, with a stroke after it, the
+# snare on the second and the fourth, the hat in eighths. The fourth
+# bar, half way through a phrase, adds one soft stroke of the snare as it
+# ends. The eighth turns: the bass drum leaves out its extra stroke, the
+# hat stops for the last beat, and the snare fills that beat, a whisper
+# before it and three strokes on it, into the phrase that follows. Two to
+# a line.
+#
+# Chosen by ear on 2026-11-30 among three sketches of the theme, over the
+# one bar played sixteen times: « nebula-beat-turn.txt » under
+# « sketches/ », with « -plain », « -two » and « -grow » beside it. The
+# two strokes that end the section before this one, and the one that
+# begins the next, are of that sketch too.
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x.x. ....
+kick:  x... .... x.x. ....  x... .... x... ....
+snare: .... x... .... x...  .... x... .... x...
+snare: .... x... .... x...  .... x... .... x..o
+snare: .... x... .... x...  .... x... .... x...
+snare: .... x... .... x...  .... x... ..o. x.ox
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. x.X.
+hat:   x.x. x.x. x.x. x.X.  x.x. x.x. x.x. ....
 
-# The rhythm stops; the theme's last notes hang over the strings.
+# The rhythm stops; the theme's last notes hang over the strings. The
+# bass drum lands on the first beat, so that the last turn of the theme
+# arrives on something, and is not heard again.
 [drift]
 bars 8
 wind: 0.15 > 0.7 > 0.7
@@ -130,3 +138,7 @@ echo 6
 strings.tone: 2500 > 1500      # the strings darken as the piece comes to rest
 strings: as path
 lead: d5:16? -:16 | f5:16? -:16 | d5:16? -:16 | e5:24? -:8 |
+kick:  x... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....
+kick:  .... .... .... ....  .... .... .... ....

@@ -60,7 +60,7 @@ the same music.
 
 | Technique | Principle | Where it comes from | In the engine |
 | --- | --- | --- | --- |
-| Additive | Pure tones summed, one a harmonic, each with a level of its own | the Hammond organ's drawbars; Risset's bells | the ambient voice (`voice`, `instrument`): six harmonics that open, close and waver apart |
+| Additive | Pure tones summed, one a harmonic, each with a level of its own | the Hammond organ's drawbars; Risset's bells | the ambient voice (`voice`, `instrument`): six harmonics that open, close and waver apart. The measured piano (`piano`), on trial: each partial of a struck string as one tone or two that die away, from a table measured on a recorded piano |
 | Subtractive | A rich oscillator, then a filter and envelopes | Moog, Roland; the « East Coast » | the synthesisers and the string ensemble of a written piece (`machines`): `saw`, `square` or `triangle` through a resonant filter that closes as the note dies. Wind and the places are noise through filters |
 | FM | One oscillator bends the frequency of another; a ratio that is not a whole number gives a bell | Chowning (1973), the DX7 | `wave fm`, with its `ratio`, its `index` and its `tine` |
 | West Coast | A simple wave made richer by folding it, then a low-pass gate | Buchla, Suzanne Ciani | not built. The `fm` wave goes the same way round: it starts pure, and harmonics are called up rather than taken away |
@@ -68,7 +68,7 @@ the same music.
 | Granular | Clouds of grains of 1 to 100 ms | Gabor, Xenakis, Roads (*Microsound*) | not built as a source; on the roadmap, last. The `shimmer` makes its octave from grains of 85 ms |
 | Physical modelling | Karplus-Strong, waveguides, modal resonators | Julius O. Smith; Rings and Elements, by Mutable Instruments | the modal kind only (`modal`): `marimba`, `vibes`, `kalimba`, `bowl` and a hand drum, each a table of modes and a mallet |
 | Sampling | A recording read faster or slower | Schaeffer's tape; the SP-1200 and the MPC of hip hop, which lofi comes from | the electric piano and the drums of the lofi band (`sample`); any instrument of a SoundFont (`soundfont`) |
-| Neural | A network that drives the synthesiser or stands in for it | DDSP (Magenta, 2020), RAVE (IRCAM, 2021) | none, on purpose: no learned model is involved anywhere |
+| Neural | A network that drives the synthesiser or stands in for it | DDSP (Magenta, 2020), RAVE (IRCAM, 2021) | none, on purpose: no network makes the sound or drives a synthesiser. The measured piano is a model whose numbers were fitted to recordings, by least squares and not by training a network |
 
 The [code of Mutable Instruments](https://github.com/pichenettes/eurorack),
 by Émilie Gillet, is open source and very readable: it is a good school of
