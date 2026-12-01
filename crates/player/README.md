@@ -171,14 +171,15 @@ on at the end of the pass. Chosen before Play, the piece starts there.
 Replay goes to a time and lets go of the loop. A generated score has no
 section and no Loop row.
 
-**Heard** has one switch per sound: the machines of a written piece, the
-generated parts by their names, `drone`, `band` and `place`. A switch
-takes its sound out of what is heard or brings it back. **Shift+click**,
-or **Shift+Enter** on the focused switch, leaves that sound alone, and
-asked again brings everything back. The names are the engine's, the same
-as the command-line player's `solo`: every machine is listed, whether or
-not the piece writes for it, and the three drums go together. Opening
-another score starts from everything heard and no loop.
+**Heard** has one switch per sound the score gives something to play:
+the machines it writes for, the generated parts by their names, `drone`,
+`band` and `place`. A switch takes its sound out of what is heard or
+brings it back. **Shift+click**, or **Shift+Enter** on the focused
+switch, leaves that sound alone, and asked again brings everything back.
+The names are the engine's, the same as the command-line player's `solo`;
+the three drums go together, and the band of a lofi score is one sound. A
+track added to the text gets its switch at the next save. Opening another
+score starts from everything heard and no loop.
 
 **Where to listen** is in the display, under the title, and is read again
 with each saved version. It is what `check` reads in the harmony of what
