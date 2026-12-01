@@ -19,8 +19,10 @@
 #   the second sequence with its tone filtered out: bursts of noise, by
 #   the beat, then twice, four and eight times as fast.
 # - The noise that climbs is the second lead, filtered the same way, its
-#   filter moved by a curve. Nothing climbs in pitch: no curve moves the
-#   pitch of a held note.
+#   filter moved by a curve. Nothing climbed in pitch when this was
+#   first heard. A synthesiser has since been given a `bend`, and the
+#   author chose by ear that the chord of the pad climbs an octave
+#   through the last four bars.
 # - The crash is that same second lead, struck once and left to ring.
 # - The kick doubles in the grid, down to a stroke a step and no finer.
 # - The toms are the first lead, given `tom-deep`: four strokes down in
@@ -137,6 +139,7 @@ level 1.3
 bars 8
 pad: [e3 b3 e4 g4]:64 [b2 f#3 b3 d#4]:64
 pad.cutoff: 300 > 4000
+pad.bend: 0 > 0 > 12
 lead2: c1:128
 lead2.cutoff: 300 > 9000
 lead2.resonance: 1 > 4

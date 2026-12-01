@@ -929,6 +929,7 @@ filter that opens when a note starts and closes as it dies.
 | `attack` | Seconds for a note to rise | 0.001 to 5 | 0.002 | 0.004 | 0.03 |
 | `release` | Seconds for a note to die away once let go | 0.01 to 10 | 0.07 | 0.12 | 0.3 |
 | `glide` | Seconds a slide takes, into a note marked `~`. 0 jumps | 0 to 2 | 0 | 0 | 0.06 |
+| `bend` | How far the pitch stands from the notes written, in semitones. 12 is an octave higher. It is for a curve: `lead.bend: 0 > 12` carries a held note up an octave through a section | -24 to 24 | 0 | 0 | 0 |
 | `vibrato` | How far the pitch wavers on a held note, as a ratio. 0.006 is about ten cents | 0 to 0.05 | 0 | 0 | 0.006 |
 | `vibrato_rate` | How many times a second it wavers. A player's is between 5 and 6; slower is a wide, old-fashioned waver | 0.5 to 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Seconds a note is held before its waver is all there. A long delay keeps the waver for the notes that last | 0 to 8 | 0.5 | 0.5 | 0.5 |
@@ -983,6 +984,24 @@ The `sub` of the bass is what gives a piece its depth: under a bass note
 written `a1`, 55 Hz, it sounds at 27.5 Hz. It is felt on headphones and large
 speakers and not reproduced by small ones, where only the note itself is
 heard. Raise it for more weight, or set it to 0 for a lighter bass.
+
+`bend` moves everything a synthesiser plays away from what is written,
+by so many semitones, and is there for a curve to move. A note held
+through a section climbs with it, smoothly: the way into a new section,
+a chord that rises as the drums double.
+
+```text
+[climb]
+bars 8
+pad: [e3 b3 e4 g4]:128
+pad.bend: 0 > 0 > 12
+```
+
+That chord holds for four bars and is an octave higher four bars later.
+A curve lets go of a setting when its section ends: the next section is
+back on its written notes, unless it starts a curve from where this one
+ended. A bend is the same for every note of the synthesiser, short or
+long, and the filter does not follow it.
 
 A long note is where a synthesiser sounds most like a machine, and three
 settings are for it. `vibrato_delay` is how long a note is held before
@@ -2331,7 +2350,8 @@ are not forgotten and so that a writer does not look for what is not there.
 - A version is picked for a whole pass of its section, not bar by bar.
 - No chord names: `Dm` must be spelled `[d3 a3 d4 f4]`, or written as its
   degree on the `chords` track.
-- A passage that is not a motif cannot be transposed.
+- A passage that is not a motif cannot be transposed, but for the whole
+  of a synthesiser at once, by its `bend`.
 - A note cannot be tied across the end of a section.
 - Bar lines are not checked in drum grids.
 

@@ -288,6 +288,8 @@ const LFO_FLOOR: f32 = 30.0;
 /// changed at once, where one section hands over to the next, would make
 /// the sound jump to wherever the new depth puts it.
 const LFO_EASE: f32 = 0.6;
+/// Seconds the pitch takes to follow a `bend` that has moved.
+const BEND_SLEW: f32 = 0.02;
 /// Seconds a slow oscillator takes over the jump of a motion that has
 /// one, a square or a ramp.
 const LFO_SLEW: f32 = 0.003;
@@ -756,6 +758,11 @@ struct Mono {
     /// frame, which would click.
     swung: f32,
     slew: f32,
+    /// By what ratio every pitch is raised, which follows the patch's
+    /// `bend` a little behind: a curve moves the bend in small jumps,
+    /// and the pitch must not be heard to climb in steps.
+    raised: f32,
+    raising: f32,
     /// The state of the noise mixed into the sound.
     hiss: u32,
     /// A note waiting for its moment: frames, hertz, loudness, frames held,
@@ -817,6 +824,8 @@ impl Mono {
             step_seconds: 0.0,
             swung: 0.0,
             slew: smoothing(LFO_SLEW, sample_rate),
+            raised: 2f32.powf(patch.bend / 12.0),
+            raising: smoothing(BEND_SLEW, sample_rate),
             hiss: 0x2545_F491,
             next: None,
             fm_room: 0.0,
@@ -1047,6 +1056,19 @@ impl Mono {
                 self.tine_room = fm_room(step, TINE_RATIO);
             }
         }
+        // A patch that bends nothing asks nothing: its notes are where
+        // they are written.
+        let bend = if self.patch.bend != 0.0 || self.raised != 1.0 {
+            let aim = 2f32.powf(self.patch.bend / 12.0);
+            self.raised += (aim - self.raised) * self.raising;
+            // Close enough is there: it does not creep for ever.
+            if (self.raised - aim).abs() < 1e-6 {
+                self.raised = aim;
+            }
+            bend * self.raised
+        } else {
+            bend
+        };
         let step = self.pitch * bend / self.sample_rate;
         // The shape, and for a pulse its width, which may sway.
         let shape = self.patch.wave;
@@ -2777,6 +2799,59 @@ mod tests {
         assert!(dry.0 < 0.02, "{dry:?}");
         // And it hums lower: fewer turns in the same time.
         assert!(deep.1 < usual.1, "{deep:?} against {usual:?}");
+    }
+
+    #[test]
+    fn a_bend_carries_a_held_note_to_another_pitch_without_a_step() {
+        let rate = 48_000.0;
+        // The pitch of a stretch of one voice alone, near enough: how
+        // often it rises through silence.
+        let pitch = |sound: &[f32]| {
+            let rises = sound
+                .windows(2)
+                .filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0)
+                .count();
+            rises as f32 * rate / sound.len() as f32
+        };
+        let plain = Patch {
+            wave: Wave::Sine,
+            detune: 0.0,
+            vibrato: 0.0,
+            opening: 0.0,
+            cutoff: 8000.0,
+            ..Sounds::default().lead
+        };
+        let mut synth = Mono::new(plain, rate);
+        synth.play(57, 0.6, 4.0, 0.0, false);
+        let before: Vec<f32> = (0..24_000).map(|_| synth.tick(1.0)).collect();
+        // The patch changed under a held note, as a curve changes it: an
+        // octave up. The note gets there, and on the way no frame is far
+        // from the one before, as a pitch that jumped would be.
+        synth.set_patch(Patch {
+            bend: 12.0,
+            ..plain
+        });
+        let during: Vec<f32> = (0..9_600).map(|_| synth.tick(1.0)).collect();
+        let after: Vec<f32> = (0..24_000).map(|_| synth.tick(1.0)).collect();
+        assert!((pitch(&before) - 220.0).abs() < 4.0, "{}", pitch(&before));
+        assert!((pitch(&after) - 440.0).abs() < 4.0, "{}", pitch(&after));
+        let jump = |sound: &[f32]| {
+            sound
+                .windows(2)
+                .map(|pair| (pair[1] - pair[0]).abs())
+                .fold(0.0f32, f32::max)
+        };
+        assert!(
+            jump(&during) < 1.5 * jump(&after),
+            "{} {}",
+            jump(&during),
+            jump(&after)
+        );
+        // A patch that bends nothing is the same note, to the bit.
+        let mut straight = Mono::new(plain, rate);
+        straight.play(57, 0.6, 4.0, 0.0, false);
+        let same: Vec<f32> = (0..24_000).map(|_| straight.tick(1.0)).collect();
+        assert_eq!(before, same);
     }
 
     #[test]

@@ -714,6 +714,17 @@ Built since, on 2026-12-01, and heard once:
   are kept. Nothing was said of clicks, nor of whether each stays with
   the kick. No piece uses them yet.
 
+- **A pitch that a curve moves**: `bend`, how far a synthesiser stands
+  from its written notes, in semitones. A curve carries a held note up
+  or down through a section, the pitch following in a fiftieth of a
+  second so that it is not heard to climb in steps. A bend of 0, the
+  default, asks nothing: every piece and sketch renders as it did, to
+  the bit. Measured: a held A bent by 12 is an octave higher half a
+  second on, and no frame on the way is further from the one before
+  than in the note it arrives at. **Heard by the author on
+  2026-12-01** on the climb of the sketches, its chord held and then
+  rising an octave through its last four bars: it rises.
+
 What is left, by what the sketches ran into:
 
 - **Drums.** The grids are still three drums of one kit, with one level
@@ -728,8 +739,6 @@ What is left, by what the sketches ran into:
 - **A pump that keeps time.** The time to come back is fixed, a sixth of
   a second, and does not follow the tempo; a line given an instrument
   takes none of it, and what a line sent to the echo does not give way.
-- **Something that climbs in pitch.** No curve moves the pitch of a held
-  note.
 - The rest is the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on

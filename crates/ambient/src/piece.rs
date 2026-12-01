@@ -387,6 +387,10 @@ pub struct Patch {
     pub release: f32,
     /// Seconds to slide from one note to the next; `0` jumps.
     pub glide: f32,
+    /// How far its pitch stands from the notes written, in semitones:
+    /// `12` plays everything an octave higher. It is for a curve, which
+    /// carries a held note up or down through a section.
+    pub bend: f32,
     /// How far the pitch wavers once a note is held, as a ratio; `0.006`
     /// is about ten cents.
     pub vibrato: f32,
@@ -720,6 +724,7 @@ pub(crate) enum Setting {
     Attack,
     Release,
     Glide,
+    Bend,
     Vibrato,
     VibratoRate,
     VibratoDelay,
@@ -764,7 +769,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 50] = [
+    pub(crate) const NAMED: [(&'static str, Self); 51] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -774,6 +779,7 @@ impl Setting {
         ("attack", Self::Attack),
         ("release", Self::Release),
         ("glide", Self::Glide),
+        ("bend", Self::Bend),
         ("vibrato", Self::Vibrato),
         ("vibrato_rate", Self::VibratoRate),
         ("vibrato_delay", Self::VibratoDelay),
@@ -836,6 +842,7 @@ impl Setting {
             Self::Attack => (0.001, 5.0),
             Self::Release => (0.01, 10.0),
             Self::Glide => (0.0, 2.0),
+            Self::Bend => (-24.0, 24.0),
             Self::Vibrato => (0.0, 0.05),
             Self::VibratoRate => (0.5, 12.0),
             Self::VibratoDelay => (0.0, 8.0),
@@ -930,6 +937,7 @@ impl Sounds {
             Setting::Attack => &mut patch.attack,
             Setting::Release => &mut patch.release,
             Setting::Glide => &mut patch.glide,
+            Setting::Bend => &mut patch.bend,
             Setting::Vibrato => &mut patch.vibrato,
             Setting::VibratoRate => &mut patch.vibrato_rate,
             Setting::VibratoDelay => &mut patch.vibrato_delay,
@@ -1026,6 +1034,7 @@ impl Default for Sounds {
             decay: 0.3,
             sustain: 1.0,
             pump: 0.0,
+            bend: 0.0,
             detune: 0.0,
             voices: 2.0,
             vowel: Vowel::Off,
@@ -1085,6 +1094,7 @@ impl Default for Sounds {
             decay: 0.3,
             sustain: 1.0,
             pump: 0.0,
+            bend: 0.0,
             // The lead is the voice of a piece: it is given a body.
             detune: 8.0,
             voices: 2.0,
@@ -1150,6 +1160,7 @@ impl Default for Sounds {
                 decay: 0.3,
                 sustain: 1.0,
                 pump: 1.0,
+                bend: 0.0,
                 detune: 0.0,
                 voices: 2.0,
                 vowel: Vowel::Off,
@@ -1211,6 +1222,7 @@ impl Default for Sounds {
                 decay: 0.3,
                 sustain: 1.0,
                 pump: 1.0,
+                bend: 0.0,
                 detune: 14.0,
                 voices: 3.0,
                 vowel: Vowel::Off,

@@ -984,6 +984,7 @@ qu'elle s'éteint.
 | `attack` | Secondes pour que la note monte | 0.001 à 5 | 0.002 | 0.004 | 0.03 |
 | `release` | Secondes pour que la note s'éteigne une fois relâchée | 0.01 à 10 | 0.07 | 0.12 | 0.3 |
 | `glide` | Durée d'un glissé, en secondes, vers une note marquée `~`. 0 saute | 0 à 2 | 0 | 0 | 0.06 |
+| `bend` | De combien la hauteur s'écarte des notes écrites, en demi-tons. 12 est une octave plus haut. Il est fait pour une courbe : `lead.bend: 0 > 12` porte une note tenue une octave plus haut au fil d'une section | -24 à 24 | 0 | 0 | 0 |
 | `vibrato` | Ampleur du tremblement de hauteur sur une note tenue, en proportion. 0.006 vaut environ dix cents | 0 à 0.05 | 0 | 0 | 0.006 |
 | `vibrato_rate` | Combien de fois par seconde la hauteur tremble. Un musicien se tient entre 5 et 6 ; plus lent donne un vibrato large, à l'ancienne | 0.5 à 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Secondes de tenue avant que le vibrato soit entier. Un long délai le réserve aux notes qui durent | 0 à 8 | 0.5 | 0.5 | 0.5 |
@@ -1039,6 +1040,24 @@ note de basse écrite `a1`, 55 Hz, il sonne à 27,5 Hz. Il se ressent au casque
 et sur de grandes enceintes, et de petites enceintes ne le restituent pas : on
 n'y entend que la note elle-même. Montez-le pour plus de poids, ou mettez-le à
 0 pour une basse plus légère.
+
+`bend` écarte tout ce que joue un synthétiseur de ce qui est écrit, d'un
+nombre de demi-tons, et il est là pour qu'une courbe le déplace. Une note
+tenue pendant une section monte avec lui, sans à-coup : l'entrée dans une
+nouvelle section, un accord qui s'élève pendant que la batterie double.
+
+```text
+[climb]
+bars 8
+pad: [e3 b3 e4 g4]:128
+pad.bend: 0 > 0 > 12
+```
+
+Cet accord tient quatre mesures et se trouve une octave plus haut quatre
+mesures plus tard. Une courbe lâche son réglage quand sa section finit :
+la section suivante retrouve ses notes écrites, sauf si elle commence une
+courbe là où celle-ci s'est arrêtée. Un écart vaut pour toutes les notes
+du synthétiseur, courtes ou longues, et le filtre ne le suit pas.
 
 C'est sur une note longue qu'un synthétiseur sonne le plus comme une
 machine, et trois réglages sont faits pour elle. `vibrato_delay` est le
@@ -2461,7 +2480,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   mesure.
 - Pas de noms d'accords : `Dm` doit s'écrire `[d3 a3 d4 f4]`, ou comme son
   degré sur la piste `chords`.
-- Un passage qui n'est pas un motif ne peut pas être transposé.
+- Un passage qui n'est pas un motif ne peut pas être transposé, sauf
+  tout un synthétiseur à la fois, par son `bend`.
 - Une note ne peut pas être liée par-dessus la fin d'une section.
 - Les barres de mesure ne sont pas vérifiées dans les grilles de batterie.
 

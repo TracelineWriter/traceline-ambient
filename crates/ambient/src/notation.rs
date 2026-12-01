@@ -6389,6 +6389,12 @@ kick: as floor
                     defaults.lead.release,
                 ),
                 (
+                    "bend",
+                    defaults.sequence.bend,
+                    defaults.bass.bend,
+                    defaults.lead.bend,
+                ),
+                (
                     "glide",
                     defaults.sequence.glide,
                     defaults.bass.glide,
