@@ -1015,6 +1015,21 @@ Built since, on 2026-12-01, and heard once:
   2026-12-01** on the climb of the sketches, its chord held and then
   rising an octave through its last four bars: it rises.
 
+- **A chord driven as one sound**: `grind`, a setting of the pad alone.
+  The drive is each note's own, so the notes of a chord did not grind
+  against one another. With it the chord is pushed into one curve, its
+  notes together, and dulled after as by a loudspeaker; it is driven as
+  if at its full level and given its level back, so that a chord that
+  dies away is not brought back up. A first version without that was
+  measured on the struck chords of the anthem: 7 dB louder in the
+  whole for the same peaks, the tails come back up, which undid what
+  `sustain` had given them. A grind of 0, the default, asks nothing.
+  Measured: two pure tones a fifth apart driven together sound a
+  third, their difference, twenty times louder than clean; the struck
+  chords of the anthem stand within 2 dB of where they stood. **Heard
+  by the author on 2026-12-01** on four bars of those chords, with
+  none of it, 0.5 and 1: the anthem takes 0.5.
+
 What is left, by what the sketches ran into:
 
 - **Drums.** The grids are still three drums of one kit, with one level
@@ -1024,8 +1039,6 @@ What is left, by what the sketches ran into:
   generated part that names one plays it at its own notes, which was
   not tried. A cymbal's six modes are few: nothing was done to hear
   whether it rings like a cymbal or like a bell in noise.
-- **A chord driven as one sound.** The drive is each note's own, so the
-  notes of a chord of the pad do not grind against one another.
 - **A pump that keeps time.** The time to come back is fixed, a sixth of
   a second, and does not follow the tempo; a line given an instrument
   takes none of it, and what a line sent to the echo does not give way.

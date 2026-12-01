@@ -27,6 +27,9 @@
 # falls to 0.15 of its level in 0.09 s, with the bass and the drums
 # turned down around it, less of the pump, and the whole turned up.
 #
+# The chords are also driven as one sound, by the pad's `grind`, made
+# since: the author chose 0.5 by ear, among none, 0.5 and 1.
+#
 # The other levels are set by measure, not by ear.
 #
 # Play it:
@@ -54,6 +57,7 @@ length 0.7
 level 0.8
 
 [sound pad]
+grind 0.5
 wave saw
 voices 7
 detune 26

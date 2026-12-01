@@ -1450,8 +1450,9 @@ Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
   C'est un choix et non un nombre : aucune courbe ne le déplace, et il ne
   fait rien tant que `drive` vaut 0. Un fuzz s'entend surtout sur un son
   de plusieurs oscillateurs, un `detune` ou quelques `voices`. Sur le pad,
-  chaque note d'un accord est saturée à part : les notes ne se frottent
-  pas entre elles comme les cordes d'une guitare dans un amplificateur.
+  chaque note d'un accord est saturée à part : pour que les notes se
+  frottent entre elles, comme les cordes d'une guitare dans un
+  amplificateur, la nappe a `grind`.
 - `chorus` ajoute des copies du son qui dérivent quelques millisecondes
   derrière lui, une de chaque côté. C'est ce qui fait sonner un oscillateur
   comme plusieurs et élargit un son étroit ; sur la nappe, c'est le
@@ -1585,6 +1586,27 @@ partir :
 Tout le reste est ce que le tableau donne pour le soliste. Un oscillateur
 lent sur la nappe tourne pour toutes ses notes ensemble : un accord s'ouvre
 et se referme d'un seul mouvement. `pieces/halo.txt` en est une étude.
+
+La nappe a un réglage qu'aucune autre machine n'a, `grind`, de 0 à 1 et 0
+par défaut : à quel point un accord est saturé comme un seul son. Un
+`drive` tord chaque note à part, et un accord de notes saturées reste un
+accord propre de ces notes. Saturées ensemble, chaque note tord les
+autres, et l'on entend des sons qu'aucune ne joue, leurs sommes et leurs
+différences : le grain d'un accord de guitare dans un amplificateur. Ce
+qui en sort est assourdi comme par un haut-parleur, d'autant plus que la
+saturation est forte. Une quinte, ou une quinte et une octave, reste un
+accord ; une tierce devient rugueuse, et quatre notes serrées sont un
+grondement.
+
+```text
+[sound pad]
+grind 0.8
+```
+
+L'accord est saturé comme s'il était à son plein niveau, quel que soit son
+niveau : celui qui s'éteint garde sa couleur en s'éteignant, et un
+`sustain` ou le pompage dessous s'entendent comme avant. C'est un nombre,
+et une courbe le déplace. Une note seule ne change presque pas.
 
 `[sound drums]` en a trois. `level`, de 0 à 2 et 1 par défaut, vaut pour la
 batterie dans son ensemble. `kit` choisit ce qui joue les grilles : `box`,
@@ -2758,10 +2780,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   L'endroit où elle est lue est le même pour tous les oscillateurs
   d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
   `travel`, mais la force de sa frappe ne le déplace pas.
-- La saturation est celle de chaque note : un accord du pad n'est pas
-  saturé comme un seul son, et les cordes n'en ont pas. Elle n'a pas de
-  coupe plus plate que `soft` après le filtre : poussé au bout, `soft`
-  est déjà presque plat.
+- La saturation est celle de chaque note, et les cordes n'en ont pas.
+  Seule la nappe sature un accord comme un seul son, par `grind`, qui a
+  une seule courbe et un seul haut-parleur, ceux du moteur : rien ne
+  choisit comment il mord ni à quel point il est sourd. Une partie que le
+  moteur compose sur le synthétiseur de la nappe n'en a pas. La
+  saturation n'a pas de coupe plus plate que `soft` après le filtre :
+  poussé au bout, `soft` est déjà presque plat.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un

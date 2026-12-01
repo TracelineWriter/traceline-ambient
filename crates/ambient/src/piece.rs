@@ -675,6 +675,11 @@ pub struct Sounds {
     /// How far the bass and the pads give way under each kick, from `0`
     /// to `1`.
     pub drums_pump: f32,
+    /// How hard a chord of the pad is driven as one sound, its notes
+    /// together, from `0`, not at all, to `1`: the notes then grind
+    /// against one another, as the strings of a guitar do in an
+    /// amplifier, which no drive of each note by itself does.
+    pub pad_grind: f32,
     pub drums_level: f32,
     /// What plays the drum grids.
     pub drums_kit: DrumKit,
@@ -787,10 +792,11 @@ pub(crate) enum Setting {
     Tone,
     Phaser,
     Pump,
+    Grind,
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 53] = [
+    pub(crate) const NAMED: [(&'static str, Self); 54] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -844,6 +850,7 @@ impl Setting {
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
         ("pump", Self::Pump),
+        ("grind", Self::Grind),
     ];
 
     pub(crate) fn named(name: &str) -> Option<Self> {
@@ -881,7 +888,7 @@ impl Setting {
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
-            Self::Drive | Self::Chorus | Self::Pump => (0.0, 1.0),
+            Self::Drive | Self::Chorus | Self::Pump | Self::Grind => (0.0, 1.0),
             Self::Crush | Self::Downsample => (0.0, 1.0),
             Self::Echo | Self::Reverb | Self::Cloud => (0.0, 2.0),
             Self::Grain => (0.02, 1.0),
@@ -922,6 +929,10 @@ impl Sounds {
         // one to the next.
         if machine == Machine::Pad && matches!(setting, Setting::Strike | Setting::Length) {
             return None;
+        }
+        // And only the pad has a chord to drive as one sound.
+        if setting == Setting::Grind {
+            return (machine == Machine::Pad).then_some(&mut self.pad_grind);
         }
         let patch = match machine {
             Machine::Sequence => &mut self.sequence,
@@ -1005,7 +1016,7 @@ impl Sounds {
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
             Setting::Pump => &mut patch.pump,
-            Setting::Tone | Setting::Phaser => return None,
+            Setting::Tone | Setting::Phaser | Setting::Grind => return None,
         })
     }
 }
@@ -1311,6 +1322,7 @@ impl Default for Sounds {
             drums_crush: 0.0,
             drums_downsample: 0.0,
             drums_pump: 0.0,
+            pad_grind: 0.0,
             drums_kit: DrumKit::Box,
         }
     }
@@ -3548,7 +3560,7 @@ mod tests {
         let mut sounds = Sounds::default();
         let has = |sounds: &mut Sounds, machine, setting| sounds.slot(machine, setting).is_some();
         for (_, setting) in Setting::NAMED {
-            let synth = !matches!(setting, Setting::Tone | Setting::Phaser);
+            let synth = !matches!(setting, Setting::Tone | Setting::Phaser | Setting::Grind);
             for machine in [Machine::Sequence, Machine::Bass, Machine::Lead] {
                 assert_eq!(has(&mut sounds, machine, setting), synth, "{setting:?}");
             }
