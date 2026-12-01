@@ -5649,6 +5649,39 @@ kick: as floor
         }
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.turn: 4 > 0.5").is_ok());
         assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.lfo_shape: 0 > 1").is_err());
+        // How far a sound is crushed, and read fewer times a second,
+        // are numbers: none of either unless told, and curves move them.
+        assert_eq!((plain.crush, plain.downsample), (0.0, 0.0));
+        let lead = Piece::parse(&piece("crush 0.6\ndownsample 0.4"))
+            .unwrap()
+            .sounds
+            .lead;
+        assert_eq!((lead.crush, lead.downsample), (0.6, 0.4));
+        for (lines, said) in [
+            ("crush 2", "crush must be between"),
+            ("downsample -0.1", "downsample must be between"),
+        ] {
+            let error = error(&piece(lines));
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.crush: 0 > 0.8").is_ok());
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.downsample: 0.8 > 0").is_ok());
+        // The drums have both, the pad too, and the strings neither.
+        let worn = Piece::parse(
+            "[sound drums]\ncrush 0.5\ndownsample 0.3\n[sound pad]\ncrush 0.2\n[a]\nbars 1\nkick: x...\ndrums.crush: 0 > 1",
+        )
+        .unwrap()
+        .sounds;
+        assert_eq!(
+            (worn.drums_crush, worn.drums_downsample, worn.pad.crush),
+            (0.5, 0.3, 0.2)
+        );
+        for setting in ["crush 0.5", "downsample 0.5"] {
+            let error = error(&format!(
+                "[sound strings]\n{setting}\n[a]\nbars 1\nlead: a4:16"
+            ));
+            assert!(error.message.contains("has no setting called"), "{error}");
+        }
         // Only a synthesiser has a slow oscillator.
         for block in ["[sound strings]\nlfo_shape square", "[sound drums]\nturn 2"] {
             let error = error(&format!("{block}\n[a]\nbars 1\nlead: a4:16"));
@@ -6457,6 +6490,18 @@ kick: as floor
                     defaults.sequence.drive,
                     defaults.bass.drive,
                     defaults.lead.drive,
+                ),
+                (
+                    "crush",
+                    defaults.sequence.crush,
+                    defaults.bass.crush,
+                    defaults.lead.crush,
+                ),
+                (
+                    "downsample",
+                    defaults.sequence.downsample,
+                    defaults.bass.downsample,
+                    defaults.lead.downsample,
                 ),
                 (
                     "chorus",

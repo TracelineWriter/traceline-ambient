@@ -642,9 +642,49 @@ so:
   no shape can be drawn. A generated part that plays a synthesiser is
   not told the steps. The strings and the drums have none.
 
-What is left, in the order proposed: a wear of a sound down to a few
-bits, beside `drive`; the drums; a recording played by a piece; the
-cuts; and the cast, which is the entry on the desk.
+- **A sound worn down, as an early digital machine wore it.** `crush`
+  and `downsample`, two settings of a synthesiser's sound and of the
+  drums, each from 0 to 1, each moved by curves. The first keeps the
+  sound to fewer levels than it has, from twelve bits down to three;
+  the second reads it fewer times a second than it moves, from
+  twenty-four thousand down to a thousand, and holds each reading till
+  the next, so that what the sound has above folds back under it. Both
+  come after the `drive` and before the sound's level, its chorus, its
+  echo and its room. The pad is worn as a chord, each drum on its own,
+  and a generated part that plays a synthesiser as its line is. A
+  piece without them renders as it did, to the bit, checked on a
+  hundred renders of ten minutes.
+
+  Measured, in tests: crushed all the way, a pure tone as loud as a
+  line is kept to four levels each side of nothing, never further than
+  half of one from itself, and what stays under half a level is
+  silence; read a thousand times a second it takes a thousand values
+  in the second, the same at the same moments when the engine runs
+  twice as fast, but for the frame a reading lands on; and a line
+  twice as loud in the mix is the same worn sound, twice as loud.
+
+  Three sketches, `pieces/sketches/wear-*.txt`: one groove heard whole
+  for four bars and then worn for four, the three differing by the
+  lines of the worn section and nothing else. Fewer levels, four bits
+  or so; fewer readings, some four thousand a second; and both, a
+  little, eight bits and eight thousand readings. Measured against the
+  same bars left whole: what the wear adds or takes stands 20 dB under
+  the groove in the first, 10 dB under it in the second and 12 dB in
+  the third, and the groove is as loud worn as whole, to a tenth of a
+  decibel. Their amounts are set by guess. The first and the third
+  were played on 2026-12-01, and nothing was said of how they sound;
+  the second was not played. For an ear to say: whether each is a
+  colour or a fault, and whether the two are worth having apart.
+
+  Left: the strings are not worn, nor a line on a recorded instrument,
+  nor a passage as a whole; each goes by an amount, not by a number of
+  bits or of readings; and nothing rounds the staircase of a sound
+  read slowly, as the filter after an old converter did. Of a hard
+  saturation the rest is as it was: one soft `drive`, no amplifier and
+  no cabinet after it, and no driven guitar in the bank.
+
+What is left, in the order proposed: the drums; a recording played by
+a piece; the cuts; and the cast, which is the entry on the desk.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 

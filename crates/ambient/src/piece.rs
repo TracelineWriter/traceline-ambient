@@ -441,6 +441,14 @@ pub struct Patch {
     /// How hard the sound is driven after its filter, from `0`, clean, to
     /// `1`: it thickens, then growls.
     pub drive: f32,
+    /// How far the sound is crushed onto fewer levels than it has, as an
+    /// early digital machine kept it, from `0`, whole, to `1`: a grain on
+    /// the sound, then steps, and tails that break off.
+    pub crush: f32,
+    /// How far the sound is read fewer times a second than it moves, from
+    /// `0`, whole, to `1`: what it has above that pace folds back under
+    /// it, as tones that belong to no note.
+    pub downsample: f32,
     /// How much of a chorus it is given, from `0` to `1`: copies of the
     /// sound that drift a little, either side of it.
     pub chorus: f32,
@@ -617,6 +625,10 @@ pub struct Sounds {
     pub drums_echo: f32,
     pub drums_reverb: f32,
     pub drums_drive: f32,
+    /// How far each drum is crushed onto fewer levels, and read fewer
+    /// times a second, as a synthesiser's sound is.
+    pub drums_crush: f32,
+    pub drums_downsample: f32,
     /// How far the bass and the pads give way under each kick, from `0`
     /// to `1`.
     pub drums_pump: f32,
@@ -705,6 +717,8 @@ pub(crate) enum Setting {
     Interval,
     Noise,
     Drive,
+    Crush,
+    Downsample,
     Chorus,
     Echo,
     Reverb,
@@ -730,7 +744,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 48] = [
+    pub(crate) const NAMED: [(&'static str, Self); 50] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -757,6 +771,8 @@ impl Setting {
         ("interval", Self::Interval),
         ("noise", Self::Noise),
         ("drive", Self::Drive),
+        ("crush", Self::Crush),
+        ("downsample", Self::Downsample),
         ("chorus", Self::Chorus),
         ("echo", Self::Echo),
         ("reverb", Self::Reverb),
@@ -815,6 +831,7 @@ impl Setting {
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
             Self::Drive | Self::Chorus | Self::Pump => (0.0, 1.0),
+            Self::Crush | Self::Downsample => (0.0, 1.0),
             Self::Echo | Self::Reverb | Self::Cloud => (0.0, 2.0),
             Self::Grain => (0.02, 1.0),
             Self::Scatter => (0.0, 3.0),
@@ -878,6 +895,8 @@ impl Sounds {
                     Setting::Echo => Some(&mut self.drums_echo),
                     Setting::Reverb => Some(&mut self.drums_reverb),
                     Setting::Drive => Some(&mut self.drums_drive),
+                    Setting::Crush => Some(&mut self.drums_crush),
+                    Setting::Downsample => Some(&mut self.drums_downsample),
                     Setting::Pump => Some(&mut self.drums_pump),
                     _ => None,
                 }
@@ -910,6 +929,8 @@ impl Sounds {
             Setting::Interval => &mut patch.interval,
             Setting::Noise => &mut patch.noise,
             Setting::Drive => &mut patch.drive,
+            Setting::Crush => &mut patch.crush,
+            Setting::Downsample => &mut patch.downsample,
             Setting::Chorus => &mut patch.chorus,
             Setting::Echo => &mut patch.echo,
             Setting::Reverb => &mut patch.reverb,
@@ -998,6 +1019,8 @@ impl Default for Sounds {
             interval: 0.0,
             noise: 0.0,
             drive: 0.0,
+            crush: 0.0,
+            downsample: 0.0,
             chorus: 0.0,
             echo: 1.0,
             reverb: 1.0,
@@ -1054,6 +1077,8 @@ impl Default for Sounds {
             interval: 0.0,
             noise: 0.0,
             drive: 0.0,
+            crush: 0.0,
+            downsample: 0.0,
             chorus: 0.0,
             echo: 1.0,
             reverb: 1.0,
@@ -1114,6 +1139,8 @@ impl Default for Sounds {
                 interval: 0.0,
                 noise: 0.0,
                 drive: 0.0,
+                crush: 0.0,
+                downsample: 0.0,
                 chorus: 0.0,
                 echo: 0.0,
                 reverb: 0.0,
@@ -1171,6 +1198,8 @@ impl Default for Sounds {
                 interval: 0.0,
                 noise: 0.0,
                 drive: 0.0,
+                crush: 0.0,
+                downsample: 0.0,
                 chorus: 0.0,
                 echo: 0.0,
                 reverb: 1.0,
@@ -1204,6 +1233,8 @@ impl Default for Sounds {
             drums_echo: 0.0,
             drums_reverb: 0.0,
             drums_drive: 0.0,
+            drums_crush: 0.0,
+            drums_downsample: 0.0,
             drums_pump: 0.0,
             drums_kit: DrumKit::Box,
         }
@@ -3308,7 +3339,13 @@ mod tests {
             assert_eq!(has(&mut sounds, Machine::Strings, setting), strings);
             let drums = matches!(
                 setting,
-                Setting::Level | Setting::Echo | Setting::Reverb | Setting::Drive | Setting::Pump
+                Setting::Level
+                    | Setting::Echo
+                    | Setting::Reverb
+                    | Setting::Drive
+                    | Setting::Crush
+                    | Setting::Downsample
+                    | Setting::Pump
             );
             assert_eq!(has(&mut sounds, Machine::Drums, setting), drums);
         }

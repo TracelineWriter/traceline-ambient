@@ -949,6 +949,8 @@ filter that opens when a note starts and closes as it dies.
 | `turn` | How many steps the slow oscillator takes to go round once, in place of `rate`: it then keeps time with the piece. 2 is twice a beat, 4 once a beat, 16 once a bar. 0 leaves its pace to `rate` | 0 to 64 | 0 | 0 | 0 |
 | `depth` | How far the slow oscillator moves what it moves | 0 to 1 | 0.5 | 0.5 | 0.5 |
 | `drive` | How hard the sound is driven after its filter: it thickens, then growls. 0 is clean | 0 to 1 | 0 | 0 | 0 |
+| `crush` | How far the sound is crushed onto fewer levels than it has, as an early digital machine kept it: a grain on the sound, then steps, and tails that break off. 0 is whole; 1 keeps it to three bits | 0 to 1 | 0 | 0 | 0 |
+| `downsample` | How far the sound is read fewer times a second than it moves: what it has above that pace folds back under it, as tones that belong to no note. 0 is whole; 1 reads it a thousand times a second | 0 to 1 | 0 | 0 | 0 |
 | `chorus` | How much of a chorus it is given: copies of the sound that drift a little, either side of it | 0 to 1 | 0 | 0 | 0 |
 | `echo` | How much of it goes into the tape echo. 1 is what the sequence and the lead send; 0 keeps it out | 0 to 2 | 1 | 0 | 1 |
 | `reverb` | How much of it goes into the reverberation. 0 is close and dry; 2 is far away | 0 to 2 | 1 | 0 | 1 |
@@ -1198,6 +1200,30 @@ Four settings are **effects**, and each synthesiser has its own:
   the sound seems. At 0 a lead is close and dry, in front of the rest; at
   2 it is at the back of the hall.
 
+Two more **wear** the sound, as the first digital machines wore what they
+kept, each having only so much memory for it:
+
+- `crush` keeps the sound to fewer levels than it has. A little is a
+  grain that rides on it; more, and it is a staircase, with a hiss that
+  follows the sound and stops when it does, and a tail that breaks off
+  instead of dying away: what is quieter than half a level is nothing at
+  all. At 0.25 the sound is kept to ten bits, at 0.5 to seven or eight,
+  at 0.75 to five, at 1 to three.
+- `downsample` reads the sound fewer times a second than it moves, and
+  holds each reading till the next. What the sound has above half that
+  pace is not lost: it folds back under it, as tones that belong to no
+  note, and that go down when the note goes up. On a line it is a ring of
+  metal over the notes; on a hat or a snare, a rasp. At 0.25 the sound is
+  read eleven thousand times a second, at 0.5 five thousand, at 0.75 two
+  thousand, at 1 a thousand.
+
+Both come after the `drive` and before the sound's level, its chorus, its
+echo and its room: what a sound is worn to does not change with how loud
+it is mixed, and its repeats are those of the worn sound. The pad is worn
+as a chord, all its notes together. Both are numbers, and curves move
+them: `sequence.downsample: 0 > 0.7` wears a figure down through a
+section.
+
 A synthesiser may also be given a **cloud of grains**, with `cloud`. The
 cloud remembers the last four seconds of what the sound played, and plays
 them back as grains: short stretches, each `grain` seconds long and faded
@@ -1243,7 +1269,9 @@ shallow is a width, fast and deep is a wobble.
 The strings and the drums have part of this. `[sound strings]` has `echo`,
 0 unless told, and `reverb`, 1. `[sound drums]` has `echo` and `reverb`,
 both 0 unless told, so that the kick stays dry, and `drive`, which pushes
-each drum into saturation.
+each drum into saturation. It has `crush` and `downsample` as well, which
+wear each drum as a synthesiser's sound is worn: the drums of a machine
+that kept each of them as a recording.
 
 All of these are numbers, so curves move them: `lead.reverb: 0.3 > 2` walks a
 lead away through a section, and `sequence.echo: 0 > 1` brings its repeats
@@ -1413,7 +1441,8 @@ and in another where there is none. A line given one of the engine's own
 instruments follows the piece's tuning.
 
 The rest belongs to the synthesiser and does nothing to an instrument: the
-filter, the wave, the vowel, the slow oscillator, drive and chorus. The
+filter, the wave, the vowel, the slow oscillator, drive, `crush`,
+`downsample` and chorus. The
 tape echo is the machines': a line on an instrument is not in it. A slide,
 `~`, is played as a plain note. And the instrument is chosen for the whole
 piece: saved while the piece plays, a change of instrument is refused, as a
@@ -2294,8 +2323,15 @@ are not forgotten and so that a writer does not look for what is not there.
   machine's own repeats as the piece's does, with the same number of
   repeats and the same dulling. The strings have no chorus or drive of
   their own, and the three drums share their effects. A generated part
-  that plays a synthesiser has its `drive` and its chorus, not its echo
-  or its share of the reverberation.
+  that plays a synthesiser has its `drive`, its `crush`, its
+  `downsample` and its chorus, not its echo or its share of the
+  reverberation.
+- What wears a sound, `crush` and `downsample`, belongs to a
+  synthesiser or to the drums: the strings are not worn, nor a line on
+  a recorded instrument, nor a passage as a whole. Each goes by an
+  amount, not by a number of bits or of readings a second. And nothing
+  rounds the staircase of a sound read slowly, as the filter after an
+  old converter did: it is the sound of a bare one.
 - No left-to-right placement for a track.
 - The three drums share one level, and one kit: a piece cannot take its
   kick from the box and its hat from the recorded kit.
