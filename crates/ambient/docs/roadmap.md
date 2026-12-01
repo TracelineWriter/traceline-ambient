@@ -95,7 +95,16 @@ A first desktop player lives beside the engine in `crates/player`, using
 GPUI directly. It opens local scores with a native file picker and shows
 the title, state, elapsed time and section, with Play, Stop and Volume.
 The charcoal-and-green window uses the existing player and built-in
-sounds; it neither edits nor reloads scores. The native window and
+sounds; it does not edit scores. Since 2026-12-01 it reads the open score
+again each time it is saved, and has a switch per section to stay in one
+and a switch per sound to take it out of what is heard or leave it alone:
+what the `play` example does from typed lines, for whoever changes a
+score in a text editor beside the window. Its display says where to
+listen in the harmony of what is written, as `check` reads it from the
+text, and says it again with each saved version. Its tests cover the
+reading again, the state kept and that reading; the switches and the
+reading were seen in the native window on macOS, and none of it was
+heard. The native window and
 controls were checked on Linux with X11 and a clocked null output, and
 on macOS with a runtime-shader debug build driven by events posted inside
 the app. The Mac check opened a score, played, stopped, changed volume,
@@ -128,10 +137,12 @@ it, not a second format.
   language. Neither is a dependency.
 - Open questions: what is drawn and what stays text (the sections along a
   timeline, the drum grids, the curves, the parts and their levels per
-  section are the obvious candidates); whether it plays the piece itself,
-  with the hot reload the `play` example has, and shows where the playhead
-  is. The player already lives in a separate app crate, keeping GPUI out
-  of the engine's default dependencies.
+  section are the obvious candidates); whether the text is edited in the
+  window, which needs a text area of several lines that the player does
+  not have; where the playhead is shown. It plays the piece itself, with
+  the hot reload the `play` example has. The player already lives in a
+  separate app crate, keeping GPUI out of the engine's default
+  dependencies.
 
 ## A format a musician composes in
 
