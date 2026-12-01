@@ -642,19 +642,23 @@ heard only where a line says so:
   the choir as it died, a grid written shorter than its section, which
   is corrected; and the choir took too long to die under a wind coming
   up, so it is let go soon after the brass and the wind stays down,
-  which the author heard and kept. Of the parts themselves nothing has
-  been said yet. Its levels are a measure's. It was first called a small
+  which the author heard and kept. **The author heard it through again
+  on 2026-12-01 and said it holds for this version**, which may be
+  reworked later; nothing was said of one part apart from the others. It
+  was heard from the player, on headphones, and so placed around the
+  listener. Its levels are a measure's. It was first called a small
   album: on 2026-12-01 the author said that, if it is published, it will
   be as a piece, because of its length.
 
 What is left, in the order proposed:
 
-- **The author's word on the piece's four parts.** Left with it: its
-  brass is tongued, each note let go at nine tenths, because a note said
-  again on a recorded line was silenced by the end of the one before; and
-  `check` still marks four held notes in it, since it reads a held note
-  with the settings of its sound and not with a section's curve, which
-  is how those notes are sent to the room that holds still.
+- **Of the piece in four parts**: it is still a sketch under a working
+  title, and the author may rework it. Its brass is tongued, each note
+  let go at nine tenths, because a note said again on a recorded line
+  was silenced by the end of the one before; and `check` still marks
+  four held notes in it, since it reads a held note with the settings of
+  its sound and not with a section's curve, which is how those notes are
+  sent to the room that holds still.
 - **Of notes shorter than a step**: a drum grid is still a character a
   step, so a snare cannot roll; a motif played `varied` must be in whole
   steps; a step is cut in 2, 3, 4, 6 or 12, with no five to a beat; and
