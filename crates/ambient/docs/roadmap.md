@@ -802,6 +802,22 @@ the drums are the same to the bit up to the fourth bar of the first
 return; over the return the whole is as loud as it was, to a hundredth
 of a decibel, and over the fade a tenth louder, by the one stroke.
 
+The theme of the first part is played at three strengths. It had one
+accent in sixteen bars, every other note as hard as the one before. Now
+a phrase leans on its highest note, lets its short note pass softly and
+comes to rest softly, but for the fourth, which is left open; the second
+time the weight goes to the notes the melody climbs to. Chosen by ear on
+2026-11-30 among three sketches of the theme and over the melody played
+level: `pieces/sketches/nebula-phrase-marked.txt`, with `-plain`,
+`-hand` and `-breath` beside it. In the sketch the first time through is
+as written. In the part it is `varied`, as it was, and not heard: a take
+depends on the strengths of the notes it is made from, so the takes of
+the marked lines are not the ones the part had. Measured over four and a
+half minutes with seed 1: without its lead the part renders as it did,
+to the bit, and over the theme the whole is as loud as it was, to a
+hundredth of a decibel. `check` finds no note that a take adds a
+semitone from another line.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -841,6 +857,17 @@ What is left:
   section is about to. The sketches `nebula-beat-two.txt` and `-grow`
   are kept: one changes the inside of the bar, the other the sixteen
   bars as a whole, and either may be laid over the turn.
+- **The theme is marked in one part, and written there a second time.**
+  A motif cannot be played softer or louder than it is written, so the
+  first part holds marked copies of the album's four phrases: a note
+  changed in the album is changed there by hand. To mark the album's
+  would mark the theme wherever it is played, turned over, read
+  backwards or by the sequence, which nobody has heard. VIII says of
+  its return that it is the first theme as the first part played it,
+  and plays it level. Every other melody of the album is level too. The
+  sketches `nebula-phrase-hand.txt` and `-breath` are kept: a hand left
+  to chance, and notes parted where a player breathes, which may be
+  laid over the marks.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
