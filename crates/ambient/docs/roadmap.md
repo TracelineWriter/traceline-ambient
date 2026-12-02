@@ -1180,10 +1180,11 @@ voice gone hoarse. None rasped or burst enough. `shout-burst`, its level
 thrown about twenty times a second with a blow of noise where it starts,
 was heard, and the author's word is that it is not a shout. So a shout
 is not written as a line of a synthesiser, and no further sound of one
-is tried: what is left for it is a recording played by a piece. Nothing
-here goes round faster than twenty times a second, where a throat that
-rasps beats thirty to eighty times; that was not tried, and no ear asked
-for it.
+is tried: what is left for it is a recording of one, which a line may be
+given since the entry above was built. None has been, nor a word for
+what is said in time. Nothing here goes round faster than twenty times a
+second, where a throat that rasps beats thirty to eighty times; that was
+not tried, and no ear asked for it.
 
 What is left, in the order proposed: of a recording played by a
 piece, what the entry above leaves; the cuts; and the cast, which is
