@@ -1439,10 +1439,12 @@ What is left, by what the sketches ran into:
   and not something a measure can say: that none of them is some
   existing riff. Not heard: their « open » sections, where the second
   and the third change the chords under the pad.
-- **A piece from that riff, « Foundry ».** `pieces/foundry.txt`,
-  1:57: the riff alone, doubled, over a pad, a bar that holds and
-  rolls into a theme, the theme and its answer, the riff again, and
-  an end on the bar that stops. Every sound in it is one an ear has
+- **A piece from that riff, « Foundry ».** Kept as a sketch,
+  `pieces/sketches/foundry.txt`, 1:57: the riff alone, doubled, over
+  a pad, a bar that holds and rolls into a theme, the theme and its
+  answer, the riff again, and an end on the bar that stops. It was
+  first put among the shipped pieces, which the author had not asked
+  for, and moved back the same day. Every sound in it is one an ear has
   passed on a sketch. Three themes were proposed over the riff,
   `brut-theme-long.txt`, `brut-theme-stops.txt` and
   `brut-theme-fall.txt`. **Heard by the author on 2026-12-02: the

@@ -1,7 +1,8 @@
-# « Foundry »: dark, hard synthesiser music of the 1980s kind, made from
-# the sketches of that name's family, « sketches/brut-*.txt ».
+# « Foundry »: dark, hard synthesiser music of the 1980s kind, whole,
+# kept as a sketch. It is made from the sketches beside this file,
+# « brut-*.txt ».
 #
-# Its riff is « sketches/brut-riff-stop.txt », which the author chose by
+# Its riff is « brut-riff-stop.txt », which the author chose by
 # ear on 2026-12-02 among three made to be less common than the first:
 # F natural over a pedal of E, a third bar that throws its accents an
 # octave up, and a fourth that leaves the pedal and stops twice.
@@ -20,7 +21,7 @@
 # sequence and their pump, the snare far in the room, the drums' crash
 # struck softly, the deep toms, the lead of the anthem. What no ear has
 # passed is this piece: its form and its levels together. Its theme is
-# « sketches/brut-theme-long.txt », one of three heard on 2026-12-02:
+# « brut-theme-long.txt », one of three heard on 2026-12-02:
 # the second sounded out of tune and the third was on the edge of it,
 # and nothing was said of this one. The riff strikes F natural, with an
 # accent, on the second beat of its bars on E: the second and the third
@@ -55,7 +56,8 @@
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
-#       --example play -- --piece crates/ambient/pieces/foundry.txt
+#       --example play -- \
+#       --piece crates/ambient/pieces/sketches/foundry.txt
 
 format 1
 title Foundry
