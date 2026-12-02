@@ -133,6 +133,11 @@ pub(crate) enum Event {
         late: f64,
         /// Whether the pitch slides into this note from the one before.
         slide: bool,
+        /// For how long the pedal holds the note once its key is let
+        /// go, in seconds: `0` where the section writes no pedal, or
+        /// has it up by then. An instrument that has a pedal lets the
+        /// note ring that much longer; nothing else hears it.
+        pedal: f64,
     },
     Drum {
         drum: Drum,
@@ -1433,6 +1438,10 @@ pub(crate) enum What {
         rank: usize,
         slide: bool,
     },
+    /// The pedal held down, for as long as the mark lasts. Two in a
+    /// row are a change of pedal. It is never among the tracks that are
+    /// played: a section keeps its pedal apart.
+    Pedal,
 }
 
 /// One thing written on a track: what, on which step, for how many steps.
@@ -1652,6 +1661,9 @@ pub(crate) struct Section {
     /// The chords the section is in, if it writes any: its `chords` track,
     /// or else its strings. The generated loops follow them.
     pub harmony: Option<Track>,
+    /// Its pedal, if it writes one: the spans it is held down for. It
+    /// repeats as a track does, and comes up where the section ends.
+    pub pedal: Option<Track>,
     /// How loud each of the piece's generated parts is here, by its place
     /// in the score: `0` is out, `1` as the part says. A part this does
     /// not reach plays as it says.
@@ -1694,6 +1706,30 @@ impl Section {
         let (all, fine) = (self.steps as f64, self.fine as f64);
         let step = |at: usize| 15.0 / f64::from(curve.at(at as f64 / all)) / fine;
         Some((from..from + steps).map(step).sum())
+    }
+
+    /// How many steps the pedal holds a note that is struck on step
+    /// `from` and whose key is let go `down` steps later: until the
+    /// pedal that is down then comes up, counted from `from`. `None`
+    /// where the section writes no pedal, or has it up as the key is let
+    /// go. A key let go as the pedal changes is not caught by the next:
+    /// the two hands of a change move together, and what was ringing
+    /// stops there. The pedal does not reach past its section.
+    pub(crate) fn pedalled(&self, from: usize, down: f64) -> Option<usize> {
+        let pedal = self.pedal.as_ref()?;
+        let let_go = from as f64 + down;
+        // The pass of the pedal's track the key is let go in, and where
+        // in it: at its very end rather than at the start of the next.
+        let length = pedal.length as f64;
+        let pass = ((let_go / length).ceil() - 1.0).max(0.0);
+        let place = let_go - pass * length;
+        let span = pedal.marks.iter().find(|mark| {
+            matches!(mark.what, What::Pedal)
+                && (mark.at as f64) < place
+                && place <= (mark.at + mark.steps) as f64
+        })?;
+        let up = pass as usize * pedal.length + span.at + span.steps;
+        Some(up.min(self.steps).saturating_sub(from))
     }
 
     /// The notes of the chord sounding on a step, as a set of pitch
@@ -1935,7 +1971,7 @@ fn sounded(track: &Track, steps: usize) -> Vec<Sounded> {
                         .map_or(track.length + track.marks[0].at, |next| next.at);
                     ("strings", notes, count, round + next)
                 }
-                What::Drum { .. } | What::Rank { .. } => continue,
+                What::Drum { .. } | What::Rank { .. } | What::Pedal => continue,
             };
             if count > 0 {
                 found.push(Sounded {
@@ -1988,7 +2024,7 @@ fn starts(track: &Track, steps: usize) -> Vec<usize> {
             let sounds = match mark.what {
                 What::Note { .. } | What::Drum { .. } => true,
                 What::Stack { count, .. } | What::Chord { count, .. } => count > 0,
-                What::Rank { .. } => false,
+                What::Rank { .. } | What::Pedal => false,
             };
             if sounds && round + mark.at < steps {
                 found.push(round + mark.at);
@@ -2134,6 +2170,7 @@ impl Piece {
                 curves: Vec::new(),
                 arp: None,
                 harmony: None,
+                pedal: None,
                 parts: Vec::new(),
                 drone: 0.0,
                 band: [0.0; PLAYERS],
@@ -2955,24 +2992,43 @@ impl Playhead {
             });
             out.push(Event::Pace { seconds: length });
         }
+        // For how long the section's pedal holds a note struck on this
+        // step once its key is let go: the note is written for so many
+        // steps, and its key stays down for that share of them. A note
+        // joined to the next sounds a little over its length, and is
+        // let go where it is written to end all the same: it is not
+        // carried into a pedal that changes there.
+        let pedalled = |steps: usize, share: f64| {
+            section
+                .pedalled(now, steps as f64 * share.min(1.0))
+                .map_or(0.0, |up| (lasting(up) - lasting(steps) * share).max(0.0))
+        };
         for (line, picked) in section.tracks.iter().zip(self.picked) {
             let track = line.version(picked);
             let at = self.step % track.length;
             for mark in track.marks.iter().filter(|mark| mark.at == at) {
                 let written = lasting(mark.steps);
                 out.push(match mark.what {
-                    What::Note { layer, note, slide } => Event::Note {
-                        layer,
-                        note,
-                        velocity: piece.sits[Sits::of_layer(layer)]
-                            .strike(mark.velocity, &mut self.touch),
-                        seconds: written * held(layer, said(layer), piece.sounds.recorded(layer)),
-                        late: within(
-                            piece.sits[Sits::of_layer(layer)].place(late, length, &mut self.loose),
-                            mark,
-                        ),
-                        slide,
-                    },
+                    What::Note { layer, note, slide } => {
+                        let share = held(layer, said(layer), piece.sounds.recorded(layer));
+                        Event::Note {
+                            layer,
+                            note,
+                            velocity: piece.sits[Sits::of_layer(layer)]
+                                .strike(mark.velocity, &mut self.touch),
+                            seconds: written * share,
+                            late: within(
+                                piece.sits[Sits::of_layer(layer)].place(
+                                    late,
+                                    length,
+                                    &mut self.loose,
+                                ),
+                                mark,
+                            ),
+                            slide,
+                            pedal: pedalled(mark.steps, share),
+                        }
+                    }
                     What::Chord { notes, count, .. } => Event::Chord { notes, count },
                     // The pad holds what it is given for all its length:
                     // its release joins one chord to the next.
@@ -2995,8 +3051,9 @@ impl Playhead {
                             mark,
                         ),
                     },
-                    // A rank only means something to an arpeggiator.
-                    What::Rank { .. } => continue,
+                    // A rank only means something to an arpeggiator, and
+                    // the pedal is kept apart from the tracks.
+                    What::Rank { .. } | What::Pedal => continue,
                 });
             }
         }
@@ -3049,17 +3106,17 @@ impl Playhead {
                 }
                 let note = ladder(&chord[..count], rank) + 12 * arp.octave;
                 if (12..=120).contains(&note) {
+                    let share = held(
+                        Layer::Sequence,
+                        said(Layer::Sequence),
+                        piece.sounds.recorded(Layer::Sequence),
+                    );
                     out.push(Event::Note {
                         layer: Layer::Sequence,
                         note,
                         velocity: piece.sits[Sits::of_layer(Layer::Sequence)]
                             .strike(mark.velocity, &mut self.touch),
-                        seconds: lasting(mark.steps)
-                            * held(
-                                Layer::Sequence,
-                                said(Layer::Sequence),
-                                piece.sounds.recorded(Layer::Sequence),
-                            ),
+                        seconds: lasting(mark.steps) * share,
                         late: within(
                             piece.sits[Sits::of_layer(Layer::Sequence)].place(
                                 late,
@@ -3069,6 +3126,7 @@ impl Playhead {
                             mark,
                         ),
                         slide,
+                        pedal: pedalled(mark.steps, share),
                     });
                 }
             }
@@ -3181,6 +3239,116 @@ mod tests {
             heard.extend(events.iter().map(|event| (step, *event)));
         }
         heard
+    }
+
+    /// The notes of a line in the first `steps` steps: the step each
+    /// falls on, the note, how long its key is down and how long the
+    /// pedal holds it after that, in seconds.
+    fn notes_of(piece: &Piece, line: Layer, steps: usize) -> Vec<(usize, i32, f64, f64)> {
+        play(piece, steps)
+            .into_iter()
+            .filter_map(|(step, event)| match event {
+                Event::Note {
+                    layer,
+                    note,
+                    seconds,
+                    pedal,
+                    ..
+                } if layer == line => Some((step, note, seconds, pedal)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_chord_on_a_line_is_its_notes_struck_together() {
+        let piece = Piece::parse(
+            "tempo 120\n[sound lead]\ninstrument piano\n[a]\nbars 1\nlead: [a4 c5 e5]:8 g4:8",
+        )
+        .unwrap();
+        // Three notes on the first step, each as long as the chord is
+        // written, then the note that follows it: a step is an eighth of
+        // a second, and the lead joins its notes.
+        assert_eq!(
+            notes_of(&piece, Layer::Lead, 16),
+            [
+                (0, 69, JOINED, 0.0),
+                (0, 72, JOINED, 0.0),
+                (0, 76, JOINED, 0.0),
+                (8, 67, JOINED, 0.0)
+            ]
+        );
+        // They are notes of the line like any other, and the section
+        // holds no more tracks for them.
+        assert_eq!(piece.sections[0].tracks.len(), 1);
+    }
+
+    #[test]
+    fn the_pedal_holds_a_note_until_it_comes_up() {
+        let piece = |pedal: &str| {
+            Piece::parse(&format!(
+                "tempo 120\n[sound lead]\ninstrument piano\n[sound sequence]\ninstrument piano\n\
+                 [a]\nbars 2\nlead: a4:4 c5:4 e5:6 -:2 | g4:14 b4:2 |\nsequence: d3:4 -:28\n{pedal}"
+            ))
+            .unwrap_or_else(|error| panic!("{pedal}: {error}"))
+        };
+        // Where each note of a line stops ringing, in steps from the
+        // start of the section: when its key is let go and the pedal has
+        // held it as long as it does. A step is an eighth of a second.
+        let stops = |pedal: &str, line: Layer| -> Vec<f64> {
+            notes_of(&piece(pedal), line, 32)
+                .into_iter()
+                .map(|(step, _, seconds, pedal)| step as f64 + (seconds + pedal) / 0.125)
+                .collect()
+        };
+        let close = |found: Vec<f64>, wanted: &[f64]| {
+            assert_eq!(found.len(), wanted.len(), "{found:?}");
+            for (found, wanted) in found.iter().zip(wanted) {
+                assert!((found - wanted).abs() < 1e-9, "{found} for {wanted}");
+            }
+        };
+        // No pedal written: a note stops where its key is let go, which
+        // for the lead is a little past where it is written to end.
+        close(stops("", Layer::Lead), &[4.08, 8.08, 14.12, 30.28, 32.04]);
+        // The pedal changed on the half bar, then up for the second bar.
+        // The first note is let go a quarter of a bar in and rings to
+        // the change. The second is let go as the pedal changes: it is
+        // not caught by the next. The third is let go under the second
+        // pedal and rings until it comes up. Nothing holds what is
+        // played while the pedal is up.
+        close(
+            stops("pedal: ped:8 ped:8 | -:16 |", Layer::Lead),
+            &[8.0, 8.08, 16.0, 30.28, 32.04],
+        );
+        // A line that lets its notes go early is held from there: the
+        // sequence sounds three quarters of what it is written for.
+        close(stops("", Layer::Sequence), &[3.0]);
+        close(
+            stops("pedal: ped:8 ped:8 | -:16 |", Layer::Sequence),
+            &[8.0],
+        );
+        // A short track repeats: one bar of pedal is the pedal changed
+        // on every bar, and the note that ends a bar is not carried
+        // into the next.
+        close(
+            stops("pedal: ped:16", Layer::Lead),
+            &[16.0, 16.0, 16.0, 32.0, 32.04],
+        );
+        // The pedal does not reach past its section: a span that would
+        // is cut where the section ends.
+        close(
+            stops("pedal: ped:24", Layer::Lead),
+            &[24.0, 24.0, 24.0, 32.0, 32.04],
+        );
+        // Where the pedal is, and that it is no track to be played.
+        let held = piece("pedal: ped:8 ped:8 | -:16 |");
+        let section = &held.sections[0];
+        assert_eq!(section.tracks.len(), 2);
+        assert_eq!(section.pedalled(0, 4.0), Some(8));
+        assert_eq!(section.pedalled(4, 4.0), Some(4));
+        assert_eq!(section.pedalled(8, 6.0), Some(8));
+        assert_eq!(section.pedalled(16, 14.0), None);
+        assert_eq!(piece("").sections[0].pedalled(0, 4.0), None);
     }
 
     #[test]

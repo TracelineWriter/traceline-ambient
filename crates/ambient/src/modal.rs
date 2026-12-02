@@ -56,6 +56,9 @@ pub(crate) struct Body {
     /// lasts against the lowest mode, and the hertz under which it is
     /// taken away. Most bodies have none.
     hiss: Hiss,
+    /// The metal of a cymbal, which is neither modes nor noise. Most
+    /// bodies have none.
+    metal: Metal,
 }
 
 /// The noise that goes on after a blow: how much, how long against the
@@ -63,6 +66,52 @@ pub(crate) struct Body {
 type Hiss = (f32, f32, f32);
 
 const NO_HISS: Hiss = (0.0, 0.0, 0.0);
+
+/// The metal of a cymbal. A plate has so many modes, so close together
+/// and so far from any tuning, that six resonators cannot stand for
+/// them, and noise, which has no line at all, is heard as hiss: with it
+/// alone the cymbal was heard as a squeak when its modes stood out, and
+/// as saturated when they did not. So it is made as the drum machines
+/// of the 1980s made theirs: six square waves at ratios of the note that
+/// nothing tuned would choose, multiplied two by two, which gives every
+/// sum and difference of their harmonics, a line every few hertz.
+///
+/// What is kept of that lies between two frequencies. The lower one
+/// takes away the notes of the waves themselves; the upper one comes
+/// down as the cymbal dies, since the top of a plate is the first to go.
+#[derive(Debug, PartialEq, Clone, Copy)]
+struct Metal {
+    /// How much of it there is. Most of what the waves make is under
+    /// `from` and taken away, so this is far above one.
+    amount: f32,
+    /// How much noise goes with the waves, through the same filters:
+    /// the grain of a stick on a plate.
+    noise: f32,
+    /// The hertz under which it is taken away.
+    from: f32,
+    /// The hertz above which it is taken away, as the cymbal is struck
+    /// and once it has died down.
+    top: (f32, f32),
+}
+
+const NO_METAL: Metal = Metal {
+    amount: 0.0,
+    noise: 0.0,
+    from: 0.0,
+    top: (0.0, 0.0),
+};
+
+/// How many square waves the metal is made of, the ratio of each to the
+/// note written, and where in its cycle each starts, so that their edges
+/// do not fall together on the stroke. The ratios are those of 205, 304,
+/// 370, 523, 540 and 800 Hz to the A below middle C.
+const WAVES: usize = 6;
+const WAVE_RATIOS: [f32; WAVES] = [0.933, 1.384, 1.680, 2.376, 2.455, 3.636];
+const WAVE_STARTS: [f32; WAVES] = [0.0, 0.37, 0.11, 0.71, 0.53, 0.29];
+
+/// The seconds of the splash: the stroke on the metal, as loud again as
+/// the wash and gone at once.
+const SPLASH_SECONDS: f32 = 0.06;
 
 /// The struck instruments a part can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,10 +129,11 @@ pub(crate) enum Struck {
     Snare,
     /// The same drum deeper: longer, its wires looser and darker.
     SnareDeep,
-    /// A cymbal: a wash of noise with metal standing out of it. Written
-    /// short it is a hat, long a crash.
+    /// A cymbal: the metal of the drum machines of the 1980s, bright
+    /// when struck and darker as it dies. Written short it is a hat,
+    /// long a crash.
     Cymbal,
-    /// The wash nearly alone, and darker.
+    /// A dark wash of noise, as a cymbal heard from far off.
     CymbalWash,
     /// Wooden bars under a soft mallet: a round note that is soon gone.
     Marimba,
@@ -114,6 +164,7 @@ const MARIMBA: Body = Body {
     level: 1.05,
     bend: 0.0,
     hiss: NO_HISS,
+    metal: NO_METAL,
 };
 
 const VIBES: Body = Body {
@@ -132,6 +183,7 @@ const VIBES: Body = Body {
     level: 0.65,
     bend: 0.0,
     hiss: NO_HISS,
+    metal: NO_METAL,
 };
 
 // A tine held at one end rings far above its note, at ratios nothing
@@ -152,6 +204,7 @@ const KALIMBA: Body = Body {
     level: 0.85,
     bend: 0.0,
     hiss: NO_HISS,
+    metal: NO_METAL,
 };
 
 // Each partial of a bowl is two, a hair apart, since no bowl is perfectly
@@ -172,6 +225,7 @@ const BOWL: Body = Body {
     level: 0.36,
     bend: 0.0,
     hiss: NO_HISS,
+    metal: NO_METAL,
 };
 
 // A tom: the modes of a round skin, the lowest by far the strongest and
@@ -192,6 +246,7 @@ const TOM: Body = Body {
     level: 1.75,
     bend: 0.0,
     hiss: NO_HISS,
+    metal: NO_METAL,
 };
 
 const TOM_TAUT: Body = Body { bend: 0.12, ..TOM };
@@ -213,6 +268,7 @@ const TOM_DEEP: Body = Body {
     level: 2.55,
     bend: 0.5,
     hiss: NO_HISS,
+    metal: NO_METAL,
 };
 
 // A snare drum: a small skin, struck hard, over wires that rattle against
@@ -233,6 +289,7 @@ const SNARE: Body = Body {
     level: 1.5,
     bend: 0.04,
     hiss: (0.9, 1.6, 1200.0),
+    metal: NO_METAL,
 };
 
 // The same drum deeper in its shell: it rings longer, its wires are
@@ -245,29 +302,37 @@ const SNARE_DEEP: Body = Body {
     ..SNARE
 };
 
-// A cymbal: so many modes, so close together, that they are heard as a
-// wash and not as notes. The six here are the ones that stand out of
-// it, at ratios nothing tuned would choose; the wash is the noise.
+// A cymbal: metal, and the stick heard on it. It has no mode of its
+// own. It had six, pure tones that rang as long as the wash, over white
+// noise: see `Metal` for what was heard of that.
+//
+// Its numbers are set against recorded cymbals, a crash, a china, a
+// splash and a ride, which are much alike: most of their sound lies
+// between 2 and 4 kHz with a body from 200 Hz up, next to nothing is
+// left above 12 kHz, and they have lost 14 dB half a second after the
+// stroke and 22 after a second. That last is for a note of two bars at
+// a moderate tempo, since how long a note is written is how long it
+// rings.
 const CYMBAL: Body = Body {
-    modes: [
-        (5.9, 0.3, 1.0),
-        (8.8, 0.3, 0.9),
-        (10.7, 0.25, 0.8),
-        (15.1, 0.25, 0.7),
-        (15.6, 0.2, 0.7),
-        (23.1, 0.15, 0.5),
-    ],
+    modes: [NO_MODE; MODES],
     blow: 0.1,
     rough: 0.6,
-    slap: 0.3,
-    ring: 0.7,
-    level: 1.4,
+    slap: 0.1,
+    ring: 0.18,
+    level: 0.35,
     bend: 0.0,
-    hiss: (1.0, 1.0, 4000.0),
+    hiss: NO_HISS,
+    metal: Metal {
+        amount: 10.0,
+        noise: 0.15,
+        from: 2500.0,
+        top: (12_000.0, 6000.0),
+    },
 };
 
-// The wash with next to nothing standing out of it, and darker: a
-// cymbal heard from further off.
+// A wash of noise with next to nothing standing out of it, and dark:
+// what the cymbal was first made of. An ear did not take it for a
+// cymbal; it is kept for the pieces that name it.
 const CYMBAL_WASH: Body = Body {
     modes: [
         (5.9, 0.08, 1.0),
@@ -277,9 +342,14 @@ const CYMBAL_WASH: Body = Body {
         NO_MODE,
         NO_MODE,
     ],
+    blow: 0.1,
+    rough: 0.6,
     slap: 0.1,
+    ring: 0.7,
+    level: 1.4,
+    bend: 0.0,
     hiss: (1.0, 1.0, 2500.0),
-    ..CYMBAL
+    metal: NO_METAL,
 };
 
 impl Struck {
@@ -338,6 +408,7 @@ const DOUM: (f32, Body) = (
         level: 1.1,
         bend: 0.0,
         hiss: NO_HISS,
+        metal: NO_METAL,
     },
 );
 
@@ -361,6 +432,7 @@ const TEK: (f32, Body) = (
         level: 0.9,
         bend: 0.0,
         hiss: NO_HISS,
+        metal: NO_METAL,
     },
 );
 
@@ -383,6 +455,7 @@ const KA: (f32, Body) = (
         level: 0.8,
         bend: 0.0,
         hiss: NO_HISS,
+        metal: NO_METAL,
     },
 );
 
@@ -435,6 +508,24 @@ struct Note {
     hiss_fade: f32,
     hiss_follow: f32,
     hiss_low: f32,
+    /// The metal: how loud its wash and its splash still are and what is
+    /// left of each a frame later, where each wave is in its cycle and
+    /// how far it goes in a frame, how much noise goes with them, and
+    /// the filters that keep what lies between two frequencies, the
+    /// upper of which comes down to its goal.
+    metal: f32,
+    metal_fade: f32,
+    splash: f32,
+    splash_fade: f32,
+    wave: [f32; WAVES],
+    wave_step: [f32; WAVES],
+    metal_noise: f32,
+    metal_low: [f32; 2],
+    metal_low_share: f32,
+    metal_top: [f32; 2],
+    metal_top_share: f32,
+    metal_top_goal: f32,
+    metal_top_glide: f32,
     /// Frames to wait before the blow lands.
     wait: u32,
     /// Frames until the note is taken for silent, and how loud it is
@@ -494,6 +585,22 @@ impl Note {
         self.hiss_fade = (-1.0 / (ring * share * sample_rate).max(1.0)).exp();
         self.hiss_follow = 1.0 - (-TAU * from / sample_rate).exp();
         self.hiss_low = 0.0;
+        let metal = body.metal;
+        self.metal = self.strength * metal.amount;
+        self.metal_fade = (-1.0 / (ring * sample_rate).max(1.0)).exp();
+        self.splash = self.metal;
+        self.splash_fade = (-1.0 / (SPLASH_SECONDS * sample_rate)).exp();
+        self.wave = WAVE_STARTS;
+        self.wave_step = WAVE_RATIOS.map(|ratio| (ratio * hertz / sample_rate).min(0.25));
+        self.metal_noise = metal.noise;
+        self.metal_low = [0.0; 2];
+        self.metal_top = [0.0; 2];
+        let pole = |hertz: f32| 1.0 - (-TAU * hertz / sample_rate).exp();
+        self.metal_low_share = pole(metal.from);
+        self.metal_top_share = pole(metal.top.0);
+        self.metal_top_goal = pole(metal.top.1);
+        // The top is down in half the time the wash takes to fall.
+        self.metal_top_glide = 1.0 - (-2.0 / (ring * sample_rate).max(1.0)).exp();
         self.wait = wait;
         // Seven times that fall is below anything heard.
         self.span = wait + self.length + (7.0 * ring * share.max(1.0) * sample_rate) as u32;
@@ -532,6 +639,36 @@ impl Note {
             sum += self.hiss * (white - self.hiss_low);
             self.hiss *= self.hiss_fade;
         }
+        // A body with no metal turns no wave and draws no noise for it.
+        if self.metal + self.splash > 1e-5 {
+            let mut waves = [0.0f32; WAVES];
+            for ((value, at), step) in waves.iter_mut().zip(&mut self.wave).zip(self.wave_step) {
+                *at += step;
+                if *at >= 1.0 {
+                    *at -= 1.0;
+                }
+                *value = square(*at, step);
+            }
+            // Three products of two, each with a wave far from it.
+            let mut metal =
+                0.58 * (waves[0] * waves[3] + waves[1] * waves[4] + waves[2] * waves[5]);
+            if self.metal_noise > 0.0 {
+                metal += self.metal_noise * 1.7 * noise.white();
+            }
+            for low in &mut self.metal_low {
+                *low += (metal - *low) * self.metal_low_share;
+                metal -= *low;
+            }
+            self.metal_top_share +=
+                (self.metal_top_goal - self.metal_top_share) * self.metal_top_glide;
+            for top in &mut self.metal_top {
+                *top += (metal - *top) * self.metal_top_share;
+                metal = *top;
+            }
+            sum += (self.metal + self.splash) * metal;
+            self.metal *= self.metal_fade;
+            self.splash *= self.splash_fade;
+        }
         // A note that has settled is asked nothing more: a bar, which
         // never bends, is played as it always was.
         let bent = self.bend > 1e-4;
@@ -560,6 +697,25 @@ impl Note {
             self.life as f32 / self.span as f32
         }
     }
+}
+
+/// A square wave at `at` of its cycle, going `step` of it a frame, with
+/// its two edges rounded over a frame each: a plain square folds its
+/// harmonics back from the top as tones that belong to nothing.
+fn square(at: f32, step: f32) -> f32 {
+    let edge = |t: f32| {
+        if t < step {
+            let x = t / step;
+            2.0 * x - x * x - 1.0
+        } else if t > 1.0 - step {
+            let x = (t - 1.0) / step;
+            x * x + 2.0 * x + 1.0
+        } else {
+            0.0
+        }
+    };
+    let half = if at < 0.5 { at + 0.5 } else { at - 0.5 };
+    (if at < 0.5 { 1.0 } else { -1.0 }) + edge(at) - edge(half)
 }
 
 /// How many notes of a struck instrument may ring at once.
@@ -806,12 +962,7 @@ mod tests {
             top(&sound[4800..7200])
         };
         let tom = after(Struck::Tom);
-        for noisy in [
-            Struck::Snare,
-            Struck::SnareDeep,
-            Struck::Cymbal,
-            Struck::CymbalWash,
-        ] {
+        for noisy in [Struck::Snare, Struck::SnareDeep, Struck::CymbalWash] {
             assert!(
                 after(noisy) > 4.0 * tom,
                 "{noisy:?}: {} {tom}",
@@ -825,6 +976,23 @@ mod tests {
             loudness(&sound[24_000..])
         };
         assert!(tail(4.0) > 20.0 * tail(0.1), "{} {}", tail(4.0), tail(0.1));
+    }
+
+    #[test]
+    fn a_cymbal_is_brightest_as_it_is_struck() {
+        // How bright a stretch of sound is: how far it moves from one
+        // sample to the next, against how large it is. A high sound
+        // moves far, a low one hardly at all.
+        let bright = |sound: &[f32]| {
+            let moves: Vec<f32> = sound.windows(2).map(|pair| pair[1] - pair[0]).collect();
+            loudness(&moves) / loudness(sound)
+        };
+        // A cymbal held four seconds: a tenth of a second of it just
+        // after the splash, and a tenth a second on. The top of a
+        // plate is the first to go.
+        let sound = played(Struck::Cymbal, 57, 0.2, 4.0, 1.5);
+        let (struck, dying) = (bright(&sound[4800..9600]), bright(&sound[48_000..52_800]));
+        assert!(struck > 1.05 * dying, "{struck} {dying}");
     }
 
     #[test]

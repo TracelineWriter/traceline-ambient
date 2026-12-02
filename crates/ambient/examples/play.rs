@@ -56,11 +56,12 @@
 //! asks for (with the `soundfont` feature; given again, the second bank is
 //! laid over the first and its instruments are played in its place),
 //! `--piano FILE` for a piano measured and written down as a table by
-//! `tools/piano-model`, which then plays the piano in place of the bank's
-//! (it needs no feature), `--recording NAME=FILE.wav` for a recording from
-//! outside that a piece calls by that name (16-bit PCM; it needs no feature,
-//! and may be given as many times as there are recordings; a line whose
-//! recording is not given is silent, which is said as the piece starts),
+//! `tools/piano-model`, which then plays a sampled piano in place of the
+//! bank's, or of the engine's own where there is no bank (it needs no
+//! feature), `--recording NAME=FILE.wav` for a recording from outside that
+//! a piece calls by that name (16-bit PCM; it needs no feature, and may be
+//! given as many times as there are recordings; a line whose recording is
+//! not given is silent, which is said as the piece starts),
 //! `--lofi` for the lofi style, `--piece FILE` to play a
 //! written piece (see `pieces/nebula-1.txt`), `--binaural` for headphones, `--volume V`, and
 //! `--seconds S` to stop by itself instead of listening to the keyboard.

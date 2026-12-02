@@ -274,9 +274,11 @@ The synthesisers, the strings, the pad, the struck instruments, the
 generated parts and the drone, and the band's piano and bass all follow
 it. A sampled instrument does not: a bank plays its notes where it
 recorded them, and what stands in for it without a bank stays on the
-keyboard too, so that a piece is in one tuning with a bank and without. A tuning saved into a file that is playing is taken up by
-the next note of the machines and the band; loops keep the one they were
-cast in until the piece is started again.
+keyboard too, so that a piece is in one tuning with a bank and without.
+Nor does the `piano`: its strings are where they were measured. A tuning
+saved into a file that is playing is taken up by the next note of the
+machines and the band; loops keep the one they were cast in until the
+piece is started again.
 
 ## Sections
 
@@ -459,6 +461,8 @@ as they are written:
 
 Two more are for the [arpeggiator](#the-arpeggiator), which works out its
 notes from them: `arp`, its motif, and `chords`, a harmony for it to read.
+And one holds no note: `pedal`, the pedal of whatever has one, written in
+spans: see [The pedal](#the-pedal).
 
 Three rules hold for every track:
 
@@ -472,7 +476,8 @@ Three rules hold for every track:
 ### Notes: `sequence`, `bass`, `lead`
 
 Notes and rests, one after another. Each of these machines plays one note at
-a time.
+a time. A line that is given an instrument may write chords as well: see
+[Chords on a line](#chords-on-a-line).
 
 `sequence2` and `lead2` are a second sequence and a second lead, written
 the same way, with motifs and slides as the first have them. They are for
@@ -629,7 +634,10 @@ They are written as the three others are, grids with their groups.
   open one on a half beat and the closed one after it, and the bar
   breathes.
 - `crash` is a cymbal, struck once and left to ring for seconds. It opens
-  a section.
+  a section. A cymbal that must ring for as long as it is written, play
+  finer than a step or have a room of its own is the instrument
+  `cymbal`, on a line of notes: see
+  [Generated pieces](#generated-pieces).
 
 ```piece
 format 1
@@ -1642,6 +1650,7 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument snare`, `snare-deep` | a snare drum, a skin over wires |
 | `instrument cymbal`, `cymbal-wash` | a cymbal: a short note is a hat, a long one a crash |
 | `instrument keys` | the recorded electric piano of the lofi style |
+| `instrument piano` | the engine's own piano: a grand measured note by note on a recording, and played from the table of its partials |
 | `instrument ensemble` | a string machine of the line's own |
 | `instrument recording break` | a recording the engine did not make, called by a name of the piece's own; its file is given with `--recording break=FILE.wav`: see [A recording from outside](#a-recording-from-outside) |
 | `instrument synthesiser` | its own synthesiser: for a second lead or sequence, which otherwise takes the instrument of the first |
@@ -1652,6 +1661,9 @@ feature, gives way to the instrument named after `or`; with none named, the
 line is played by its synthesiser, set as its block sets it. Write the
 block for both: the synthesiser is the piece's own version of the line. The
 `play` example says at the start what plays each such line.
+
+A line written for a piano says `instrument sampled piano or piano`: the
+bank's piano where there is one, and the engine's own where there is none.
 
 What the block says still counts, as far as an instrument can take it:
 
@@ -1715,6 +1727,97 @@ tape echo is the machines': a line on an instrument is not in it. A slide,
 `~`, is played as a plain note. And the instrument is chosen for the whole
 piece: saved while the piece plays, a change of instrument is refused, as a
 change to the parts is, and the piece is played again to hear it.
+
+### Chords on a line
+
+A synthesiser plays one note at a time. An instrument holds several, and a
+line that one plays may write a chord as the strings and the pad do, its
+notes between square brackets and then its length:
+
+```piece
+format 1
+tempo 60
+
+[sound lead]
+instrument sampled piano or piano
+
+[sound bass]
+instrument sampled piano or piano
+length 1
+
+[only]
+bars 2
+lead: [f4 a4]:8 [e4 g4]:8 | [d4 f4]:8 [d4 f4]:8? |
+bass: [f2 c4]:8 [c3 c4]:8 | [d3 a3]:8 [bb2 bb3]:8 |
+```
+
+Two hands of a piano, each on a line: four voices in two lines.
+
+- A chord holds up to six notes, each written once. They are struck
+  together, and each is a note of the line like any other: `uneven` and
+  `loose` move them one by one, as a hand does.
+- A mark of strength follows the chord and is for all of it:
+  `[d4 f4]:8?`. A voice to bring out is written on another line.
+- Notes and chords mix on a line: `g4:4 [b3 d4 g4]:12`.
+- A `~` does not stand before a chord.
+- A chord is refused on a line that a synthesiser plays, or would play
+  where there is no bank. The line names one of the engine's own
+  instruments, or a sampled one and what stands in for it, as in
+  `instrument sampled piano or piano`. The pad and the strings are where a
+  synthesiser plays chords.
+
+### The pedal
+
+The pedal of a piano lifts its dampers: a note goes on ringing once its key
+is let go, until the pedal comes up. A section writes it as a track of its
+own, `pedal`, in spans: `ped` and a length is the pedal held down for that
+long, and a rest is the pedal up.
+
+```piece
+format 1
+tempo 66
+
+[sound lead]
+instrument sampled piano or piano
+
+[sound bass]
+instrument sampled piano or piano
+length 1
+
+[only]
+bars 2
+lead:  b4:6 a4:2 g4:4 d5:4 | d5:4 a4:8 -:4 |
+bass:  g2:2 d3:2 g3:2 b3:2 d4:2 b3:2 g3:2 d3:2 | d3:2 f#3:2 a3:2 d4:2 f#4:2 d4:2 a3:2 f#3:2 |
+pedal: ped:16 | ped:12 -:4 |
+```
+
+The left hand is one line of eighth notes, and the pedal holds them through
+the bar. In the second bar the right hand plays a second voice under a note
+the pedal is holding, and the pedal comes up for the last beat.
+
+| Written | Meaning |
+| --- | --- |
+| `ped:16` | the pedal down for a bar |
+| `ped:8 ped:8` | a change of pedal on the half bar: what was ringing stops, and what is struck there is held |
+| `-:4` | the pedal up for a beat |
+| `pedal: ped:16`, and nothing more | the pedal changed on every bar of the section: a short track repeats |
+
+- While the pedal is down, a note whose key is let go rings on as its
+  string does. It is damped when the pedal comes up, as it is without a
+  pedal when its key is let go. A note let go just as the pedal changes is
+  not carried into the next.
+- It is a track like the others: counted in steps and parts of steps,
+  checked by the bar lines, taken with `like` and `as` and left out with
+  `without`. It has one version: an `or:` is refused.
+- It is for what has a pedal: the engine's `piano`, the pianos and the
+  electric pianos of a bank, and `keys`. A line on a synthesiser or on
+  another instrument does not hear it, nor do the strings, the pad, the
+  drums and the generated parts.
+- It does not reach past its section: it comes up where the section ends.
+- It falls on the step: `late`, `loose` and `uneven` do not move it.
+- It lets notes ring and does nothing else. With the dampers off, the
+  strings that were not struck answer those that were: that is not there,
+  nor a half pedal.
 
 ### A recording from outside
 
@@ -1786,6 +1889,9 @@ of the reverberation, a `cloud` laid beside it is made of grains of the
 recording, and `vibrato` makes its pace waver as a tape's does; on a
 lead, which has one unless told, write `vibrato 0`. It goes through what
 the whole piece goes through on its way out.
+
+A [chord](#chords-on-a-line) on such a line reads the recording at as
+many paces at once, and the [pedal](#the-pedal) does nothing to it.
 
 A recording has no tempo the engine knows: one made at the tempo of the
 piece falls on its bars, and any other does not.
@@ -1978,6 +2084,7 @@ notes:
 | `glass` | a struck glass or a small bell: a pure tone under bright partials that are not in tune with it | a glint, high up |
 | `pluck` | a plucked string, a harp or a kalimba: bright at once, then dark | phrases and arpeggios |
 | `keys` | the electric piano of the lofi style, a recording | phrases; anything struck and warm |
+| `piano` | a grand piano: measured note by note on a recording and played from the table of its partials, with no recording in it | what is written for a piano: phrases, slow low notes, a chord run through |
 | `ensemble` | the string machine of the written pieces: wide and a little grainy | a body with more grain than `strings` |
 | `sequence`, `bass`, `lead` | the three synthesisers of the written pieces, each with the patch the piece gives it in its `[sound]` block | a plucked line, a low voice, a singing one |
 | `polysynth` | the pad of the written pieces, the synthesiser that plays chords, as `[sound pad]` sets it. It is not `pad`, which is the soft tone above | a body made of several oscillators a note, slow to come and to go; whatever the piece makes of its pad |
@@ -1990,14 +2097,18 @@ notes:
 | `tom-deep` | a deep skin that falls a long way, as the drum machines of the 1980s made theirs | a fill that is meant to be heard |
 | `snare` | a snare drum: a small skin over wires that rattle after the blow | a backbeat with a room of its own; a roll |
 | `snare-deep` | the same drum deeper: it rings longer, its wires looser and darker | a backbeat that fills the bar |
-| `cymbal` | a cymbal: a wash of noise with metal standing out of it. Written short it is a hat, long a crash | a crash on the first beat; a hat finer than a grid's |
-| `cymbal-wash` | the wash nearly alone, and darker: a cymbal heard from further off | the same, behind the rest |
+| `cymbal` | a cymbal: metal as the drum machines of the 1980s made it, set against recorded cymbals, bright when struck and darker as it dies. Written short it is a hat, long a crash | a crash on the first beat; a hat finer than a grid's |
+| `cymbal-wash` | a dark wash of noise: a cymbal heard from far off | a wash behind the rest |
 
 `glass` and `pluck` are **struck**: the note starts at once and dies away on
 its own. For them `hold` is how long the note rings, and `attack` is not
 used. The others are **held**: the note rises over its `attack`, lasts its
 `hold`, and fades over its `release`. `keys` is struck too, but a recorded
-note has its own length: `hold` is how long the key stays down.
+note has its own length: `hold` is how long the key stays down. So it is
+for `piano`: its note dies away as a string does, and is damped when the
+key is let go. A louder part strikes it harder, which is brighter and not
+only louder, up to a firm blow: it was measured no further, and a harder
+one is that blow made louder.
 
 `marimba`, `vibes`, `kalimba` and `bowl` are struck as well, and made
 another way: each is the few frequencies its bar, its tine or its bowl
@@ -2016,15 +2127,21 @@ second, further for a harder stroke. On a written line a tom is apart
 from the three drums of the grids: it has its own level and its own share
 of the reverberation.
 
-`snare`, `snare-deep`, `cymbal` and `cymbal-wash` add to the modes a noise
-that goes on after the blow: the wires under a snare drum, which rattle
-for longer than its skin rings, and the wash of a cymbal, whose modes are
-too many and too close to be heard as notes. The note written still sets
-the pitch, of the skin or of the metal that stands out of the wash, and
-`f#3` is a snare drum of the usual size. How long a note is written is
+`snare`, `snare-deep` and `cymbal-wash` add to the modes a noise that
+goes on after the blow: the wires under a snare drum, which rattle for
+longer than its skin rings, and a wash. `cymbal` has no mode and next to
+no noise: the modes of a plate are too many and too close to be made one
+by one, and noise alone is heard as hiss. It is six square waves at
+ratios nothing tuned would choose, multiplied two by two, kept above
+2.5 kHz, with a top that comes down as it dies. Its colour and how fast
+it falls are set against recorded cymbals, for a note of two bars. The note written still
+sets the pitch, of the skin or of the metal, and `f#3` is a snare drum of
+the usual size, `a3` a cymbal of the usual size. How long a note is written is
 how long it rings, as for every struck instrument, and for a cymbal that
 is the whole of it: an eighth note cut short is a closed hat, a note of
-two bars a crash. A snare on a line of its own can be far in the room
+two bars a crash. For a cymbal that only opens a section, the `crash` of
+the grids takes no line; it is a wash of noise, not this metal. The
+instrument is for what a grid cannot write. A snare on a line of its own can be far in the room
 while the kick of the grid stays dry, and it can roll, in notes shorter
 than a step, where a grid has one stroke a step.
 
@@ -2037,10 +2154,11 @@ A part can set its instrument, with three lines of its own:
 | `vibrato 8 5.5` | a vibrato of the part's own: its depth in cents, 0 to 50, and if wanted its rate in hertz, 0.5 to 12. `vibrato 0` takes it away | the instrument's: the flute and the strings have one |
 
 The players take them too, each in its own way. `brightness` turns up or
-down what `keys` and `ensemble` have above 800 Hz, and opens or closes the
-filter of a synthesiser. `vibrato` bends the pitch of `keys` and `ensemble`;
-on a synthesiser it takes the place of the patch's own, and its rate is the
-synthesiser's. `breath` is for the first six only.
+down what `keys`, `piano` and `ensemble` have above 800 Hz, and opens or
+closes the filter of a synthesiser. `vibrato` bends the pitch of `keys` and
+`ensemble`, and does nothing to `piano`; on a synthesiser it takes the
+place of the patch's own, and its rate is the synthesiser's. `breath` is
+for the first six only.
 
 A synthesiser played by a part is the piece's: write a `[sound lead]` block
 to shape it, as for a written track. It sounds up to four notes of the part
@@ -2081,9 +2199,9 @@ then played by a *stand-in*, one of the engine's own instruments:
 - the one the part names after `or`, as in `instrument sampled cello or
   ensemble`;
 - otherwise the nearest by family: bowed strings on `strings`, harp and
-  guitars on `pluck`, struck metal and wood on `glass`, pianos on `keys`,
-  flutes on `flute`, reeds, brass and organs on `reed`, voices and pads on
-  `pad`.
+  guitars on `pluck`, struck metal and wood on `glass`, pianos on `piano`,
+  electric pianos and the harpsichord on `keys`, flutes on `flute`, reeds,
+  brass and organs on `reed`, voices and pads on `pad`.
 
 A piece file never depends on a bank to be read. The `play` example says, as
 it starts, what plays each part, and which parts are stood in for.
@@ -2621,6 +2739,7 @@ left to chance, such as where the phaser starts its sweep.
 | --- | --- |
 | Notes | `c0` to `c9` |
 | Notes in a chord | 6 |
+| Notes a line on the `piano` holds at once | 24; past that the one with the least left to live gives way |
 | Bars in a section | 4096 |
 | Tempo | 20 to 300 beats per minute |
 | Strengths of a note | 3: `?` soft, normal, `!` accented |
@@ -2724,6 +2843,12 @@ are not forgotten and so that a writer does not look for what is not there.
   all that it plays at once, and is for a curve.
 - A note cannot be tied across the end of a section.
 - Bar lines are not checked in drum grids.
+- A chord on a line is struck at once and at one strength: no note of it
+  is brought out, and nothing spreads it from the bottom. A chord that is
+  spread is written note by note, under the pedal. A motif holds no chord.
+- There is one pedal, for every line that has one: the two hands of a
+  piano are not pedalled apart, and a pedal held across the end of a
+  section comes up there.
 
 **Sound**
 
@@ -2903,8 +3028,8 @@ are not forgotten and so that a writer does not look for what is not there.
   starts within a millisecond of its moment, not on its exact frame.
 - An instrument cannot be made in the file: a part sets brightness, breath
   and vibrato, but not the harmonics or the partials themselves.
-- `breath` does nothing on `keys`, `ensemble` and the synthesisers, and a
-  synthesiser's vibrato keeps its own rate.
+- `breath` does nothing on `keys`, `piano`, `ensemble` and the
+  synthesisers, and a synthesiser's vibrato keeps its own rate.
 - A part on a synthesiser shares the patch of the written track of the same
   name: the two cannot be set apart.
 - The place of a loop between left and right cannot be chosen.

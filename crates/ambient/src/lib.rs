@@ -32,8 +32,8 @@
 //! | who plays, in which register, for how long | `score`, `styles/ambient.txt` | a generated piece's parts and drone; the ambient style is that file |
 //! | chords, drum patterns, melody, tempo | `groove`, `styles/lofi.txt` | how a groove is played; the lofi style's tables are that file |
 //! | what each instrument of a part is made of | `instrument` | the palette, as a table |
-//! | who plays a part that is not played by a voice, or a written line given an instrument | `outboard` | the recorded piano, the string machine, a synthesiser, a struck or a sampled instrument, a recording from outside |
-//! | sampled instruments, read from a SoundFont | `soundfont` | the bank, the names, the stand-in for each when there is no bank, and the measured piano and the recordings from outside a bank may hold |
+//! | who plays a part that is not played by a voice, or a written line given an instrument | `outboard` | the recorded piano, the measured one, the string machine, a synthesiser, a struck or a sampled instrument, a recording from outside |
+//! | sampled instruments, read from a SoundFont | `soundfont` | the bank, the names, the stand-in for each when there is no bank, and the table of a measured piano and the recordings from outside a bank may hold |
 //! | making a bank of our own from several SoundFonts | `bank`, `bank/recipe.txt` | what is taken from where, and the tool that assembles it |
 //! | pieces that follow one another without a seam | `playlist` | the playlist file, and the fade from one piece to the next |
 //! | a piece set down note by note | `piece`, `notation` | the written score, and the text it is read from |
@@ -51,7 +51,7 @@
 //! | `machines` | a written piece's instruments: string ensemble and phaser, synthesisers, rhythm box, wind, tape echo |
 //! | `cloud` | a cloud of grains: a sound's last seconds played back as many short pieces of it, and held |
 //! | `wavetable` | the `table` wave of those synthesisers: the rows of shapes, and how one is read between two |
-//! | `piano` | the measured piano: a grand played from a table of its partials, which `tools/piano-model` writes |
+//! | `piano` | the engine's own piano: a grand played from a table of its partials, which `tools/piano-model` writes and `assets/piano` holds |
 //! | `place` | rain, air, fire, drips and birdsong, from noise |
 //! | `reverb` | the space |
 //! | `spatial` | placement around the head, for headphones |

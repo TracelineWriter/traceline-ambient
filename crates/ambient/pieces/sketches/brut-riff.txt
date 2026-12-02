@@ -25,9 +25,14 @@
 # - The snare was the rhythm box's, and dry: the three drums share one
 #   reverberation, so a snare given a room takes the kick into it. It
 #   is now `snare`, a drum made from its modes on a line of its own, far
-#   in the room over a dry kick; and `cymbal` is struck where « full »
-#   and « open » start. Both were chosen by ear on their own sketches,
-#   and not heard here.
+#   in the room over a dry kick, chosen by ear on its own sketch. A
+#   cymbal is struck where « full » and « open » start. It was `cymbal`,
+#   on the first lead; it is now the `crash` of the grid, which the
+#   drums have gained since and takes no line. Heard, it was too loud:
+#   it goes through the drums' drive. It is struck softly here, 3 dB
+#   less, which is all a grid can do: the author chose that by ear,
+#   among three. And `cymbal` itself, heard again, does not sound like
+#   a cymbal.
 #
 # The levels are set by measure, not by ear.
 #
@@ -87,13 +92,6 @@ strike 0.2
 reverb 1.2
 level 1
 
-# The cymbal, struck once and left to ring.
-[sound lead]
-instrument cymbal
-strike 0.2
-reverb 1
-level 1
-
 [sound drums]
 kit box
 drive 0.9
@@ -116,7 +114,7 @@ sequence: e2:2! e2 e2 e3 e2 e2 e2 g2:2! e2 e2 a2:2 bb2:2 |
 sequence: c2:2! c2 c2 c3 c2 c2 c2 e2:2! c2 c2 b2 c2 g2 b2 |
 sequence: d2:2! d2 d2 d3 d2 d2 d2 f#2:2! d2 d2 d3:2 f#3:2 |
 sequence2: -:4 f#3:4! -:4 f#3:4!
-lead: a3:64! -:64
+crash: o...............................................................................................................................
 hat: ..x...x...x...x.
 
 [open]

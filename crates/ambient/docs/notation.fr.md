@@ -289,10 +289,11 @@ Les synthétiseurs, les cordes, la nappe, les instruments frappés, les
 parties générées et le bourdon, le piano et la basse du groupe le suivent
 tous. Un instrument échantillonné, non : une banque joue ses notes là où
 elle les a enregistrées, et ce qui le remplace sans banque reste aussi sur
-le clavier, pour qu'un morceau ait le même accord avec une banque et sans. Un accord enregistré dans un fichier qui joue est
-pris par la note suivante des machines et du groupe ; les boucles gardent
-celui dans lequel elles ont été tirées jusqu'à ce que le morceau soit
-relancé.
+le clavier, pour qu'un morceau ait le même accord avec une banque et sans.
+Le `piano` non plus : ses cordes sont là où elles ont été mesurées. Un
+accord enregistré dans un fichier qui joue est pris par la note suivante
+des machines et du groupe ; les boucles gardent celui dans lequel elles ont
+été tirées jusqu'à ce que le morceau soit relancé.
 
 ## Les sections
 
@@ -486,6 +487,8 @@ sont jouées telles qu'elles sont écrites :
 
 Deux autres servent à [l'arpégiateur](#larpégiateur), qui en tire ses
 notes : `arp`, son motif, et `chords`, une harmonie qu'il lit.
+Et une ne porte aucune note : `pedal`, la pédale de ce qui en a une, écrite
+en tenues : voir [La pédale](#la-pédale).
 
 Trois règles valent pour toutes les pistes :
 
@@ -501,7 +504,8 @@ Trois règles valent pour toutes les pistes :
 ### Notes : `sequence`, `bass`, `lead`
 
 Des notes et des silences, à la suite. Chacune de ces machines joue une note
-à la fois.
+à la fois. Une ligne à qui l'on donne un instrument peut aussi écrire des
+accords : voir [Des accords sur une ligne](#des-accords-sur-une-ligne).
 
 `sequence2` et `lead2` sont une seconde séquence et un second soliste,
 écrits de la même façon, avec motifs et glissés comme les premiers. Ils
@@ -668,7 +672,10 @@ Ils s'écrivent comme les trois autres, en grilles, avec leurs groupes.
   fermé, pas les deux. Écrivez l'ouvert sur un demi-temps et le fermé
   juste après, et la mesure respire.
 - `crash` est une cymbale, frappée une fois et laissée à sonner des
-  secondes. Elle ouvre une section.
+  secondes. Elle ouvre une section. Une cymbale qui doit sonner aussi
+  longtemps qu'elle est écrite, jouer plus fin qu'un pas ou avoir sa
+  propre salle est l'instrument `cymbal`, sur une ligne de notes : voir
+  [Les morceaux générés](#les-morceaux-générés).
 
 ```piece
 format 1
@@ -1734,6 +1741,7 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument snare`, `snare-deep` | une caisse claire, une peau sur des fils |
 | `instrument cymbal`, `cymbal-wash` | une cymbale : une note courte est une charleston, une longue un crash |
 | `instrument keys` | le piano électrique enregistré du style lofi |
+| `instrument piano` | le piano du moteur : un piano à queue mesuré note par note sur un enregistrement, et joué depuis la table de ses partiels |
 | `instrument ensemble` | une machine à cordes propre à la ligne |
 | `instrument recording break` | un enregistrement que le moteur n'a pas fait, appelé par un nom que le morceau lui donne ; son fichier est donné par `--recording break=FICHIER.wav` : voir [Un enregistrement venu de l'extérieur](#un-enregistrement-venu-de-lextérieur) |
 | `instrument synthesiser` | son propre synthétiseur : pour un second soliste ou une seconde séquence, qui sinon prend l'instrument du premier |
@@ -1745,6 +1753,10 @@ banque, ou de l'option `soundfont`, cède la place à l'instrument nommé après
 son bloc le règle. Écrivez le bloc pour les deux : le synthétiseur est la
 version de la ligne qui appartient au morceau. L'exemple `play` dit, au
 démarrage, ce qui joue chacune de ces lignes.
+
+Une ligne écrite pour un piano dit `instrument sampled piano or piano` : le
+piano de la banque là où il y en a une, et celui du moteur là où il n'y en
+a pas.
 
 Ce que dit le bloc compte encore, dans la mesure où un instrument peut le
 prendre :
@@ -1815,6 +1827,99 @@ pas. Un glissé, `~`, est joué comme une note ordinaire. Et l'instrument est
 choisi pour tout le morceau : enregistré pendant la lecture, un changement
 d'instrument est refusé, comme un changement des parties, et il faut
 relancer le morceau pour l'entendre.
+
+### Des accords sur une ligne
+
+Un synthétiseur joue une note à la fois. Un instrument en tient plusieurs,
+et une ligne qu'il joue peut écrire un accord comme le font les cordes et la
+nappe, ses notes entre crochets puis sa durée :
+
+```piece
+format 1
+tempo 60
+
+[sound lead]
+instrument sampled piano or piano
+
+[sound bass]
+instrument sampled piano or piano
+length 1
+
+[only]
+bars 2
+lead: [f4 a4]:8 [e4 g4]:8 | [d4 f4]:8 [d4 f4]:8? |
+bass: [f2 c4]:8 [c3 c4]:8 | [d3 a3]:8 [bb2 bb3]:8 |
+```
+
+Les deux mains d'un piano, chacune sur une ligne : quatre voix en deux
+lignes.
+
+- Un accord tient jusqu'à six notes, chacune écrite une fois. Elles sont
+  frappées ensemble, et chacune est une note de la ligne comme une autre :
+  `uneven` et `loose` les déplacent une par une, comme le fait une main.
+- Une marque de force suit l'accord et vaut pour tout l'accord :
+  `[d4 f4]:8?`. Une voix à faire ressortir s'écrit sur une autre ligne.
+- Notes et accords se mêlent sur une ligne : `g4:4 [b3 d4 g4]:12`.
+- Un `~` ne se met pas devant un accord.
+- Un accord est refusé sur une ligne que joue un synthétiseur, ou qu'il
+  jouerait là où il n'y a pas de banque. La ligne nomme un instrument du
+  moteur, ou un instrument échantillonné et ce qui le remplace, comme dans
+  `instrument sampled piano or piano`. C'est sur la nappe et sur les cordes
+  qu'un synthétiseur joue des accords.
+
+### La pédale
+
+La pédale d'un piano lève ses étouffoirs : une note continue de sonner une
+fois sa touche relâchée, jusqu'à ce que la pédale remonte. Une section
+l'écrit comme une piste à elle, `pedal`, en tenues : `ped` et une durée,
+c'est la pédale enfoncée pendant ce temps, et un silence, la pédale levée.
+
+```piece
+format 1
+tempo 66
+
+[sound lead]
+instrument sampled piano or piano
+
+[sound bass]
+instrument sampled piano or piano
+length 1
+
+[only]
+bars 2
+lead:  b4:6 a4:2 g4:4 d5:4 | d5:4 a4:8 -:4 |
+bass:  g2:2 d3:2 g3:2 b3:2 d4:2 b3:2 g3:2 d3:2 | d3:2 f#3:2 a3:2 d4:2 f#4:2 d4:2 a3:2 f#3:2 |
+pedal: ped:16 | ped:12 -:4 |
+```
+
+La main gauche est une ligne de croches, et la pédale les tient pendant la
+mesure. Dans la seconde mesure la main droite joue une seconde voix sous une
+note que la pédale tient, et la pédale remonte pour le dernier temps.
+
+| Écrit | Sens |
+| --- | --- |
+| `ped:16` | la pédale enfoncée pendant une mesure |
+| `ped:8 ped:8` | un changement de pédale à la demi-mesure : ce qui sonnait s'arrête, et ce qui est frappé là est tenu |
+| `-:4` | la pédale levée pendant un temps |
+| `pedal: ped:16`, et rien d'autre | la pédale changée à chaque mesure de la section : une piste courte se répète |
+
+- Tant que la pédale est enfoncée, une note dont la touche est relâchée
+  continue de sonner comme le fait sa corde. Elle est étouffée quand la
+  pédale remonte, comme elle l'est sans pédale quand sa touche est
+  relâchée. Une note relâchée au moment même où la pédale change n'est pas
+  reprise par la suivante.
+- C'est une piste comme les autres : comptée en pas et en parts de pas,
+  vérifiée par les barres de mesure, reprise avec `like` et `as` et laissée
+  de côté avec `without`. Elle a une seule version : un `or:` est refusé.
+- Elle vaut pour ce qui a une pédale : le `piano` du moteur, les pianos et
+  les pianos électriques d'une banque, et `keys`. Une ligne sur un
+  synthétiseur ou sur un autre instrument ne l'entend pas, ni les cordes,
+  la nappe, la batterie et les parties générées.
+- Elle ne dépasse pas sa section : elle remonte là où la section finit.
+- Elle tombe sur le pas : `late`, `loose` et `uneven` ne la déplacent pas.
+- Elle laisse sonner les notes et ne fait rien d'autre. Étouffoirs levés,
+  les cordes qui n'ont pas été frappées répondent à celles qui l'ont été :
+  cela n'y est pas, ni une demi-pédale.
 
 ### Un enregistrement venu de l'extérieur
 
@@ -1892,6 +1997,10 @@ le baisser, comme `level`. `reverb` est sa part de réverbération, un
 `vibrato` fait onduler son allure comme celle d'une bande ; sur un
 soliste, qui en a un sauf indication, écrivez `vibrato 0`. Il passe par
 ce par quoi passe tout le morceau avant de sortir.
+
+Un [accord](#des-accords-sur-une-ligne) sur une telle ligne lit
+l'enregistrement à autant d'allures à la fois, et la
+[pédale](#la-pédale) ne lui fait rien.
 
 Un enregistrement n'a pas de tempo que le moteur connaisse : fait au
 tempo du morceau, il tombe sur ses mesures, et sinon non.
@@ -2089,6 +2198,7 @@ partie confie ses notes :
 | `glass` | un verre frappé ou une petite cloche : un son pur sous des partiels brillants qui ne sont pas accordés avec lui | un éclat, tout en haut |
 | `pluck` | une corde pincée, harpe ou kalimba : brillante d'abord, puis sombre | les phrases et les arpèges |
 | `keys` | le piano électrique du style lofi, un enregistrement | les phrases ; tout ce qui est frappé et chaud |
+| `piano` | un piano à queue : mesuré note par note sur un enregistrement et joué depuis la table de ses partiels, sans aucun enregistrement dedans | ce qui s'écrit pour un piano : des phrases, des notes graves et lentes, un accord égrené |
 | `ensemble` | la machine à cordes des morceaux écrits : large et un peu granuleuse | un corps plus granuleux que `strings` |
 | `sequence`, `bass`, `lead` | les trois synthétiseurs des morceaux écrits, chacun avec le son que le morceau lui donne dans son bloc `[sound]` | une ligne pincée, une voix grave, une voix qui chante |
 | `polysynth` | la nappe des morceaux écrits, le synthétiseur qui joue des accords, tel que `[sound pad]` le règle. Ce n'est pas `pad`, qui est le son doux ci-dessus | un corps fait de plusieurs oscillateurs par note, lent à venir et à partir ; ce que le morceau fait de sa nappe |
@@ -2101,15 +2211,20 @@ partie confie ses notes :
 | `tom-deep` | une peau grave qui tombe de loin, comme les boîtes à rythmes des années 1980 faisaient les leurs | un roulement fait pour être entendu |
 | `snare` | une caisse claire : une petite peau sur des fils qui grésillent après le coup | un contretemps avec sa propre salle ; un roulement |
 | `snare-deep` | la même caisse plus profonde : elle résonne plus longtemps, ses fils plus lâches et plus sombres | un contretemps qui remplit la mesure |
-| `cymbal` | une cymbale : un souffle de bruit d'où ressort du métal. Écrite courte c'est une charleston, longue un crash | un crash sur le premier temps ; une charleston plus fine que celle d'une grille |
-| `cymbal-wash` | le souffle presque seul, et plus sombre : une cymbale entendue de plus loin | de même, derrière le reste |
+| `cymbal` | une cymbale : du métal comme le faisaient les boîtes à rythmes des années 1980, réglé sur des cymbales enregistrées, brillant à la frappe et plus sombre à mesure qu'il s'éteint. Écrite courte c'est une charleston, longue un crash | un crash sur le premier temps ; une charleston plus fine que celle d'une grille |
+| `cymbal-wash` | un souffle de bruit sombre : une cymbale entendue de loin | un souffle derrière le reste |
 
 `glass` et `pluck` sont **frappés** : la note part d'un coup et s'éteint
 d'elle-même. Pour eux, `hold` est la durée pendant laquelle la note
 résonne, et `attack` ne sert pas. Les autres sont **tenus** : la note monte
 pendant son `attack`, dure son `hold`, et s'efface pendant son `release`.
 `keys` est frappé lui aussi, mais une note enregistrée a sa propre durée :
-`hold` est le temps pendant lequel la touche reste enfoncée.
+`hold` est le temps pendant lequel la touche reste enfoncée. Il en va de
+même pour `piano` : sa note s'éteint comme une corde, et elle est étouffée
+quand la touche est relâchée. Une partie plus forte le frappe plus fort, ce
+qui est plus brillant et pas seulement plus fort, jusqu'à un coup ferme :
+il n'a pas été mesuré au-delà, et un coup plus dur est ce coup-là rendu
+plus fort.
 
 `marimba`, `vibes`, `kalimba` et `bowl` sont frappés eux aussi, et faits
 autrement : chacun est les quelques fréquences auxquelles sa lame ou son
@@ -2129,16 +2244,24 @@ chacun redescendant en un vingtième de seconde, de plus loin pour un coup
 plus fort. Sur une ligne écrite, un tom est à part des trois fûts des
 grilles : il a son propre niveau et sa propre part de réverbération.
 
-`snare`, `snare-deep`, `cymbal` et `cymbal-wash` ajoutent aux modes un
-bruit qui dure après le coup : les fils sous une caisse claire, qui
-grésillent plus longtemps que sa peau ne résonne, et le souffle d'une
-cymbale, dont les modes sont trop nombreux et trop serrés pour s'entendre
-comme des notes. La note écrite règle toujours la hauteur, de la peau ou
-du métal qui ressort du souffle, et `f#3` est une caisse claire de taille
-courante. La durée écrite d'une note est le temps qu'elle résonne, comme
+`snare`, `snare-deep` et `cymbal-wash` ajoutent aux modes un bruit qui
+dure après le coup : les fils sous une caisse claire, qui grésillent plus
+longtemps que sa peau ne résonne, et un souffle. `cymbal` n'a aucun mode
+et presque pas de bruit : les modes d'une plaque sont trop nombreux et
+trop serrés pour être faits un à un, et le bruit seul s'entend comme un
+souffle. Ce sont six ondes carrées à des rapports qu'aucun accord ne
+choisirait, multipliées deux à deux, gardées au-dessus de 2,5 kHz, avec
+un aigu qui retombe à mesure qu'elle s'éteint. Sa couleur et la vitesse
+de sa chute sont réglées sur des cymbales enregistrées, pour une note de
+deux mesures. La note écrite règle
+toujours la hauteur, de la peau ou du métal, et `f#3` est une caisse
+claire de taille courante, `a3` une cymbale de taille courante. La durée écrite d'une note est le temps qu'elle résonne, comme
 pour tout instrument frappé, et pour une cymbale c'est l'essentiel : une
 croche coupée court est une charleston fermée, une note de deux mesures
-un crash. Une caisse claire sur sa propre ligne peut être loin dans la
+un crash. Pour une cymbale qui ne fait qu'ouvrir une section, le `crash`
+des grilles ne prend aucune ligne ; c'est un souffle de bruit, pas ce
+métal. L'instrument sert à ce qu'une grille ne peut pas écrire. Une caisse claire
+sur sa propre ligne peut être loin dans la
 salle pendant que la grosse caisse de la grille reste sèche, et elle peut
 rouler, en notes plus courtes qu'un pas, là où une grille a un coup par
 pas.
@@ -2152,11 +2275,11 @@ Une partie peut régler son instrument, par trois lignes à elle :
 | `vibrato 8 5.5` | un vibrato propre à la partie : sa profondeur en cents, de 0 à 50, et si on veut sa vitesse en hertz, de 0,5 à 12. `vibrato 0` le retire | celui de l'instrument : la flûte et les cordes en ont un |
 
 Les musiciens les prennent aussi, chacun à sa façon. `brightness` monte ou
-baisse ce que `keys` et `ensemble` ont au-dessus de 800 Hz, et ouvre ou
-ferme le filtre d'un synthétiseur. `vibrato` fait onduler la hauteur de
-`keys` et d'`ensemble` ; sur un synthétiseur il remplace celui du son, et sa
-vitesse reste celle du synthétiseur. `breath` ne vaut que pour les six
-premiers.
+baisse ce que `keys`, `piano` et `ensemble` ont au-dessus de 800 Hz, et
+ouvre ou ferme le filtre d'un synthétiseur. `vibrato` fait onduler la
+hauteur de `keys` et d'`ensemble`, et ne fait rien à `piano` ; sur un
+synthétiseur il remplace celui du son, et sa vitesse reste celle du
+synthétiseur. `breath` ne vaut que pour les six premiers.
 
 Un synthétiseur joué par une partie est celui du morceau : écrivez un bloc
 `[sound lead]` pour le façonner, comme pour une piste écrite. Il fait
@@ -2201,8 +2324,9 @@ banque ne peut pas être jouée à la cadence audio en cours, ou le moteur a
   or ensemble` ;
 - sinon le plus proche par famille : les cordes frottées sur `strings`, la
   harpe et les guitares sur `pluck`, le métal et le bois frappés sur
-  `glass`, les pianos sur `keys`, les flûtes sur `flute`, les anches, les
-  cuivres et les orgues sur `reed`, les voix et les nappes sur `pad`.
+  `glass`, les pianos sur `piano`, les pianos électriques et le clavecin
+  sur `keys`, les flûtes sur `flute`, les anches, les cuivres et les orgues
+  sur `reed`, les voix et les nappes sur `pad`.
 
 Un fichier de morceau ne dépend jamais d'une banque pour être lu. L'exemple
 `play` dit, au démarrage, ce qui joue chaque partie, et quelles parties sont
@@ -2765,6 +2889,7 @@ au hasard, par exemple l'endroit où le phaser commence son balayage.
 | --- | --- |
 | Notes | de `c0` à `c9` |
 | Notes dans un accord | 6 |
+| Notes qu'une ligne sur le `piano` tient à la fois | 24 ; au-delà, celle à qui il reste le moins à vivre cède la place |
 | Mesures dans une section | 4096 |
 | Tempo | 20 à 300 battements par minute |
 | Forces d'une note | 3 : `?` douce, normale, `!` accentuée |
@@ -2879,6 +3004,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   déplace tout ce qu'il joue à la fois, et il est fait pour une courbe.
 - Une note ne peut pas être liée par-dessus la fin d'une section.
 - Les barres de mesure ne sont pas vérifiées dans les grilles de batterie.
+- Un accord sur une ligne est frappé d'un coup et à une seule force : aucune
+  de ses notes n'est mise en avant, et rien ne l'égrène depuis le bas. Un
+  accord égrené s'écrit note par note, sous la pédale. Un motif ne porte
+  pas d'accord.
+- Il y a une seule pédale, pour toutes les lignes qui en ont une : les deux
+  mains d'un piano ne se pédalent pas séparément, et une pédale tenue
+  par-dessus la fin d'une section y remonte.
 
 **Son**
 
@@ -3078,8 +3210,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Un instrument ne se fabrique pas dans le fichier : une partie règle la
   brillance, le souffle et le vibrato, mais pas les harmoniques ni les
   partiels eux-mêmes.
-- `breath` ne fait rien sur `keys`, `ensemble` et les synthétiseurs, et le
-  vibrato d'un synthétiseur garde sa propre vitesse.
+- `breath` ne fait rien sur `keys`, `piano`, `ensemble` et les
+  synthétiseurs, et le vibrato d'un synthétiseur garde sa propre vitesse.
 - Une partie sur un synthétiseur partage le son de la piste écrite du même
   nom : les deux ne se règlent pas séparément.
 - La place d'une boucle entre la gauche et la droite ne se choisit pas.

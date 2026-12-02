@@ -19,11 +19,12 @@
 //!
 //! `--soundfont FILE.sf2` gives the sampled instruments a piece asks for,
 //! with the `soundfont` feature, and `--piano FILE` a piano measured and
-//! written down as a table by `tools/piano-model`, which then plays the
-//! piano in place of the bank's. `--recording NAME=FILE.wav` gives a
-//! recording from outside that a piece calls by that name, 16-bit PCM,
-//! as many times as there are recordings; a line whose recording is not
-//! given is silent.
+//! written down as a table by `tools/piano-model`, which then plays a
+//! sampled piano in place of the bank's, or of the engine's own where
+//! there is no bank. `--recording NAME=FILE.wav` gives a recording
+//! from outside that a piece calls by that name, 16-bit PCM, as many
+//! times as there are recordings; a line whose recording is not given is
+//! silent.
 //!
 //! `--playlist FILE` renders a playlist instead. One that ends, its last
 //! entry counted in passes and `repeat no`, is rendered whole and to its

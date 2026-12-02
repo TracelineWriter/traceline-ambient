@@ -343,6 +343,31 @@ What is left:
   seconds longer; at 11:40, a harp note, by nothing that can be heard;
   and at 17:32, the viola's D. Measured, not heard: Solstice was heard
   and settled with those notes missing, and so was the march.
+- **A piano written as a piano: chords on a line, and a pedal.** Built
+  on 2026-12-02, after three sketches for a piano alone had to spread it
+  over the five lines of single notes and hold every note by hand. A
+  line that an instrument plays writes chords as the strings do,
+  `[f4 a4]:8`, its notes struck together. A chord is refused, with what
+  to write, on a line that a synthesiser plays or would play without a
+  bank. And a section writes a pedal, a track of spans: `pedal: ped:16`
+  alone is the pedal changed on every bar. Under it a note rings on once
+  its key is let go, until the pedal comes up: on the engine's piano, on
+  a bank's pianos and on the recorded electric piano. A synthesiser does
+  not hear it. How the pedal is spelled was chosen by eye among three,
+  from `sketches/notation-piano.md`. `sketches/piano-song-pedal.txt` is
+  the song of those sketches written so: the same notes on two lines and
+  a pedal, where the first takes five. Measured: a piece that writes
+  neither renders as it did, to the bit, on the first minute of the
+  twenty-nine shipped pieces, the first three of the five albums, two
+  seeds and fourteen renders of sketches and of pieces with a bank; and
+  the song as first written is still the file the author heard, to the
+  byte. Against it the song with a pedal is as loud, within 0.2 dB.
+  Given the two in one file, the song as first written and then with the
+  pedal, the author kept the one with the pedal (2026-12-02).
+  Left: the pedal lets notes ring and nothing more, and the strings that
+  answer when the dampers are off are not there; a chord has one
+  strength, and nothing spreads one from the bottom; one pedal for both
+  hands, which comes up where its section ends; no chord in a motif.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there. Measured on 2026-11-30 in the three
@@ -1121,6 +1146,20 @@ for each synthesiser, so that a sequence or a lead may give way; and
 toms, snares and cymbals made from their modes, which a line of notes
 is given. They are instruments, not drums of a grid: a kit has none.
 
+**A line in a singer's place** (2026-12-02). This music is often sung,
+and the engine has no singer. A voice does not play the same part from
+one record to the next, so three sketches, `pieces/sketches/sung-*.txt`,
+give a line one part each, over the same chords, bass and drums and
+from the same two bars: a lead phrased as a singer phrases, with
+breaths, slides and a late waver; the two bars said four times the
+same while the chords change under them, through a mouth and worn; and
+the two bars cut into syllables that two synthesisers say in turn, one
+on « a » and one on « o ». The three lines alone are at one level by
+measure. Asked which sings best, the author answered the lead. So a
+sung line is written for a lead, and neither a vowel that moves nor a
+recording is waited for to write one. Not sketched: words said in
+time on few pitches, and a shout.
+
 What is left, in the order proposed: of a recording played by a
 piece, what the entry above leaves; the cuts; and the cast, which is
 the entry on the desk.
@@ -1256,6 +1295,62 @@ What is left, by what the sketches ran into:
   generated part that names one plays it at its own notes, which was
   not tried. A cymbal's six modes are few: nothing was done to hear
   whether it rings like a cymbal or like a bell in noise.
+- **Two cymbals.** The drums of the grids have since gained a `crash`,
+  made elsewhere, and `cymbal` on a line is the same sound near enough
+  where it only opens a section: struck at the same place and heard
+  alone, the two measure 0.054 and 0.059 at their loudest, 5.0 and
+  5.1 dB down above 6 kHz, and 20 dB down after 2.0 and 2.6 s. The
+  author asked that the riff take the grid's, which costs no line; the
+  notation says which is for what. **Heard by the author on
+  2026-12-01**, in the riff: the grid's crash is too loud there. It
+  goes through the drums' drive, which the cymbal on its line did not,
+  and under a drive of 0.9 it stands 2 dB under the rest of the drums
+  together for its first second, struck plainly or with an accent
+  alike; struck softly, 3 dB less. And of `cymbal`, heard again beside
+  it on a note of four bars: it does not sound like a cymbal at all,
+  but like a squeak. Its six modes are pure tones between 1.3 and
+  5 kHz that ring for as long as the wash does. A trial was heard the
+  same day and not kept: `cymbal` as it is, `cymbal` with its modes
+  dying with the stroke, and `cymbal-wash`, on four bars of the riff.
+  **None of the three sounds like a cymbal.** So the fault is not in
+  the modes alone, and the two instruments are not cymbals by ear:
+  the choice of `cymbal` for this music, made on notes of two bars
+  without the question being put, does not stand. The drums' `crash`
+  is the engine's cymbal that an ear has passed. **The author chose
+  it for the riff, struck softly, by ear**, among three: struck
+  plainly, struck softly, and `cymbal` on its line. A drum of the
+  grids has no level of its own, so softly is all that could be done.
+  The author also thought there was a fault in the engine, heard most
+  with `cymbal` on its line. Heard: it goes when the snare and the
+  cymbal are kept out of the reverberation, and it stays when what
+  the reverberation returns is moved 0.1 s earlier, darkened above
+  4 kHz, or rid of the tones it holds. Then said: **the cymbal seems
+  saturated, in general.** Measured: nothing saturates it. Alone it
+  peaks at 0.21, and inside the riff it is itself to within half a
+  decibel. What sounds saturated is the recipe: its noise is as loud
+  at 20 kHz as at 5. No fault was found in the engine. **`cymbal` was
+  made again**, of metal and no longer of noise: six square waves at
+  ratios nothing tuned would choose, kept above a frequency, with a
+  top that comes down as it dies. Three were proposed, each alone and
+  on two bars of the riff: the waves summed, the same with a third of
+  noise, and the waves multiplied two by two with a little noise.
+  **The author chose the third by ear**, then asked whether it had
+  been set against a recording. It had not. Measured, five recorded
+  cymbals of a general bank are much alike and far from all of ours:
+  most of their sound lies between 2 and 4 kHz, with a body from
+  200 Hz up and next to nothing above 12 kHz, and they have lost
+  14 dB half a second after the stroke and 22 after a second, where
+  the third had lost 4 and 6 and the first cymbal 0.3 and 1.5. A
+  fourth was made of the same metal with those numbers, kept from
+  2.5 kHz up and falling four times as fast. **The author chose the
+  fourth by ear**, heard after a recorded crash and the third, alone
+  and on two bars of the riff. Not heard: the hat of
+  `brut-cymbal.txt`, whose notes are now very short, and whether the
+  cymbal is still heard as saturated in the room. `cymbal-wash` is as it was, and no ear takes it for a
+  cymbal; the riff keeps the drums' `crash`, chosen before. Measured on
+  the way and not heard as a fault: the reverberation returns nothing
+  of a stroke for 0.1 s, and holds the modes of a struck instrument
+  as tones, the snare's at 183 Hz some 25 dB over what surrounds it.
 - **A pump that keeps time.** The time to come back is fixed, a sixth of
   a second, and does not follow the tempo; a line given an instrument
   takes none of it, and what a line sent to the echo does not give way.
@@ -2244,9 +2339,16 @@ line plays are still what this row asks for.
   Measured with the bank: the viola's cloud alone, brought up, is
   under a decibel from the viola it was taken from; the harp's holds
   level for half a minute. Met on the way and left: `sampled piano`
-  on a line is all but silent with the general bank, thirty decibels
-  under a harp or a celesta, cloud or no cloud. The two sketches were
-  heard with the bank and found good. Not heard in a piece.
+  on a line is all but silent with the general bank alone, thirty
+  decibels under a harp or a celesta, cloud or no cloud, at the
+  strength a line is usually struck; at a `strike` of 2 it sounds.
+  Measured since (2026-12-02): with the detailed bank over the
+  general one, as a piece is meant to be played, that line sounds, 5
+  dB under the harp; and named `piano`, the engine's own, it sounds
+  with a bank or without, 7 dB under the harp. So it is the general
+  bank's piano that has nothing at soft strengths, and nothing of the
+  engine's. The two sketches were heard with the bank and found good.
+  Not heard in a piece.
 
   Left: a cloud is made of its own sound and of nothing else; the
   strings, the drums and a generated part have none; grains are not
@@ -2254,13 +2356,18 @@ line plays are still what this row asks for.
   set.
 
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
-  trial, and heard in a piece. `tools/piano-model` measures the
-  piano of the detailed bank note by note, finds the laws under what it
+  trial, heard in a piece, and since 2026-12-02 the engine's own piano.
+  `tools/piano-model` measures the piano of the detailed bank note by
+  note, finds the laws under what it
   measured, some three thousand numbers, and writes them out as a
   table; `--piano` hands that table to `play` or `render`, and a part that
   asks for a sampled piano is then played from it by the engine itself,
   in place of the bank's: no feature, any sample rate, and none of the
-  recording. A piece given no table plays as it did, to the bit.
+  recording. The table of the sketch kept is shipped in `assets/piano`,
+  with the credit of the piano it was measured on, and is the instrument
+  a piece names `piano`: it stands in for a sampled piano where no bank
+  has one, as the recorded electric piano did until then. No shipped
+  piece asks for a piano, and every one renders as it did, to the bit.
   By ear, the sketch the table writes down is the one kept of those
   played from the laws, each heard after the one before it. On the
   workbench and on one phrase, the first of them were heard to hold
@@ -2294,9 +2401,19 @@ line plays are still what this row asks for.
   there; some of its notes fall and come back, as often as those of the
   recording do and not always the same ones; from G#5 to G6, measured,
   a note is still 3 to 5 dB under the recording between one second and
-  two; the table is built, not shipped, and carries the credit of the
-  piano it was measured on. Whether it should stand in for a piano
-  without a bank, where the keys do now, is not decided.
+  two. Given three short pieces written for a piano alone and rendered
+  on this one, a song in the middle of the keyboard, a chorale low down
+  and a tune at the top (`sketches/piano-song.txt`, `piano-chorale.txt`,
+  `piano-high.txt`), and the first bars of the song on the electric
+  piano, on this one and on the bank's at one loudness, the author said
+  that it holds (2026-12-02): which of those files were heard was not
+  said. That is what made it the stand-in. Measured on those three, it
+  is 1.6 to 2.3 dB under the bank's piano, and each octave of the sound
+  is within 4 dB of it but for 5 dB more between 4 and 8 kHz in the
+  song. As the stand-in it was not heard: by measure it is, to the bit,
+  what the same table gives when it is handed over. A written line that
+  asks for a sampled piano and names no stand-in still falls on its own
+  synthesiser, as every line does: it says `or piano` to have this one.
 
 - **A held note that comes back.** Heard (2026-11-29) on the line of
   Veranda and on those of the widow and the lion in Solstice: a long
