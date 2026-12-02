@@ -1711,6 +1711,20 @@ notes it played and not the same samples: its oscillators are where the
 theme left them. The twenty-nine other files that read the album render
 as they did, to the bit, over two minutes with seed 1.
 
+The return of the last part, which says it is the first theme as the
+first part played it, takes the same sequence: asked for by the author
+on 2026-12-02, heard the same day on an excerpt with seed 1, from the
+long note before the return to two bars into the fade, as it was and
+then as it is, and kept. There the theme is as written and the lead is
+five oscillators wide, as they were. The part is in the natural minor,
+so the pace on its chord of A is written out, `pace-a`, as its pulse
+there already was. Measured over five and a half minutes: with seeds 1,
+2 and 3 the part without its sequence renders as it did, to the bit;
+with seed 1 the first sample that differs is the second eighth note of
+the return, and the return is 0.14 dB quieter. `check` marks nothing it
+did not mark. The notes of the bars on the beats were not read from the
+render, as they were for the first part.
+
 The cradle song of the last part is a fourth higher, note for note. The
 part sings the four phrases of the sixth part moved up three degrees,
 into D minor. Two of them, `rise` and `settle`, have a B, which is not a
@@ -1783,14 +1797,14 @@ What is left:
   the theme a bar longer, its last phrase begun twice, or a bar shorter,
   its second phrase not left to rest. Neither was chosen when the upbeat
   was.
-- **The return of the last part still plays the pulse in every bar.**
-  It says it is the first theme as the first part played it, and under
-  that theme the first part's sequence now answers the melody. Whether
-  the return takes that is for an ear: there the lead is five
-  oscillators wide, and the pulse of the fourth chord is the part's own.
-  The sketches `nebula-pulse-rests.txt` and `-led` are kept: the
-  sequence silent for the second half of every other bar, or its figure
-  left in place while only the notes that must change do.
+- **Everywhere else the sequence runs under the melody.** Under the
+  theme, in the first part and in the return of the last, it answers.
+  The other parts, and the last before its return, play their figure in
+  every bar whatever is sung over it. Whether any of them takes an
+  answer of its own is for an ear. The sketches `nebula-pulse-rests.txt`
+  and `-led` are kept: the sequence silent for the second half of every
+  other bar, or its figure left in place while only the notes that must
+  change do.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
