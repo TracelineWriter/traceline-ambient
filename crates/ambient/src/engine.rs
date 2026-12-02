@@ -18,6 +18,7 @@ use crate::instrument::Instrument;
 use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
+use crate::piece::{DULLS, THINS};
 use crate::place::PlaceSound;
 use crate::reverb::{Early, Reverb, Shimmer};
 use crate::rng::Rng;
@@ -76,6 +77,12 @@ const RETURN_CEILING: f32 = 28.0;
 /// lofi band, built on a recorded piano that lives in that range, is left
 /// alone.
 const SCOOP_HERTZ: f32 = 450.0;
+
+/// How sharp the filters are that a section hears the whole piece
+/// through, with no peak where they cut, and the seconds they take to
+/// get a third of the way to where they are asked to be.
+const WHOLE_WIDTH: f32 = 0.707;
+const WHOLE_SECONDS: f64 = 0.02;
 const SCOOP_WIDTH: f32 = 0.8;
 const SCOOP_DEPTH: f32 = 0.44;
 
@@ -512,6 +519,14 @@ pub struct AmbientEngine {
     return_follow: f32,
     scoop: [Filter; 2],
     scoop_depth: f32,
+    /// What the whole piece is heard through where a section asks: the
+    /// hertz it is dulled above and thinned under, where each is now on
+    /// its way there, and a filter a side for each. At rest at the far
+    /// ends, neither is run.
+    whole_asked: (f32, f32),
+    whole: (f32, f32),
+    whole_dull: [Filter; 2],
+    whole_thin: [Filter; 2],
     /// The limiter's memory of the latest peak, and how fast it forgets.
     crest: f32,
     crest_release: f32,
@@ -879,6 +894,10 @@ impl AmbientEngine {
             early: Early::new(sample_rate),
             walls,
             scoop: [0, 1].map(|_| Filter::new(SCOOP_HERTZ, SCOOP_WIDTH, sample_rate as f32)),
+            whole_asked: (DULLS.1, THINS.0),
+            whole: (DULLS.1, THINS.0),
+            whole_dull: [0, 1].map(|_| Filter::new(DULLS.1, WHOLE_WIDTH, sample_rate as f32)),
+            whole_thin: [0, 1].map(|_| Filter::new(THINS.0, WHOLE_WIDTH, sample_rate as f32)),
             // The electric piano lives where the scoop digs.
             scoop_depth: if generated == Some(Style::Lofi) || banded {
                 0.0
@@ -1198,12 +1217,16 @@ impl AmbientEngine {
             }
             self.drone_section_target = playing.drone;
             let curves = &written.piece.sections[section].curves;
+            // A section that says nothing of it hears the piece whole.
+            self.whole_asked = (DULLS.1, THINS.0);
             if !curves.is_empty() || written.curved {
                 let mut sounds = written.piece.sounds;
                 for curve in curves {
                     let value = curve.at(progress);
                     match curve.aim {
                         Aim::Wind => written.machines.set_wind(value),
+                        Aim::Dull => self.whole_asked.0 = value,
+                        Aim::Thin => self.whole_asked.1 = value,
                         // The playhead counts its steps by it; no
                         // machine has a tempo to set.
                         Aim::Tempo => {}
@@ -1227,6 +1250,29 @@ impl AmbientEngine {
             }
             let brightness = (self.conductor.brightness() * self.shading[0]).min(1.0);
             written.machines.control(dt, brightness);
+        }
+        // The whole piece's filters follow what is asked, by ratio, so
+        // that a jump from one section to the next is a quick sweep and
+        // not a click.
+        if self.whole != self.whole_asked {
+            let follow = (dt / WHOLE_SECONDS).min(1.0) as f32;
+            let near = |now: f32, asked: f32| {
+                let next = now * (asked / now).powf(follow);
+                if (next / asked - 1.0).abs() < 1e-3 {
+                    asked
+                } else {
+                    next
+                }
+            };
+            self.whole = (
+                near(self.whole.0, self.whole_asked.0),
+                near(self.whole.1, self.whole_asked.1),
+            );
+            let rate = self.sample_rate as f32;
+            for side in 0..2 {
+                self.whole_dull[side].set(self.whole.0, WHOLE_WIDTH, rate);
+                self.whole_thin[side].set(self.whole.1, WHOLE_WIDTH, rate);
+            }
         }
         self.brightness = self.conductor.brightness();
         let shade = self.shading[0];
@@ -1684,6 +1730,25 @@ impl AmbientEngine {
             left += fade * WET * space * early.0;
             right += fade * WET * space * early.1;
         }
+        // What a section hears the whole piece through, where it asks:
+        // dulled above a frequency, thinned under another. A piece that
+        // asks for neither is not passed through either.
+        let (left, right) = if self.whole.0 < DULLS.1 {
+            (
+                self.whole_dull[0].tick(left).low,
+                self.whole_dull[1].tick(right).low,
+            )
+        } else {
+            (left, right)
+        };
+        let (left, right) = if self.whole.1 > THINS.0 {
+            (
+                self.whole_thin[0].tick(left).high,
+                self.whole_thin[1].tick(right).high,
+            )
+        } else {
+            (left, right)
+        };
         // The piece's own level comes before the limiter, which then
         // keeps a piece turned up under the ceiling like any other.
         let left = self.level * self.scoop[0].dip(left, self.scoop_depth);
@@ -4069,6 +4134,90 @@ mod tests {
                 .iter()
                 .all(|sample| sample.is_finite() && sample.abs() <= 1.0));
         }
+    }
+
+    #[test]
+    fn a_section_hears_the_whole_piece_dulled_or_thinned() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // Two sections of a bar of two seconds each: the first may say
+        // what the piece is heard through, the second says nothing.
+        let render = |curves: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\nplay a b\n[a]\nbars 1\n\
+                 lead: a4:4 c5:4 e5:8\nbass: a1:8 e2:8\n\
+                 kick: x...x...x...x...\nhat: x.x.x.x.x.x.x.x.\n{curves}\n\
+                 [b]\nbars 1\nlead: a4:4 c5:4 e5:8\nbass: a1:8 e2:8\n\
+                 kick: x...x...x...x...\nhat: x.x.x.x.x.x.x.x."
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{curves}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 12 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize;
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // What is high in a sound, and what is low: how much it moves
+        // from one frame to the next, and what a slow follower keeps.
+        let high = |heard: &[f32]| {
+            let steps: Vec<f32> = heard.windows(2).map(|pair| pair[1] - pair[0]).collect();
+            loud(&steps)
+        };
+        let low = |heard: &[f32]| {
+            let mut kept = 0.0f32;
+            let followed: Vec<f32> = heard
+                .iter()
+                .map(|sample| {
+                    kept += 0.05 * (sample - kept);
+                    kept
+                })
+                .collect();
+            loud(&followed)
+        };
+        let whole = render("", 512);
+        // The third pass of the first section, eight seconds in, and of
+        // the second, ten seconds in.
+        let (first, second) = (frames(8.2)..frames(9.8), frames(10.5)..frames(11.9));
+
+        // Dulled above 300 Hz, three quarters of the top of the section
+        // are taken away and its bottom is left.
+        let dulled = render("dull: 300 > 300", 512);
+        assert!(high(&dulled[first.clone()]) < 0.35 * high(&whole[first.clone()]));
+        assert!(low(&dulled[first.clone()]) > 0.7 * low(&whole[first.clone()]));
+        // Thinned under 1500 Hz, it is the other way round.
+        let thinned = render("thin: 1500 > 1500", 512);
+        assert!(low(&thinned[first.clone()]) < 0.25 * low(&whole[first.clone()]));
+        assert!(high(&thinned[first.clone()]) > 0.5 * high(&whole[first.clone()]));
+        // A curve opens it through the section: duller at its start
+        // than at its end.
+        let opened = render("dull: 200 > 3500", 512);
+        let (start, end) = (frames(8.1)..frames(8.6), frames(9.4)..frames(9.9));
+        let share = |heard: &[f32], span: std::ops::Range<usize>| {
+            high(&heard[span.clone()]) / high(&whole[span])
+        };
+        assert!(share(&opened, start) < 0.5 * share(&opened, end));
+        // The section after it says nothing, and hears the piece whole
+        // again: to the sample, once the filter has let go.
+        for heard in [&dulled, &thinned, &opened] {
+            assert_eq!(heard[second.clone()], whole[second.clone()]);
+        }
+        // At the far end of each nothing is taken away, and nothing is
+        // changed: to the sample.
+        assert_eq!(render("dull: 20000 > 20000\nthin: 20 > 20", 512), whole);
+        // Whatever the size of the blocks it is asked for.
+        let both = "dull: 400 > 3000\nthin: 20 > 600";
+        let blocks = render(both, 512);
+        assert_eq!(blocks, render(both, 64));
+        assert_eq!(blocks, render(both, 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
     }
 
     #[test]

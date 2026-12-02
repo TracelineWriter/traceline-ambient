@@ -1142,6 +1142,12 @@ impl Sounds {
     }
 }
 
+/// The hertz the whole piece may be dulled above, and thinned under. At
+/// the far end of each nothing is taken away: 20 000 dulls nothing, and
+/// 20 thins nothing.
+pub(crate) const DULLS: (f32, f32) = (100.0, 20_000.0);
+pub(crate) const THINS: (f32, f32) = (20.0, 8_000.0);
+
 /// What a curve moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Aim {
@@ -1150,6 +1156,10 @@ pub(crate) enum Aim {
     /// The section's tempo: the playhead reads it, step by step, and no
     /// machine is told.
     Tempo,
+    /// What the whole piece is heard through: the hertz above which it is
+    /// dulled, and the hertz under which it is thinned.
+    Dull,
+    Thin,
     /// A setting of a machine.
     Sound(Machine, Setting),
 }
