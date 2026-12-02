@@ -1437,53 +1437,32 @@ is for an ear: the twenty-six files that read the album, nine pieces and
 seventeen sketches, render as they did, to the bit, and so do four
 pieces that do not read it.
 
-The theme of the first part begins half a bar early. It was four phrases
-of two bars, sung twice, and every one of the eight began on the first
-beat of a bar, the beat its chord begins on: the melody, the chords, the
-bass and the drums all came round together. Now a phrase begins on the
-third beat of the bar before its chord, and its first two notes lead to
-the bar line where they followed it. The theme's first two notes are the
-last of the section before it, and its last note ends half a bar before
-its own section does. The notes, their strengths and everything under
-them are what they were. Chosen by ear on 2026-12-01 among three sketches
-of where the phrases fall and over the theme as it was:
-`pieces/sketches/nebula-eight-upbeat.txt`, with `-plain`, `-long` and
-`-short` beside it. In the sketch the first time through is as written.
-In the part it is `varied`, as it was, and the takes of a theme cut
-after its first two notes are not the ones the part had. Read from the
-notes of the sketch: fifteen of the melody's notes are outside the chord
-under them, where eight were, and the D that leads into the theme passes
-a semitone over the C sharp of the bass, octaves apart, for an eighth
-note. Measured over four and a half minutes with seeds 1, 2 and 3, the
-sequence as it was: without its lead the part renders as it did, to the
-bit, and over the theme the whole is as loud as it was, to three
-hundredths of a decibel. With seed 1, on both passes, the lead sounds
-the written notes of the second time half a bar earlier than it did. For
-the two notes sung in the section before the theme, the lead's filter is
-held through that section where the theme's begins: the tail of the note
-before it, 47 dB under full scale, is darker by a difference 20 dB under
-that tail. `check` finds no note that a take adds a semitone from
-another line.
-
-Under that theme the sequence makes room for the phrases. Heard by the
-author on 2026-12-01, on an excerpt of the part with seed 1, from the
-two bars before the theme into the section after it, the upbeat left a
-doubt: perhaps too dense against the sequence, which is a restless one.
-Measured on the take heard, it was not the notes of the sequence: under
-the theme it adds two to those the sketch has, in sixteen bars, and
-leaves a few out. With the phrases begun early, the two notes a phrase
-begins with fell on the half bar where the sequence, still on the chord
-before, runs towards the bar line, and where the melody used to hold a
-long note. Now the sequence leaves out the second half of every other
-bar under the theme, and of the last bar before it: the two notes are
-sung over its echo, and it comes back on the first beat with the chord.
-Chosen by ear the same day on the same excerpt, among three: the part
-with the upbeat alone, this, and the sequence kept whole with less of it
-sent into the echo under the theme, a line `sequence.echo: 0.4 > 0.4` in
-that section, which was not kept. That is one take of the eight; the
-others were not heard. Measured with seeds 1, 2 and 3: without its
-sequence the part renders as it did with the upbeat alone, to the bit;
-with seed 1 the excerpt is 0.13 dB quieter.
+The theme of the first part began half a bar early for a day, and is
+back on the bar. It is four phrases of two bars, sung twice, and every
+one of the eight begins on the first beat of a bar, the beat its chord
+begins on: the melody, the chords, the bass and the drums all come round
+together. Three sketches of where the phrases fall are kept beside the
+theme as it is: `pieces/sketches/nebula-eight-upbeat.txt`, `-long` and
+`-short`, with `-plain`. The author chose `upbeat` by ear on 2026-12-01,
+the same melody note for note with each phrase begun on the third beat
+of the bar before its chord, and the part played it. Heard there on an
+excerpt with seed 1, it left a doubt: perhaps too dense against the
+sequence, which is a restless one. The sequence was then made to leave
+out the second half of every other bar under the theme, chosen by ear
+the same day over the upbeat alone and over the sequence kept whole with
+less of it sent into the echo. On 2026-12-02 the return of the last part
+was written the same way, in a working copy, and heard on an excerpt
+with seed 1. The author doubted the upbeat still, in both parts, and
+took it back: the first part is the file it was, its sequence whole, and
+the return never changed. What the ear doubted the second time was not
+said, and nothing that follows stands for it. Read from the notes of the
+sketch: begun half a bar early, fifteen of the melody's notes are
+outside the chord under them, where eight are, and the D that leads into
+the theme passes a semitone over the C sharp of the bass, octaves apart,
+for an eighth note. Measured on the take heard in the first part: the
+two notes a phrase begins with fall on the half bar where the sequence,
+still on the chord before, runs towards the bar line, and where the
+melody on the bar holds a long note.
 
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
@@ -1532,18 +1511,15 @@ What is left:
   `nebula-phrase-hand.txt` and `-breath` are kept: a hand left to
   chance, and notes parted where a player breathes, which may be laid
   over the marks.
-- **The return of the last part still sings the theme on the bar.** It
-  says it is the first theme as the first part played it, and the first
-  part now begins each phrase half a bar early, over a sequence that
-  leaves that half bar empty. Whether the return takes the upbeat, and
-  the sequence's silences with it, is for an ear: there the section
-  before the theme ends on a beat where nothing sounds, written to be
-  the breath before it, and the two notes that lead in would take that
-  beat and the one before it, where the lead still holds its long note.
-  The sketches `nebula-eight-long.txt` and `-short` are kept: the second
-  time through the theme a bar longer, its last phrase begun twice, or a
-  bar shorter, its second phrase not left to rest. Either may be laid
-  over the upbeat.
+- **Every phrase of the theme begins on the first beat of a bar.** In
+  the first part and in the return of the last, the melody, the chords,
+  the bass and the drums come round together every eight bars. Found by
+  reading the notes, not by ear, and beginning the phrases half a bar
+  early was tried and taken back, as said above. The sketches
+  `nebula-eight-long.txt` and `-short` are kept: the second time through
+  the theme a bar longer, its last phrase begun twice, or a bar shorter,
+  its second phrase not left to rest. Neither was chosen when the upbeat
+  was.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did

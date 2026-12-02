@@ -18,10 +18,12 @@
 # bars lead in; the last section is the chord the round leads to, then
 # silence.
 #
-# « upbeat » was chosen by ear on 2026-12-01. The first part of the
-# album, « nebula-1.txt », plays it. The others are kept to be heard
-# beside it; they change how many bars the second time takes, which is
-# another thing, and may be laid over it.
+# « upbeat » was chosen by ear on 2026-12-01, and the first part of the
+# album, « nebula-1.txt », played it for a day. Heard there, and tried in
+# the return of the last part, it left a doubt, and on 2026-12-02 the
+# author took it back: the first part sings the theme as this file has
+# it. The four are kept. « long » and « short » change how many bars the
+# second time takes, which is another thing.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \

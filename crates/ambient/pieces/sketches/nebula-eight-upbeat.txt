@@ -30,12 +30,15 @@
 # The melody ends half a bar early too, and the snare's turn fills what
 # it leaves.
 #
-# Chosen by ear on 2026-12-01. The first part of the album plays it,
-# with the first time through the theme « varied », as it was; there the
-# two notes that lead in are the last of the section before the theme.
-# Heard on that part, the two notes a phrase begins with were perhaps
-# too much over the sequence: there it leaves out the half bar they are
-# sung in, which this sketch does not.
+# Chosen by ear on 2026-12-01 among the three, and taken back the day
+# after. The first part of the album played it, with the first time
+# through the theme « varied », as it was, and the two notes that lead
+# in as the last of the section before the theme. Heard on that part,
+# the two notes a phrase begins with were perhaps too much over the
+# sequence, which was made to leave out the half bar they are sung in;
+# this sketch does not. Heard so in the first part, and tried in the
+# return of the last, the upbeat left a doubt still, and on 2026-12-02
+# the author put the theme back on the bar. The sketch is kept.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
