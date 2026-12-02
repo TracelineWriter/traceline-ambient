@@ -69,7 +69,8 @@ length 1
 strike 0.9
 level 0.87
 
-# The choir is nearer here, and darker.
+# The choir is nearer here, and darker where the string machine sings
+# it.
 [sound strings]
 tone 1900
 level 1.2
