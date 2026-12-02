@@ -461,6 +461,8 @@ as they are written:
 
 Two more are for the [arpeggiator](#the-arpeggiator), which works out its
 notes from them: `arp`, its motif, and `chords`, a harmony for it to read.
+And one holds no note: `pedal`, the pedal of whatever has one, written in
+spans: see [The pedal](#the-pedal).
 
 Three rules hold for every track:
 
@@ -474,7 +476,8 @@ Three rules hold for every track:
 ### Notes: `sequence`, `bass`, `lead`
 
 Notes and rests, one after another. Each of these machines plays one note at
-a time.
+a time. A line that is given an instrument may write chords as well: see
+[Chords on a line](#chords-on-a-line).
 
 `sequence2` and `lead2` are a second sequence and a second lead, written
 the same way, with motifs and slides as the first have them. They are for
@@ -1712,6 +1715,97 @@ tape echo is the machines': a line on an instrument is not in it. A slide,
 piece: saved while the piece plays, a change of instrument is refused, as a
 change to the parts is, and the piece is played again to hear it.
 
+### Chords on a line
+
+A synthesiser plays one note at a time. An instrument holds several, and a
+line that one plays may write a chord as the strings and the pad do, its
+notes between square brackets and then its length:
+
+```piece
+format 1
+tempo 60
+
+[sound lead]
+instrument sampled piano or piano
+
+[sound bass]
+instrument sampled piano or piano
+length 1
+
+[only]
+bars 2
+lead: [f4 a4]:8 [e4 g4]:8 | [d4 f4]:8 [d4 f4]:8? |
+bass: [f2 c4]:8 [c3 c4]:8 | [d3 a3]:8 [bb2 bb3]:8 |
+```
+
+Two hands of a piano, each on a line: four voices in two lines.
+
+- A chord holds up to six notes, each written once. They are struck
+  together, and each is a note of the line like any other: `uneven` and
+  `loose` move them one by one, as a hand does.
+- A mark of strength follows the chord and is for all of it:
+  `[d4 f4]:8?`. A voice to bring out is written on another line.
+- Notes and chords mix on a line: `g4:4 [b3 d4 g4]:12`.
+- A `~` does not stand before a chord.
+- A chord is refused on a line that a synthesiser plays, or would play
+  where there is no bank. The line names one of the engine's own
+  instruments, or a sampled one and what stands in for it, as in
+  `instrument sampled piano or piano`. The pad and the strings are where a
+  synthesiser plays chords.
+
+### The pedal
+
+The pedal of a piano lifts its dampers: a note goes on ringing once its key
+is let go, until the pedal comes up. A section writes it as a track of its
+own, `pedal`, in spans: `ped` and a length is the pedal held down for that
+long, and a rest is the pedal up.
+
+```piece
+format 1
+tempo 66
+
+[sound lead]
+instrument sampled piano or piano
+
+[sound bass]
+instrument sampled piano or piano
+length 1
+
+[only]
+bars 2
+lead:  b4:6 a4:2 g4:4 d5:4 | d5:4 a4:8 -:4 |
+bass:  g2:2 d3:2 g3:2 b3:2 d4:2 b3:2 g3:2 d3:2 | d3:2 f#3:2 a3:2 d4:2 f#4:2 d4:2 a3:2 f#3:2 |
+pedal: ped:16 | ped:12 -:4 |
+```
+
+The left hand is one line of eighth notes, and the pedal holds them through
+the bar. In the second bar the right hand plays a second voice under a note
+the pedal is holding, and the pedal comes up for the last beat.
+
+| Written | Meaning |
+| --- | --- |
+| `ped:16` | the pedal down for a bar |
+| `ped:8 ped:8` | a change of pedal on the half bar: what was ringing stops, and what is struck there is held |
+| `-:4` | the pedal up for a beat |
+| `pedal: ped:16`, and nothing more | the pedal changed on every bar of the section: a short track repeats |
+
+- While the pedal is down, a note whose key is let go rings on as its
+  string does. It is damped when the pedal comes up, as it is without a
+  pedal when its key is let go. A note let go just as the pedal changes is
+  not carried into the next.
+- It is a track like the others: counted in steps and parts of steps,
+  checked by the bar lines, taken with `like` and `as` and left out with
+  `without`. It has one version: an `or:` is refused.
+- It is for what has a pedal: the engine's `piano`, the pianos and the
+  electric pianos of a bank, and `keys`. A line on a synthesiser or on
+  another instrument does not hear it, nor do the strings, the pad, the
+  drums and the generated parts.
+- It does not reach past its section: it comes up where the section ends.
+- It falls on the step: `late`, `loose` and `uneven` do not move it.
+- It lets notes ring and does nothing else. With the dampers off, the
+  strings that were not struck answer those that were: that is not there,
+  nor a half pedal.
+
 ## Curves
 
 A curve makes a setting move during a section instead of holding still: a
@@ -2547,6 +2641,7 @@ left to chance, such as where the phaser starts its sweep.
 | --- | --- |
 | Notes | `c0` to `c9` |
 | Notes in a chord | 6 |
+| Notes a line on the `piano` holds at once | 24; past that the one with the least left to live gives way |
 | Bars in a section | 4096 |
 | Tempo | 20 to 300 beats per minute |
 | Strengths of a note | 3: `?` soft, normal, `!` accented |
@@ -2650,6 +2745,12 @@ are not forgotten and so that a writer does not look for what is not there.
   all that it plays at once, and is for a curve.
 - A note cannot be tied across the end of a section.
 - Bar lines are not checked in drum grids.
+- A chord on a line is struck at once and at one strength: no note of it
+  is brought out, and nothing spreads it from the bottom. A chord that is
+  spread is written note by note, under the pedal. A motif holds no chord.
+- There is one pedal, for every line that has one: the two hands of a
+  piano are not pedalled apart, and a pedal held across the end of a
+  section comes up there.
 
 **Sound**
 

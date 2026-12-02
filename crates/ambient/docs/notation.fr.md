@@ -487,6 +487,8 @@ sont jouées telles qu'elles sont écrites :
 
 Deux autres servent à [l'arpégiateur](#larpégiateur), qui en tire ses
 notes : `arp`, son motif, et `chords`, une harmonie qu'il lit.
+Et une ne porte aucune note : `pedal`, la pédale de ce qui en a une, écrite
+en tenues : voir [La pédale](#la-pédale).
 
 Trois règles valent pour toutes les pistes :
 
@@ -502,7 +504,8 @@ Trois règles valent pour toutes les pistes :
 ### Notes : `sequence`, `bass`, `lead`
 
 Des notes et des silences, à la suite. Chacune de ces machines joue une note
-à la fois.
+à la fois. Une ligne à qui l'on donne un instrument peut aussi écrire des
+accords : voir [Des accords sur une ligne](#des-accords-sur-une-ligne).
 
 `sequence2` et `lead2` sont une seconde séquence et un second soliste,
 écrits de la même façon, avec motifs et glissés comme les premiers. Ils
@@ -1811,6 +1814,99 @@ choisi pour tout le morceau : enregistré pendant la lecture, un changement
 d'instrument est refusé, comme un changement des parties, et il faut
 relancer le morceau pour l'entendre.
 
+### Des accords sur une ligne
+
+Un synthétiseur joue une note à la fois. Un instrument en tient plusieurs,
+et une ligne qu'il joue peut écrire un accord comme le font les cordes et la
+nappe, ses notes entre crochets puis sa durée :
+
+```piece
+format 1
+tempo 60
+
+[sound lead]
+instrument sampled piano or piano
+
+[sound bass]
+instrument sampled piano or piano
+length 1
+
+[only]
+bars 2
+lead: [f4 a4]:8 [e4 g4]:8 | [d4 f4]:8 [d4 f4]:8? |
+bass: [f2 c4]:8 [c3 c4]:8 | [d3 a3]:8 [bb2 bb3]:8 |
+```
+
+Les deux mains d'un piano, chacune sur une ligne : quatre voix en deux
+lignes.
+
+- Un accord tient jusqu'à six notes, chacune écrite une fois. Elles sont
+  frappées ensemble, et chacune est une note de la ligne comme une autre :
+  `uneven` et `loose` les déplacent une par une, comme le fait une main.
+- Une marque de force suit l'accord et vaut pour tout l'accord :
+  `[d4 f4]:8?`. Une voix à faire ressortir s'écrit sur une autre ligne.
+- Notes et accords se mêlent sur une ligne : `g4:4 [b3 d4 g4]:12`.
+- Un `~` ne se met pas devant un accord.
+- Un accord est refusé sur une ligne que joue un synthétiseur, ou qu'il
+  jouerait là où il n'y a pas de banque. La ligne nomme un instrument du
+  moteur, ou un instrument échantillonné et ce qui le remplace, comme dans
+  `instrument sampled piano or piano`. C'est sur la nappe et sur les cordes
+  qu'un synthétiseur joue des accords.
+
+### La pédale
+
+La pédale d'un piano lève ses étouffoirs : une note continue de sonner une
+fois sa touche relâchée, jusqu'à ce que la pédale remonte. Une section
+l'écrit comme une piste à elle, `pedal`, en tenues : `ped` et une durée,
+c'est la pédale enfoncée pendant ce temps, et un silence, la pédale levée.
+
+```piece
+format 1
+tempo 66
+
+[sound lead]
+instrument sampled piano or piano
+
+[sound bass]
+instrument sampled piano or piano
+length 1
+
+[only]
+bars 2
+lead:  b4:6 a4:2 g4:4 d5:4 | d5:4 a4:8 -:4 |
+bass:  g2:2 d3:2 g3:2 b3:2 d4:2 b3:2 g3:2 d3:2 | d3:2 f#3:2 a3:2 d4:2 f#4:2 d4:2 a3:2 f#3:2 |
+pedal: ped:16 | ped:12 -:4 |
+```
+
+La main gauche est une ligne de croches, et la pédale les tient pendant la
+mesure. Dans la seconde mesure la main droite joue une seconde voix sous une
+note que la pédale tient, et la pédale remonte pour le dernier temps.
+
+| Écrit | Sens |
+| --- | --- |
+| `ped:16` | la pédale enfoncée pendant une mesure |
+| `ped:8 ped:8` | un changement de pédale à la demi-mesure : ce qui sonnait s'arrête, et ce qui est frappé là est tenu |
+| `-:4` | la pédale levée pendant un temps |
+| `pedal: ped:16`, et rien d'autre | la pédale changée à chaque mesure de la section : une piste courte se répète |
+
+- Tant que la pédale est enfoncée, une note dont la touche est relâchée
+  continue de sonner comme le fait sa corde. Elle est étouffée quand la
+  pédale remonte, comme elle l'est sans pédale quand sa touche est
+  relâchée. Une note relâchée au moment même où la pédale change n'est pas
+  reprise par la suivante.
+- C'est une piste comme les autres : comptée en pas et en parts de pas,
+  vérifiée par les barres de mesure, reprise avec `like` et `as` et laissée
+  de côté avec `without`. Elle a une seule version : un `or:` est refusé.
+- Elle vaut pour ce qui a une pédale : le `piano` du moteur, les pianos et
+  les pianos électriques d'une banque, et `keys`. Une ligne sur un
+  synthétiseur ou sur un autre instrument ne l'entend pas, ni les cordes,
+  la nappe, la batterie et les parties générées.
+- Elle ne dépasse pas sa section : elle remonte là où la section finit.
+- Elle tombe sur le pas : `late`, `loose` et `uneven` ne la déplacent pas.
+- Elle laisse sonner les notes et ne fait rien d'autre. Étouffoirs levés,
+  les cordes qui n'ont pas été frappées répondent à celles qui l'ont été :
+  cela n'y est pas, ni une demi-pédale.
+
 ## Les courbes
 
 Une courbe fait bouger un réglage pendant une section au lieu de le laisser
@@ -2685,6 +2781,7 @@ au hasard, par exemple l'endroit où le phaser commence son balayage.
 | --- | --- |
 | Notes | de `c0` à `c9` |
 | Notes dans un accord | 6 |
+| Notes qu'une ligne sur le `piano` tient à la fois | 24 ; au-delà, celle à qui il reste le moins à vivre cède la place |
 | Mesures dans une section | 4096 |
 | Tempo | 20 à 300 battements par minute |
 | Forces d'une note | 3 : `?` douce, normale, `!` accentuée |
@@ -2799,6 +2896,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   déplace tout ce qu'il joue à la fois, et il est fait pour une courbe.
 - Une note ne peut pas être liée par-dessus la fin d'une section.
 - Les barres de mesure ne sont pas vérifiées dans les grilles de batterie.
+- Un accord sur une ligne est frappé d'un coup et à une seule force : aucune
+  de ses notes n'est mise en avant, et rien ne l'égrène depuis le bas. Un
+  accord égrené s'écrit note par note, sous la pédale. Un motif ne porte
+  pas d'accord.
+- Il y a une seule pédale, pour toutes les lignes qui en ont une : les deux
+  mains d'un piano ne se pédalent pas séparément, et une pédale tenue
+  par-dessus la fin d'une section y remonte.
 
 **Son**
 

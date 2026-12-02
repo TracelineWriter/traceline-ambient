@@ -779,6 +779,8 @@ enum Kind {
     /// An arpeggiator's motif, written as ranks in the chord.
     Ranks,
     Grid(Drum),
+    /// The pedal of whatever has one: the spans it is held down for.
+    Pedal,
 }
 
 fn kind(name: &str) -> Option<Kind> {
@@ -792,6 +794,7 @@ fn kind(name: &str) -> Option<Kind> {
         "pad" => Kind::Stack,
         "chords" => Kind::Harmony,
         "arp" => Kind::Ranks,
+        "pedal" => Kind::Pedal,
         "kick" => Kind::Grid(Drum::Kick),
         "snare" => Kind::Grid(Drum::Snare),
         "hat" => Kind::Grid(Drum::Hat),
@@ -896,9 +899,22 @@ struct Draft {
     /// each of the earlier ones.
     varied: Vec<Varied>,
     earlier_varied: Vec<Vec<Varied>>,
+    /// Whether a line of single notes has written a chord, and the line
+    /// of the file that first did: a chord asks for an instrument, and
+    /// the piece is told where if it gives none.
+    chords: bool,
+    chord_line: Option<usize>,
 }
 
 impl Draft {
+    /// Notes the line of the file just written, if it brought the
+    /// track its first chord.
+    fn written_on(&mut self, line: usize) {
+        if self.chords && self.chord_line.is_none() {
+            self.chord_line = Some(line);
+        }
+    }
+
     /// Counts the track at least `fine` times finer than a step, and
     /// everything written in it so far with it.
     fn refine(&mut self, fine: usize) {
@@ -1322,11 +1338,55 @@ impl Draft {
                     }
                     Some(What::Stack { notes, count })
                 }
-                (Kind::Notes(_), chord) if chord.starts_with('[') => {
-                    return Err(format!(
-                        "« {} » plays one note at a time: chords go on the pad or the strings track",
-                        self.name
-                    ))
+                // A chord on a line is its notes struck together, each a
+                // note of the line like any other: what plays the line
+                // must hold several at once, which is seen to once the
+                // piece has said what does.
+                (Kind::Notes(layer), chord) if chord.starts_with('[') => {
+                    let inside = chord
+                        .strip_prefix('[')
+                        .and_then(|rest| rest.strip_suffix(']'))
+                        .ok_or_else(|| {
+                            format!("« {chord} » is not a chord: write its notes between brackets, as in [d3 a3 f4]:16")
+                        })?;
+                    if slide {
+                        return Err(
+                            "a ~ slides into one note: it cannot stand before a chord".into()
+                        );
+                    }
+                    let steps = self.counted(steps);
+                    let from = self.marks.len();
+                    for name in inside.split_whitespace() {
+                        if self.marks.len() - from == CHORD {
+                            return Err(format!("a chord holds {CHORD} notes at most"));
+                        }
+                        let note = note(name)?;
+                        let twice = self.marks[from..]
+                            .iter()
+                            .any(|mark| matches!(mark.what, What::Note { note: other, .. } if other == note));
+                        if twice {
+                            return Err(format!(
+                                "« {name} » is written twice in « {chord} »: a key is struck once in a chord"
+                            ));
+                        }
+                        self.marks.push(Mark {
+                            at: self.length,
+                            steps,
+                            velocity,
+                            what: What::Note {
+                                layer,
+                                note,
+                                slide: false,
+                            },
+                        });
+                    }
+                    match self.marks.len() - from {
+                        0 => return Err("an empty chord: write - for a silence".into()),
+                        1 => {}
+                        _ => self.chords = true,
+                    }
+                    self.length += steps;
+                    continue;
                 }
                 (Kind::Notes(layer), name) => Some(What::Note {
                     layer,
@@ -1341,6 +1401,20 @@ impl Draft {
                     slide,
                 }),
                 (Kind::Grid(_), _) => None,
+                // The pedal is down or it is up: « ped » and how long,
+                // and a rest while it is up, which is read above.
+                (Kind::Pedal, "ped") if velocity == NORMAL => Some(What::Pedal),
+                (Kind::Pedal, "ped") => {
+                    return Err(
+                        "the pedal is down or up, at no strength: write ped and how long it is held, as in ped:16, without ! or ?"
+                            .into(),
+                    )
+                }
+                (Kind::Pedal, other) => {
+                    return Err(format!(
+                        "« {other} » has no place on the pedal: write ped and how long it is held down, as in ped:16, and - while it is up, as in -:4"
+                    ))
+                }
             };
             let steps = self.counted(steps);
             if let Some(what) = what {
@@ -2707,6 +2781,7 @@ fn finish(
     let steps = bars * BAR * fine;
     let mut tracks = Vec::new();
     let (mut motif, mut harmony, mut strings) = (None, None, None);
+    let mut pedal = None;
     let mut written_sequence = false;
     // The chords a varied motif lands on: the harmony if the section
     // writes one, else what the strings play.
@@ -2780,6 +2855,9 @@ fn finish(
             Kind::Ranks => motif = Some(line),
             // The harmony has one version only: an « or: » is refused.
             Kind::Harmony => harmony = line.versions.into_iter().next(),
+            // So has the pedal, which is no track to be played either:
+            // the notes it holds are told of it as they start.
+            Kind::Pedal => pedal = line.versions.into_iter().next(),
             Kind::Chords => {
                 strings = line.versions.first().cloned();
                 tracks.push(line);
@@ -2843,6 +2921,7 @@ fn finish(
         curves: draft.curves,
         arp,
         harmony: section_harmony,
+        pedal,
         parts: Vec::new(),
         drone: draft.drone.map_or(1.0, |(_, level)| level),
         band: draft.band.map_or([1.0; PLAYERS], |(_, band)| band),
@@ -2884,7 +2963,7 @@ fn raise(marks: &mut [Mark], by: i32) -> Result<(), i32> {
         let notes = match &mut mark.what {
             What::Note { note, .. } => std::slice::from_mut(note),
             What::Chord { notes, count, .. } | What::Stack { notes, count } => &mut notes[..*count],
-            What::Drum { .. } | What::Rank { .. } => continue,
+            What::Drum { .. } | What::Rank { .. } | What::Pedal => continue,
         };
         for note in notes {
             *note += by;
@@ -3240,6 +3319,11 @@ impl Piece {
                             track.name
                         )));
                     }
+                    if track.kind == Kind::Pedal {
+                        return Err(fail(
+                            "the pedal track has one version only: the notes it holds are picked for each pass, and the pedal is the same under them all".into(),
+                        ));
+                    }
                     if track.length == 0 {
                         return Err(fail(format!(
                             "the {} track is empty: write a version before giving another",
@@ -3254,11 +3338,12 @@ impl Piece {
                     let varied = std::mem::take(&mut track.varied);
                     track.earlier_varied.push(varied);
                     track.write(written, &motifs).map_err(fail)?;
+                    track.written_on(line);
                     continue;
                 }
                 let kind = kind(name).ok_or_else(|| {
                     fail(format!(
-                        "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp and chords"
+                        "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp, chords and pedal"
                     ))
                 })?;
                 let fresh = || Draft {
@@ -3271,6 +3356,8 @@ impl Piece {
                     earlier: Vec::new(),
                     varied: Vec::new(),
                     earlier_varied: Vec::new(),
+                    chords: false,
+                    chord_line: None,
                 };
                 // « bass: as dawn » plays what the section above wrote.
                 let from = written.trim().strip_prefix("as ").map(str::trim);
@@ -3315,7 +3402,10 @@ impl Piece {
                 draft.last_track = Some(at);
                 match copied {
                     Some(copied) => draft.tracks[at] = copied,
-                    None => draft.tracks[at].write(written, &motifs).map_err(fail)?,
+                    None => {
+                        draft.tracks[at].write(written, &motifs).map_err(fail)?;
+                        draft.tracks[at].written_on(line);
+                    }
                 }
                 continue;
             }
@@ -3586,6 +3676,9 @@ impl Piece {
         // The line each section starts on, for what can only be said of a
         // section once the whole piece is read.
         let mut section_lines: Vec<usize> = Vec::new();
+        // The lines of single notes that write a chord: which, by what
+        // name, and the line of the file that does.
+        let mut chorded: Vec<(Layer, String, usize)> = Vec::new();
         // For each section, how far it is moved and the line that says so.
         let mut moved: Vec<(i32, usize)> = Vec::new();
         // The first section to ask something of a band, if any does.
@@ -3603,6 +3696,12 @@ impl Piece {
             });
             section_lines.push(draft.line);
             moved.push((draft.moved, draft.moved_at.unwrap_or(draft.line)));
+            chorded.extend(draft.tracks.iter().filter_map(|track| {
+                match (track.kind, track.chord_line) {
+                    (Kind::Notes(layer), Some(line)) => Some((layer, track.name.clone(), line)),
+                    _ => None,
+                }
+            }));
             sections.push(finish(draft, tempo, piece_key)?);
         }
         if let Some((line, _)) = wind_profile {
@@ -3935,6 +4034,30 @@ impl Piece {
                 message,
             })?;
         }
+        // A chord on a line is for an instrument, which holds several
+        // notes at once: a synthesiser holds one. And since a piece is
+        // played without a bank too, a sampled instrument must name what
+        // stands in for it, or the chord would fall on the synthesiser.
+        for (layer, name, line) in chorded {
+            let plays = sounds.patch(layer).played.is_some_and(|played| {
+                !matches!(played.instrument, Instrument::Sampled(_)) || played.stand_in.is_some()
+            });
+            if !plays {
+                let said = match sounds.patch(layer).played {
+                    None => format!("the {name} is played by its synthesiser, which plays one note at a time"),
+                    Some(played) => format!(
+                        "the {name} asks for « {} » and names nothing to stand in for it, so that without a bank it falls on its synthesiser, which plays one note at a time",
+                        played.instrument.name()
+                    ),
+                };
+                return Err(PieceError {
+                    line,
+                    message: format!(
+                        "a chord is written on the {name} track, and {said}: give the line an instrument that plays everywhere, as in « instrument sampled piano or piano » in [sound {name}], or write the chord on the pad or the strings"
+                    ),
+                });
+            }
+        }
         let tuning = match tuning {
             Some((line, value)) => {
                 tuning_of(&value, piece_key).map_err(|message| PieceError { line, message })?
@@ -4069,7 +4192,7 @@ lead.cutoff: 200 > 800
                     What::Chord { notes, count, .. } | What::Stack { notes, count } => {
                         found.extend(&notes[..count]);
                     }
-                    What::Drum { .. } | What::Rank { .. } => {}
+                    What::Drum { .. } | What::Rank { .. } | What::Pedal => {}
                 }
             }
             found
@@ -4845,7 +4968,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 18);
+        assert_eq!(english.len(), 20);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -7719,6 +7842,162 @@ kick: as floor
         // what plays where the instrument cannot.
         let set = sounds("[sound lead]\ncutoff 2222\ninstrument sampled cello\nlevel 0.5");
         assert_eq!((set.lead.cutoff, set.lead.level), (2222.0, 0.5));
+    }
+
+    #[test]
+    fn a_line_writes_chords_for_an_instrument_that_plays_everywhere() {
+        let read =
+            |blocks: &str, lines: &str| Piece::parse(&format!("{blocks}\n[a]\nbars 1\n{lines}"));
+        // A chord is its notes on one step, each a note of the line, at
+        // the strength written after it.
+        let piece = read(
+            "[sound lead]\ninstrument sampled piano or piano",
+            "lead: [a4 c5 e5]:8? g4:8",
+        )
+        .unwrap();
+        let marks: Vec<(usize, usize, i32, f32)> = piece.sections[0].tracks[0].versions[0]
+            .marks
+            .iter()
+            .map(|mark| match mark.what {
+                What::Note { note, layer, .. } => {
+                    assert_eq!(layer, Layer::Lead);
+                    (mark.at, mark.steps, note, mark.velocity)
+                }
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            marks,
+            [
+                (0, 8, 69, SOFT),
+                (0, 8, 72, SOFT),
+                (0, 8, 76, SOFT),
+                (8, 8, 67, NORMAL)
+            ]
+        );
+        // Any instrument a line may be given will do, and the second
+        // lead is the first again, instrument included.
+        for blocks in [
+            "[sound lead]\ninstrument piano",
+            "[sound lead]\ninstrument keys",
+            "[sound lead]\ninstrument vibes",
+            "[sound lead]\ninstrument sampled harp or kalimba",
+        ] {
+            read(blocks, "lead: [a4 c5]:16\nlead2: [e4 g4]:16")
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"));
+        }
+        // A chord of one note is a note, which a synthesiser plays.
+        read("", "lead: [a4]:16").unwrap();
+        // Refused, on the line that writes the chord, with what to write.
+        for (blocks, lines, line, said) in [
+            // A synthesiser plays one note at a time.
+            ("", "lead: [a4 c5]:16", 4, "by its synthesiser"),
+            (
+                "[sound lead]\ninstrument piano\n[sound lead2]\ninstrument synthesiser",
+                "lead: a4:16\nlead2: [e4 g4]:16",
+                8,
+                "the lead2 is played by its synthesiser",
+            ),
+            // So does what a sampled instrument falls on without a bank.
+            (
+                "[sound bass]\ninstrument sampled piano",
+                "lead: a4:16\nbass: [a2 e3]:16",
+                6,
+                "names nothing to stand in for it",
+            ),
+            // What a chord may hold.
+            (
+                "[sound lead]\ninstrument piano",
+                "lead: [a4 a4]:16",
+                5,
+                "written twice",
+            ),
+            (
+                "[sound lead]\ninstrument piano",
+                "lead: [c4 d4 e4 f4 g4 a4 b4]:16",
+                5,
+                "6 notes at most",
+            ),
+            (
+                "[sound lead]\ninstrument piano",
+                "lead: ~[a4 c5]:16",
+                5,
+                "before a chord",
+            ),
+        ] {
+            let error = read(blocks, lines).expect_err(lines);
+            assert_eq!(error.line, line, "{lines}: {error}");
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        // The refusal says what to write instead.
+        let error = read("", "lead: [a4 c5]:16").unwrap_err();
+        assert!(
+            error.message.contains("instrument sampled piano or piano"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn the_pedal_is_a_track_of_spans_kept_apart_from_those_that_are_played() {
+        const PIANO: &str = "tempo 120\n[sound lead]\ninstrument piano";
+        let read = |section: &str| Piece::parse(&format!("{PIANO}\n{section}"));
+        let spans = |piece: &Piece, section: usize| -> Vec<(usize, usize)> {
+            let pedal = piece.sections[section].pedal.as_ref().expect("a pedal");
+            pedal
+                .marks
+                .iter()
+                .map(|mark| {
+                    assert_eq!(mark.what, What::Pedal);
+                    (mark.at, mark.steps)
+                })
+                .collect()
+        };
+        // Down for a span, up for a rest, and checked by the bar lines.
+        let piece = read("[a]\nbars 2\nlead: a4:32\npedal: ped:8 ped:8 | ped:12 -:4 |").unwrap();
+        assert_eq!(spans(&piece, 0), [(0, 8), (8, 8), (16, 12)]);
+        assert_eq!(piece.sections[0].pedal.as_ref().unwrap().length, 32);
+        // It is no track to be played: the section holds its lead only.
+        assert_eq!(piece.sections[0].tracks.len(), 1);
+        // A span may be a part of a step, and the section is then
+        // counted as finely.
+        let fine = read("[a]\nbars 1\nlead: a4:16\npedal: ped:4/3 ped:4/3 ped:4/3 -:12").unwrap();
+        assert_eq!(fine.sections[0].fine, 3);
+        assert_eq!(spans(&fine, 0), [(0, 4), (4, 4), (8, 4)]);
+        // It is taken with a section, left out of one, and taken alone.
+        let taken = read(
+            "[a]\nbars 1\nlead: a4:16\npedal: ped:16\n\
+             [b]\nlike a\n[c]\nlike a without pedal\n[d]\nbars 1\nlead: c5:16\npedal: as a",
+        )
+        .unwrap();
+        assert_eq!(spans(&taken, 1), [(0, 16)]);
+        assert!(taken.sections[2].pedal.is_none());
+        assert_eq!(spans(&taken, 3), [(0, 16)]);
+        // Refused, with what to write.
+        for (section, said) in [
+            (
+                "[a]\nbars 1\nlead: a4:16\npedal: a4:16",
+                "has no place on the pedal",
+            ),
+            ("[a]\nbars 1\nlead: a4:16\npedal: ped:16!", "at no strength"),
+            (
+                "[a]\nbars 1\nlead: a4:16\npedal: ped:12 |",
+                "has 12 steps, not 16",
+            ),
+            (
+                "[a]\nbars 1\nlead: a4:16\npedal: ped:16\nor: ped:8 -:8",
+                "one version only",
+            ),
+            ("[a]\nbars 1\nlead: a4:16\npedal: ped:32", "32 steps long"),
+        ] {
+            let error = read(section).expect_err(section);
+            assert!(error.message.contains(said), "{said}: {error}");
+        }
+        // It is down or up on the step it is written on: no hand drags it.
+        let error = Piece::parse("late pedal 0.1\n[a]\nbars 1\nlead: a4:16").unwrap_err();
+        assert!(
+            error.message.contains("not a track that can be late"),
+            "{error}"
+        );
     }
 
     #[test]

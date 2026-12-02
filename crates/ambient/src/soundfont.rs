@@ -181,6 +181,18 @@ pub(crate) fn line_played_by(
     }
 }
 
+/// Whether what plays a line has a pedal, and so lets a note ring for as
+/// long as the piece's pedal holds it: the engine's piano, the recorded
+/// electric piano, and the pianos of a bank, electric ones among them.
+/// This is the one place that decides it.
+pub(crate) fn pedalled(instrument: Instrument) -> bool {
+    match instrument {
+        Instrument::Piano | Instrument::Keys => true,
+        Instrument::Sampled(number) => place(number).1 < 6,
+        _ => false,
+    }
+}
+
 /// The engine's own instrument nearest to a sampled one, for when there
 /// is no bank to play it from. General MIDI groups its programs in
 /// families of eight, which is most of what this needs to know; one in

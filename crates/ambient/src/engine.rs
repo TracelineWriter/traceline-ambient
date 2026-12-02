@@ -16,7 +16,7 @@ use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
 use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
-use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead};
+use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, CHORD};
 use crate::place::PlaceSound;
 use crate::reverb::{Reverb, Shimmer};
 use crate::rng::Rng;
@@ -255,10 +255,15 @@ const LINE_LEVEL: f32 = 0.25;
 /// A written line that an instrument plays in place of its synthesiser.
 struct LinePlayer {
     player: PartPlayer,
-    /// The note waiting for its moment, as a note of a synthesiser does
-    /// when the piece swings: the frames left to wait, the note, its
-    /// strength, and how long it is held, in seconds.
-    next: Option<(u32, i32, f32, f64)>,
+    /// The notes waiting for their moment, as a note of a synthesiser
+    /// does when the piece swings: for each, the frames left to wait,
+    /// the note, its strength, and how long it is held, in seconds. A
+    /// line holds as many as a chord has notes. What a later step writes
+    /// takes the place of whatever still waits.
+    next: [Option<(u32, i32, f32, f64)>; CHORD],
+    /// Whether what plays the line has a pedal, and so lets a note ring
+    /// for as long as the piece's pedal holds it.
+    pedal: bool,
     /// What the line's sound block says of it that an instrument can
     /// take: its level, how hard it is struck if that is set apart, its
     /// share of the reverberation, and the times a note takes to rise
@@ -675,7 +680,8 @@ impl AmbientEngine {
                             bank,
                             sample_rate,
                         ),
-                        next: None,
+                        next: [None; CHORD],
+                        pedal: soundfont::pedalled(instrument),
                         level: 1.0,
                         strike: 0.0,
                         gain: 1.0,
@@ -1280,6 +1286,10 @@ impl AmbientEngine {
                 written
                     .playhead
                     .advance(&written.piece, &mut written.events);
+                // The first note a step writes for a line takes the place
+                // of whatever still waits there; the others of its chord
+                // wait beside it.
+                let mut first = [true; Layer::ALL.len()];
                 for event in written.events.iter() {
                     // A note of a line that an instrument plays goes to
                     // it, and its synthesiser is not told.
@@ -1289,12 +1299,21 @@ impl AmbientEngine {
                         velocity,
                         seconds,
                         late,
+                        pedal,
                         ..
                     } = *event
                     {
                         if let Some(line) = &mut written.lines[layer as usize] {
                             let wait = (late.max(0.0) * self.sample_rate) as u32;
-                            line.next = Some((wait, note, velocity, seconds));
+                            if std::mem::take(&mut first[layer as usize]) {
+                                line.next = [None; CHORD];
+                            }
+                            // Under the pedal the note rings on once its
+                            // key is let go, if what plays it has one.
+                            let held = if line.pedal { seconds + pedal } else { seconds };
+                            if let Some(free) = line.next.iter_mut().find(|slot| slot.is_none()) {
+                                *free = Some((wait, note, velocity, held));
+                            }
                             continue;
                         }
                     }
@@ -1368,21 +1387,24 @@ impl AmbientEngine {
             band_send = (band_send.0 + frame.send.0, band_send.1 + frame.send.1);
             still_send = frame.still;
             for line in written.lines.iter_mut().flatten() {
-                match line.next {
-                    Some((0, note, velocity, seconds)) => {
-                        line.player.play(
-                            note,
-                            LINE_LEVEL * velocity * line.struck(),
-                            seconds,
-                            line.attack,
-                            line.release,
-                        );
-                        line.next = None;
+                let struck = line.struck();
+                for slot in &mut line.next {
+                    match *slot {
+                        Some((0, note, velocity, seconds)) => {
+                            line.player.play(
+                                note,
+                                LINE_LEVEL * velocity * struck,
+                                seconds,
+                                line.attack,
+                                line.release,
+                            );
+                            *slot = None;
+                        }
+                        Some((wait, note, velocity, seconds)) => {
+                            *slot = Some((wait - 1, note, velocity, seconds));
+                        }
+                        None => {}
                     }
-                    Some((wait, note, velocity, seconds)) => {
-                        line.next = Some((wait - 1, note, velocity, seconds));
-                    }
-                    None => {}
                 }
                 let (l, r) = line.player.tick();
                 // A level glides, as a machine's does in the mix. Where
@@ -3676,6 +3698,63 @@ mod tests {
         assert!(!generated.go_to(0));
         generated.stay(true);
         assert!(!generated.stays());
+    }
+
+    #[test]
+    fn a_piano_line_sounds_its_chords_together_and_rings_under_the_pedal() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // Four bars at 120 to the minute, eight seconds. Two bars of
+        // silence, while the engine comes in; then something short on
+        // the first beat of the third, and nothing after it. No room
+        // and no air, so that what is heard later is the note itself.
+        const PIANO: &str = "[sound lead]\ninstrument piano\nreverb 0";
+        const PEDAL: &str = "pedal: -:32 | ped:16 | -:16 |";
+        let render = |sound: &str, lead: &str, pedal: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\nair 0\n{sound}\n[a]\nbars 4\nlead: -:32 {lead}\n{pedal}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 8 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud a stretch is, counted from where the note is struck.
+        let frames = |seconds: f64| ((4.0 + seconds) * f64::from(RATE)) as usize * 2;
+        let loud = |out: &[f32], from: f64, to: f64| level_of(&out[frames(from)..frames(to)]);
+
+        // A chord is its notes together: more than one of them alone.
+        let one = render(PIANO, "a3:4 -:28", "", 512);
+        let chord = render(PIANO, "[a3 c4 e4]:4 -:28", "", 512);
+        assert!(chord.iter().all(|sample| sample.is_finite()));
+        assert!(loud(&one, 0.0, 0.5) > 0.001, "{}", loud(&one, 0.0, 0.5));
+        assert!(loud(&chord, 0.0, 0.5) > 1.3 * loud(&one, 0.0, 0.5));
+        // Whatever the size of the blocks.
+        assert_eq!(chord, render(PIANO, "[a3 c4 e4]:4 -:28", "", 64));
+
+        // A short note: its key is let go a quarter of a second in, and
+        // a second in it is gone. Under the pedal it rings on, as the
+        // string does, until the pedal comes up with the bar; then it is
+        // damped as it was without one.
+        let dry = render(PIANO, "a3:2 -:30", "", 512);
+        let held = render(PIANO, "a3:2 -:30", PEDAL, 512);
+        assert!(loud(&held, 1.0, 1.5) > 20.0 * loud(&dry, 1.0, 1.5));
+        assert!(loud(&held, 2.8, 3.3) < 0.05 * loud(&held, 1.0, 1.5));
+        // Until the key is let go the two are one note.
+        assert_eq!(held[..frames(0.2)], dry[..frames(0.2)]);
+        assert_eq!(held, render(PIANO, "a3:2 -:30", PEDAL, 64));
+
+        // A synthesiser has no pedal: the line is what it was, to the bit.
+        assert_eq!(
+            render("", "a3:2 -:30", PEDAL, 512),
+            render("", "a3:2 -:30", "", 512)
+        );
     }
 
     /// A written piece of three lines, with these sound blocks before it.
