@@ -577,16 +577,22 @@ pub struct Patch {
     /// default, the line is as it is by itself: a sequence detached at
     /// three quarters, a bass at nine tenths, a lead joined.
     pub length: f32,
+    /// The seconds into its recording that a note of the line starts
+    /// from, for a line that is given one: `0`, the default, is where
+    /// the recording starts. Nothing else has a use for it.
+    pub from: f32,
     /// What plays the line in place of the synthesiser, if the piece
     /// names an instrument for it; see [`Played`].
     pub(crate) played: Option<Played>,
 }
 
 /// The instrument a written line is given in place of its synthesiser: a
-/// sampled one, a struck one, the recorded piano or the string machine.
-/// The line is still written as it was, and the synthesiser, set as its
-/// block sets it, is what plays when a sampled instrument cannot: with no
-/// bank, or none that holds it, unless the piece names another stand-in.
+/// sampled one, a struck one, the recorded piano, the string machine, or
+/// a recording from outside. The line is still written as it was, and the
+/// synthesiser, set as its block sets it, is what plays when a sampled
+/// instrument cannot: with no bank, or none that holds it, unless the
+/// piece names another stand-in. A recording has no stand-in: without its
+/// file the line is silent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Played {
     pub instrument: Instrument,
@@ -827,6 +833,7 @@ pub(crate) enum Setting {
     Level,
     Strike,
     Length,
+    From,
     Tone,
     Phaser,
     Pump,
@@ -834,7 +841,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 54] = [
+    pub(crate) const NAMED: [(&'static str, Self); 55] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -884,6 +891,7 @@ impl Setting {
         ("sub", Self::Sub),
         ("level", Self::Level),
         ("strike", Self::Strike),
+        ("from", Self::From),
         ("length", Self::Length),
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
@@ -941,6 +949,7 @@ impl Setting {
             Self::Sub => (0.0, 1.0),
             Self::Level | Self::Strike => (0.0, 2.0),
             Self::Length => (0.05, 1.0),
+            Self::From => (0.0, 3600.0),
             Self::Phaser => (0.01, 5.0),
         }
     }
@@ -962,6 +971,17 @@ impl Sounds {
         }
     }
 
+    /// Whether a line is given a recording from outside to play.
+    pub(crate) fn recorded(&self, layer: Layer) -> bool {
+        matches!(
+            self.patch(layer).played,
+            Some(Played {
+                instrument: Instrument::Recording(_),
+                ..
+            })
+        )
+    }
+
     /// How the synthesiser of a line is set.
     pub(crate) fn patch(&self, layer: Layer) -> &Patch {
         match layer {
@@ -980,7 +1000,9 @@ impl Sounds {
         // The pad cannot be given an instrument: it has nothing to strike.
         // And it holds a chord for all its length, its release joining
         // one to the next.
-        if machine == Machine::Pad && matches!(setting, Setting::Strike | Setting::Length) {
+        if machine == Machine::Pad
+            && matches!(setting, Setting::Strike | Setting::Length | Setting::From)
+        {
             return None;
         }
         // And only the pad has a chord to drive as one sound.
@@ -1077,6 +1099,7 @@ impl Sounds {
             Setting::Level => &mut patch.level,
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
+            Setting::From => &mut patch.from,
             Setting::Pump => &mut patch.pump,
             Setting::Tone | Setting::Phaser | Setting::Grind => return None,
         })
@@ -1173,6 +1196,7 @@ impl Default for Sounds {
             lfo_shape: LfoShape::Sine,
             rate: 0.25,
             turn: 0.0,
+            from: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1236,6 +1260,7 @@ impl Default for Sounds {
             lfo_shape: LfoShape::Sine,
             rate: 0.25,
             turn: 0.0,
+            from: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1303,6 +1328,7 @@ impl Default for Sounds {
                 lfo_shape: LfoShape::Sine,
                 rate: 0.25,
                 turn: 0.0,
+                from: 0.0,
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
@@ -1367,6 +1393,7 @@ impl Default for Sounds {
                 lfo_shape: LfoShape::Sine,
                 rate: 0.25,
                 turn: 0.0,
+                from: 0.0,
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
@@ -2173,7 +2200,12 @@ impl Piece {
             piece.air = 0.0;
             found.push(Held {
                 line: name,
-                seconds: seconds * held(line, self.sounds.patch(line).length),
+                seconds: seconds
+                    * held(
+                        line,
+                        self.sounds.patch(line).length,
+                        self.sounds.recorded(line),
+                    ),
                 starts: before as f64 * step,
                 piece,
             });
@@ -2562,7 +2594,8 @@ impl Piece {
     /// it with this bank, or without one, at that sample rate. The two
     /// differ when a sampled instrument has to be stood in for. The
     /// written lines that name an instrument follow, each under the name
-    /// of its line.
+    /// of its line; one that names a recording the bank was not given is
+    /// played by « nothing ».
     pub fn players(
         &self,
         bank: Option<&SoundBank>,
@@ -2583,9 +2616,15 @@ impl Piece {
             // Then the written lines that name an instrument.
             .chain(Layer::ALL.into_iter().filter_map(|layer| {
                 let played = self.sounds.patch(layer).played?;
-                let playing =
-                    crate::soundfont::line_played_by(played, bank, f64::from(sample_rate))
-                        .map_or_else(|| "its synthesiser".to_string(), Instrument::name);
+                let playing = match played.instrument {
+                    Instrument::Recording(label)
+                        if !bank.is_some_and(|bank| bank.recorded(label).is_some()) =>
+                    {
+                        "nothing".to_string()
+                    }
+                    _ => crate::soundfont::line_played_by(played, bank, f64::from(sample_rate))
+                        .map_or_else(|| "its synthesiser".to_string(), Instrument::name),
+                };
                 Some((layer.name(), played.instrument.name(), playing))
             }))
             // And the strings, if an instrument is to play their chords.
@@ -2595,6 +2634,39 @@ impl Piece {
                         .map_or_else(|| "the string machine".to_string(), Instrument::name);
                 ("strings", played.instrument.name(), playing)
             }))
+            .collect()
+    }
+
+    /// How far into its recording a note of a line starts, on a step of
+    /// a section: what the line's sound block says, or the section's
+    /// curve for it, which a note takes as it starts. A setting that
+    /// followed the curve as the others do would be a moment behind,
+    /// and the first note of a pass would start where the last pass
+    /// left off.
+    pub(crate) fn starts_from(&self, section: usize, step: usize, layer: Layer) -> f32 {
+        let said = self.sounds.patch(layer).from;
+        let Some(section) = self.sections.get(section) else {
+            return said;
+        };
+        let aim = Aim::Sound(layer.machine(), Setting::From);
+        let progress = step as f64 / section.steps as f64;
+        section
+            .curves
+            .iter()
+            .find(|curve| curve.aim == aim)
+            .map_or(said, |curve| curve.at(progress))
+    }
+
+    /// The recordings from outside the piece asks for: the line that
+    /// plays each, and the name it calls it by. Whoever plays the piece
+    /// gives each its file; see [`SoundBank::recording`].
+    pub fn recordings(&self) -> Vec<(&'static str, String)> {
+        Layer::ALL
+            .into_iter()
+            .filter_map(|layer| match self.sounds.patch(layer).played?.instrument {
+                Instrument::Recording(label) => Some((layer.name(), label.as_str().to_string())),
+                _ => None,
+            })
             .collect()
     }
 
@@ -2677,7 +2749,19 @@ const JOINED: f64 = 1.02;
 /// line's `length` says, and `0` if it says nothing: the sequence and the
 /// bass are then detached and the lead is joined to the next note. A
 /// length of `1` joins any line as the lead is joined.
-fn held(layer: Layer, said: f32) -> f64 {
+///
+/// A line given a recording is cut where its note ends: all of the note
+/// unless the line says less, and nothing over. What a joined note has
+/// over its length would be the start of what follows in the recording,
+/// heard under the next note.
+fn held(layer: Layer, said: f32, recorded: bool) -> f64 {
+    if recorded {
+        return if said > 0.0 {
+            f64::from(said.min(1.0))
+        } else {
+            1.0
+        };
+    }
     if said >= 1.0 {
         JOINED
     } else if said > 0.0 {
@@ -2950,7 +3034,7 @@ impl Playhead {
                 let written = lasting(mark.steps);
                 out.push(match mark.what {
                     What::Note { layer, note, slide } => {
-                        let share = held(layer, said(layer));
+                        let share = held(layer, said(layer), piece.sounds.recorded(layer));
                         Event::Note {
                             layer,
                             note,
@@ -3050,7 +3134,11 @@ impl Playhead {
                 }
                 let note = ladder(&chord[..count], rank) + 12 * arp.octave;
                 if (12..=120).contains(&note) {
-                    let share = held(Layer::Sequence, said(Layer::Sequence));
+                    let share = held(
+                        Layer::Sequence,
+                        said(Layer::Sequence),
+                        piece.sounds.recorded(Layer::Sequence),
+                    );
                     out.push(Event::Note {
                         layer: Layer::Sequence,
                         note,

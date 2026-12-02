@@ -22,6 +22,7 @@ use crate::machines::{PartSynth, StringMachine};
 use crate::modal::Modal;
 use crate::piano::Piano;
 use crate::piece::{Patch, Sounds, Vowel};
+use crate::sample::{Hit, Sampler};
 use crate::score::LoopVoiceSpec;
 use crate::soundfont::SoundBank;
 use crate::spatial::Orbit;
@@ -43,6 +44,18 @@ const KEYS_LEVEL: f32 = 0.85;
 /// How hard a synthesiser is played for a part's level.
 const SYNTH_STRIKE: f32 = 6.0;
 
+/// The note that reads a recording as it was made: middle C. A note
+/// above it reads faster, an octave up twice as fast and for half as
+/// long, and one below it slower.
+const RECORDED_AT: i32 = 60;
+
+/// How loud a recording is played for a line's level: a note of usual
+/// strength, on a line at its usual level, plays it as loud as it was
+/// made, on each side. The engine strikes such a note at 0.15, and what
+/// is put in the middle is turned down on each side by the square root
+/// of two.
+const RECORDED_LEVEL: f32 = std::f32::consts::SQRT_2 / 0.15;
+
 /// How much of a part goes to the listener's two ears when it is placed
 /// around the head, against its level when it is not.
 const PLACED_LEVEL: f32 = 0.7;
@@ -59,6 +72,9 @@ enum Sound {
     /// A sampled instrument, and the sample rate its holds are counted at.
     #[cfg(feature = "soundfont")]
     Sampled(Box<crate::soundfont::Sampled>, f64),
+    /// A recording from outside, and the seconds into it that a note
+    /// starts from. With no recording to read, it is silent.
+    Recorded(Box<Sampler>, f64),
 }
 
 pub(crate) struct PartPlayer {
@@ -174,6 +190,16 @@ impl PartPlayer {
                 sounds.strings_vowel,
             ))),
             Outboard::Struck(struck) => Sound::Struck(Box::new(Modal::new(struck, sample_rate))),
+            // A recording the bank was not given leaves its line silent:
+            // nothing of the engine's can stand in for a sound from
+            // outside, and the piece plays without it.
+            Outboard::Recording(label) => {
+                let sampler = match bank.and_then(|bank| bank.recorded(label)) {
+                    Some(recorded) => Sampler::sharing(recorded.clone(), sample_rate),
+                    None => Sampler::new(Vec::new(), sample_rate),
+                };
+                Sound::Recorded(Box::new(sampler), 0.0)
+            }
             Outboard::Polysynth => {
                 let mut synth = PartSynth::pad(sounds, sample_rate);
                 if let Some((_, depth)) = vibrato {
@@ -250,6 +276,16 @@ impl PartPlayer {
             Sound::Piano(_) => {}
             #[cfg(feature = "soundfont")]
             Sound::Sampled(..) => {}
+            // A recording is where it was made, in no tuning.
+            Sound::Recorded(..) => {}
+        }
+    }
+
+    /// Where in its recording a note starts from now on, in seconds. It
+    /// says nothing to a player of anything else.
+    pub(crate) fn start_from(&mut self, seconds: f64) {
+        if let Sound::Recorded(_, from) = &mut self.sound {
+            *from = seconds.max(0.0);
         }
     }
 
@@ -274,6 +310,24 @@ impl PartPlayer {
             }
             #[cfg(feature = "soundfont")]
             Sound::Sampled(sampled, sample_rate) => sampled.play(note, level, hold, *sample_rate),
+            // The note is the pace the recording is read at, and its
+            // length cuts it. It has died away by the time the note
+            // ends, over its release: let go only then, it would say the
+            // start of what follows in the recording under the next
+            // note. Started inside the recording, it comes in over its
+            // attack, where a cut at once would click; started where
+            // the recording does, it is what was made.
+            Sound::Recorded(sampler, from) => sampler.play(&Hit {
+                sample: 0,
+                speed: 2f64.powf(f64::from(note - RECORDED_AT) / 12.0),
+                gain: RECORDED_LEVEL * level,
+                pan: 0.0,
+                late: 0.0,
+                hold: (hold - release).max(0.0),
+                release,
+                from: *from,
+                rise: if *from > 0.0 { attack } else { 0.0 },
+            }),
         }
     }
 
@@ -307,6 +361,8 @@ impl PartPlayer {
             Sound::Piano(piano) => piano.tick(),
             #[cfg(feature = "soundfont")]
             Sound::Sampled(sampled, _) => sampled.tick(),
+            // A vibrato bends the pace it is read at, as a tape wavers.
+            Sound::Recorded(sampler, _) => sampler.tick(self.bend),
             // A synthesiser has a filter of its own to be bright with.
             Sound::Synth(synth) => {
                 let (left, right) = synth.tick(self.tone);
@@ -328,6 +384,70 @@ impl PartPlayer {
         match &mut self.orbit {
             Some(orbit) => orbit.tick(PLACED_LEVEL * (left + right)),
             None => (left, right),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::instrument::Label;
+
+    #[test]
+    fn a_recording_is_played_as_it_was_made_and_faster_by_a_higher_note() {
+        const RATE: u32 = 48_000;
+        // A tenth of a second that climbs, so that every frame is told
+        // from its neighbours.
+        let made: Vec<i16> = (0..4_800).map(|frame| 4 * frame).collect();
+        let bank = SoundBank::recording("take", &crate::sample::wav_bytes(RATE, 1, &made))
+            .expect("a recording");
+        let sounds = Sounds::default();
+        let heard = |bank: Option<&SoundBank>, note: i32, from: f64| -> Vec<(f32, f32)> {
+            let label = Label::new("take").expect("a name");
+            let mut player = PartPlayer::line(
+                Outboard::Recording(label),
+                &sounds.sequence2,
+                &sounds,
+                bank,
+                f64::from(RATE),
+            );
+            player.start_from(from);
+            // A note of usual strength on a line at its usual level, as
+            // the engine strikes it.
+            let (attack, release) = (
+                f64::from(sounds.sequence2.attack),
+                f64::from(sounds.sequence2.release),
+            );
+            player.play(note, 0.15, 1.0, attack, release);
+            (0..4_000).map(|_| player.tick()).collect()
+        };
+        let frame = |at: usize| f32::from(made[at]) / 32_768.0;
+        // At middle C it is what was recorded, as loud, on both sides.
+        let plain = heard(Some(&bank), 60, 0.0);
+        for (at, (left, right)) in plain.iter().enumerate().skip(1) {
+            assert!((left - frame(at)).abs() < 2e-4, "{at}: {left}");
+            assert_eq!(left, right);
+        }
+        // An octave up it is read twice as fast, and is over in half
+        // the time.
+        let above = heard(Some(&bank), 72, 0.0);
+        for (at, (left, _)) in above.iter().enumerate().take(2_300).skip(1) {
+            assert!((left - frame(2 * at)).abs() < 2e-4, "{at}: {left}");
+        }
+        assert!(above[2_500..].iter().all(|(left, _)| left.abs() < 1e-5));
+        // Started inside, it is the recording from there on, once it
+        // has come in over the line's attack, two thousandths of a
+        // second on a sequence left as it is.
+        let inside = heard(Some(&bank), 60, 0.05);
+        assert!(inside[0].0 < 0.1 * frame(2_400));
+        for (at, (left, _)) in inside.iter().enumerate().take(2_300).skip(100) {
+            assert!((left - frame(2_400 + at)).abs() < 2e-4, "{at}: {left}");
+        }
+        // A recording the bank was not given, or no bank at all, leaves
+        // the line silent.
+        let other = SoundBank::measured_piano(&crate::piano::small_table()).expect("a piano");
+        for bank in [None, Some(&other)] {
+            assert!(heard(bank, 60, 0.0).iter().all(|both| *both == (0.0, 0.0)));
         }
     }
 }

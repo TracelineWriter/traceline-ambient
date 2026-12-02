@@ -1121,6 +1121,65 @@ so:
   author chose by ear among them, are still instruments a line of
   notes is given, and no kit of the grid.
 
+- **A recording played by a line.** Built on 2026-12-02, the first
+  step of a recording played by a piece. Asked how a piece should point
+  at a sound the engine did not make, the author chose that day: the
+  piece calls it by a name, and whoever plays the piece gives the file,
+  as a bank is given. So a line's sound block says `instrument
+  recording break`, and `play` and `render` take `--recording
+  break=FILE.wav`, a WAV of 16 bits. The piece is read without it:
+  nothing of the engine's can stand in for a sound from outside, so a
+  line whose recording was not given is silent, the rest plays as
+  written, and `play` says which line and what to pass. The note is the
+  pace the recording is read at, middle C as it was made and an octave
+  up twice as fast; its length cuts it; and `from`, a setting a curve
+  moves, says how many seconds into the recording a note starts, which
+  each note takes as it starts. A cloud beside such a line is made of
+  grains of the recording. A piece that names no recording renders as
+  it did, to the bit, checked on a hundred and forty-five renders of
+  ten minutes.
+
+  Measured, in tests: at middle C a recording is what was made, as
+  loud, frame for frame, and an octave up it is every second frame;
+  without its file, or with a bank that holds another, the piece is
+  what it is with the line at rest, to the sample; and the render is
+  the same whatever the size of the blocks asked for.
+
+  A sketch, `pieces/sketches/recording-break.txt`, as the author chose
+  for a first sound to try it on: two bars of the engine's own drums,
+  rendered to a file by `recording-break-source.txt`, with nothing to
+  fetch and no licence to read. It plays them as made, then their first
+  half bar said again shorter and shorter, twice as fast, half as fast,
+  and in sixteen slices the last first. Measured on it: a part said
+  again is the first time over, to 66 dB; each of the sixteen slices is
+  the one it should be; and where a note starts inside the recording,
+  on a stroke, coming in over a thousandth of a second takes a decibel
+  from its first five thousandths. Two defects were found by measuring
+  it and put right before anything was heard. A note joined to the
+  next ran a fiftieth over its length, as a lead's does, and said the
+  start of the next stroke of the recording under the note that
+  followed: a line given a recording is now cut where its note ends,
+  having died away by then. And a note came in over three thousandths
+  of a second whatever the line said, which took 3 dB from a stroke:
+  it comes in over the line's `attack`.
+
+  **Heard by the author on 2026-12-02**, the five ways one after the
+  other in one file, some five seconds each: it holds. Asked to say
+  where, should a note click as it starts, a cut be unclean or the
+  slices not hold together as a rhythm, the author named no place.
+  Nothing was said of one way apart from the others.
+
+  Left, of a recording: it is read forwards only, and at one pace a
+  note, so there is no sound played backwards and no scratch; a slice
+  is a place in seconds, not a number, and the engine does not know a
+  recording's tempo, so nothing fits one to the bars of a piece or
+  makes it longer without lowering it; it is one channel, of 16 bits;
+  a drum grid cannot strike one, nor a generated part play one;
+  `check` and the desktop player are given none; and there is no
+  recipe that fetches recordings with their licences, as the banks
+  have. The sound it was tried on is the engine's own: a beat from a
+  record and a word are still to be given to it.
+
 Built elsewhere the same day, under *Music that is dark and hard*
 below, and met as `main` was brought in: what a drive does, `bite`,
 which is the hard saturation this entry lacked; a share of the pump
@@ -1146,8 +1205,9 @@ down. Heard against the refrain as it was, in one file with the lead
 at one level, and kept. Not sketched: words said in time on few
 pitches, and a shout.
 
-What is left, in the order proposed: a recording played by a piece;
-the cuts; and the cast, which is the entry on the desk.
+What is left, in the order proposed: of a recording played by a
+piece, what the entry above leaves; the cuts; and the cast, which is
+the entry on the desk.
 
 ## Music that is dark and hard
 
@@ -1342,6 +1402,53 @@ What is left, by what the sketches ran into:
   fourth by ear**, heard after a recorded crash and the third, alone
   and on two bars of the riff. Not heard: whether the cymbal is still
   heard as saturated in the room.
+- **A riff that is more its own.** Asked whether the riff of
+  `brut-riff.txt` could be published as original: nothing in it is
+  copied, and it is made of the commonest figures of this music, a
+  pedal in sixteenths, accents on the third, the fifth and the
+  seventh, a tritone to end on, over E minor, C and D. Three variants
+  were proposed, which differ from it in their notes alone:
+  `brut-riff-turn.txt`, accents three steps apart and a last bar on B
+  major; `brut-riff-line.txt`, a bass that walks through four chords;
+  and `brut-riff-stop.txt`, F natural over the pedal and a fourth bar
+  that stops twice. **Heard by the author on 2026-12-02**, four bars
+  of each after the first: `brut-riff.txt` stays the sketch it was,
+  and the third is chosen for a piece still to be made. Not checked,
+  and not something a measure can say: that none of them is some
+  existing riff. Not heard: their « open » sections, where the second
+  and the third change the chords under the pad.
+- **A piece from that riff, « Foundry ».** `pieces/foundry.txt`,
+  1:57: the riff alone, doubled, over a pad, a bar that holds and
+  rolls into a theme, the theme and its answer, the riff again, and
+  an end on the bar that stops. Every sound in it is one an ear has
+  passed on a sketch. Three themes were proposed over the riff,
+  `brut-theme-long.txt`, `brut-theme-stops.txt` and
+  `brut-theme-fall.txt`. **Heard by the author on 2026-12-02: the
+  second sounds out of tune and the third is on the edge of it.**
+  Looked up in the notes played: the riff strikes F natural, with an
+  accent, on the second beat of its bars on E, and those two themes
+  hold an E over it, a semitone under; the first holds a B. The piece
+  takes the first, of which nothing was said. **Heard in the piece:
+  a run of high notes catches at the start of a line**, then, after
+  three places a semitone or a tritone from the riff were rewritten,
+  **many notes still catch.** Heard layer by layer: the theme is clean
+  over the bass and the drums, and **catches once the sequence comes
+  in.** Measured: the sequence's filter opens to 3 kHz with a
+  resonance, and it has as much sound between 800 Hz and 3 kHz, where
+  the theme sings, as in its own register. Under the theme alone it
+  is set lower, opens less and does not resonate. **Heard: the
+  catching is gone.** The rewritten notes were not the cause and stay,
+  being what was heard at the last. **Heard through after that: the
+  theme's movement makes some notes far too bright beside the
+  others.** Measured note by note: all are about as bright, and the
+  four written with an accent are 4 dB louder, up to 6 at their
+  loudest. The accents were taken out of the theme. **Heard: its
+  notes are even.** **Heard through once more: the theme is a little
+  too loud**, and is 2 dB lower, chosen by ear beside what it was; and
+  a stray sound at the end, which was the render and not the piece,
+  a quarter of a second of the piece starting over. Nothing else was
+  said of the form, of the « open » section, where the pad holds E
+  under the riff's F, or of the end.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
@@ -2138,6 +2245,11 @@ What is left, by what each would open:
 | Source | What it gives | What it opens |
 | --- | --- | --- |
 | Grains of something other than a sound's own last seconds: a recording, a render | textures whose matter is not played by the piece | what the cloud below cannot be made of |
+
+Since 2026-12-02 a line may be given a recording from outside, under
+*Electronic music with a beat*, and a cloud beside it is then made of
+what the line plays of that recording. Grains of a recording that no
+line plays are still what this row asks for.
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the

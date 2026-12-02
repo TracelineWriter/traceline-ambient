@@ -58,7 +58,11 @@
 //! `--piano FILE` for a piano measured and written down as a table by
 //! `tools/piano-model`, which then plays a sampled piano in place of the
 //! bank's, or of the engine's own where there is no bank (it needs no
-//! feature), `--lofi` for the lofi style, `--piece FILE` to play a
+//! feature), `--recording NAME=FILE.wav` for a recording from outside that
+//! a piece calls by that name (16-bit PCM; it needs no feature, and may be
+//! given as many times as there are recordings; a line whose recording is
+//! not given is silent, which is said as the piece starts),
+//! `--lofi` for the lofi style, `--piece FILE` to play a
 //! written piece (see `pieces/nebula-1.txt`), `--binaural` for headphones, `--volume V`, and
 //! `--seconds S` to stop by itself instead of listening to the keyboard.
 //!
@@ -489,6 +493,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 piano_table = Some(value.clone());
                 true
             }
+            "--recording" => {
+                // A recording from outside, under the name a piece calls
+                // it by: laid over the bank as the others are.
+                let (name, file) = value.split_once('=').ok_or(
+                    "--recording wants a name and a file, as in --recording break=FILE.wav",
+                )?;
+                let read = SoundBank::open_recording(name, file)?;
+                bank = Some(match bank.take() {
+                    Some(under) => under.improved_by(read),
+                    None => read,
+                });
+                true
+            }
             "--playlist" => {
                 playlist = Some(Playlist::open(&value)?);
                 source = Some(PathBuf::from(&value));
@@ -536,7 +553,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         if !ok {
             eprintln!(
-                "usage: play [--seed N] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--playlist FILE] [--binaural | --stereo] [--atmosphere NAME] \
+                "usage: play [--seed N] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--recording NAME=FILE.wav]... [--playlist FILE] [--binaural | --stereo] [--atmosphere NAME] \
                  [--intensity 0..1] [--density 0..1] [--volume 0..1] [--finish] [--loudness LUFS] [--notes FILE] [--seconds S] \
                  [--from SECTION|TIME] [--loop SECTION] [--solo NAMES] [--mute NAMES]\n\
                  atmospheres: {}",
@@ -734,17 +751,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // the listener should know which.
     if let Some(piece) = &started {
         let players = piece.players(listed.as_ref(), player.sample_rate());
+        // A recording that was not given leaves its line silent: nothing
+        // of the engine's stands in for a sound from outside.
+        let silent: Vec<(&str, String)> = piece
+            .recordings()
+            .into_iter()
+            .filter(|(_, name)| !listed.as_ref().is_some_and(|bank| bank.has_recording(name)))
+            .collect();
+        let is_silent = |part: &str| silent.iter().any(|(line, _)| *line == part);
         for (part, asked, playing) in &players {
+            if is_silent(part) {
+                continue;
+            }
             if asked == playing {
                 println!("  {part} plays {playing}");
             } else {
                 println!("  {part} asks for {asked}: played by {playing} instead");
             }
         }
+        for (line, name) in &silent {
+            println!(
+                "  {line} asks for the recording « {name} », which was not given: it is silent. Pass its file with --recording {name}=FILE.wav"
+            );
+        }
         if let Some(table) = &piano_table {
             println!("  a piano is played from the measured one: {table}");
         }
-        let stood_in = players.iter().any(|(_, asked, playing)| asked != playing);
+        let stood_in = players
+            .iter()
+            .any(|(part, asked, playing)| asked != playing && !is_silent(part));
         if stood_in && listed.is_none() {
             println!(
                 "  no SoundFont given: pass one with --soundfont FILE.sf2 to hear the sampled instruments"

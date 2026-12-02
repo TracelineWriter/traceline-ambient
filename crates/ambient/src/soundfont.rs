@@ -23,9 +23,10 @@
 //! instrument it is made from. A general bank is then never asked for it
 //! under the number of another: it lacks it, and the stand-in plays.
 
-use crate::instrument::Instrument;
+use crate::instrument::{Instrument, Label};
 use crate::piano::Table;
 use crate::piece::Played;
+use crate::sample::Sample;
 use std::sync::Arc;
 
 /// The number of the piano, which a measured one is played in place of:
@@ -249,8 +250,9 @@ pub(crate) fn family_level(number: u16) -> f32 {
 /// A bank of sampled instruments, read from a SoundFont file (`.sf2`),
 /// with any number of others laid over it: see [`SoundBank::improved_by`].
 /// It may also hold a piano that was measured and written down as a
-/// table: see [`SoundBank::measured_piano`]. Cheap to clone: the
-/// recordings and the table are shared.
+/// table, see [`SoundBank::measured_piano`], and recordings from outside,
+/// each under the name a piece calls it by: see [`SoundBank::recording`].
+/// Cheap to clone: the recordings and the table are shared.
 #[derive(Clone)]
 pub struct SoundBank {
     /// The files this bank is made of, the first read at the bottom. An
@@ -259,6 +261,9 @@ pub struct SoundBank {
     fonts: Vec<std::sync::Arc<rustysynth::SoundFont>>,
     /// A measured piano, played in place of any piano of the files.
     piano: Option<Arc<Table>>,
+    /// The recordings from outside, each under its name. One given again
+    /// under a name is the one played.
+    recordings: Vec<(Label, Arc<Vec<Sample>>)>,
 }
 
 impl SoundBank {
@@ -278,6 +283,7 @@ impl SoundBank {
                 Ok(Ok(font)) => Ok(Self {
                     fonts: vec![std::sync::Arc::new(font)],
                     piano: None,
+                    recordings: Vec::new(),
                 }),
                 Ok(Err(error)) => Err(format!("not a SoundFont this engine reads: {error}")),
                 Err(_) => Err("not a SoundFont this engine reads: the file is damaged".into()),
@@ -310,6 +316,7 @@ impl SoundBank {
             #[cfg(feature = "soundfont")]
             fonts: Vec::new(),
             piano: Some(Arc::new(Table::read(table)?)),
+            recordings: Vec::new(),
         })
     }
 
@@ -321,6 +328,55 @@ impl SoundBank {
         Self::measured_piano(&text).map_err(|error| format!("{}: {error}", path.display()))
     }
 
+    /// A bank of one recording from outside, a beat, a word, a noise,
+    /// under the name a piece calls it by, read from the bytes of a WAV
+    /// file: 16-bit PCM, and two channels are mixed down to one. A line
+    /// that asks for a recording of that name plays it; one that asks for
+    /// a name no bank holds is silent, and the piece plays without it.
+    /// This needs no feature, and plays at any sample rate. Laid over
+    /// another bank with [`SoundBank::improved_by`], it adds its
+    /// recording to what that bank holds. Fails with a reason if the
+    /// name is not one a piece can write, or the bytes not such a file.
+    pub fn recording(name: &str, bytes: &[u8]) -> Result<Self, String> {
+        let label = Label::new(name).ok_or_else(|| {
+            format!(
+                "« {name} » cannot name a recording: a name is letters without accents, digits and dashes, {} at most, as in « break »",
+                Label::MOST
+            )
+        })?;
+        let sample = Sample::from_wav(bytes).map_err(|why| {
+            format!("not a recording this engine reads, a WAV file of 16-bit PCM: {why}")
+        })?;
+        Ok(Self {
+            #[cfg(feature = "soundfont")]
+            fonts: Vec::new(),
+            piano: None,
+            recordings: vec![(label, Arc::new(vec![sample]))],
+        })
+    }
+
+    /// Reads a recording from a file, under the name a piece calls it by.
+    pub fn open_recording(name: &str, path: impl AsRef<std::path::Path>) -> Result<Self, String> {
+        let path = path.as_ref();
+        let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        Self::recording(name, &bytes).map_err(|error| format!("{}: {error}", path.display()))
+    }
+
+    /// Whether the bank holds a recording under that name.
+    pub fn has_recording(&self, name: &str) -> bool {
+        Label::new(name).is_some_and(|label| self.recorded(label).is_some())
+    }
+
+    /// The recording a piece calls by that name, if the bank holds one:
+    /// the last given under it.
+    pub(crate) fn recorded(&self, label: Label) -> Option<&Arc<Vec<Sample>>> {
+        self.recordings
+            .iter()
+            .rev()
+            .find(|(held, _)| *held == label)
+            .map(|(_, recorded)| recorded)
+    }
+
     /// This bank with another laid over it: an instrument the other holds
     /// is played from the other, and every instrument it lacks is still
     /// played from this one. This is how a few instruments recorded in
@@ -329,6 +385,8 @@ impl SoundBank {
     /// bank laid over is the first asked.
     #[must_use]
     pub fn improved_by(self, better: SoundBank) -> Self {
+        let mut recordings = self.recordings;
+        recordings.extend(better.recordings);
         #[cfg(feature = "soundfont")]
         {
             let mut fonts = self.fonts;
@@ -336,12 +394,14 @@ impl SoundBank {
             Self {
                 fonts,
                 piano: better.piano.or(self.piano),
+                recordings,
             }
         }
         #[cfg(not(feature = "soundfont"))]
         {
             Self {
                 piano: better.piano.or(self.piano),
+                recordings,
             }
         }
     }
@@ -586,6 +646,40 @@ mod sampled {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bank_holds_a_recording_under_the_name_a_piece_calls_it_by() {
+        let wav = |level: i16| crate::sample::wav_bytes(8_000, 1, &[level; 80]);
+        let bank = SoundBank::recording("break", &wav(16_384)).expect("a recording");
+        assert!(bank.has_recording("break"));
+        assert!(!bank.has_recording("word"));
+        // It holds no instrument: a part that asks for one is stood in
+        // for as it would be without a bank.
+        assert!(!bank.plays(42, 48_000.0));
+        // Laid over another, each keeps what it holds, and a recording
+        // given again under a name is the one played.
+        let word = SoundBank::recording("word", &wav(8_192)).expect("a recording");
+        let louder = SoundBank::recording("break", &wav(32_767)).expect("a recording");
+        let both = bank.clone().improved_by(word).improved_by(louder);
+        assert!(both.has_recording("break") && both.has_recording("word"));
+        let label = Label::new("break").expect("a name");
+        let first = bank.recorded(label).expect("held");
+        let last = both.recorded(label).expect("held");
+        assert!(!Arc::ptr_eq(first, last));
+        // A name a piece cannot write is refused, and so is a file that
+        // is not a recording, each with what is read.
+        for name in ["", "two words", "été", "a-name-far-too-long-to-be-written"] {
+            let refused = SoundBank::recording(name, &wav(1)).unwrap_err();
+            assert!(
+                refused.contains("cannot name a recording"),
+                "{name}: {refused}"
+            );
+        }
+        let refused = SoundBank::recording("break", b"not a recording").unwrap_err();
+        assert!(refused.contains("16-bit PCM"), "{refused}");
+        let missing = SoundBank::open_recording("break", "no/such/file.wav").unwrap_err();
+        assert!(missing.starts_with("no/such/file.wav: "), "{missing}");
+    }
 
     #[test]
     fn every_named_instrument_has_a_program_and_a_stand_in() {
