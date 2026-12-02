@@ -19,7 +19,7 @@ use crate::conductor::Scale;
 use crate::events::Events;
 use crate::groove::Drum;
 use crate::groove::{Rules, WrittenChord, PLAYERS};
-use crate::instrument::Instrument;
+use crate::instrument::{Instrument, Label};
 use crate::rng::Rng;
 use crate::score::Score;
 use crate::soundfont::SoundBank;
@@ -602,6 +602,22 @@ pub struct Patch {
     /// notes start to its end, for a line that is given one: the note is
     /// then the slice, and not the pace. `0`, the default, cuts nothing.
     pub slices: f32,
+    /// How much of the line is heard through the recorded voice its
+    /// sound names, from `0` to `1`: the notes are the line's and the
+    /// articulation the voice's. `0`, the default, is the line as it is
+    /// written; so is any amount while no recording is given.
+    pub vocoder: f32,
+    /// How many bands the voice and the line are cut into for that, a
+    /// whole number: few are a robot, many keep the vowels apart.
+    pub bands: f32,
+    /// Seconds the level of a band takes to follow the voice.
+    pub follow: f32,
+    /// How much of the top of the voice itself is let through beside
+    /// the line: the noise of its consonants, which no band can say.
+    pub consonants: f32,
+    /// The recording whose voice shapes the line, by the name the piece
+    /// calls it by, if its sound names one.
+    pub(crate) spoken: Option<Label>,
     /// What plays the line in place of the synthesiser, if the piece
     /// names an instrument for it; see [`Played`].
     pub(crate) played: Option<Played>,
@@ -857,6 +873,10 @@ pub(crate) enum Setting {
     Length,
     From,
     Slices,
+    Vocoder,
+    Bands,
+    Follow,
+    Consonants,
     Tone,
     Phaser,
     Pump,
@@ -864,7 +884,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 57] = [
+    pub(crate) const NAMED: [(&'static str, Self); 61] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -917,6 +937,10 @@ impl Setting {
         ("strike", Self::Strike),
         ("from", Self::From),
         ("slices", Self::Slices),
+        ("vocoder", Self::Vocoder),
+        ("bands", Self::Bands),
+        ("follow", Self::Follow),
+        ("consonants", Self::Consonants),
         ("length", Self::Length),
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
@@ -976,6 +1000,10 @@ impl Setting {
             Self::Length => (0.05, 1.0),
             Self::From => (0.0, 3600.0),
             Self::Slices => (0.0, 64.0),
+            Self::Vocoder => (0.0, 1.0),
+            Self::Bands => (4.0, 32.0),
+            Self::Follow => (0.002, 0.5),
+            Self::Consonants => (0.0, 2.0),
             Self::Phaser => (0.01, 5.0),
         }
     }
@@ -1029,7 +1057,14 @@ impl Sounds {
         if machine == Machine::Pad
             && matches!(
                 setting,
-                Setting::Strike | Setting::Length | Setting::From | Setting::Slices
+                Setting::Strike
+                    | Setting::Length
+                    | Setting::From
+                    | Setting::Slices
+                    | Setting::Vocoder
+                    | Setting::Bands
+                    | Setting::Follow
+                    | Setting::Consonants
             )
         {
             return None;
@@ -1136,6 +1171,10 @@ impl Sounds {
             Setting::Length => &mut patch.length,
             Setting::From => &mut patch.from,
             Setting::Slices => &mut patch.slices,
+            Setting::Vocoder => &mut patch.vocoder,
+            Setting::Bands => &mut patch.bands,
+            Setting::Follow => &mut patch.follow,
+            Setting::Consonants => &mut patch.consonants,
             Setting::Pump => &mut patch.pump,
             Setting::Tone | Setting::Phaser | Setting::Grind => return None,
         })
@@ -1245,6 +1284,11 @@ impl Default for Sounds {
             turn: 0.0,
             from: 0.0,
             slices: 0.0,
+            vocoder: 0.0,
+            bands: 16.0,
+            follow: 0.02,
+            consonants: 0.0,
+            spoken: None,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1311,6 +1355,11 @@ impl Default for Sounds {
             turn: 0.0,
             from: 0.0,
             slices: 0.0,
+            vocoder: 0.0,
+            bands: 16.0,
+            follow: 0.02,
+            consonants: 0.0,
+            spoken: None,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1388,6 +1437,11 @@ impl Default for Sounds {
                 turn: 0.0,
                 from: 0.0,
                 slices: 0.0,
+                vocoder: 0.0,
+                bands: 16.0,
+                follow: 0.02,
+                consonants: 0.0,
+                spoken: None,
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
@@ -1455,6 +1509,11 @@ impl Default for Sounds {
                 turn: 0.0,
                 from: 0.0,
                 slices: 0.0,
+                vocoder: 0.0,
+                bands: 16.0,
+                follow: 0.02,
+                consonants: 0.0,
+                spoken: None,
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
@@ -2811,6 +2870,20 @@ impl Piece {
             .filter_map(|layer| match self.sounds.patch(layer).played?.instrument {
                 Instrument::Recording(label) => Some((layer.name(), label.as_str().to_string())),
                 _ => None,
+            })
+            .collect()
+    }
+
+    /// The recorded voices the piece asks for: the line each shapes, and
+    /// the name the piece calls it by. Whoever plays the piece gives each
+    /// its file, as it does a recording a line plays; a line whose voice
+    /// is not given sounds as it is written.
+    pub fn voices(&self) -> Vec<(&'static str, String)> {
+        Layer::ALL
+            .into_iter()
+            .filter_map(|layer| {
+                let label = self.sounds.patch(layer).spoken?;
+                Some((layer.name(), label.as_str().to_string()))
             })
             .collect()
     }

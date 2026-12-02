@@ -1238,6 +1238,60 @@ so:
   slices not hold together as a rhythm, the author named no place.
   Nothing was said of one way apart from the others.
 
+- **A line heard through a recorded voice.** Built on 2026-12-02, for a
+  break where a synthetic piece wants a human voice saying « la la la »
+  on its melody, from an author who does not sing: a vocoder, in
+  `vocoder`. A line's sound block names the voice as a line names a
+  recording it plays, `spoken recording lala`, the file is given the
+  same way, `--recording lala=FILE.wav`, and `vocoder`, from 0 to 1 and
+  0 unless told, is how much of the line the voice takes, which a curve
+  brings in for a section. The author chose both that day, against
+  naming the recording with `vocoder` itself, and against a voice
+  played by the notes of another line: the voice starts with the
+  section, `from` seconds into its file, and again each time a section
+  starts. `bands`, 4 to 32, `follow`, the seconds a band takes to follow
+  the voice, and `consonants`, how much of the voice's own top is let
+  through, are its other settings. The recording is brought to one
+  level where it speaks when the engine is built, so that how loud a
+  take was made does not count. Without its file a line sounds as it is
+  written, and `play` says which and what to pass. A piece that names
+  no voice renders as it did, to the bit, checked on twenty-two renders
+  of a minute and a half.
+
+  Measured, in tests: the line is heard where the voice speaks, about
+  as loud as it was written, and all but gone between two syllables;
+  the line keeps its pitch and takes the bands of the vowel; a take
+  twenty times quieter gives the same; without the file, with a bank
+  that holds another, or at a `vocoder` of 0, the piece is what it is
+  without a voice, to the sample; the voice starts again with each
+  section; and the render is the same whatever the size of the blocks
+  asked for.
+
+  A sketch, `pieces/sketches/vocoder.txt`: a phrase of two bars on a
+  wall of seven sawtooths, as written, through the voice, half through
+  it, in six bands, in thirty-two, and followed over a seventh of a
+  second. No recording of a voice exists yet: its voice is the engine's
+  own, a synthesiser through a mouth saying seven syllables, rendered
+  to a file by `vocoder-voice.txt`. Measured on it: through the voice
+  the phrase is as loud as written, within half a decibel, in sixteen
+  bands and in six, and 3 dB under in thirty-two; between two syllables
+  it falls to a tenth of what it is on them.
+
+  **Nothing of it was heard.** Its levels, the span of its bands, 110
+  to 7600 Hz, and how wide they are, are set by measure on a voice that
+  is not one. Whether a spoken « la la la » is understood on a line,
+  whether sixteen bands and a fiftieth of a second are the right
+  defaults, and whether it belongs in the break it was made for, are
+  for the author's ear, on a take of the author's voice.
+
+  Left: the pad's chords, which are what a vocoder is best known on,
+  have no voice, nor has a line given an instrument; a voice cannot be
+  placed later in a section than its start, cut into syllables or said
+  in another order, which a voice played by the notes of a line would
+  give; nothing tells a consonant from a vowel, so `consonants` is the
+  top of the voice all the time it speaks; and a take is a WAV of 16
+  bits, which a telephone's recording must first be turned into.
+
   Left then: reading backwards and slices by number, which the next
   entry is; and what that entry leaves.
 
