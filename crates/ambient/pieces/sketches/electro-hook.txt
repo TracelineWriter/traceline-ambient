@@ -23,8 +23,9 @@
 #   no cabinet, and the bank has no driven guitar to put there.
 # - The low string struck short is a second sequence, a sawtooth cut off
 #   at half its length. It is one note at a time: no chord of it.
-# - The line that sings is a lead through a mouth, « vowel a ». It says
-#   one vowel for the whole piece.
+# - The line that sings is a lead phrased as a singer phrases: a breath
+#   after each phrase, a slide into the notes it rests on, a waver that
+#   comes only on the notes that last. It says no word.
 # - The drums are six sounds of one box, driven all together: the clap
 #   and the cymbal are turned down beside the others, but none has a
 #   drive of its own.
@@ -135,26 +136,25 @@ chorus 0.3
 reverb 0.6
 level 1.8
 
-# The line that sings: three sawtooths through a mouth.
+# The line that sings: three sawtooths, a slide and a late waver.
 [sound lead]
 wave saw
 voices 3
-detune 12
-vowel a
-cutoff 2200
-opening 1.2
-rising 0.05
+detune 10
+cutoff 1800
+opening 1.4
+rising 0.06
 closing 0.9
 attack 0.03
-release 0.35
-glide 0.07
-vibrato 0.006
-vibrato_delay 0.8
+release 0.4
+glide 0.09
+vibrato 0.007
+vibrato_delay 0.7
 drive 0.2
 chorus 0.25
-echo 0.6
+echo 0.5
 reverb 1.1
-level 0.9
+level 0.97
 
 # The noise that climbs: a tone too low for its filter to let through,
 # so that only the noise mixed into it is heard.
@@ -248,8 +248,8 @@ like ground
 bars 8
 pad: [e2 b2 e3]:6 [e2 b2 e3]:6 [e2 b2 e3]:4 [c2 g2 c3]:6 [c2 g2 c3]:6 [c2 g2 c3]:4
 pad: [g2 d3 g3]:6 [g2 d3 g3]:6 [g2 d3 g3]:4 [d2 a2 d3]:6 [d2 a2 d3]:6 [d2 a2 d3]:4
-lead: b4:8 g4:4 a4:4 | g4:12 e4:4 | b4:8 ~d5:4 b4:4 | a4:12 -:4 |
-lead: b4:8 g4:4 a4:4 | c5:12 b4:4 | d5:8 b4:4 g4:4 | a4:8 f#4:8 |
+lead: b4:6 a4:2 g4:4 a4:4 | ~g4:10 -:2 e4:2 g4:2 | b4:6 a4:2 b4:4 ~d5:4 | a4:10 -:6 |
+lead: b4:6 a4:2 g4:4 a4:4 | ~c5:10 -:2 b4:2 c5:2 | d5:6 b4:2 g4:4 ~e5:4 | ~f#5:4 d5:4 ~a4:8 |
 strings.level: 1 > 1.1
 kick:  x..x..x...x...x. x..x..x..xx...x.
 snare: ....X.......X... ....X.......X.xx

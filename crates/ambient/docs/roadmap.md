@@ -144,11 +144,11 @@ on 2026-12-01:
   bit when everything is heard.
 
 Done since, on 2026-12-01: the window has a switch only for the sounds
-the piece gives something to play, which `heard` says: Landing shows
-`wind`, `band` and `place`, and no longer the synthesisers it writes
-nothing for. Tests pin the list; the window was not looked at again and
-nothing was heard, as no sound changes. The command-line player still
-takes every name.
+the piece gives something to play, which `heard` says: Landing, which
+wrote no line of its own then, showed `wind`, `band` and `place`, and no
+longer the synthesisers it wrote nothing for. Tests pin the list; the
+window was not looked at again and nothing was heard, as no sound
+changes. The command-line player still takes every name.
 
 Wanted: an editor for piece files with some graphics to it, built with
 [GPUI](https://www.gpui.rs/), the Rust interface toolkit of the Zed editor.
@@ -258,18 +258,18 @@ What is left:
   the band, which no shipped piece had asked of it. Heard: the author
   listened that day to a minute of each, the theme closing open and then
   at home, and kept *line*, one long phrase of few notes. It stays a
-  sketch, on the author's word of 2026-12-02: Landing does not write it,
-  and is itself kept as a sketch since that day.
-  Measured: every note is in the key, and every held one on its chord
-  but an eleventh; the theme stands three decibels under the band;
-  `check` does not mark the sketch. It leaves Landing at 0:12, where the
-  theme comes in, and with the theme muted it is Landing, to the bit,
-  over six minutes at two seeds. Found on the way, by `check`: at its
-  usual level the theme stood four decibels above the band, and its long
-  notes came back by up to 8.6 dB in the room that moves; `still 1` and
-  a harder strike hold them under a decibel. Not heard: the sketch as it
-  plays, where the theme comes once a chorus and its two closes by
-  chance.
+  sketch, on the author's word of 2026-12-02, and so does Landing, kept
+  as a sketch since that day, which writes the theme since, on the
+  author's word again. Measured: every note is in the key, and every
+  held one on its chord but an eleventh; the theme stands three decibels
+  under the band; `check` does not mark Landing. It changes at 0:12,
+  where the theme comes in, and with the theme muted it is the file it
+  was, to the bit, over six minutes at two seeds. Found on the way, by
+  `check`: at its usual level the theme stood four decibels above the
+  band, and its long notes came back by up to 8.6 dB in the room that
+  moves; `still 1` and a harder strike hold them under a decibel. Not
+  heard: Landing as it plays, where the theme comes once a chorus and
+  its two closes by chance.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
@@ -1098,8 +1098,12 @@ the two bars cut into syllables that two synthesisers say in turn, one
 on « a » and one on « o ». The three lines alone are at one level by
 measure. Asked which sings best, the author answered the lead. So a
 sung line is written for a lead, and neither a vowel that moves nor a
-recording is waited for to write one. Not sketched: words said in
-time on few pitches, and a shout.
+recording is waited for to write one. The refrain of `electro-hook`
+was then written again that way, its mouth taken away: four phrases of
+two bars, each with its breath, in place of eight bars of notes set
+down. Heard against the refrain as it was, in one file with the lead
+at one level, and kept. Not sketched: words said in time on few
+pitches, and a shout.
 
 What is left, in the order proposed: a recording played by a piece;
 the cuts; and the cast, which is the entry on the desk.
@@ -1711,6 +1715,28 @@ notes it played and not the same samples: its oscillators are where the
 theme left them. The twenty-nine other files that read the album render
 as they did, to the bit, over two minutes with seed 1.
 
+The return of the last part, which says it is the first theme as the
+first part played it, takes the same sequence: asked for by the author
+on 2026-12-02, heard the same day on an excerpt with seed 1, from the
+long note before the return to two bars into the fade, as it was and
+then as it is, and kept. There the theme is as written and the lead is
+five oscillators wide, as they were. The part is in the natural minor,
+so the pace on its chord of A is written out, `pace-a`, as its pulse
+there already was. Measured over five and a half minutes: with seeds 1,
+2 and 3 the part without its sequence renders as it did, to the bit;
+with seed 1 the first sample that differs is the second eighth note of
+the return, and the return is 0.14 dB quieter. `check` marks nothing it
+did not mark. The notes of the bars on the beats were not read from the
+render, as they were for the first part.
+
+The album was rendered again on 2026-12-02 with the first part and the
+return of the last as they now are: chords walked, drums that turn at
+the end of a phrase, a sequence that answers the theme. The six parts
+between have none of the three. The author listened to that render the
+same day and found it rather better, and asked for nothing more: the
+parts between stay as they are. Which of the two renders was heard, for
+loudspeakers or for headphones, and whether to its end, was not said.
+
 The cradle song of the last part is a fourth higher, note for note. The
 part sings the four phrases of the sixth part moved up three degrees,
 into D minor. Two of them, `rise` and `settle`, have a B, which is not a
@@ -1783,14 +1809,14 @@ What is left:
   the theme a bar longer, its last phrase begun twice, or a bar shorter,
   its second phrase not left to rest. Neither was chosen when the upbeat
   was.
-- **The return of the last part still plays the pulse in every bar.**
-  It says it is the first theme as the first part played it, and under
-  that theme the first part's sequence now answers the melody. Whether
-  the return takes that is for an ear: there the lead is five
-  oscillators wide, and the pulse of the fourth chord is the part's own.
-  The sketches `nebula-pulse-rests.txt` and `-led` are kept: the
-  sequence silent for the second half of every other bar, or its figure
-  left in place while only the notes that must change do.
+- **Everywhere else the sequence runs under the melody.** Under the
+  theme, in the first part and in the return of the last, it answers.
+  The other parts, and the last before its return, play their figure in
+  every bar whatever is sung over it. Whether any of them takes an
+  answer of its own is for an ear. The sketches `nebula-pulse-rests.txt`
+  and `-led` are kept: the sequence silent for the second half of every
+  other bar, or its figure left in place while only the notes that must
+  change do.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
@@ -2471,6 +2497,22 @@ What is left, by what each would open:
   is something to listen for, and fails the command only when asked.
   For an ear to say, piece by piece, where it is the body of the line
   and where it is a note played twice.
+
+  `check` played a line on a recorded instrument as what stands in for
+  it, having no bank, so what it said of the lines of Solstice was said
+  of their synthesisers. It takes one now (2026-12-02), `--soundfont`
+  and `--piano` as the player and the renderer take them, and every
+  render it makes is then made with it. Measured so, on the general
+  bank: the widow's two lines come back by 1.7 dB where their
+  synthesisers do by 0.8 to 1.5; the lion's two, whose first is a
+  recorded horn, by 4.1 and 4.4, where theirs do by under 1, and are
+  marked. Not
+  looked into: whether that is the horn's own swell, which an ear
+  takes for the instrument, or a note heard to be played again. The
+  lion was found good by ear with the bank, and the mark undoes
+  nothing. With a bank the two columns, loudspeakers and headphones,
+  say the same to a tenth of a decibel on every line tried; why was
+  not looked into either.
 
   The room, which the engine can do something about. Its lengths move,
   so that a long tail does not ring like metal, and what it gives back
