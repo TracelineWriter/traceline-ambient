@@ -12,7 +12,7 @@ use crate::cloud::{self, Cloud};
 use crate::conductor::{nearest_to_hold, rubbing, Conductor, Notes};
 use crate::dsp::{Filter, Pink};
 use crate::events::Events;
-use crate::groove::{self, Groove, Rules};
+use crate::groove::{self, Groove, Keyboard, Rules};
 use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
 use crate::machines::{Machines, MIX_GLIDE_SECONDS};
@@ -686,7 +686,15 @@ impl AmbientEngine {
                 let tape = rules
                     .as_ref()
                     .map_or_else(|| Rules::lofi().tape, |rules| rules.tape);
-                let mut band = Band::new(Rng::new(band_seed), sample_rate, tape);
+                // The keys on the engine's piano, where the groove says
+                // so. Its table is read, a test says so: were it not,
+                // the recorded piano would play rather than leave the
+                // keys silent.
+                let piano = rules
+                    .as_ref()
+                    .filter(|rules| rules.keyboard == Keyboard::Piano)
+                    .and_then(|_| crate::piano::shipped());
+                let mut band = Band::new(Rng::new(band_seed), sample_rate, tape, piano);
                 band.set_tuning(tuning);
                 if binaural {
                     band.for_headphones();

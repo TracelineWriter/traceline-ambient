@@ -80,6 +80,8 @@ pub struct Rules {
     /// lowest first, as MIDI notes; each chord note takes the octave
     /// nearest its place.
     pub(crate) key_places: [i32; 5],
+    /// What those notes are played on.
+    pub(crate) keyboard: Keyboard,
     /// The bass takes the root nearest this note.
     pub(crate) bass_place: i32,
     /// The lowest and highest MIDI notes of the melody: above the chords,
@@ -99,6 +101,18 @@ pub struct Rules {
     pub(crate) entrances: Entrances,
     /// What the band is heard through.
     pub(crate) tape: Tape,
+}
+
+/// What the keys of the band are played on. The notes are the same on
+/// either: only the instrument under the player's hands changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Keyboard {
+    /// The recorded electric piano, which the lofi style is made around.
+    #[default]
+    Electric,
+    /// The engine's own piano, a grand played from a table of its
+    /// partials.
+    Piano,
 }
 
 /// How a phrase of chords ends. Chords are drawn one after another until
