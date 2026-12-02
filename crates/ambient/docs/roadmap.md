@@ -691,7 +691,10 @@ heard only where a line says so:
   the echo and a slow oscillator counted in steps are told of each new
   length. It was not put to the author as a choice of wordings: a curve
   is how the notation already says that something moves through a
-  section. `pieces/sketches/epic-broaden.txt` plays the end of « Blazing
+  section. Every piece and sketch there was renders as it did, to the
+  bit, on a hundred and seventy-seven renders: where no tempo moves,
+  each line that turns a tempo into time is the one it was.
+  `pieces/sketches/epic-broaden.txt` plays the end of « Blazing
   Rides » as it is, and then with the last two bars of its second pair
   slowing from 104 to 80 and its close at 80: **the author heard it on
   2026-12-02 and said the broadening holds**. The piece itself is not
