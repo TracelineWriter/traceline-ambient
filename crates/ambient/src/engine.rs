@@ -1330,6 +1330,11 @@ impl AmbientEngine {
                             if let Some(free) = line.next.iter_mut().find(|slot| slot.is_none()) {
                                 *free = Some((wait, note, velocity, held));
                             }
+                            // Where it starts in a recording is taken as
+                            // the note is: the step it is written on.
+                            let (section, step) = written.playhead.sounding();
+                            let from = written.piece.starts_from(section, step, layer);
+                            line.player.start_from(f64::from(from));
                             continue;
                         }
                     }
@@ -3852,6 +3857,130 @@ mod tests {
                 .iter()
                 .all(|sample| sample.is_finite() && sample.abs() <= 1.0));
         }
+    }
+
+    #[test]
+    fn a_line_given_a_recording_plays_it_at_the_pace_of_its_notes() {
+        // A recording at the tests' rate: so many seconds of nothing,
+        // then so many of a tone of 200 Hz at half of full scale.
+        let tone = |silent: f64, seconds: f64| {
+            let rate = f64::from(RATE);
+            let nothing = vec![0i16; (silent * rate) as usize];
+            let sound = (0..(seconds * rate) as usize).map(|frame| {
+                (16_384.0 * (std::f64::consts::TAU * 200.0 * frame as f64 / rate).sin()) as i16
+            });
+            let samples: Vec<i16> = nothing.into_iter().chain(sound).collect();
+            SoundBank::recording("tone", &crate::sample::wav_bytes(RATE, 1, &samples))
+                .expect("a recording")
+        };
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A bar of two seconds, on the second sequence alone.
+        let piece = |settings: &str, notes: &str| {
+            let text = format!(
+                "format 1\ntempo 120\n[sound sequence2]\ninstrument recording tone\n\
+                 length 1\nrelease 0.01\nreverb 0\n{settings}\n[a]\nbars 1\nsequence2: {notes}"
+            );
+            Piece::parse(&text).unwrap_or_else(|error| panic!("{settings} {notes}: {error}"))
+        };
+        // The left side of ten seconds of it.
+        let render = |piece: Piece, bank: Option<&SoundBank>, block_frames: usize| {
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(piece), bank),
+                None => AmbientEngine::with_piece(config, piece),
+            };
+            let mut out = vec![0.0; 10 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize;
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // How often the sound rises through silence in a second.
+        let pitch = |heard: &[f32]| {
+            let rises = heard
+                .windows(2)
+                .filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0)
+                .count();
+            rises as f64 * f64::from(RATE) / heard.len() as f64
+        };
+        let whole = tone(0.0, 2.0);
+        // The fourth bar starts six seconds in: half a second of it.
+        let bar = frames(6.1)..frames(6.6);
+        // What the engine sounds by itself while the line rests: the air
+        // of the piece, which a silent line is no louder than.
+        let rest = render(piece("", "-:16"), Some(&whole), 512);
+        let silent = |heard: &[f32], span: std::ops::Range<usize>| {
+            loud(&heard[span.clone()]) < 1.2 * loud(&rest[span])
+        };
+
+        // Middle C reads the recording as it was made, and an octave up
+        // twice as fast: the same tone an octave higher.
+        let made = render(piece("", "c4:16"), Some(&whole), 512);
+        assert!(loud(&made[bar.clone()]) > 20.0 * loud(&rest[bar.clone()]));
+        assert!((pitch(&made[bar.clone()]) - 200.0).abs() < 4.0);
+        let above = render(piece("", "c5:16"), Some(&whole), 512);
+        assert!((pitch(&above[bar.clone()]) - 400.0).abs() < 8.0);
+        // Read twice as fast, its two seconds are over in one.
+        let after = frames(7.2)..frames(7.9);
+        assert!(silent(&above, after.clone()));
+        assert!(!silent(&made, after));
+
+        // A note's length cuts it: a quarter note is half a second of it.
+        let cut = render(piece("", "c4:4 -:12"), Some(&whole), 512);
+        assert!(loud(&cut[frames(6.1)..frames(6.4)]) > 0.9 * loud(&made[bar.clone()]));
+        assert!(silent(&cut, frames(6.7)..frames(7.9)));
+
+        // A note starts where the recording does, its silence included,
+        // unless the line says how far into it.
+        let late = tone(1.0, 2.0);
+        let from_its_start = render(piece("", "c4:16"), Some(&late), 512);
+        assert!(silent(&from_its_start, bar.clone()));
+        let from_inside = render(piece("from 1", "c4:16"), Some(&late), 512);
+        assert!(loud(&from_inside[bar.clone()]) > 0.9 * loud(&made[bar.clone()]));
+        // A curve moves it: of two notes in a bar, the first starts in
+        // the silence and the second a second in, where the tone is.
+        let moved = render(
+            piece("", "c4:8 c4:8\nsequence2.from: 0 > 2"),
+            Some(&late),
+            512,
+        );
+        assert!(silent(&moved, frames(6.1)..frames(6.9)));
+        assert!(loud(&moved[frames(7.1)..frames(7.9)]) > 0.9 * loud(&made[bar.clone()]));
+
+        // Without its file the line is silent, and so it is with a bank
+        // that holds another: the piece is read, and played as it is
+        // with the line at rest, to the sample.
+        let asked = piece("", "c4:16");
+        assert_eq!(asked.recordings(), [("sequence2", "tone".to_string())]);
+        assert_eq!(asked.players(None, RATE)[0].2, "nothing");
+        assert_eq!(asked.players(Some(&whole), RATE)[0].2, "recording tone");
+        let other = SoundBank::recording("word", &crate::sample::wav_bytes(RATE, 1, &[9_000; 64]))
+            .expect("a recording");
+        assert_eq!(asked.players(Some(&other), RATE)[0].2, "nothing");
+        for bank in [None, Some(&other)] {
+            assert_eq!(render(piece("", "c4:16"), bank, 512), rest);
+        }
+
+        // A cloud laid beside it is made of grains of the recording, and
+        // of nothing where there is no recording.
+        let clouded = render(piece("cloud 1.5", "c4:4 -:12"), Some(&whole), 512);
+        assert!(!silent(&clouded, frames(7.0)..frames(7.9)));
+        assert!(clouded.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+        assert_eq!(render(piece("cloud 1.5", "c4:4 -:12"), None, 512), rest);
+
+        // Whatever the size of the blocks it is asked for.
+        let curved = || piece("from 0.25", "c4:6 c5:2 c3:8\nsequence2.from: 0 > 1");
+        let blocks = render(curved(), Some(&late), 512);
+        assert_eq!(blocks, render(curved(), Some(&late), 64));
+        assert_eq!(blocks, render(curved(), Some(&late), 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
     }
 
     #[test]

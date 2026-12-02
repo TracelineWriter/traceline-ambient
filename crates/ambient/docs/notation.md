@@ -1116,6 +1116,7 @@ filter that opens when a note starts and closes as it dies.
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
 | `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
 | `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
+| `from` | For a line given a recording: how many seconds into it a note starts. See [A recording from outside](#a-recording-from-outside) | 0 to 3600 | 0 | 0 | 0 |
 
 `length` is how a line is articulated. Unless told, a sequence is
 detached, each note let go at three quarters of its length, a bass a
@@ -1652,6 +1653,7 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument keys` | the recorded electric piano of the lofi style |
 | `instrument piano` | the engine's own piano: a grand measured note by note on a recording, and played from the table of its partials |
 | `instrument ensemble` | a string machine of the line's own |
+| `instrument recording break` | a recording the engine did not make, called by a name of the piece's own; its file is given with `--recording break=FILE.wav`: see [A recording from outside](#a-recording-from-outside) |
 | `instrument synthesiser` | its own synthesiser: for a second lead or sequence, which otherwise takes the instrument of the first |
 
 **A piece still plays without a bank.** A sampled instrument that cannot be
@@ -1817,6 +1819,85 @@ the pedal is holding, and the pedal comes up for the last beat.
 - It lets notes ring and does nothing else. With the dampers off, the
   strings that were not struck answer those that were: that is not there,
   nor a half pedal.
+
+### A recording from outside
+
+A line may also be given a recording the engine did not make: a beat
+taken from a record, a word, a noise. The piece calls it by a name of its
+own, and does not say where it is:
+
+```text
+[sound sequence]
+instrument recording break
+```
+
+Whoever plays the piece gives the file that goes by that name, as a bank
+is given: `--recording break=FILE.wav` on `play` and on `render`, once
+for each recording the piece has. A name is one word of letters without
+accents, digits, dashes and underscores, twenty-four at most. The file is
+a WAV of 16-bit PCM, at any rate. Two channels are mixed down to one, and
+it is heard from the middle.
+
+**A piece still plays without it.** Nothing of the engine's can stand in
+for a sound from outside: a line whose recording was not given is silent,
+the rest of the piece plays as written, and the `play` example says at
+the start which line is silent and what to pass. The piece file is read
+all the same, with or without its recordings.
+
+The notes of the line say how the recording is played.
+
+- **The note is the pace.** Middle C, `c4`, reads the recording as it was
+  made. A note above it reads faster, and so higher: `c5` is twice as
+  fast, and over in half the time. A note below it reads slower and
+  lower. The tuning of the piece does not move it.
+- **Its length cuts it.** A note sounds for all its written length, where
+  a sequence left to itself is detached, and has died away by the time it
+  ends, so that nothing of what follows in the recording is heard under
+  the next note: `release` is the seconds it takes to die, a hundredth at
+  least. `length` shortens it, as it does any line. A recording that ends
+  before its note simply ends.
+- **`from` says where it starts**, in seconds into the recording, 0 unless
+  told. Each note starts there again. A note that starts inside the
+  recording comes in over the line's `attack`, a thousandth of a second
+  at least: a cut at once clicks wherever the sound is not at rest. Keep
+  it that short where the cut falls on a stroke, which a longer one would
+  blunt. A note that starts where the recording does is what was made.
+
+`from` is a number, and a curve moves it. A note takes the curve where it
+starts: `sequence.from: 0.6 > 5.4` under sixteen notes starts each a
+sixteenth of the way further into the recording than the one before, and
+a curve that comes down plays those slices last first. No note starts at
+the end of a section, where a curve ends: the last note of sixteen is at
+fifteen sixteenths of the way.
+
+```text
+[sound sequence]
+instrument recording break
+from 0.6
+attack 0.001
+release 0.01
+
+[again]
+bars 2
+sequence: c4:8 c4:8 | c4:4 c4:4 c4:2 c4:2 c4 c4 c4 c4 |
+```
+
+`level` is how loud it is: at 1, a note of usual strength plays the
+recording as loud as it was made, and a note marked `!` or `?` plays it
+louder or softer and no brighter. A recording has no hardness, so a
+`strike` only turns it up or down as `level` does. `reverb` is its share
+of the reverberation, a `cloud` laid beside it is made of grains of the
+recording, and `vibrato` makes its pace waver as a tape's does; on a
+lead, which has one unless told, write `vibrato 0`. It goes through what
+the whole piece goes through on its way out.
+
+A [chord](#chords-on-a-line) on such a line reads the recording at as
+many paces at once, and the [pedal](#the-pedal) does nothing to it.
+
+A recording has no tempo the engine knows: one made at the tempo of the
+piece falls on its bars, and any other does not.
+`pieces/sketches/recording-break.txt` plays two bars of the engine's own
+drums, rendered to a file, in each of these ways.
 
 ## Curves
 
@@ -2824,9 +2905,9 @@ are not forgotten and so that a writer does not look for what is not there.
   not as loud as one another at the same `wind`: a colour changed wants
   its levels set again.
 - A cloud of grains is made of its own sound's last four seconds, and
-  of nothing else: not of a recording, nor of another sound of the
-  piece. The six synthesisers have one, and so has a line given an
-  instrument, recorded or not, whose cloud is then of what that
+  of nothing else: not of a recording that no line plays, nor of another
+  sound of the piece. The six synthesisers have one, and so has a line
+  given an instrument, whatever it is, whose cloud is then of what that
   instrument plays; the strings, the drums and a generated part do
   not. Its grains
   are played as they were or an octave up, never slower nor backwards,
@@ -2867,6 +2948,14 @@ are not forgotten and so that a writer does not look for what is not there.
   next. The pad and the strings cannot be given one, nor can a line be
   given one of the six instruments a loop makes for itself: `pad`,
   `strings`, `flute`, `reed`, `glass` or `pluck`.
+- A recording from outside is read forwards, from one place a note, at
+  the pace its note asks: it cannot be read backwards, nor made longer or
+  shorter without its pitch moving, and the engine does not know its
+  tempo, so nothing fits it to the bars of a piece. It is cut into slices
+  only by where each note starts, in seconds. It is one channel, in the
+  middle, and a file of 16 bits. A generated part cannot be given one,
+  nor the drum grids; `check` and the desktop player are not given
+  recordings, and read such a line as silent.
 - For headphones every machine of a written piece has a place of its own
   around the head: the sequence to the left, the lead to the right, their
   echoes far on the other side, the strings wide, the drums as a kit seen

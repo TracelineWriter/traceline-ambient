@@ -385,6 +385,8 @@ impl Kit {
             late,
             hold: 4.0,
             release: 0.05,
+            from: 0.0,
+            rise: 0.0,
         });
     }
 
@@ -453,6 +455,8 @@ impl Keys {
             late,
             hold: seconds,
             release,
+            from: 0.0,
+            rise: 0.0,
         });
     }
 

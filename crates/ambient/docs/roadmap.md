@@ -144,11 +144,11 @@ on 2026-12-01:
   bit when everything is heard.
 
 Done since, on 2026-12-01: the window has a switch only for the sounds
-the piece gives something to play, which `heard` says: Landing shows
-`wind`, `band` and `place`, and no longer the synthesisers it writes
-nothing for. Tests pin the list; the window was not looked at again and
-nothing was heard, as no sound changes. The command-line player still
-takes every name.
+the piece gives something to play, which `heard` says: Landing, which
+wrote no line of its own then, showed `wind`, `band` and `place`, and no
+longer the synthesisers it wrote nothing for. Tests pin the list; the
+window was not looked at again and nothing was heard, as no sound
+changes. The command-line player still takes every name.
 
 Wanted: an editor for piece files with some graphics to it, built with
 [GPUI](https://www.gpui.rs/), the Rust interface toolkit of the Zed editor.
@@ -258,18 +258,18 @@ What is left:
   the band, which no shipped piece had asked of it. Heard: the author
   listened that day to a minute of each, the theme closing open and then
   at home, and kept *line*, one long phrase of few notes. It stays a
-  sketch, on the author's word of 2026-12-02: Landing does not write it,
-  and is itself kept as a sketch since that day.
-  Measured: every note is in the key, and every held one on its chord
-  but an eleventh; the theme stands three decibels under the band;
-  `check` does not mark the sketch. It leaves Landing at 0:12, where the
-  theme comes in, and with the theme muted it is Landing, to the bit,
-  over six minutes at two seeds. Found on the way, by `check`: at its
-  usual level the theme stood four decibels above the band, and its long
-  notes came back by up to 8.6 dB in the room that moves; `still 1` and
-  a harder strike hold them under a decibel. Not heard: the sketch as it
-  plays, where the theme comes once a chorus and its two closes by
-  chance.
+  sketch, on the author's word of 2026-12-02, and so does Landing, kept
+  as a sketch since that day, which writes the theme since, on the
+  author's word again. Measured: every note is in the key, and every
+  held one on its chord but an eleventh; the theme stands three decibels
+  under the band; `check` does not mark Landing. It changes at 0:12,
+  where the theme comes in, and with the theme muted it is the file it
+  was, to the bit, over six minutes at two seeds. Found on the way, by
+  `check`: at its usual level the theme stood four decibels above the
+  band, and its long notes came back by up to 8.6 dB in the room that
+  moves; `still 1` and a harder strike hold them under a decibel. Not
+  heard: Landing as it plays, where the theme comes once a chorus and
+  its two closes by chance.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
@@ -1080,6 +1080,65 @@ so:
   author chose by ear among them, are still instruments a line of
   notes is given, and no kit of the grid.
 
+- **A recording played by a line.** Built on 2026-12-02, the first
+  step of a recording played by a piece. Asked how a piece should point
+  at a sound the engine did not make, the author chose that day: the
+  piece calls it by a name, and whoever plays the piece gives the file,
+  as a bank is given. So a line's sound block says `instrument
+  recording break`, and `play` and `render` take `--recording
+  break=FILE.wav`, a WAV of 16 bits. The piece is read without it:
+  nothing of the engine's can stand in for a sound from outside, so a
+  line whose recording was not given is silent, the rest plays as
+  written, and `play` says which line and what to pass. The note is the
+  pace the recording is read at, middle C as it was made and an octave
+  up twice as fast; its length cuts it; and `from`, a setting a curve
+  moves, says how many seconds into the recording a note starts, which
+  each note takes as it starts. A cloud beside such a line is made of
+  grains of the recording. A piece that names no recording renders as
+  it did, to the bit, checked on a hundred and forty-five renders of
+  ten minutes.
+
+  Measured, in tests: at middle C a recording is what was made, as
+  loud, frame for frame, and an octave up it is every second frame;
+  without its file, or with a bank that holds another, the piece is
+  what it is with the line at rest, to the sample; and the render is
+  the same whatever the size of the blocks asked for.
+
+  A sketch, `pieces/sketches/recording-break.txt`, as the author chose
+  for a first sound to try it on: two bars of the engine's own drums,
+  rendered to a file by `recording-break-source.txt`, with nothing to
+  fetch and no licence to read. It plays them as made, then their first
+  half bar said again shorter and shorter, twice as fast, half as fast,
+  and in sixteen slices the last first. Measured on it: a part said
+  again is the first time over, to 66 dB; each of the sixteen slices is
+  the one it should be; and where a note starts inside the recording,
+  on a stroke, coming in over a thousandth of a second takes a decibel
+  from its first five thousandths. Two defects were found by measuring
+  it and put right before anything was heard. A note joined to the
+  next ran a fiftieth over its length, as a lead's does, and said the
+  start of the next stroke of the recording under the note that
+  followed: a line given a recording is now cut where its note ends,
+  having died away by then. And a note came in over three thousandths
+  of a second whatever the line said, which took 3 dB from a stroke:
+  it comes in over the line's `attack`.
+
+  **Heard by the author on 2026-12-02**, the five ways one after the
+  other in one file, some five seconds each: it holds. Asked to say
+  where, should a note click as it starts, a cut be unclean or the
+  slices not hold together as a rhythm, the author named no place.
+  Nothing was said of one way apart from the others.
+
+  Left, of a recording: it is read forwards only, and at one pace a
+  note, so there is no sound played backwards and no scratch; a slice
+  is a place in seconds, not a number, and the engine does not know a
+  recording's tempo, so nothing fits one to the bars of a piece or
+  makes it longer without lowering it; it is one channel, of 16 bits;
+  a drum grid cannot strike one, nor a generated part play one;
+  `check` and the desktop player are given none; and there is no
+  recipe that fetches recordings with their licences, as the banks
+  have. The sound it was tried on is the engine's own: a beat from a
+  record and a word are still to be given to it.
+
 Built elsewhere the same day, under *Music that is dark and hard*
 below, and met as `main` was brought in: what a drive does, `bite`,
 which is the hard saturation this entry lacked; a share of the pump
@@ -1126,8 +1185,9 @@ here goes round faster than twenty times a second, where a throat that
 rasps beats thirty to eighty times; that was not tried, and no ear asked
 for it.
 
-What is left, in the order proposed: a recording played by a piece;
-the cuts; and the cast, which is the entry on the desk.
+What is left, in the order proposed: of a recording played by a
+piece, what the entry above leaves; the cuts; and the cast, which is
+the entry on the desk.
 
 ## Music that is dark and hard
 
@@ -1322,6 +1382,53 @@ What is left, by what the sketches ran into:
   fourth by ear**, heard after a recorded crash and the third, alone
   and on two bars of the riff. Not heard: whether the cymbal is still
   heard as saturated in the room.
+- **A riff that is more its own.** Asked whether the riff of
+  `brut-riff.txt` could be published as original: nothing in it is
+  copied, and it is made of the commonest figures of this music, a
+  pedal in sixteenths, accents on the third, the fifth and the
+  seventh, a tritone to end on, over E minor, C and D. Three variants
+  were proposed, which differ from it in their notes alone:
+  `brut-riff-turn.txt`, accents three steps apart and a last bar on B
+  major; `brut-riff-line.txt`, a bass that walks through four chords;
+  and `brut-riff-stop.txt`, F natural over the pedal and a fourth bar
+  that stops twice. **Heard by the author on 2026-12-02**, four bars
+  of each after the first: `brut-riff.txt` stays the sketch it was,
+  and the third is chosen for a piece still to be made. Not checked,
+  and not something a measure can say: that none of them is some
+  existing riff. Not heard: their « open » sections, where the second
+  and the third change the chords under the pad.
+- **A piece from that riff, « Foundry ».** `pieces/foundry.txt`,
+  1:57: the riff alone, doubled, over a pad, a bar that holds and
+  rolls into a theme, the theme and its answer, the riff again, and
+  an end on the bar that stops. Every sound in it is one an ear has
+  passed on a sketch. Three themes were proposed over the riff,
+  `brut-theme-long.txt`, `brut-theme-stops.txt` and
+  `brut-theme-fall.txt`. **Heard by the author on 2026-12-02: the
+  second sounds out of tune and the third is on the edge of it.**
+  Looked up in the notes played: the riff strikes F natural, with an
+  accent, on the second beat of its bars on E, and those two themes
+  hold an E over it, a semitone under; the first holds a B. The piece
+  takes the first, of which nothing was said. **Heard in the piece:
+  a run of high notes catches at the start of a line**, then, after
+  three places a semitone or a tritone from the riff were rewritten,
+  **many notes still catch.** Heard layer by layer: the theme is clean
+  over the bass and the drums, and **catches once the sequence comes
+  in.** Measured: the sequence's filter opens to 3 kHz with a
+  resonance, and it has as much sound between 800 Hz and 3 kHz, where
+  the theme sings, as in its own register. Under the theme alone it
+  is set lower, opens less and does not resonate. **Heard: the
+  catching is gone.** The rewritten notes were not the cause and stay,
+  being what was heard at the last. **Heard through after that: the
+  theme's movement makes some notes far too bright beside the
+  others.** Measured note by note: all are about as bright, and the
+  four written with an accent are 4 dB louder, up to 6 at their
+  loudest. The accents were taken out of the theme. **Heard: its
+  notes are even.** **Heard through once more: the theme is a little
+  too loud**, and is 2 dB lower, chosen by ear beside what it was; and
+  a stray sound at the end, which was the render and not the piece,
+  a quarter of a second of the piece starting over. Nothing else was
+  said of the form, of the « open » section, where the pad holds E
+  under the riff's F, or of the end.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
@@ -1736,6 +1843,28 @@ notes it played and not the same samples: its oscillators are where the
 theme left them. The twenty-nine other files that read the album render
 as they did, to the bit, over two minutes with seed 1.
 
+The return of the last part, which says it is the first theme as the
+first part played it, takes the same sequence: asked for by the author
+on 2026-12-02, heard the same day on an excerpt with seed 1, from the
+long note before the return to two bars into the fade, as it was and
+then as it is, and kept. There the theme is as written and the lead is
+five oscillators wide, as they were. The part is in the natural minor,
+so the pace on its chord of A is written out, `pace-a`, as its pulse
+there already was. Measured over five and a half minutes: with seeds 1,
+2 and 3 the part without its sequence renders as it did, to the bit;
+with seed 1 the first sample that differs is the second eighth note of
+the return, and the return is 0.14 dB quieter. `check` marks nothing it
+did not mark. The notes of the bars on the beats were not read from the
+render, as they were for the first part.
+
+The album was rendered again on 2026-12-02 with the first part and the
+return of the last as they now are: chords walked, drums that turn at
+the end of a phrase, a sequence that answers the theme. The six parts
+between have none of the three. The author listened to that render the
+same day and found it rather better, and asked for nothing more: the
+parts between stay as they are. Which of the two renders was heard, for
+loudspeakers or for headphones, and whether to its end, was not said.
+
 The cradle song of the last part is a fourth higher, note for note. The
 part sings the four phrases of the sixth part moved up three degrees,
 into D minor. Two of them, `rise` and `settle`, have a B, which is not a
@@ -1808,14 +1937,14 @@ What is left:
   the theme a bar longer, its last phrase begun twice, or a bar shorter,
   its second phrase not left to rest. Neither was chosen when the upbeat
   was.
-- **The return of the last part still plays the pulse in every bar.**
-  It says it is the first theme as the first part played it, and under
-  that theme the first part's sequence now answers the melody. Whether
-  the return takes that is for an ear: there the lead is five
-  oscillators wide, and the pulse of the fourth chord is the part's own.
-  The sketches `nebula-pulse-rests.txt` and `-led` are kept: the
-  sequence silent for the second half of every other bar, or its figure
-  left in place while only the notes that must change do.
+- **Everywhere else the sequence runs under the melody.** Under the
+  theme, in the first part and in the return of the last, it answers.
+  The other parts, and the last before its return, play their figure in
+  every bar whatever is sung over it. Whether any of them takes an
+  answer of its own is for an ear. The sketches `nebula-pulse-rests.txt`
+  and `-led` are kept: the sequence silent for the second half of every
+  other bar, or its figure left in place while only the notes that must
+  change do.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
@@ -2096,6 +2225,11 @@ What is left, by what each would open:
 | Source | What it gives | What it opens |
 | --- | --- | --- |
 | Grains of something other than a sound's own last seconds: a recording, a render | textures whose matter is not played by the piece | what the cloud below cannot be made of |
+
+Since 2026-12-02 a line may be given a recording from outside, under
+*Electronic music with a beat*, and a cloud beside it is then made of
+what the line plays of that recording. Grains of a recording that no
+line plays are still what this row asks for.
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the
@@ -2428,7 +2562,15 @@ What is left, by what each would open:
   heard render the same files, to the byte; the first piano sketch,
   which strikes a little above it, is 0.2 dB louder. The bank's piano
   has no such forte: a piece struck hard now differs more with a bank
-  and without. Left: a partial too faint to be kept at the firm blow is
+  and without. Its level was set again that day, by measure and not by
+  ear: note for note, on eleven keys at four strengths, the bank's piano
+  was 2.6 dB louder, which the piece the level was first set on had
+  hidden, the table holding its long low notes longer. It is now 2 dB
+  higher: the four pieces written for a piano are as loud from the table
+  as from the bank, within 0.4 dB, where they were 1.6 to 2.3 under, and
+  `sketches/piano.txt` is 2.2 dB louder from the table than from the
+  bank. Every render of the piano is 2 dB louder for it and nothing else.
+  Left: a partial too faint to be kept at the firm blow is
   not brought in for a hard one, and a hard note falls as the firm one
   does; the pedal's
   strings that answer one another and the sound of a key let go are not
@@ -2488,6 +2630,22 @@ What is left, by what each would open:
   is something to listen for, and fails the command only when asked.
   For an ear to say, piece by piece, where it is the body of the line
   and where it is a note played twice.
+
+  `check` played a line on a recorded instrument as what stands in for
+  it, having no bank, so what it said of the lines of Solstice was said
+  of their synthesisers. It takes one now (2026-12-02), `--soundfont`
+  and `--piano` as the player and the renderer take them, and every
+  render it makes is then made with it. Measured so, on the general
+  bank: the widow's two lines come back by 1.7 dB where their
+  synthesisers do by 0.8 to 1.5; the lion's two, whose first is a
+  recorded horn, by 4.1 and 4.4, where theirs do by under 1, and are
+  marked. Not
+  looked into: whether that is the horn's own swell, which an ear
+  takes for the instrument, or a note heard to be played again. The
+  lion was found good by ear with the bank, and the mark undoes
+  nothing. With a bank the two columns, loudspeakers and headphones,
+  say the same to a tenth of a decibel on every line tried; why was
+  not looked into either.
 
   The room, which the engine can do something about. Its lengths move,
   so that a long tail does not ring like metal, and what it gives back
@@ -2699,6 +2857,52 @@ or while staying in one, has no time that would find it again.
 
 The desktop player keeps its own local notes and offers the same excerpt
 workflow. It does not edit scores or automatically export audio.
+
+## Asking a piece what it plays, in place of a debugger
+
+Found on 2026-12-02, by going over from memory what other tools for
+writing music as text give their users to find a fault. Nothing below is
+built, and none of it was checked against those tools as they are today.
+
+Almost none of them has a debugger that stops on a line: sound cannot be
+paused and looked at. What they give instead is of four kinds. The notes
+a piece will play between two times, listed without playing it, which is
+possible wherever the music is a pure function of time. A trace of each
+note as it starts, written while the music plays. The text itself shown
+with what is sounding marked in it. And the sound drawn: a wave, a
+spectrum, the notes as bars along time.
+
+Some of it is here already, under other names. `check` reads a piece and
+says where to listen. `play` says as it starts what plays each part, and
+`--from`, `--solo` and `--mute` reach one passage or one sound. A marker
+holds the time, the section and the bar. And the output is a pure
+function of the seed, so any moment of a piece can be asked for again and
+found the same.
+
+Wanted, if finding a fault by these means proves too slow:
+
+- **The notes between two times, as text.** A command that lists what a
+  piece starts from one time to another, track by track, with the bar,
+  the pitch, the length and the level, for a given seed, without
+  rendering. It is what a verdict such as « a note comes in too early »
+  is read against, by a person or by an AI model.
+- **The same for what is not written.** The loops and the band decide
+  their notes as they go, and nothing says which: the entry on marking a
+  moment already asks them for what `Playhead::sounding` gives written
+  tracks. A list of their notes is the same question asked ahead of
+  time.
+- **A trace while playing**, as an option of the player: each note
+  written as it starts, so that what was heard is found on a line.
+
+Left aside: stopping on a line and stepping through, which has no
+meaning for sound, and the drawings, which belong to the editor if they
+belong anywhere.
+
+Open questions: whether the list is a word of `check` or a tool of its
+own; whether it can be had without rendering for the generated parts, or
+only by running the composing side with no sound; and whether a trace can
+be written from the player without breaking the rule that rendering never
+allocates, locks or blocks.
 
 ## A tool that is installed, and a crate that can leave
 

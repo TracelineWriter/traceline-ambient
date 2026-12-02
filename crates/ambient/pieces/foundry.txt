@@ -1,0 +1,231 @@
+# « Foundry »: dark, hard synthesiser music of the 1980s kind, made from
+# the sketches of that name's family, « sketches/brut-*.txt ».
+#
+# Its riff is « sketches/brut-riff-stop.txt », which the author chose by
+# ear on 2026-12-02 among three made to be less common than the first:
+# F natural over a pedal of E, a third bar that throws its accents an
+# octave up, and a fourth that leaves the pedal and stops twice.
+#
+#   alone    the bass and the kick, the filter low
+#   riff     the sequence doubles the riff, the snare and the hat come in
+#   open     a pad under it, and the sequence's filter opens
+#   hold     the riff stops: long notes, a roll that doubles, the toms
+#   theme    the theme, over the riff
+#   again    the theme and its answer, an octave up, with open hats
+#   back     the riff alone again, as « open »
+#   out      the fourth bar three times, and one note left to ring
+#            through two bars of silence
+#
+# Every sound is one an ear has passed on a sketch: the driven bass and
+# sequence and their pump, the snare far in the room, the drums' crash
+# struck softly, the deep toms, the lead of the anthem. What no ear has
+# passed is this piece: its form and its levels together. Its theme is
+# « sketches/brut-theme-long.txt », one of three heard on 2026-12-02:
+# the second sounded out of tune and the third was on the edge of it,
+# and nothing was said of this one. The riff strikes F natural, with an
+# accent, on the second beat of its bars on E: the second and the third
+# hold an E over it, a semitone under, and this one holds a B.
+# Heard in the piece the same day: a run of its high notes caught
+# against another line. Two places were found in the notes where the
+# theme and the riff are a semitone apart, and both are rewritten here,
+# so that the piece's theme is no longer the sketch's to the note: an F
+# held over the pedal of E in the second bar of each phrase, now A and
+# C, and an E over the riff's F at the end of the seventh bar. The
+# author then said it was at the start of a line: the answer came in on
+# a high B, with an accent, a tritone over that same F. It now comes in
+# on D, a sixth over it, and its seventh bar no longer starts on B.
+#
+# None of that was it: many notes still caught. Heard layer by layer,
+# the theme is clean over the bass and catches once the sequence comes
+# in. The sequence's filter opens to 3 kHz on every note with a
+# resonance, and whistles the riff where the theme sings. Under the
+# theme, and there alone, it is set lower, opens less and does not
+# resonate: the author heard that the catching is gone. The theme was
+# heard so with its notes rewritten, and they stay.
+#
+# Heard through after that: the theme's movement made some notes far
+# too bright beside the others. Measured note by note, they are all
+# about as bright, and the four written with an accent are 4 dB louder,
+# up to 6 at their loudest. The theme has no accent any more: the author
+# heard its notes as even.
+#
+# Heard through once more: the theme was a little too loud. It is 2 dB
+# lower, 4 dB over the rest where it sings and no longer 5.5: the
+# author chose that by ear, beside what it was.
+#
+# Play it:
+#   cargo run -p traceline-ambient --release --features playback \
+#       --example play -- --piece crates/ambient/pieces/foundry.txt
+
+format 1
+title Foundry
+tempo 110
+play alone riff open hold theme again back out
+
+[sound bass]
+wave saw
+bite fuzz
+detune 9
+cutoff 420
+opening 5
+closing 0.1
+resonance 2.2
+drive 1
+sub 0.5
+release 0.04
+length 0.6
+level 1
+
+[sound sequence]
+wave saw
+bite fuzz
+pump 1
+voices 3
+detune 18
+cutoff 800
+opening 4
+closing 0.09
+resonance 2.4
+drive 1
+echo 0
+reverb 0.3
+release 0.04
+length 0.6
+level 0.8
+
+[sound pad]
+voices 7
+detune 24
+cutoff 1400
+drive 0.5
+chorus 0.6
+level 0.8
+
+# The snare drum: each note is a stroke.
+[sound sequence2]
+instrument snare
+strike 0.2
+reverb 1.2
+level 1
+
+# The theme.
+[sound lead]
+wave saw
+voices 7
+detune 22
+cutoff 2400
+opening 1.5
+closing 0.5
+resonance 1.2
+attack 0.006
+release 0.25
+glide 0.07
+vibrato 0.007
+vibrato_delay 0.6
+drive 0.7
+chorus 0.4
+echo 0.7
+reverb 1.1
+level 1.3
+
+# The toms: each note is a drum.
+[sound lead2]
+instrument tom-deep
+strike 0.2
+reverb 0.7
+level 1
+
+[sound drums]
+kit box
+drive 0.9
+pump 1
+level 1.3
+
+[alone]
+bars 4
+bass: e1:2! e1 e1 f1:2! e1 e1 e1 g1:2! e1 f1:2 e1:2 |
+bass: e1:2! e1 e1 f1:2! e1 e1 e1 a1:2! g1:2 f1:2 e1 |
+bass: e2:2! e1 e1 f2:2! e1 e1 e1 g2:2! e1 f2:2 e2:2 |
+bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
+bass.cutoff: 200 > 420
+kick: x...x...x...x...
+
+[riff]
+bars 8
+bass: e1:2! e1 e1 f1:2! e1 e1 e1 g1:2! e1 f1:2 e1:2 |
+bass: e1:2! e1 e1 f1:2! e1 e1 e1 a1:2! g1:2 f1:2 e1 |
+bass: e2:2! e1 e1 f2:2! e1 e1 e1 g2:2! e1 f2:2 e2:2 |
+bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
+sequence: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+sequence: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+sequence: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+sequence2: -:4 f#3:4! -:4 f#3:4!
+crash: o...............................................................................................................................
+kick: x...x...x...x...
+hat: ..x...x...x...x.
+
+[open]
+like riff
+pad: [e3 b3 e4 g4]:16 [f3 a3 c4 e4]:16 [e3 b3 e4 g4]:16 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8
+sequence.cutoff: 800 > 3200
+hat: x.x.x.x.x.x.x.xx
+
+[hold]
+bars 4
+bass: e1:16 | f1:16 | e1:16 | f1:8 g1:8 |
+pad: [e3 b3 e4 g4]:16 [f3 a3 c4 e4]:16 [e3 b3 e4 g4]:16 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8
+pad.cutoff: 400 > 3000
+sequence2: -:16 | f#3:4 f#3:4 f#3:4 f#3:4 | f#3:2 f#3:2 f#3:2 f#3:2 f#3:2 f#3:2 f#3:2 f#3:2 |
+sequence2: f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 -:4 |
+sequence2.level: 0.6 > 1.2
+lead2: -:60 f3! c3 g2 e2! |
+kick: ................ ................ x...x...x...x... x.x.x.x.x.x.....
+
+[theme]
+bars 8
+bass: e1:2! e1 e1 f1:2! e1 e1 e1 g1:2! e1 f1:2 e1:2 |
+bass: e1:2! e1 e1 f1:2! e1 e1 e1 a1:2! g1:2 f1:2 e1 |
+bass: e2:2! e1 e1 f2:2! e1 e1 e1 g2:2! e1 f2:2 e2:2 |
+bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
+sequence: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+sequence: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+sequence: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+pad: [e3 b3 e4 g4]:16 [f3 a3 c4 e4]:16 [e3 b3 e4 g4]:16 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8
+sequence2: -:4 f#3:4! -:4 f#3:4!
+# Under the theme the sequence loses its top: see the head of the file.
+sequence.cutoff: 300 > 300
+sequence.opening: 2 > 2
+sequence.resonance: 0.7 > 0.7
+lead: b4:6 e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6 e5:6 a5:4 | a5:4 f5:4 g5:8 |
+crash: o...............................................................................................................................
+kick: x...x...x...x...
+hat: x.x.x.x.x.x.x.xx
+
+[again]
+like theme
+lead: b4:6 e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6 e5:6 a5:4 | a5:4 f5:4 g5:8 |
+lead: d6:6 b5:6 a5:4 | c6:8 a5:4 c6:4 | a5:8 b5:4 d6:4 | f5:4 a5:4 b5:8 |
+lead2: -:124 f3! c3 g2 e2! |
+open: ......x.......x.
+
+[back]
+like open
+lead2: -:60 c3! c3 g2! g2 | -:56 f3! f3 c3! c3 g2! g2 e2:2! |
+
+[out]
+bars 6
+bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
+bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
+bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! f1 g1 |
+bass: e1:16! | -:32 |
+sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! f2 g2 |
+sequence: e2:16! | -:32 |
+pad: [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8 [e3 b3 e4 b4]:16 -:32
+lead2: -:44 f3! c3 g2 e2! -:48 |
+crash: ................................................X...............................................
+kick: x...x...x...x... x...x...x...x... x...x...x.x.x.x. x............... ................................
+hat: x.x.x.x.x.x.x.xx x.x.x.x.x.x.x.xx x.x.x.x.x.x.x.xx ................ ................................

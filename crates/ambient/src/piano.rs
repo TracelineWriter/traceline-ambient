@@ -459,11 +459,15 @@ const NOTES: usize = 24;
 /// The most tones a note is made of: two a partial.
 const TONES: usize = 2 * PARTIALS;
 
-/// How loud the measured piano is for a part, so that it takes the place
-/// of the bank's piano at the level the bank's had. Set by measurement:
-/// `pieces/sketches/piano.txt` is as loud played from the table as from
-/// the bank the table was measured on.
-const LEVEL: f32 = 0.98;
+/// How loud the measured piano is, so that it takes the place of the
+/// bank's piano at the level the bank's has. Set by measurement, on the
+/// four pieces written for a piano among the sketches: each is as loud
+/// played from the table as from the bank the table was measured on,
+/// within half a decibel. Note for note the bank is 0.7 dB louder still.
+/// And `pieces/sketches/piano.txt`, whose long low notes the table holds
+/// longer than the bank does, is then 2 dB louder from the table: this
+/// level was first set on that piece alone, 2 dB lower.
+const LEVEL: f32 = 1.23;
 
 /// Seconds over which a note's tones come in, and its blow: a string
 /// does not start from nothing in no time.

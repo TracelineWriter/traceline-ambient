@@ -27,8 +27,15 @@
 //! with the piece's sounds, for loudspeakers and for headphones, and the
 //! line is marked when the note comes back by more than two decibels.
 //! The cure is in the line's sound: no `detune`, no `chorus`, less
-//! `echo` and `reverb`. A sampled instrument is heard here as what
-//! stands in for it without a bank.
+//! `echo` and `reverb`.
+//!
+//! A piece that asks for recorded instruments is checked as it is heard
+//! only with the bank it is played with: `--soundfont FILE.sf2`, with
+//! the `soundfont` feature, once for each bank as `play` and `render`
+//! take them, and `--piano FILE` for a measured piano. Every render
+//! here is then made with it, the held notes among them. Without one,
+//! a sampled instrument is heard as what stands in for it, and what is
+//! said of its line is said of that.
 //!
 //! A mark on a held note is something to listen for, not a fault: the
 //! beating of a detune is also what gives a line its body, and pieces
@@ -101,8 +108,19 @@ use traceline_ambient::finish::Meter;
 use traceline_ambient::levels::Levels;
 use traceline_ambient::levels::{comes_back, rings, RUNG_OUT};
 use traceline_ambient::{
-    AmbientConfig, AmbientEngine, Ending, Held, Piece, Playlist, PlaylistRun, Round, Spatial, Style,
+    AmbientConfig, AmbientEngine, Ending, Held, Piece, Playlist, PlaylistRun, Round, SoundBank,
+    Spatial, Style,
 };
+
+/// An engine for a piece, or for a style left to it, with the bank of
+/// recorded instruments if one was named.
+fn engine(config: AmbientConfig, piece: Option<Piece>, bank: Option<&SoundBank>) -> AmbientEngine {
+    match (piece, bank) {
+        (piece, Some(bank)) => AmbientEngine::with_bank(config, piece, bank),
+        (Some(piece), None) => AmbientEngine::with_piece(config, piece),
+        (None, None) => AmbientEngine::new(config),
+    }
+}
 
 /// What is checked: a written piece, or a style left to the engine.
 struct Subject {
@@ -111,16 +129,13 @@ struct Subject {
     style: Style,
 }
 
-fn measure(subject: &Subject, seed: u64, minutes: f64) -> Option<Levels> {
+fn measure(subject: &Subject, seed: u64, minutes: f64, bank: Option<&SoundBank>) -> Option<Levels> {
     let config = AmbientConfig {
         seed,
         style: subject.style,
         ..AmbientConfig::default()
     };
-    let mut engine = match subject.piece.clone() {
-        Some(piece) => AmbientEngine::with_piece(config, piece),
-        None => AmbientEngine::new(config),
-    };
+    let mut engine = engine(config, subject.piece.clone(), bank);
     let rate = engine.sample_rate();
     let mut meter = Meter::new(f64::from(rate));
     let mut peak = 0.0f32;
@@ -138,12 +153,12 @@ fn measure(subject: &Subject, seed: u64, minutes: f64) -> Option<Levels> {
 }
 
 /// How far a held note comes back, in decibels, heard as `spatial` says.
-fn returning(held: &Held, spatial: Spatial) -> f64 {
+fn returning(held: &Held, spatial: Spatial, bank: Option<&SoundBank>) -> f64 {
     let config = AmbientConfig {
         spatial,
         ..AmbientConfig::default()
     };
-    let mut engine = AmbientEngine::with_piece(config, held.piece.clone());
+    let mut engine = engine(config, Some(held.piece.clone()), bank);
     let rate = engine.sample_rate();
     let frames = ((held.starts + held.seconds + 0.5) * f64::from(rate)) as usize;
     let mut sound = vec![0.0f32; 2 * frames];
@@ -175,7 +190,11 @@ enum Through<'a> {
 /// still above that at its end, where a piece alone is cut. The render
 /// is the one the renderer writes when it is told nothing: the default
 /// seed, for loudspeakers. `None` for what has no end, or writes no note.
-fn ringing(through: &Through, died: f64) -> Option<(Ending, Option<f64>)> {
+fn ringing(
+    through: &Through,
+    died: f64,
+    bank: Option<&SoundBank>,
+) -> Option<(Ending, Option<f64>)> {
     let config = AmbientConfig::default();
     let ending = match through {
         Through::Piece(piece) => piece.ending(1, config.seed),
@@ -183,11 +202,11 @@ fn ringing(through: &Through, died: f64) -> Option<(Ending, Option<f64>)> {
     }?;
     let mut render: Source<'_> = match through {
         Through::Piece(piece) => {
-            let mut engine = AmbientEngine::with_piece(config, (*piece).clone());
+            let mut engine = engine(config, Some((*piece).clone()), bank);
             Box::new(move |out| engine.render(out))
         }
         Through::Playlist(playlist) => {
-            let mut run = PlaylistRun::new(playlist, config, None);
+            let mut run = PlaylistRun::new(playlist, config, bank);
             Box::new(move |out| run.render(out))
         }
     };
@@ -227,8 +246,38 @@ fn main() -> ExitCode {
     let mut died = RUNG_OUT;
     let mut files = Vec::new();
     let mut lists = Vec::new();
+    // The recorded instruments the pieces ask for, if a bank is named:
+    // without one, each is heard as what stands in for it.
+    let mut bank: Option<SoundBank> = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
+        if arg == "--soundfont" || arg == "--piano" {
+            let Some(file) = args.next() else {
+                eprintln!("{arg} wants a file");
+                return ExitCode::from(2);
+            };
+            let read = if arg == "--piano" {
+                SoundBank::open_measured_piano(&file)
+            } else {
+                SoundBank::open(&file).map_err(|error| error.to_string())
+            };
+            match read {
+                // A second bank is laid over the first, as the player
+                // and the renderer lay it: its instruments are played in
+                // place of the first's.
+                Ok(read) => {
+                    bank = Some(match bank.take() {
+                        Some(under) => under.improved_by(read),
+                        None => read,
+                    });
+                }
+                Err(error) => {
+                    eprintln!("{error}");
+                    return ExitCode::from(2);
+                }
+            }
+            continue;
+        }
         if arg == "--playlist" {
             let Some(file) = args.next() else {
                 eprintln!("--playlist wants a playlist file");
@@ -267,7 +316,7 @@ fn main() -> ExitCode {
             }
             flag if flag.starts_with("--") => {
                 eprintln!(
-                    "usage: check [--seeds N] [--minutes M] [--surge DB] [--held S] [--back DB] [--added STEPS] [--on-chord] [--died DB] [--playlist FILE]... [PIECE ...]"
+                    "usage: check [--seeds N] [--minutes M] [--surge DB] [--held S] [--back DB] [--added STEPS] [--on-chord] [--died DB] [--soundfont FILE.sf2]... [--piano FILE] [--playlist FILE]... [PIECE ...]"
                 );
                 None
             }
@@ -323,7 +372,9 @@ fn main() -> ExitCode {
         for _ in 0..threads.min(jobs.len()) {
             scope.spawn(|| {
                 while let Some((subject, seed)) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    if let Some(levels) = measure(&subjects[*subject], *seed, minutes) {
+                    if let Some(levels) =
+                        measure(&subjects[*subject], *seed, minutes, bank.as_ref())
+                    {
                         measured.lock().unwrap()[*subject].push((*seed, levels));
                     }
                 }
@@ -396,8 +447,8 @@ fn main() -> ExitCode {
                     "piece", "line", "held", "speakers", "headphones"
                 );
             }
-            let speakers = returning(&held, Spatial::Stereo);
-            let headphones = returning(&held, Spatial::Binaural);
+            let speakers = returning(&held, Spatial::Stereo, bank.as_ref());
+            let headphones = returning(&held, Spatial::Binaural, bank.as_ref());
             let mark = if speakers.max(headphones) > back {
                 returned += 1;
                 "  <<"
@@ -566,7 +617,7 @@ fn main() -> ExitCode {
                 let Some((_, played)) = through.get(at) else {
                     break;
                 };
-                let found = ringing(played, died);
+                let found = ringing(played, died, bank.as_ref());
                 rung.lock().unwrap()[at] = found;
             });
         }
