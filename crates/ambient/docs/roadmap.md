@@ -1333,8 +1333,13 @@ What is left, by what the sketches ran into:
   the theme sings, as in its own register. Under the theme alone it
   is set lower, opens less and does not resonate. **Heard: the
   catching is gone.** The rewritten notes were not the cause and stay,
-  being what was heard at the last. Not heard: the piece through, and
-  its « open » section, where the pad holds E under the riff's F.
+  being what was heard at the last. **Heard through after that: the
+  theme's movement makes some notes far too bright beside the
+  others.** Measured note by note: all are about as bright, and the
+  four written with an accent are 4 dB louder, up to 6 at their
+  loudest. The accents were taken out of the theme. **Heard: its
+  notes are even.** Nothing was said of the form, of the « open »
+  section, where the pad holds E under the riff's F, or of the end.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:

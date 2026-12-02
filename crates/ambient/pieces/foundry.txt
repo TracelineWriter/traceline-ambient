@@ -43,6 +43,12 @@
 # resonate: the author heard that the catching is gone. The theme was
 # heard so with its notes rewritten, and they stay.
 #
+# Heard through after that: the theme's movement made some notes far
+# too bright beside the others. Measured note by note, they are all
+# about as bright, and the four written with an accent are 4 dB louder,
+# up to 6 at their loudest. The theme has no accent any more: the author
+# heard its notes as even.
+#
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
 #       --example play -- --piece crates/ambient/pieces/foundry.txt
@@ -188,15 +194,15 @@ sequence2: -:4 f#3:4! -:4 f#3:4!
 sequence.cutoff: 300 > 300
 sequence.opening: 2 > 2
 sequence.resonance: 0.7 > 0.7
-lead: b4:6! e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6! e5:6 a5:4 | a5:4 f5:4 g5:8 |
+lead: b4:6 e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6 e5:6 a5:4 | a5:4 f5:4 g5:8 |
 crash: o...............................................................................................................................
 kick: x...x...x...x...
 hat: x.x.x.x.x.x.x.xx
 
 [again]
 like theme
-lead: b4:6! e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6! e5:6 a5:4 | a5:4 f5:4 g5:8 |
-lead: d6:6! b5:6 a5:4 | c6:8 a5:4 c6:4 | a5:8! b5:4 d6:4 | f5:4 a5:4 b5:8 |
+lead: b4:6 e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6 e5:6 a5:4 | a5:4 f5:4 g5:8 |
+lead: d6:6 b5:6 a5:4 | c6:8 a5:4 c6:4 | a5:8 b5:4 d6:4 | f5:4 a5:4 b5:8 |
 lead2: -:124 f3! c3 g2 e2! |
 open: ......x.......x.
 
