@@ -23,7 +23,7 @@ use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
 use crate::piece::{
-    DrumKit, Event, Layer, Lfo, LfoShape, Pass, Patch, Played, Sounds, Table, Vowel, Wave,
+    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Pass, Patch, Played, Sounds, Table, Vowel, Wave,
     WindProfile,
 };
 use crate::rng::Rng;
@@ -288,6 +288,8 @@ const LFO_FLOOR: f32 = 30.0;
 /// changed at once, where one section hands over to the next, would make
 /// the sound jump to wherever the new depth puts it.
 const LFO_EASE: f32 = 0.6;
+/// Seconds the pitch takes to follow a `bend` that has moved.
+const BEND_SLEW: f32 = 0.02;
 /// The fewest steps a slow oscillator counted in steps takes to go round:
 /// four turns to a sixteenth note.
 const LFO_FASTEST: f32 = 0.25;
@@ -564,6 +566,14 @@ impl Chorus {
 /// sound changes its colour and not its place in the mix.
 const DRIVE_PUSH: f32 = 7.0;
 const DRIVE_EVEN: f32 = 0.9;
+/// The same two for a drive that cuts peaks flat before the filter, and
+/// for one that turns them back: each is pushed as far as it takes to
+/// be what it is, and turned down to stand where the soft one does. Set
+/// by measuring one bass line on each.
+const FUZZ_PUSH: f32 = 24.0;
+const FUZZ_EVEN: f32 = 1.0;
+const FOLD_PUSH: f32 = 9.0;
+const FOLD_EVEN: f32 = 0.5;
 
 /// How many oscillators a synthesiser has at most.
 const UNISON: usize = 7;
@@ -729,6 +739,11 @@ struct Mono {
     closing: f32,
     attack: f32,
     release: f32,
+    /// How much of what a note loses while it is held it has yet to
+    /// lose, from `1` as it is struck towards `0`, and by how much that
+    /// shrinks each frame; see `Patch::decay`.
+    falling: f32,
+    decay: f32,
     waver: f32,
     under: f32,
     /// Where the sway of the pulse's width is in its cycle.
@@ -741,6 +756,11 @@ struct Mono {
     turn: f32,
     deep: f32,
     easing: f32,
+    /// By what ratio every pitch is raised, which follows the patch's
+    /// `bend` a little behind: a curve moves the bend in small jumps,
+    /// and the pitch must not be heard to climb in steps.
+    raised: f32,
+    raising: f32,
     /// How many frames a step of the piece lasts, once the piece has
     /// said: what a slow oscillator counted in steps keeps time by.
     /// Until then, and for a part the engine composes, it is `0` and
@@ -804,6 +824,8 @@ impl Mono {
             closing: (-1.0 / (patch.closing * sample_rate)).exp(),
             attack: smoothing(patch.attack, sample_rate),
             release: smoothing(patch.release, sample_rate),
+            falling: 1.0,
+            decay: (-1.0 / (patch.decay * sample_rate)).exp(),
             waver: 0.0,
             under: 0.0,
             sway: 0.0,
@@ -811,6 +833,8 @@ impl Mono {
             turn: 0.0,
             deep: patch.depth,
             easing: smoothing(LFO_EASE, sample_rate),
+            raised: 2f32.powf(patch.bend / 12.0),
+            raising: smoothing(BEND_SLEW, sample_rate),
             step_frames: 0.0,
             eased: 0.0,
             cornering: smoothing(LFO_CORNER, sample_rate),
@@ -868,6 +892,7 @@ impl Mono {
         self.closing = fresh.closing;
         self.attack = fresh.attack;
         self.release = fresh.release;
+        self.decay = fresh.decay;
         self.spread = fresh.spread;
         self.above = fresh.above;
         self.rise = fresh.rise;
@@ -929,7 +954,10 @@ impl Mono {
                 // synthesiser set not to glide has nothing to carry on,
                 // and strikes every note.
                 if slid && self.patch.glide > 0.0 {
-                    // But it is not left where the note before let it
+                    // Nor does its level start to fall again: it goes
+                    // on falling from where the note before left it.
+                    //
+                    // But its filter is not left where the note before let it
                     // fall either: after a long note the filter has all
                     // but closed, and the note slid into would arrive
                     // dull and stay behind the others. It is brought up
@@ -940,9 +968,11 @@ impl Mono {
                     // swell rather than a pluck.
                     self.swelling = true;
                     self.lift = 0.0;
+                    self.falling = 1.0;
                 } else {
                     self.open = 1.0;
                     self.lift = 0.0;
+                    self.falling = 1.0;
                 }
                 self.next = None;
             } else {
@@ -994,7 +1024,17 @@ impl Mono {
         let high = (HIGH_FROM / self.goal).min(1.0);
         if self.hold > 0 {
             self.hold -= 1;
-            self.level += (self.peak - self.level) * self.attack * high;
+            // A note held at less than its level falls to there from
+            // where it was struck, and rises towards wherever that has
+            // got to. One held at all of it is asked nothing more.
+            let aim = if self.patch.sustain < 1.0 {
+                self.falling *= self.decay;
+                let kept = self.patch.sustain + (1.0 - self.patch.sustain) * self.falling;
+                self.peak * kept
+            } else {
+                self.peak
+            };
+            self.level += (aim - self.level) * self.attack * high;
         } else {
             self.level -= self.level * self.release;
             if self.level < 1e-5 {
@@ -1057,6 +1097,19 @@ impl Mono {
                 self.tine_room = fm_room(step, TINE_RATIO);
             }
         }
+        // A patch that bends nothing asks nothing: its notes are where
+        // they are written.
+        let bend = if self.patch.bend != 0.0 || self.raised != 1.0 {
+            let aim = 2f32.powf(self.patch.bend / 12.0);
+            self.raised += (aim - self.raised) * self.raising;
+            // Close enough is there: it does not creep for ever.
+            if (self.raised - aim).abs() < 1e-6 {
+                self.raised = aim;
+            }
+            bend * self.raised
+        } else {
+            bend
+        };
         let step = self.pitch * bend / self.sample_rate;
         // The shape, and for a pulse its width, which may sway.
         let shape = self.patch.wave;
@@ -1167,6 +1220,14 @@ impl Mono {
         let sub = self.patch.sub * (self.under * TAU).sin();
         // At equal strength a high note pierces: it is leant back a
         // little, as a player's hand does going up the keyboard.
+        // A fuzz comes before the filter: the oscillators are cut flat
+        // together, and the filter is given what came of it.
+        let wave = if self.patch.bite == Bite::Fuzz && self.patch.drive > 0.0 {
+            let push = 1.0 + FUZZ_PUSH * self.patch.drive;
+            (push * wave).clamp(-1.0, 1.0) / (1.0 + FUZZ_EVEN * self.patch.drive)
+        } else {
+            wave
+        };
         let passed = self.filter.tick(wave);
         let passed = match self.patch.filter {
             Pass::Low => passed.low,
@@ -1179,8 +1240,19 @@ impl Mono {
         // Driven: pushed into a curve that flattens its peaks, which
         // adds harmonics the filter had taken away.
         let passed = if self.patch.drive > 0.0 {
-            let push = 1.0 + DRIVE_PUSH * self.patch.drive;
-            (push * passed).tanh() / (1.0 + DRIVE_EVEN * self.patch.drive)
+            let drive = self.patch.drive;
+            match self.patch.bite {
+                Bite::Soft => {
+                    let push = 1.0 + DRIVE_PUSH * drive;
+                    (push * passed).tanh() / (1.0 + DRIVE_EVEN * drive)
+                }
+                // Already driven, before the filter.
+                Bite::Fuzz => passed,
+                Bite::Fold => {
+                    let push = 1.0 + FOLD_PUSH * drive;
+                    (push * passed).sin() / (1.0 + FOLD_EVEN * drive)
+                }
+            }
         } else {
             passed
         };
@@ -1606,6 +1678,9 @@ struct Mix {
     still: [f32; SYNTHS],
     /// How much of a cloud of grains each has beside it.
     cloud: [f32; SYNTHS],
+    /// How much each gives way under the kick, as a share of what the
+    /// drums' pump asks.
+    pump: [f32; SYNTHS],
     /// How far each is crushed onto fewer levels, and read fewer times a
     /// second; and the same for the drums.
     crush: [f32; SYNTHS],
@@ -1647,6 +1722,7 @@ impl Mix {
             chorus: synths.map(|patch| patch.chorus),
             still: synths.map(|patch| patch.still),
             cloud: synths.map(|patch| patch.cloud),
+            pump: synths.map(|patch| patch.pump),
             crush: synths.map(|patch| patch.crush),
             downsample: synths.map(|patch| patch.downsample),
             drums_crush: sounds.drums_crush,
@@ -1715,6 +1791,7 @@ impl Mix {
             step(&mut self.chorus[index], goal.chorus[index]);
             step(&mut self.still[index], goal.still[index]);
             step(&mut self.cloud[index], goal.cloud[index]);
+            step(&mut self.pump[index], goal.pump[index]);
             step(&mut self.crush[index], goal.crush[index]);
             step(&mut self.downsample[index], goal.downsample[index]);
         }
@@ -2727,9 +2804,13 @@ impl Machines {
         };
         self.mix.glide(&goal, self.mix_glide);
         let mix = self.mix;
-        // Under a kick the pads and the bass give way, as much as the
-        // drums' `pump` says.
-        let give = 1.0 - PUMP_DEPTH * mix.drums_pump * self.pump.tick();
+        // Under a kick the strings give way, as much as the drums' `pump`
+        // says, and each synthesiser takes the share of it that its own
+        // sound says: all of it for the bass and the pad unless told,
+        // none for the lines. See [`SYNTHS`] for their order.
+        let duck = PUMP_DEPTH * mix.drums_pump * self.pump.tick();
+        let give = 1.0 - duck;
+        let gives = |synth: usize| 1.0 - duck * mix.pump[synth];
         let pad_level = give * PAD_LEVEL * mix.strings;
         let pad = (pad_level * pad.0, pad_level * pad.1);
 
@@ -2739,7 +2820,7 @@ impl Machines {
         let strings = pad;
         let rate = self.sample_rate;
         let poly = if self.poly_awake {
-            let level = give * POLY_LEVEL * mix.pad;
+            let level = gives(5) * POLY_LEVEL * mix.pad;
             let poly = self.poly.tick(tone);
             // Worn as a chord, both sides read at the same moments.
             let (crush, downsample) = (mix.crush[5], mix.downsample[5]);
@@ -2763,11 +2844,11 @@ impl Machines {
             self.worn[which].tick(line, crush, downsample, WORN_LINE, rate)
         };
         let sequence = worn(0, self.sequence.tick(tone));
-        let sequence = SEQUENCE_LEVEL * mix.sequence * sequence;
+        let sequence = gives(0) * SEQUENCE_LEVEL * mix.sequence * sequence;
         let lead = worn(2, self.lead.tick(tone));
-        let lead = LEAD_LEVEL * mix.lead * lead;
+        let lead = gives(2) * LEAD_LEVEL * mix.lead * lead;
         let bass = worn(1, self.bass.tick(1.0));
-        let bass = give * BASS_LEVEL * mix.bass * bass;
+        let bass = gives(1) * BASS_LEVEL * mix.bass * bass;
         // The lead is all but in the middle, a shade to the right, and
         // the sequence leans left without being left there; the echo
         // answers each from the other side, which is where the width
@@ -2785,8 +2866,8 @@ impl Machines {
             let sequence2 = worn(3, self.sequence2.tick(tone));
             let lead2 = worn(4, self.lead2.tick(tone));
             (
-                SEQUENCE_LEVEL * mix.sequence2 * sequence2,
-                LEAD_LEVEL * mix.lead2 * lead2,
+                gives(3) * SEQUENCE_LEVEL * mix.sequence2 * sequence2,
+                gives(4) * LEAD_LEVEL * mix.lead2 * lead2,
             )
         } else {
             (0.0, 0.0)
@@ -3152,6 +3233,113 @@ mod tests {
     }
 
     #[test]
+    fn a_bend_carries_a_held_note_to_another_pitch_without_a_step() {
+        let rate = 48_000.0;
+        // The pitch of a stretch of one voice alone, near enough: how
+        // often it rises through silence.
+        let pitch = |sound: &[f32]| {
+            let rises = sound
+                .windows(2)
+                .filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0)
+                .count();
+            rises as f32 * rate / sound.len() as f32
+        };
+        let plain = Patch {
+            wave: Wave::Sine,
+            detune: 0.0,
+            vibrato: 0.0,
+            opening: 0.0,
+            cutoff: 8000.0,
+            ..Sounds::default().lead
+        };
+        let mut synth = Mono::new(plain, rate);
+        synth.play(57, 0.6, 4.0, 0.0, false);
+        let before: Vec<f32> = (0..24_000).map(|_| synth.tick(1.0)).collect();
+        // The patch changed under a held note, as a curve changes it: an
+        // octave up. The note gets there, and on the way no frame is far
+        // from the one before, as a pitch that jumped would be.
+        synth.set_patch(Patch {
+            bend: 12.0,
+            ..plain
+        });
+        let during: Vec<f32> = (0..9_600).map(|_| synth.tick(1.0)).collect();
+        let after: Vec<f32> = (0..24_000).map(|_| synth.tick(1.0)).collect();
+        assert!((pitch(&before) - 220.0).abs() < 4.0, "{}", pitch(&before));
+        assert!((pitch(&after) - 440.0).abs() < 4.0, "{}", pitch(&after));
+        let jump = |sound: &[f32]| {
+            sound
+                .windows(2)
+                .map(|pair| (pair[1] - pair[0]).abs())
+                .fold(0.0f32, f32::max)
+        };
+        assert!(
+            jump(&during) < 1.5 * jump(&after),
+            "{} {}",
+            jump(&during),
+            jump(&after)
+        );
+        // A patch that bends nothing is the same note, to the bit.
+        let mut straight = Mono::new(plain, rate);
+        straight.play(57, 0.6, 4.0, 0.0, false);
+        let same: Vec<f32> = (0..24_000).map(|_| straight.tick(1.0)).collect();
+        assert_eq!(before, same);
+    }
+
+    #[test]
+    fn a_line_gives_way_under_a_kick_only_when_its_sound_says_so() {
+        // A held note of the sequence, and a kick too quiet to be heard:
+        // how loud the sequence is just after the kick, against before.
+        let under_a_kick = |share: f32| {
+            let mut sounds = Sounds {
+                drums_pump: 1.0,
+                drums_level: 0.0,
+                ..Sounds::default()
+            };
+            sounds.sequence.pump = share;
+            // A note that holds its level and its colour, so that only
+            // the pump moves it.
+            // And one with no echo: what it played before the kick
+            // comes back after it, and that does not give way.
+            sounds.sequence.opening = 0.0;
+            sounds.sequence.length = 1.0;
+            sounds.sequence.echo = 0.0;
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Note {
+                layer: Layer::Sequence,
+                note: 57,
+                velocity: 0.8,
+                seconds: 3.0,
+                late: 0.0,
+                slide: false,
+            });
+            let rms = |machines: &mut Machines, seconds: f64| {
+                let frames = (seconds * RATE) as usize;
+                let sum: f32 = (0..frames)
+                    .map(|_| {
+                        let out = machines.tick().direct;
+                        out.0 * out.0 + out.1 * out.1
+                    })
+                    .sum();
+                (sum / frames as f32).sqrt()
+            };
+            let before = rms(&mut machines, 1.0);
+            machines.play(&Event::Drum {
+                drum: Drum::Kick,
+                velocity: 0.9,
+                late: 0.0,
+            });
+            rms(&mut machines, 0.02);
+            rms(&mut machines, 0.05) / before
+        };
+        // Told to take all of the pump, it is well under half of what it
+        // is when it plays through the kick, as it does unless told; and
+        // half of the pump is between the two.
+        let (through, half, all) = (under_a_kick(0.0), under_a_kick(0.5), under_a_kick(1.0));
+        assert!(all < 0.45 * through, "{all} {through}");
+        assert!(all < half && half < through, "{all} {half} {through}");
+    }
+
+    #[test]
     fn the_bass_and_the_pads_give_way_under_a_kick_as_much_as_asked() {
         // A held bass note, and a kick too quiet to be heard: what is
         // measured is the bass alone, just after the kick and well after.
@@ -3361,6 +3549,9 @@ mod tests {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
+                pump: 0.0,
                 detune: 0.0,
                 ..Sounds::default().lead
             };
@@ -3415,6 +3606,9 @@ mod tests {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
+                pump: 0.0,
                 detune: 0.0,
                 ..Sounds::default().lead
             };
@@ -3972,6 +4166,9 @@ mod tests {
                     vibrato_rate: 5.2,
                     vibrato_delay: 0.5,
                     swell: 0.0,
+                    decay: 0.3,
+                    sustain: 1.0,
+                    pump: 0.0,
                     cutoff: 8_000.0,
                     opening: 0.0,
                     drive,
@@ -4878,6 +5075,9 @@ mod tests {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
+            pump: 0.0,
             cutoff: 600.0,
             opening: 0.0,
             depth: 1.0,
@@ -5197,6 +5397,9 @@ mod tests {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
+            pump: 0.0,
             cutoff: 8_000.0,
             opening: 0.0,
             ..Sounds::default().lead
@@ -5430,6 +5633,9 @@ mod tests {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
+            pump: 0.0,
             // Wide open, so that the filter says nothing of the pitch.
             cutoff: 12_000.0,
             opening: 0.0,
@@ -5551,6 +5757,114 @@ mod tests {
         // Four turns in a second: back where it started.
         assert!(synth.waver < 0.01 || synth.waver > 0.99, "{}", synth.waver);
         assert_eq!(synth.age, 48_000);
+    }
+
+    #[test]
+    fn a_drive_that_folds_is_brighter_and_a_fuzz_is_another_sound() {
+        let rate = 48_000.0;
+        // Half a second of a low note, driven all the way, and how much
+        // of it is above 4 kHz, roughly, against the whole.
+        let driven = |bite: Bite| -> Vec<f32> {
+            let patch = Patch {
+                bite,
+                drive: 1.0,
+                vibrato: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut synth = Mono::new(patch, rate);
+            synth.play(45, 0.6, 1.0, 0.0, false);
+            (0..24_000).map(|_| synth.tick(1.0)).collect()
+        };
+        let loudness =
+            |sound: &[f32]| (sound.iter().map(|v| v * v).sum::<f32>() / sound.len() as f32).sqrt();
+        let top = |sound: &[f32]| {
+            let ease = 1.0 - (-TAU * 4000.0 / rate).exp();
+            let mut low = 0.0f32;
+            let high: Vec<f32> = sound
+                .iter()
+                .map(|value| {
+                    low += (value - low) * ease;
+                    value - low
+                })
+                .collect();
+            loudness(&high) / loudness(sound)
+        };
+        let (soft, fuzz, fold) = (driven(Bite::Soft), driven(Bite::Fuzz), driven(Bite::Fold));
+        assert!(
+            top(&fold) > 1.5 * top(&soft),
+            "{} {}",
+            top(&fold),
+            top(&soft)
+        );
+        // The three stand about as loud as one another.
+        for other in [&fuzz, &fold] {
+            let against = loudness(other) / loudness(&soft);
+            assert!((0.6..1.6).contains(&against), "{against}");
+        }
+        assert_ne!(soft, fuzz);
+        // A sound that is not driven is the same whatever the drive
+        // would have done to it.
+        let clean = |bite: Bite| -> Vec<f32> {
+            let patch = Patch {
+                bite,
+                ..Sounds::default().lead
+            };
+            let mut synth = Mono::new(patch, rate);
+            synth.play(45, 0.6, 1.0, 0.0, false);
+            (0..4800).map(|_| synth.tick(1.0)).collect()
+        };
+        assert_eq!(clean(Bite::Soft), clean(Bite::Fuzz));
+        assert_eq!(clean(Bite::Soft), clean(Bite::Fold));
+    }
+
+    #[test]
+    fn a_note_held_under_its_level_falls_to_there_and_no_further() {
+        let rate = 48_000.0;
+        // The peak of each twentieth of a second of one note, held for a
+        // second.
+        let twentieths = |patch: Patch| -> Vec<f32> {
+            let mut synth = Mono::new(patch, rate);
+            synth.play(57, 0.6, 1.0, 0.0, false);
+            (0..20)
+                .map(|_| (0..2400).fold(0.0f32, |peak, _| peak.max(synth.tick(1.0).abs())))
+                .collect()
+        };
+        // A sound that neither closes nor wavers, so that only its level
+        // moves it.
+        let level = Patch {
+            opening: 0.0,
+            vibrato: 0.0,
+            attack: 0.002,
+            ..Sounds::default().lead
+        };
+        let held = twentieths(level);
+        // The time to fall says nothing while the note is held at all of
+        // its level: it is the same note, to the bit.
+        let same = twentieths(Patch {
+            decay: 0.01,
+            ..level
+        });
+        assert_eq!(held, same);
+        // Held at a quarter, it is struck nearly as hard, is most of the
+        // way down after a tenth of a second, and stays at a quarter.
+        let struck = twentieths(Patch {
+            decay: 0.05,
+            sustain: 0.25,
+            ..level
+        });
+        assert!(struck[0] > 0.8 * held[0], "{struck:?} against {held:?}");
+        assert!(struck[2] < 0.4 * held[2], "{struck:?} against {held:?}");
+        for at in 10..20 {
+            let share = struck[at] / held[at];
+            assert!((0.2..0.3).contains(&share), "{share} at {at}");
+        }
+        // Held at nothing, it has died away under the hand.
+        let gone = twentieths(Patch {
+            decay: 0.05,
+            sustain: 0.0,
+            ..level
+        });
+        assert!(gone[10] < 0.01 * held[10], "{gone:?}");
     }
 
     #[test]

@@ -1065,10 +1065,13 @@ filter that opens when a note starts and closes as it dies.
 | `attack` | Seconds for a note to rise | 0.001 to 5 | 0.002 | 0.004 | 0.03 |
 | `release` | Seconds for a note to die away once let go | 0.01 to 10 | 0.07 | 0.12 | 0.3 |
 | `glide` | Seconds a slide takes, into a note marked `~`. 0 jumps | 0 to 2 | 0 | 0 | 0.06 |
+| `bend` | How far the pitch stands from the notes written, in semitones. 12 is an octave higher. It is for a curve: `lead.bend: 0 > 12` carries a held note up an octave through a section | -24 to 24 | 0 | 0 | 0 |
 | `vibrato` | How far the pitch wavers on a held note, as a ratio. 0.006 is about ten cents | 0 to 0.05 | 0 | 0 | 0.006 |
 | `vibrato_rate` | How many times a second it wavers. A player's is between 5 and 6; slower is a wide, old-fashioned waver | 0.5 to 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Seconds a note is held before its waver is all there. A long delay keeps the waver for the notes that last | 0 to 8 | 0.5 | 0.5 | 0.5 |
 | `swell` | How much a held note swells and falls back, as a bow or a breath leans into it. 0 holds it level; 1 starts it at half its level and duller | 0 to 1 | 0 | 0 | 0 |
+| `decay` | Seconds the level of a held note takes to fall to what `sustain` holds it at, counted from its start. It says nothing while `sustain` is 1 | 0.005 to 10 | 0.3 | 0.3 | 0.3 |
+| `sustain` | The share of its level a note is held at once it has fallen. 1 holds all of it: the note does not fall while it is held. 0 lets it die away under the hand: a note struck, not held | 0 to 1 | 1 | 1 | 1 |
 | `detune` | How far apart its two oscillators are tuned, in cents. A few cents make them beat slowly against each other, which gives the sound its body; 0 is one oscillator alone, thin and still | 0 to 50 | 0 | 0 | 8 |
 | `voices` | How many oscillators are spread across the `detune`, a whole number. Two beat; seven no longer beat, they shimmer: a wall of them, for a broad pad or a lead that fills the room. Needs a `detune`, and is not used with an `interval` | 1 to 7 | 2 | 2 | 2 |
 | `width` | For a square wave, the share of each cycle spent up. 0.5 is the hollow square; towards either end it thins and turns nasal | 0.05 to 0.95 | 0.5 | 0.5 | 0.5 |
@@ -1100,6 +1103,7 @@ filter that opens when a note starts and closes as it dies.
 | `chorus_rate` | How fast its chorus drifts, in turns a second | 0.05 to 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
 | `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
+| `pump` | How much it gives way under the kick, as a share of what the `pump` of `[sound drums]` asks. 1 takes all of it, 0 plays through | 0 to 1 | 0 | 1 | 0 |
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
 | `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
 | `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
@@ -1119,6 +1123,24 @@ written `a1`, 55 Hz, it sounds at 27.5 Hz. It is felt on headphones and large
 speakers and not reproduced by small ones, where only the note itself is
 heard. Raise it for more weight, or set it to 0 for a lighter bass.
 
+`bend` moves everything a synthesiser plays away from what is written,
+by so many semitones, and is there for a curve to move. A note held
+through a section climbs with it, smoothly: the way into a new section,
+a chord that rises as the drums double.
+
+```text
+[climb]
+bars 8
+pad: [e3 b3 e4 g4]:128
+pad.bend: 0 > 0 > 12
+```
+
+That chord holds for four bars and is an octave higher four bars later.
+A curve lets go of a setting when its section ends: the next section is
+back on its written notes, unless it starts a curve from where this one
+ended. A bend is the same for every note of the synthesiser, short or
+long, and the filter does not follow it.
+
 A long note is where a synthesiser sounds most like a machine, and three
 settings are for it. `vibrato_delay` is how long a note is held before
 its waver has come in: at 0.5 every note of a beat or more wavers, at 1.5
@@ -1135,6 +1157,25 @@ vibrato 0.012
 vibrato_rate 4.8
 vibrato_delay 1.2
 swell 0.6
+```
+
+A held note keeps its level until it is let go, which is what an organ
+does and not what a string struck or plucked does. `sustain` under 1 makes
+it fall while it is held, to that share of its level, and `decay` is how
+long it takes, from the start of the note. It is what gives a chord a
+point: struck at its full level and at once on its way down, where a
+level that holds is a block as loud at its end as at its start. The
+filter's `closing` darkens a note as it goes; this takes it down. With a
+slow `attack` the note rises towards a level already falling, and never
+reaches the top: a note that strikes wants a short one. A note slid into
+goes on falling from where the one before it had got to.
+
+```text
+[sound pad]
+attack 0.002
+decay 0.12
+sustain 0.2
+release 0.1
 ```
 
 A synthesiser may be given a **vowel**: `vowel a`, `e`, `i`, `o` or `u`,
@@ -1323,7 +1364,19 @@ Four settings are **effects**, and each synthesiser has its own:
 
 - `drive` pushes the sound into saturation after its filter. A little
   thickens a bass or warms a lead; a lot growls. The sound stays about as
-  loud as it was.
+  loud as it was. What it does to the sound is a choice, `bite`:
+
+  | `bite` | What the drive does | What it sounds like |
+  | --- | --- | --- |
+  | `soft` | rounds the peaks, after the filter. The default | thicker, then a growl |
+  | `fuzz` | cuts the peaks flat before the filter | the oscillators of a note crushed into one another, and the filter shaping what came of it, as a loudspeaker does an amplifier's: the grain of it changes, not how bright it is |
+  | `fold` | turns the peaks back on themselves, after the filter | metallic and much brighter, with harmonics that come and go as the filter moves |
+
+  It is a choice and not a number, so no curve moves it, and it does
+  nothing while `drive` is 0. A fuzz tells most on a sound of several
+  oscillators, a `detune` or a few `voices`. On the pad each note of a
+  chord is driven by itself: the notes do not grind against one another
+  as the strings of a guitar do in an amplifier.
 - `chorus` adds copies of the sound that drift a few milliseconds behind
   it, one to each side. It is what makes one oscillator sound like several
   and a narrow sound wide; on the pad it is the classic string-synthesiser
@@ -1506,6 +1559,15 @@ and a kick silenced by `level 0`, the drums' or its own, still pumps,
 which gives the breathing without the drum. It is a number:
 `drums.pump: 0 > 0.6` brings it in over a section.
 
+Each synthesiser says how much of that it takes, with a `pump` of its
+own: 1 for the bass and the pad unless told, all of it, and 0 for the
+sequences and the leads, which play through the kick. `pump 1` in
+`[sound sequence]` makes a riff breathe with the bass under it, and
+`pump 0` in `[sound bass]` holds a bass still while the pad gives way.
+What a line has already sent to the echo comes back as it was: its
+repeats do not give way. The strings always take all of it, and a line
+given an instrument takes none.
+
 Every machine thus has a `level`, and together they are the mix of the piece:
 the balance between the strings, the sequence, the bass, the lead and the
 drums. The wind has its own, the `wind` of each section. A level is a
@@ -1546,6 +1608,9 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument sampled cello` | a sampled instrument, by its name or its General MIDI number, from the bank given with `--soundfont`: the names are those a part takes, under [Generated pieces](#generated-pieces) |
 | `instrument sampled cello or vibes` | the same, and what plays when there is no bank |
 | `instrument marimba`, `vibes`, `kalimba`, `bowl` | one of the engine's struck instruments |
+| `instrument tom`, `tom-taut`, `tom-deep` | a tom, made the same way: each note of the line is a drum, low or high |
+| `instrument snare`, `snare-deep` | a snare drum, a skin over wires |
+| `instrument cymbal`, `cymbal-wash` | a cymbal: a short note is a hat, a long one a crash |
 | `instrument keys` | the recorded electric piano of the lofi style |
 | `instrument ensemble` | a string machine of the line's own |
 | `instrument synthesiser` | its own synthesiser: for a second lead or sequence, which otherwise takes the instrument of the first |
@@ -1785,6 +1850,13 @@ notes:
 | `vibes` | metal bars: the marimba's tuning, ringing on | slow phrases; a glint lower than `glass` |
 | `kalimba` | a thumbed tine over a small box: a clear note under a high chirp | short figures, middle and high |
 | `bowl` | a singing bowl: partials out of tune with one another, each beating slowly | one note now and then, low or middle, left to ring |
+| `tom` | a tom: a skin under a stick. The note is the drum, low or high | a fill at the end of a bar; a low pulse |
+| `tom-taut` | the same skin stretched by the blow: it starts a little above its pitch and comes down to it | the same, with more of the stroke in it |
+| `tom-deep` | a deep skin that falls a long way, as the drum machines of the 1980s made theirs | a fill that is meant to be heard |
+| `snare` | a snare drum: a small skin over wires that rattle after the blow | a backbeat with a room of its own; a roll |
+| `snare-deep` | the same drum deeper: it rings longer, its wires looser and darker | a backbeat that fills the bar |
+| `cymbal` | a cymbal: a wash of noise with metal standing out of it. Written short it is a hat, long a crash | a crash on the first beat; a hat finer than a grid's |
+| `cymbal-wash` | the wash nearly alone, and darker: a cymbal heard from further off | the same, behind the rest |
 
 `glass` and `pluck` are **struck**: the note starts at once and dies away on
 its own. For them `hold` is how long the note rings, and `attack` is not
@@ -1798,6 +1870,28 @@ rings at, woken by a blow. `hold` is how long a note rings, of which wood
 takes little and a bowl a great deal; low notes ring longer than high ones.
 A louder part is struck harder, which is brighter and not only louder. They
 take `brightness`; `breath` and `vibrato` do nothing to them.
+
+`tom`, `tom-taut` and `tom-deep` are made the same way, from the modes of
+a round skin, which are not harmonics: a drum has a pitch one can hum,
+and the note written is that pitch, so that a line of notes is a row of
+toms, `e2` a floor tom and `f3` a high one. A skin struck is stretched by
+the blow: `tom-taut` starts an eighth above its pitch at the most and
+`tom-deep` half as high again, each coming down in a twentieth of a
+second, further for a harder stroke. On a written line a tom is apart
+from the three drums of the grids: it has its own level and its own share
+of the reverberation.
+
+`snare`, `snare-deep`, `cymbal` and `cymbal-wash` add to the modes a noise
+that goes on after the blow: the wires under a snare drum, which rattle
+for longer than its skin rings, and the wash of a cymbal, whose modes are
+too many and too close to be heard as notes. The note written still sets
+the pitch, of the skin or of the metal that stands out of the wash, and
+`f#3` is a snare drum of the usual size. How long a note is written is
+how long it rings, as for every struck instrument, and for a cymbal that
+is the whole of it: an eighth note cut short is a closed hat, a note of
+two bars a crash. A snare on a line of its own can be far in the room
+while the kick of the grid stays dry, and it can roll, in notes shorter
+than a step, where a grid has one stroke a step.
 
 A part can set its instrument, with three lines of its own:
 
@@ -2487,7 +2581,8 @@ are not forgotten and so that a writer does not look for what is not there.
   at all. A section moved with `higher` or `lower` keeps its mode, and
   the loops, the drone and the band do not follow it: it must be without
   them. Nothing else puts a passage in another key: `key` is said once,
-  for the piece.
+  for the piece. A synthesiser's `bend` moves
+  all that it plays at once, and is for a curve.
 - A note cannot be tied across the end of a section.
 - Bar lines are not checked in drum grids.
 
@@ -2522,7 +2617,8 @@ are not forgotten and so that a writer does not look for what is not there.
   moves it from one stroke to the next, not through a stroke that
   rings. The clap, the open hat and the cymbal are the box's alone: the
   recorded kit and the hand drum have none. And no kit has a tom, a
-  ride or a second cymbal.
+  ride or a second cymbal: a tom is an instrument a line of notes is
+  given, not a drum of a grid.
 - Only three strengths of a note.
 - Every note is one of the twelve of the keyboard: a `tuning` moves the
   twelve, but there is no note between two, and no tuning of one's own
@@ -2552,11 +2648,13 @@ are not forgotten and so that a writer does not look for what is not there.
   one for all the oscillators of a note. A note carries it as it opens
   and closes, with `travel`, but how hard the note is struck does not
   move it.
+- The drive is each note's own: a chord of the pad is not driven as one
+  sound, and the strings have none. It has no cut flatter than `soft`
+  after the filter: driven all the way, `soft` is all but flat already.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend
-  itself, and the level of a note does not fall while it is held unless
-  its filter closes onto it.
+  itself.
 - A synthesiser has one shape for both its oscillators and one filter,
   which opens and closes but cannot be held open for as long as a note
   lasts. The sway of a pulse's width has one pace.

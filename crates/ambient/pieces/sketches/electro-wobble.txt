@@ -24,8 +24,8 @@
 #   beat, that of the arpeggio takes a new place at random on every
 #   step, and the line of « peak » is brought down on every beat and
 #   climbs back. But a synthesiser has one of them and no more: the
-#   arpeggio cannot both step at random and give way, and it does not
-#   give way.
+#   one that steps the arpeggio at random cannot also bring it down on
+#   the beat, as the line's does.
 # - The line gives way on every beat, not under the kick: it does where
 #   the kick is silent, and would where the kick fell elsewhere.
 # - The six drums are driven and sent to the room as one: the open hat

@@ -1128,10 +1128,13 @@ qu'elle s'éteint.
 | `attack` | Secondes pour que la note monte | 0.001 à 5 | 0.002 | 0.004 | 0.03 |
 | `release` | Secondes pour que la note s'éteigne une fois relâchée | 0.01 à 10 | 0.07 | 0.12 | 0.3 |
 | `glide` | Durée d'un glissé, en secondes, vers une note marquée `~`. 0 saute | 0 à 2 | 0 | 0 | 0.06 |
+| `bend` | De combien la hauteur s'écarte des notes écrites, en demi-tons. 12 est une octave plus haut. Il est fait pour une courbe : `lead.bend: 0 > 12` porte une note tenue une octave plus haut au fil d'une section | -24 à 24 | 0 | 0 | 0 |
 | `vibrato` | Ampleur du tremblement de hauteur sur une note tenue, en proportion. 0.006 vaut environ dix cents | 0 à 0.05 | 0 | 0 | 0.006 |
 | `vibrato_rate` | Combien de fois par seconde la hauteur tremble. Un musicien se tient entre 5 et 6 ; plus lent donne un vibrato large, à l'ancienne | 0.5 à 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Secondes de tenue avant que le vibrato soit entier. Un long délai le réserve aux notes qui durent | 0 à 8 | 0.5 | 0.5 | 0.5 |
 | `swell` | À quel point une note tenue enfle puis retombe, comme un archet ou un souffle qui s'y appuie. 0 la tient égale ; 1 la fait partir à la moitié de son niveau, plus sourde | 0 à 1 | 0 | 0 | 0 |
+| `decay` | Secondes que met le niveau d'une note tenue à retomber jusqu'à celui où `sustain` la tient, comptées depuis son début. Sans effet tant que `sustain` vaut 1 | 0.005 à 10 | 0.3 | 0.3 | 0.3 |
+| `sustain` | La part de son niveau à laquelle une note est tenue une fois retombée. 1 la tient entière : la note ne retombe pas tant qu'elle est tenue. 0 la laisse mourir sous la main : une note frappée, pas tenue | 0 à 1 | 1 | 1 | 1 |
 | `detune` | L'écart d'accord entre ses deux oscillateurs, en cents. Quelques cents les font battre lentement l'un contre l'autre, ce qui donne du corps au son ; 0 est un oscillateur seul, mince et immobile | 0 à 50 | 0 | 0 | 8 |
 | `voices` | Le nombre d'oscillateurs répartis sur le `detune`, un nombre entier. Deux battent ; sept ne battent plus, ils scintillent : un mur d'oscillateurs, pour une nappe ample ou un soliste qui remplit la pièce. Demande un `detune`, et ne sert pas avec un `interval` | 1 à 7 | 2 | 2 | 2 |
 | `width` | Pour une onde carrée, la part de chaque cycle passée en haut. 0.5 est le carré creux ; vers l'un ou l'autre bout il s'amincit et devient nasal | 0.05 à 0.95 | 0.5 | 0.5 | 0.5 |
@@ -1163,6 +1166,7 @@ qu'elle s'éteint.
 | `chorus_rate` | La vitesse à laquelle son chorus dérive, en tours par seconde | 0.05 à 8 | 0.4 | 0.4 | 0.4 |
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
+| `pump` | Combien il cède sous la grosse caisse, comme part de ce que demande le `pump` de `[sound drums]`. 1 le prend entier, 0 joue au travers | 0 à 1 | 0 | 1 | 0 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 | `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
@@ -1183,6 +1187,24 @@ et sur de grandes enceintes, et de petites enceintes ne le restituent pas : on
 n'y entend que la note elle-même. Montez-le pour plus de poids, ou mettez-le à
 0 pour une basse plus légère.
 
+`bend` écarte tout ce que joue un synthétiseur de ce qui est écrit, d'un
+nombre de demi-tons, et il est là pour qu'une courbe le déplace. Une note
+tenue pendant une section monte avec lui, sans à-coup : l'entrée dans une
+nouvelle section, un accord qui s'élève pendant que la batterie double.
+
+```text
+[climb]
+bars 8
+pad: [e3 b3 e4 g4]:128
+pad.bend: 0 > 0 > 12
+```
+
+Cet accord tient quatre mesures et se trouve une octave plus haut quatre
+mesures plus tard. Une courbe lâche son réglage quand sa section finit :
+la section suivante retrouve ses notes écrites, sauf si elle commence une
+courbe là où celle-ci s'est arrêtée. Un écart vaut pour toutes les notes
+du synthétiseur, courtes ou longues, et le filtre ne le suit pas.
+
 C'est sur une note longue qu'un synthétiseur sonne le plus comme une
 machine, et trois réglages sont faits pour elle. `vibrato_delay` est le
 temps de tenue avant que le vibrato soit entré : à 0.5, toute note d'un
@@ -1200,6 +1222,26 @@ vibrato 0.012
 vibrato_rate 4.8
 vibrato_delay 1.2
 swell 0.6
+```
+
+Une note tenue garde son niveau jusqu'à ce qu'on la lâche, ce que fait un
+orgue et non une corde frappée ou pincée. `sustain` sous 1 la fait retomber
+pendant qu'elle est tenue, jusqu'à cette part de son niveau, et `decay` est
+le temps qu'elle y met, depuis le début de la note. C'est ce qui donne une
+pointe à un accord : frappé à son plein niveau et aussitôt en train de
+redescendre, là où un niveau qui tient est un bloc aussi fort à sa fin
+qu'à son début. Le `closing` du filtre assombrit une note à mesure qu'elle
+dure ; ceci la fait baisser. Avec un `attack` lent, la note monte vers un
+niveau qui retombe déjà et n'arrive jamais en haut : une note qui frappe en
+veut un court. Une note atteinte par un glissé continue de retomber d'où
+la précédente en était.
+
+```text
+[sound pad]
+attack 0.002
+decay 0.12
+sustain 0.2
+release 0.1
 ```
 
 Un synthétiseur peut recevoir une **voyelle** : `vowel a`, `e`, `i`, `o`
@@ -1396,7 +1438,20 @@ Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
 
 - `drive` pousse le son dans la saturation après son filtre. Un peu
   épaissit une basse ou réchauffe un soliste ; beaucoup le fait gronder. Le
-  son reste à peu près aussi fort qu'avant.
+  son reste à peu près aussi fort qu'avant. Ce qu'il fait au son est un
+  choix, `bite` :
+
+  | `bite` | Ce que fait la saturation | Ce qu'on entend |
+  | --- | --- | --- |
+  | `soft` | arrondit les crêtes, après le filtre. Le défaut | plus épais, puis un grondement |
+  | `fuzz` | coupe les crêtes à plat avant le filtre | les oscillateurs d'une note écrasés les uns dans les autres, et le filtre qui façonne ce qui en sort, comme un haut-parleur celui d'un amplificateur : c'est son grain qui change, pas sa brillance |
+  | `fold` | replie les crêtes sur elles-mêmes, après le filtre | métallique et bien plus brillant, avec des harmoniques qui vont et viennent quand le filtre bouge |
+
+  C'est un choix et non un nombre : aucune courbe ne le déplace, et il ne
+  fait rien tant que `drive` vaut 0. Un fuzz s'entend surtout sur un son
+  de plusieurs oscillateurs, un `detune` ou quelques `voices`. Sur le pad,
+  chaque note d'un accord est saturée à part : les notes ne se frottent
+  pas entre elles comme les cordes d'une guitare dans un amplificateur.
 - `chorus` ajoute des copies du son qui dérivent quelques millisecondes
   derrière lui, une de chaque côté. C'est ce qui fait sonner un oscillateur
   comme plusieurs et élargit un son étroit ; sur la nappe, c'est le
@@ -1591,6 +1646,15 @@ celui de la batterie ou le sien, pompe encore, ce qui donne la respiration
 sans le tambour. C'est un
 nombre : `drums.pump: 0 > 0.6` l'amène au fil d'une section.
 
+Chaque synthétiseur dit quelle part il en prend, par un `pump` à lui : 1
+pour la basse et la nappe sauf mention contraire, la totalité, et 0 pour
+les séquences et les solistes, qui jouent au travers de la grosse caisse.
+`pump 1` dans `[sound sequence]` fait respirer un riff avec la basse
+dessous, et `pump 0` dans `[sound bass]` tient une basse immobile pendant
+que la nappe cède. Ce qu'une ligne a déjà envoyé à l'écho revient tel
+quel : ses répétitions ne cèdent pas. Les cordes le prennent toujours
+entier, et une ligne confiée à un instrument n'en prend rien.
+
 Chaque machine a ainsi un `level`, et ensemble ils forment le mixage du
 morceau : l'équilibre entre les cordes, la séquence, la basse, le soliste et
 la batterie. Le vent a le sien, le `wind` de chaque section. Un niveau est un
@@ -1633,6 +1697,9 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument sampled cello` | un instrument échantillonné, par son nom ou son numéro General MIDI, pris dans la banque donnée par `--soundfont` : les noms sont ceux que prend une partie, sous [Les morceaux générés](#les-morceaux-générés) |
 | `instrument sampled cello or vibes` | le même, et ce qui joue quand il n'y a pas de banque |
 | `instrument marimba`, `vibes`, `kalimba`, `bowl` | l'un des instruments frappés du moteur |
+| `instrument tom`, `tom-taut`, `tom-deep` | un tom, fait de la même façon : chaque note de la ligne est un fût, grave ou aigu |
+| `instrument snare`, `snare-deep` | une caisse claire, une peau sur des fils |
+| `instrument cymbal`, `cymbal-wash` | une cymbale : une note courte est une charleston, une longue un crash |
 | `instrument keys` | le piano électrique enregistré du style lofi |
 | `instrument ensemble` | une machine à cordes propre à la ligne |
 | `instrument synthesiser` | son propre synthétiseur : pour un second soliste ou une seconde séquence, qui sinon prend l'instrument du premier |
@@ -1881,6 +1948,13 @@ partie confie ses notes :
 | `vibes` | des lames de métal : l'accord du marimba, qui résonne longtemps | les phrases lentes ; un éclat plus grave que `glass` |
 | `kalimba` | une lame pincée du pouce sur une petite caisse : une note claire sous un pépiement aigu | les figures courtes, dans le médium et l'aigu |
 | `bowl` | un bol chantant : des partiels désaccordés entre eux, chacun battant lentement | une note de temps en temps, grave ou médium, qu'on laisse résonner |
+| `tom` | un tom : une peau sous une baguette. La note est le fût, grave ou aigu | un roulement en fin de mesure ; une pulsation grave |
+| `tom-taut` | la même peau tendue par le coup : elle part un peu au-dessus de sa hauteur et y redescend | de même, avec plus de frappe |
+| `tom-deep` | une peau grave qui tombe de loin, comme les boîtes à rythmes des années 1980 faisaient les leurs | un roulement fait pour être entendu |
+| `snare` | une caisse claire : une petite peau sur des fils qui grésillent après le coup | un contretemps avec sa propre salle ; un roulement |
+| `snare-deep` | la même caisse plus profonde : elle résonne plus longtemps, ses fils plus lâches et plus sombres | un contretemps qui remplit la mesure |
+| `cymbal` | une cymbale : un souffle de bruit d'où ressort du métal. Écrite courte c'est une charleston, longue un crash | un crash sur le premier temps ; une charleston plus fine que celle d'une grille |
+| `cymbal-wash` | le souffle presque seul, et plus sombre : une cymbale entendue de plus loin | de même, derrière le reste |
 
 `glass` et `pluck` sont **frappés** : la note part d'un coup et s'éteint
 d'elle-même. Pour eux, `hold` est la durée pendant laquelle la note
@@ -1896,6 +1970,30 @@ une note résonne, dont le bois prend peu et un bol beaucoup ; les notes
 graves résonnent plus longtemps que les aiguës. Une partie plus forte est
 frappée plus fort, ce qui est plus brillant et pas seulement plus fort. Ils
 prennent `brightness` ; `breath` et `vibrato` ne leur font rien.
+
+`tom`, `tom-taut` et `tom-deep` sont faits de la même façon, des modes
+d'une peau ronde, qui ne sont pas des harmoniques : un tambour a une
+hauteur qu'on peut fredonner, et la note écrite est cette hauteur, si bien
+qu'une ligne de notes est une rangée de toms, `e2` un tom basse et `f3` un
+tom aigu. Une peau frappée est tendue par le coup : `tom-taut` part un
+huitième au-dessus de sa hauteur au plus et `tom-deep` moitié plus haut,
+chacun redescendant en un vingtième de seconde, de plus loin pour un coup
+plus fort. Sur une ligne écrite, un tom est à part des trois fûts des
+grilles : il a son propre niveau et sa propre part de réverbération.
+
+`snare`, `snare-deep`, `cymbal` et `cymbal-wash` ajoutent aux modes un
+bruit qui dure après le coup : les fils sous une caisse claire, qui
+grésillent plus longtemps que sa peau ne résonne, et le souffle d'une
+cymbale, dont les modes sont trop nombreux et trop serrés pour s'entendre
+comme des notes. La note écrite règle toujours la hauteur, de la peau ou
+du métal qui ressort du souffle, et `f#3` est une caisse claire de taille
+courante. La durée écrite d'une note est le temps qu'elle résonne, comme
+pour tout instrument frappé, et pour une cymbale c'est l'essentiel : une
+croche coupée court est une charleston fermée, une note de deux mesures
+un crash. Une caisse claire sur sa propre ligne peut être loin dans la
+salle pendant que la grosse caisse de la grille reste sèche, et elle peut
+rouler, en notes plus courtes qu'un pas, là où une grille a un coup par
+pas.
 
 Une partie peut régler son instrument, par trois lignes à elle :
 
@@ -2626,7 +2724,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   entière ou pas du tout. Une section déplacée par `higher` ou `lower`
   garde son mode, et les boucles, le bourdon et le groupe ne la suivent
   pas : elle doit s'en passer. Rien d'autre ne met un passage dans une
-  autre tonalité : `key` se dit une fois, pour le morceau.
+  autre tonalité : `key` se dit une fois, pour le morceau. Le `bend` d'un synthétiseur
+  déplace tout ce qu'il joue à la fois, et il est fait pour une courbe.
 - Une note ne peut pas être liée par-dessus la fin d'une section.
 - Les barres de mesure ne sont pas vérifiées dans les grilles de batterie.
 
@@ -2664,7 +2763,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   pas pendant qu'un coup sonne. Le clap, le charleston ouvert et la
   cymbale ne sont qu'à la boîte : la batterie enregistrée et le tambour à
   main n'en ont pas. Et aucune batterie n'a de tom, de ride ni de seconde
-  cymbale.
+  cymbale : un tom est un instrument qu'on donne à une ligne de notes, pas
+  un tambour de grille.
 - Trois forces de note seulement.
 - Toute note est l'une des douze du clavier : un `tuning` déplace les
   douze, mais il n'y a aucune note entre deux, ni d'accord à soi écrit en
@@ -2696,11 +2796,14 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   L'endroit où elle est lue est le même pour tous les oscillateurs
   d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
   `travel`, mais la force de sa frappe ne le déplace pas.
+- La saturation est celle de chaque note : un accord du pad n'est pas
+  saturé comme un seul son, et les cordes n'en ont pas. Elle n'a pas de
+  coupe plus plate que `soft` après le filtre : poussé au bout, `soft`
+  est déjà presque plat.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un
-  son ne peut pas se tordre lui-même, et le niveau d'une note ne retombe
-  pas pendant qu'elle est tenue, sauf si son filtre se referme sur elle.
+  son ne peut pas se tordre lui-même.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul
   filtre, qui s'ouvre et se referme mais ne peut pas rester ouvert le temps
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.

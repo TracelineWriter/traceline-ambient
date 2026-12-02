@@ -27,7 +27,7 @@
 #   one vowel for the whole piece.
 # - The drums are six sounds of one box, driven all together: the clap
 #   and the cymbal are turned down beside the others, but none has a
-#   drive of its own, and there is no tom to fill with.
+#   drive of its own.
 # - The piano takes neither the echo nor the drive: an instrument has
 #   what an instrument has.
 #

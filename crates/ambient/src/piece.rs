@@ -275,6 +275,29 @@ impl Pass {
     ];
 }
 
+/// What a synthesiser's drive does to the sound it is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bite {
+    /// Rounds its peaks, after the filter: it thickens, then growls.
+    #[default]
+    Soft,
+    /// Cuts its peaks flat before the filter: the oscillators of a note
+    /// are crushed into one another, and the filter then shapes what
+    /// came of it, as a loudspeaker does an amplifier's.
+    Fuzz,
+    /// Turns its peaks back on themselves, after the filter: metallic,
+    /// with harmonics that come and go as the filter moves.
+    Fold,
+}
+
+impl Bite {
+    pub(crate) const NAMED: [(&'static str, Self); 3] = [
+        ("soft", Self::Soft),
+        ("fuzz", Self::Fuzz),
+        ("fold", Self::Fold),
+    ];
+}
+
 /// What a synthesiser's slow oscillator moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Lfo {
@@ -352,6 +375,8 @@ pub struct Patch {
     pub track: f32,
     /// Which part of the sound the filter lets through.
     pub filter: Pass,
+    /// What its drive does to the sound: see [`Bite`].
+    pub bite: Bite,
     /// How sharply the filter rings at its cutoff; `0.7` is flat.
     pub resonance: f32,
     /// Seconds for a note to rise.
@@ -360,6 +385,10 @@ pub struct Patch {
     pub release: f32,
     /// Seconds to slide from one note to the next; `0` jumps.
     pub glide: f32,
+    /// How far its pitch stands from the notes written, in semitones:
+    /// `12` plays everything an octave higher. It is for a curve, which
+    /// carries a held note up or down through a section.
+    pub bend: f32,
     /// How far the pitch wavers once a note is held, as a ratio; `0.006`
     /// is about ten cents.
     pub vibrato: f32,
@@ -375,6 +404,17 @@ pub struct Patch {
     /// and half an octave duller, at its fullest past its middle. Only a
     /// note that lasts swells; a short one is played as it was.
     pub swell: f32,
+    /// Seconds the level of a held note takes to fall from where it was
+    /// struck to what `sustain` holds it at, counted from its start.
+    pub decay: f32,
+    /// The share of its level a note is held at once it has fallen: `1`,
+    /// all of it, and the note does not fall while it is held; `0`, and
+    /// it dies away under the hand, a note struck rather than held.
+    pub sustain: f32,
+    /// How much it gives way under the kick, as a share of what the
+    /// drums' `pump` asks: `1`, all of it, as the bass and the pad do
+    /// unless told; `0`, and it plays through, as the lines do.
+    pub pump: f32,
     /// How far apart its two oscillators are tuned, in cents. Two
     /// sawtooths a few cents apart beat slowly against each other, which
     /// is what gives a synthesiser its body; `0` is one oscillator alone.
@@ -713,10 +753,13 @@ pub(crate) enum Setting {
     Attack,
     Release,
     Glide,
+    Bend,
     Vibrato,
     VibratoRate,
     VibratoDelay,
     Swell,
+    Decay,
+    Sustain,
     Detune,
     Voices,
     Width,
@@ -757,7 +800,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 50] = [
+    pub(crate) const NAMED: [(&'static str, Self); 53] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -767,10 +810,13 @@ impl Setting {
         ("attack", Self::Attack),
         ("release", Self::Release),
         ("glide", Self::Glide),
+        ("bend", Self::Bend),
         ("vibrato", Self::Vibrato),
         ("vibrato_rate", Self::VibratoRate),
         ("vibrato_delay", Self::VibratoDelay),
         ("swell", Self::Swell),
+        ("decay", Self::Decay),
+        ("sustain", Self::Sustain),
         ("detune", Self::Detune),
         ("voices", Self::Voices),
         ("ratio", Self::Ratio),
@@ -829,10 +875,12 @@ impl Setting {
             Self::Attack => (0.001, 5.0),
             Self::Release => (0.01, 10.0),
             Self::Glide => (0.0, 2.0),
+            Self::Bend => (-24.0, 24.0),
             Self::Vibrato => (0.0, 0.05),
             Self::VibratoRate => (0.5, 12.0),
             Self::VibratoDelay => (0.0, 8.0),
-            Self::Swell => (0.0, 1.0),
+            Self::Swell | Self::Sustain => (0.0, 1.0),
+            Self::Decay => (0.005, 10.0),
             Self::Detune => (0.0, 50.0),
             Self::Voices => (1.0, 7.0),
             Self::Width => (0.05, 0.95),
@@ -948,10 +996,13 @@ impl Sounds {
             Setting::Attack => &mut patch.attack,
             Setting::Release => &mut patch.release,
             Setting::Glide => &mut patch.glide,
+            Setting::Bend => &mut patch.bend,
             Setting::Vibrato => &mut patch.vibrato,
             Setting::VibratoRate => &mut patch.vibrato_rate,
             Setting::VibratoDelay => &mut patch.vibrato_delay,
             Setting::Swell => &mut patch.swell,
+            Setting::Decay => &mut patch.decay,
+            Setting::Sustain => &mut patch.sustain,
             Setting::Detune => &mut patch.detune,
             Setting::Voices => &mut patch.voices,
             Setting::Width => &mut patch.width,
@@ -986,7 +1037,8 @@ impl Sounds {
             Setting::Level => &mut patch.level,
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
-            Setting::Tone | Setting::Phaser | Setting::Pump => return None,
+            Setting::Pump => &mut patch.pump,
+            Setting::Tone | Setting::Phaser => return None,
         })
     }
 }
@@ -1031,6 +1083,7 @@ impl Default for Sounds {
             rising: 0.0,
             track: 0.0,
             filter: Pass::Low,
+            bite: Bite::Soft,
             resonance: 1.7,
             attack: 0.002,
             release: 0.07,
@@ -1039,6 +1092,10 @@ impl Default for Sounds {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
+            pump: 0.0,
+            bend: 0.0,
             detune: 0.0,
             voices: 2.0,
             vowel: Vowel::Off,
@@ -1088,6 +1145,7 @@ impl Default for Sounds {
             rising: 0.0,
             track: 0.0,
             filter: Pass::Low,
+            bite: Bite::Soft,
             resonance: 1.3,
             attack: 0.03,
             release: 0.3,
@@ -1096,6 +1154,10 @@ impl Default for Sounds {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
+            pump: 0.0,
+            bend: 0.0,
             // The lead is the voice of a piece: it is given a body.
             detune: 8.0,
             voices: 2.0,
@@ -1151,6 +1213,7 @@ impl Default for Sounds {
                 rising: 0.0,
                 track: 0.0,
                 filter: Pass::Low,
+                bite: Bite::Soft,
                 resonance: 1.0,
                 attack: 0.004,
                 release: 0.12,
@@ -1159,6 +1222,10 @@ impl Default for Sounds {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
+                pump: 1.0,
+                bend: 0.0,
                 detune: 0.0,
                 voices: 2.0,
                 vowel: Vowel::Off,
@@ -1210,6 +1277,7 @@ impl Default for Sounds {
                 rising: 0.5,
                 track: 0.0,
                 filter: Pass::Low,
+                bite: Bite::Soft,
                 resonance: 0.9,
                 attack: 0.35,
                 release: 1.6,
@@ -1218,6 +1286,10 @@ impl Default for Sounds {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
+                pump: 1.0,
+                bend: 0.0,
                 detune: 14.0,
                 voices: 3.0,
                 vowel: Vowel::Off,
@@ -3511,7 +3583,7 @@ mod tests {
         let mut sounds = Sounds::default();
         let has = |sounds: &mut Sounds, machine, setting| sounds.slot(machine, setting).is_some();
         for (_, setting) in Setting::NAMED {
-            let synth = !matches!(setting, Setting::Tone | Setting::Phaser | Setting::Pump);
+            let synth = !matches!(setting, Setting::Tone | Setting::Phaser);
             for machine in [Machine::Sequence, Machine::Bass, Machine::Lead] {
                 assert_eq!(has(&mut sounds, machine, setting), synth, "{setting:?}");
             }
