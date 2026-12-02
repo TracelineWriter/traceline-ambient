@@ -112,7 +112,7 @@ A score named after `--` is opened as **Open…** would open it, and not
 played:
 
 ```sh
-cargo run -p traceline-player -- crates/ambient/pieces/landing.txt
+cargo run -p traceline-player -- crates/ambient/pieces/sketches/landing.txt
 ```
 
 1. Choose **Open…** and select a text score, for example
@@ -174,12 +174,16 @@ section and no Loop row.
 **Heard** has one switch per sound the score gives something to play:
 the machines it writes for, the generated parts by their names, `drone`,
 `band` and `place`. A switch takes its sound out of what is heard or
-brings it back. **Shift+click**, or **Shift+Enter** on the focused
-switch, leaves that sound alone, and asked again brings everything back.
-The names are the engine's, the same as the command-line player's `solo`;
-the three drums go together, and the band of a lofi score is one sound. A
-track added to the text gets its switch at the next save. Opening another
-score starts from everything heard and no loop.
+brings it back. **Solo**, at the head of the row, is for hearing one
+track quickly: while it is on, a sound asked for is heard alone, another
+takes its place, and turning Solo off brings everything back in one
+click. **Shift+click**, or **Shift+Enter** on the focused switch, does
+the same for one sound without Solo, and asked again brings everything
+back. The names are the engine's, the same as the command-line player's
+`solo`; the three drums go together, and the band of a lofi score is one
+sound. A track added to the text gets its switch at the next save.
+Opening another score starts from everything heard and no loop, and
+leaves Solo as it was.
 
 **Where to listen** is in the display, under the title, and is read again
 with each saved version. It is what `check` reads in the harmony of what
@@ -346,7 +350,8 @@ playing: the switches showed the choice and kept it. The same build was
 seen to show a bass off its chord in a small score, and to say the bass
 was on its chords once a corrected text was saved. Nothing was heard in
 those two checks. The author then tried the journey on Landing and on
-Lantern and found it good.
+Lantern and found it good, and on 2026-12-02 tried the Solo switch on
+Lantern and found it good too.
 
 For callback readings during the same journey:
 

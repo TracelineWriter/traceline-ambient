@@ -4,9 +4,9 @@
 # is what the notation calls a file several pieces share; a theme changed
 # here is changed in every part.
 #
-# A first draft, kept as sketches until an ear has been through it. The
-# title is a working one. It is called a piece and not an album for its
-# length, six minutes and a half: the author would publish it as one.
+# It is called a piece and not an album for its length, six minutes and
+# a half: « playlists/blazing-rides.txt » plays the four parts as one
+# piece of music.
 #
 # The four themes were written over one ground of eight bars, one chord
 # to the bar: the first degree, the sixth, the third and the seventh,
@@ -17,13 +17,16 @@
 # lighter ways for them to meet, two of them at a time. That is how the
 # last part ends.
 #
+# The author heard the piece through on 2026-12-01 and said it holds for
+# this version, which may be reworked later. It ended in D minor then:
+# the last pair of themes and the last chord were lifted a tone
+# afterwards, which the author heard in a sketch of that ending and not
+# in the piece played through.
+#
 #   I    blazing-rides-1.txt   the oath: a march, come from far off
 #   II   blazing-rides-2.txt   the riders: a gallop, quicker and higher
 #   III  blazing-rides-3.txt   the return: a chorale, slow, with no figure
 #   IV   blazing-rides-4.txt   the ascent, and the themes two by two
-#
-# The playlist blazing-rides.playlist beside this file plays the four as
-# one piece of music.
 #
 # This is not a piece: it has no sections, and nothing plays it alone.
 
@@ -96,7 +99,7 @@ format 1
 # A roll, for the timpani: a bar of sixteenth notes on the low fifth,
 # soft and then full. Played « faster » it is half a bar of
 # thirty-seconds, which is what a roll is. The author kept it in the
-# march, epic-march.txt, on 2026-11-30.
+# march, « sketches/epic-march.txt », on 2026-11-30.
 [motif roll]
 5,,? 5,,? 5,,? 5,,? 5,,? 5,,? 5,,? 5,,? 5,, 5,, 5,, 5,, 5,, 5,, 5,, 5,, |
 

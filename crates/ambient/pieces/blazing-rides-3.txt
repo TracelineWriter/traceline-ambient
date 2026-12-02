@@ -1,6 +1,6 @@
-# « Blazing Rides », part three of four: the return. A first draft, kept
-# as a sketch until an ear has been through it; what the four parts share
-# is in blazing-rides-album.txt beside this file.
+# « Blazing Rides », part three of four: the return. The four are played
+# as one piece of music by « playlists/blazing-rides.txt », and what they
+# share is in blazing-rides-album.txt beside this file.
 #
 # The slow one, a chorale in G minor: no figure, no drum but the timpani.
 # A choir, the low brass of the pad and a tuba on the roots, and the
@@ -15,12 +15,13 @@
 #            the timpani rolling into it
 #   amen     three chords, the last one major, and the wind
 #
-# The levels are set by measure. Nothing here has been heard.
+# The levels are set by measure. The author heard the piece through on
+# 2026-12-01 and said it holds for this version; nothing was said of this
+# part apart from the others.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
-#       --example play -- \
-#       --piece crates/ambient/pieces/sketches/blazing-rides-3.txt \
+#       --example play -- --piece crates/ambient/pieces/blazing-rides-3.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2
 
 format 1

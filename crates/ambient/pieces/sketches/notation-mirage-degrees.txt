@@ -1,0 +1,323 @@
+# Mirage, written in a notation that does not exist yet: a sketch, to judge
+# by eye. Nothing reads this file. The piece that plays is
+# pieces/mirage.txt, and this says the same music.
+#
+# It is the piece in the one form of notation-solstice-forms.txt, its notes
+# in capitals, and it tries one thing more: the word of a block of music
+# says which alphabet the block is written in.
+#
+#   - « degrees » holds degrees of the scale, 1 to 7: a figure that
+#     belongs to no key, and is played in the piece's own.
+#   - « notes » holds notes of the keyboard, a capital and an octave.
+#   - The line a part plays in a section is in notes, as it is in format 1:
+#     a number there is never a pitch.
+#   - Either may hold the name of a figure. A figure in degrees may stand
+#     among notes, where the key makes notes of it. A figure in notes may
+#     not stand among degrees: it would bring its pitches with it.
+#
+# So « degrees » is a promise the reader can hold a block to, and what a
+# block of degrees waits for, between parentheses, is in degrees as well.
+#
+# The section that states the call is « call », as in the piece: a figure
+# and a section are told apart by their word, and may share a name.
+
+format 2
+title Mirage
+tempo 88
+key E phrygian-dominant
+tuning just
+feel hands
+play dawn call road heights crossing melisma solo road night
+loop call
+
+# The hand drum is a hand's: each blow falls on its step or a little
+# after, the low one the least and the light ones the most. Nothing
+# drags, and what the synthesisers play stays on the grid.
+feel hands {
+    loose kick 0.06
+    loose snare 0.1
+    loose hat 0.12
+}
+
+# The call: down the scale from the fifth to the tonic, through the flat
+# second. That last step, F to E, is the sound of the scale.
+degrees call { 5:6 4:2 3:4 2:4 | ~1:12 -:4 | }
+
+# Its answer climbs, touches the sixth and falls back on the major third.
+degrees answer { 1:4 2:2 3:2 4:4 5:4 | 6:6 5:2 ~3:8 | }
+
+# A bar of the sequence. It goes over the octave to the flat second and
+# comes down through the third.
+degrees ostinato { 1:2! 5:2 1':2 2':2 1':2 5:2 3:2 2:2 | }
+
+# The sequence on the chord of F, for the sections where a melody sings
+# on that chord: the ostinato moved up a degree has the scale's G sharp in
+# it, a semitone under the A of the chord, and a line that rests on that A
+# runs into it. This figure keeps to the notes of the chord.
+degrees ostinato-f { 2:2! 6:2 2':2 4':2 2':2 6:2 4:2 2:2 | }
+
+# The bass under it: the tonic, and the fifth below as an upbeat.
+degrees ground { 1,,:6 1,,:2 -:2 5,,,:2 1,,:4 | }
+
+# The four chords of the road: E, F, E and D minor. Five sections are in
+# them, and none writes them again.
+chords turn { [E2 G#2 B2]:32 [F2 A2 C3]:32 [E2 G#2 B2]:32 [D2 F2 A2]:32 }
+
+# The bass of the road, eight bars: the ground on each chord, moved with
+# it, up a degree for F and down a degree for D. A figure made of a
+# figure, and in degrees as that one is: « up 1 » is a degree up.
+degrees stride {
+    ground ground
+    ground up 1 ground up 1
+    ground ground
+    ground down 1 ground down 1
+}
+
+# The sequence of the road, eight bars: the ostinato twice on each chord,
+# the second time « varied ». What it plays on F is left open: the road
+# puts the ostinato moved up a degree there, and the sections where a
+# melody sings on F put the figure made for that chord. It waits for a
+# figure in degrees, being in degrees itself.
+degrees run(second) {
+    ostinato ostinato varied 0.25 busy 0.7
+    second second varied 0.25 busy 0.7
+    ostinato ostinato varied 0.25 busy 0.7
+    ostinato down 1 ostinato down 1 varied 0.25 busy 0.7
+}
+
+# The hand drum's bar, and for each stroke another way of playing it: one
+# of the two is picked each time round.
+beat strokes {
+    kick   x.......x.......
+    or     x.......x.x.....
+    snare  ..x...x.....x...
+    or     ..x...x.....x.x.
+    hat    ....o.....o...o.
+    or     ....o..o..o...o.
+}
+
+# Long bowed notes: the chord of the scale, and its seventh.
+part bed {
+    instrument strings
+    loops 4
+    register E3 E5
+    level 0.1
+    loop 23 41
+    hold 3 7
+    attack 0.9 1.8
+    release 1.6 2.6
+}
+
+# A reed flute on the notes that bring tension: F, A and C.
+part ney {
+    instrument flute
+    vibrato 9
+    breath 0.5
+    notes colour
+    loops 2
+    figure phrase 2 4
+    contour wander
+    spacing 1.4 2.6
+    register A4 C6
+    level 0.1
+    shyness 0.15
+    loop 27 43
+    hold 1.4 2.8
+    attack 0.1 0.25
+    release 0.8 1.4
+}
+
+# A plucked string that runs through the chord, on the half beat.
+part oud {
+    instrument pluck
+    loops 3
+    grid 2
+    figure phrase 3 6
+    contour arpeggio
+    spacing 0.34 0.34
+    register E3 E5
+    level 0.12
+    shyness 0.2
+    loop 13 21
+    hold 0.6 1.2
+    attack 0.005 0.01
+    release 0.6 1
+}
+
+# A glint, far up.
+part glass {
+    instrument glass
+    loops 3
+    register E6 E7
+    level 0.07
+    shyness 0.3
+    loop 23 37
+    hold 0.8 2
+    attack 0.2 0.5
+    release 1.8 3
+}
+
+drone {
+    layer -12 2 0.1
+    layer -5 3 0.07
+    layer 0 3 0.08
+    layer -24 1 0.08
+}
+
+# The lead is a breathy pipe: a triangle with air in it, slid into its
+# long notes. It is a part like the four above, played on the
+# synthesiser that joins its notes. It keeps the name « lead »: a part
+# may be called « pipe », but the takes of a varied motif are drawn from
+# the name of its track, and another name gives other takes.
+part lead {
+    instrument lead
+    wave triangle
+    noise 0.12
+    cutoff 1900
+    glide 0.09
+    vibrato 0.007
+    detune 5
+    level 0.9
+}
+
+# The sequence is a hollow pluck.
+part sequence {
+    instrument sequence
+    wave square
+    width 0.32
+    cutoff 700
+    opening 3
+    closing 0.14
+    level 0.7
+}
+
+part bass {
+    instrument bass
+    wave triangle
+    cutoff 380
+    sub 0.3
+    level 0.85
+}
+
+# A hand drum: its « kick » is the low stroke in the middle of the skin,
+# its « snare » the high one on the rim, its « hat » the light one of the
+# other hand.
+part drums {
+    instrument drums
+    kit hand
+    level 0.9
+}
+
+# The drone, the bowed notes and the wind. The loops are held back here
+# as in the night: at full level, when several fall together, the first
+# seconds of the piece are its loudest.
+section dawn {
+    bars 8
+    wind 0.5 > 0.3
+    parts bed:0.6 glass:0.7
+}
+
+# The pipe states the call and its answer, alone over the loops.
+section call {
+    bars 8
+    wind 0.25
+    parts bed ney oud:0.5
+    lead call -:32 answer -:32
+}
+
+# The road: the hand drum, the sequence and the bass. The pipe says its
+# call plainly once, in the section before; here every phrase is
+# « varied », and so is every other bar of the sequence. The loops
+# follow the chords, and the motifs are moved with them: up a degree for
+# F, down a degree for D.
+section road {
+    bars 16
+    wind 0.1
+    parts bed:0.7 oud glass:0.6
+    drone 0.4
+    chords turn
+    sequence run(ostinato up 1)
+    bass stride
+    drums strokes
+    lead call varied 0.3 -:32 call up 2 varied 0.3 -:32
+    lead answer varied 0.3 -:32 call slower varied 0.25
+}
+
+# The heights: the drum and the sequence step out, and the pipe goes up
+# an octave to hold one note while the chords change under it, bent a
+# little before it moves. The piece has kept to one register until here.
+section heights {
+    bars 8
+    wind 0.25
+    parts bed:0.5 oud:0.5
+    chords turn
+    lead B5:16 | B5:8 C6:4 B5:4 |
+    lead C6:16 | C6:8 D6:4 C6:4 |
+    lead B5:12 G#5:4 | E6:16 |
+    lead D6:8 C6:4 A5:4 | F5:4 E5:12 |
+}
+
+# The crossing: the drum stops, the sequence runs twice as fast, and the
+# pipe turns the call over and plays the answer backwards.
+section crossing {
+    bars 8
+    wind 0.2
+    parts bed ney
+    drone 0.6
+    chords turn
+    sequence.cutoff 700 > 1300 > 700
+    sequence ostinato faster ostinato faster ostinato faster ostinato faster
+    drums.hat ....o.......o...
+    lead call mirror varied 0.3 -:32 answer reversed varied 0.3 -:32
+}
+
+# The melisma: back on the road, and the pipe turns quickly around each
+# note. The ornament is the melody here, as in a sung line of this music;
+# it is written out, where the call's ornaments are left to chance. The
+# plucked string and the glass stay out: with the sequence, the drum and a
+# melody in sixteenths, there is no room left for them.
+section melisma {
+    bars 8
+    wind 0.1
+    parts bed:0.4
+    drone 0.4
+    chords turn
+    sequence run(ostinato-f)
+    bass stride
+    drums strokes
+    lead B5:2 C6:1 B5:1 A5:2 G#5:2 A5:1 G#5:1 F5:2 E5:4 | E5:2 F5:2 G#5:4 B5:8 |
+    lead C6:2 D6:1 C6:1 B5:2 A5:2 B5:1 A5:1 G#5:2 F5:4 | F5:2 A5:2 C6:4 A5:8 |
+    lead B5:2 C6:1 B5:1 A5:2 G#5:2 A5:1 G#5:1 F5:2 E5:4 | G#5:2 B5:2 E6:4 D6:8 |
+    lead D6:2 E6:1 D6:1 C6:2 A5:2 B5:1 A5:1 F5:2 D5:4 | F5:4 E5:12 |
+}
+
+# The solo: the call and its answer let go. « varied 0.7 » is close to an
+# improvisation on them, and is not the same twice. It is an octave above
+# the call, clear of the sequence, and plays over the chord of E only: it
+# leaves F and D minor to the plucked string, where its notes would rub.
+section solo {
+    bars 16
+    wind 0.1
+    parts bed:0.4 oud:0.8
+    drone 0.4
+    chords turn
+    sequence run(ostinato-f)
+    bass stride
+    drums strokes
+    # The pipe is louder here. Format 1 writes « lead.level: 1.2 > 1.2 »,
+    # a curve that goes nowhere, since a section can move a setting and
+    # cannot set it.
+    lead.level 1.2
+    lead call up 7 varied 0.7 -:32 answer up 7 varied 0.7 -:32
+    lead call up 9 varied 0.7 -:32 call up 7 slower varied 0.6
+}
+
+# Night: the loops and the drone again, and a bass note now and then. The
+# loops are held back: at full level, when chance has several of them
+# sound together, they make the quietest section the loudest.
+section night {
+    bars 8
+    wind 0.3 > 0.5
+    parts bed:0.6 ney:0.7 glass:0.7
+    bass E2:12? -:4 | -:16 | -:16 | -:16 |
+}

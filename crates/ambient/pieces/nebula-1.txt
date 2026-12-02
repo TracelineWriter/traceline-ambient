@@ -28,27 +28,6 @@ album nebula-album.txt
 # chosen. Here the first time through is « varied », as it was before
 # the marks, where the sketch they were chosen on has it as written.
 
-# This part sings the theme half a bar early. A phrase begins on the third
-# beat of the bar before its chord, and its first two notes lead to the
-# bar line where they followed it: the melody no longer changes when the
-# chords do. So the theme begins in the last bar of the section before
-# it, and ends half a bar before its own section does. Chosen by ear on
-# 2026-12-01 among three sketches of where the phrases fall, over the
-# theme begun on the first beat of every other bar:
-# « nebula-eight-upbeat.txt » under « sketches/ », with « -plain »,
-# « -long » and « -short » beside it. The sketch has the theme as
-# written; here its first time is « varied », as it was.
-
-# The sequence makes room for the two notes a phrase begins with. Under
-# the theme, and in the last bar before it, it leaves out the second
-# half of every other bar and comes back on the first beat, with the
-# chord; its echo fills what it leaves. With the phrases begun early,
-# those two notes fell where the sequence, still on the chord before,
-# runs towards the bar line, where the melody used to hold a long note:
-# heard on this part, that was perhaps too dense. Chosen by ear on
-# 2026-12-01, on this part, over the sequence going on under them and
-# over the same sequence with less of it in the echo.
-
 # Strings alone, out of the wind.
 [dawn]
 bars 8
@@ -91,21 +70,14 @@ echo 3
 sequence.cutoff: 450 > 900     # the sequence's filter opens over the eight bars
 sequence.level: 0.8 > 1
 bass.level: 0 > 1 > 1
-lead.cutoff: 1300 > 1300       # the lead as dark as the theme begins
 strings: as path
 sequence: pulse varied 0.25 busy 0.8 pulse varied 0.25 busy 0.8
 sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
 sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
-sequence: pulse down 3 varied 0.25 busy 0.8
-sequence: pulse down 3 first 4 varied 0.25 busy 0.8 -:8
-# In its last bar the sequence stops half way, and its echo goes on.
+sequence: pulse down 3 varied 0.25 busy 0.8 pulse down 3 varied 0.25 busy 0.8
 bass: walk varied 0.2
-# The theme begins here, in the half bar the sequence leaves: its first
-# two notes, on the third beat of the last bar, lead into the section
-# that follows.
-lead: -:120 theme first 2 |
-# Two strokes of the snare as the section ends, under the second of
-# those notes: the drums say that they are coming.
+# Two strokes of the snare as the section ends: the drums say that they
+# are coming.
 snare: .... .... .... ....  .... .... .... ....
 snare: .... .... .... ....  .... .... .... ....
 snare: .... .... .... ....  .... .... .... ....
@@ -119,37 +91,24 @@ echo 3
 sequence.cutoff: 900 > 650 > 650 > 1100 > 650   # it breathes under the theme
 lead.cutoff: 1300 > 1700 > 2300 > 1700          # and the lead brightens on its second pass
 strings: as path
-# Two lines to a chord: a bar of the sequence, then half of one. It
-# leaves out the second half of every other bar, where a phrase of the
-# theme begins, and comes back on the first beat with the next chord.
-sequence: pulse varied 0.25 busy 0.8
-sequence: pulse first 4 varied 0.25 busy 0.8 -:8
-sequence: pulse down 2 varied 0.25 busy 0.8
-sequence: pulse down 2 first 4 varied 0.25 busy 0.8 -:8
-sequence: pulse down 4 varied 0.25 busy 0.8
-sequence: pulse down 4 first 4 varied 0.25 busy 0.8 -:8
-sequence: pulse down 3 varied 0.25 busy 0.8
-sequence: pulse down 3 first 4 varied 0.25 busy 0.8 -:8
+sequence: pulse varied 0.25 busy 0.8 pulse varied 0.25 busy 0.8
+sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
+sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
+sequence: pulse down 3 varied 0.25 busy 0.8 pulse down 3 varied 0.25 busy 0.8
 bass: walk varied 0.2
-# First time. The theme's first two notes were sung in the bar before
-# this section: what is left of it comes first, and each of its three
-# answers begins on the third beat of a bar, half a bar before its chord.
-# A ~ slides into the note that follows it: here, into the long note each
-# phrase comes to rest on. Each phrase is « varied »: a passing note, a
-# grace note or a note struck twice slips in, never the same way two
-# passes running, and every phrase still lands where it is written. A
+# First time. A ~ slides into the note that follows it: here, into the long
+# note each line comes to rest on. Each line is « varied »: a passing note,
+# a grace note or a note struck twice slips in, never the same way two
+# passes running, and every line still lands where it is written. A
 # take keeps the strengths of the notes it keeps.
-lead: theme last 3 varied 0.3 answer varied 0.3
+lead: theme varied 0.3 answer varied 0.3
 lead: fall varied 0.3 close varied 0.3
 # Second time, climbing higher before it comes home. The weight goes to
-# the notes the melody climbs to, and its last note is left as it was. A
-# phrase to a line, begun on the third beat like the others: the first
-# bar line of each is after the two notes that lead in. The last note
-# ends half a bar before the section does, and the snare fills that.
-lead: a4:6 d5:2? | f5:4 ~a5:4! g5:8 | f5:4 e5:4?
-lead: f5:6! d5:2? | bb4:4 d5:4 ~f5:12 -:4
-lead: g5:4 a5:4 | ~bb5:4! a5:4 g5:8 | ~d5:8?
-lead: e5:6 c#5:2? | e5:4 ~a5:4! a5:16 -:8 |
+# the notes the melody climbs to, and its last note is left as it was.
+lead: a4:6 d5:2? f5:4 ~a5:4! | g5:8 f5:4 e5:4? |
+lead: f5:6! d5:2? bb4:4 d5:4 | ~f5:12 -:4 |
+lead: g5:4 a5:4 ~bb5:4! a5:4 | g5:8 ~d5:8? |
+lead: e5:6 c#5:2? e5:4 ~a5:4! | a5:16 |
 # The drums say where a phrase ends. Seven bars in eight are one bar: the
 # bass drum on the first beat and the third, with a stroke after it, the
 # snare on the second and the fourth, the hat in eighths. The fourth
@@ -158,11 +117,6 @@ lead: e5:6 c#5:2? | e5:4 ~a5:4! a5:16 -:8 |
 # hat stops for the last beat, and the snare fills that beat, a whisper
 # before it and three strokes on it, into the phrase that follows. Two to
 # a line.
-#
-# The melody is half a bar ahead of all this: a phrase is under way when
-# the bar its chord begins on arrives, and the turn of the eighth bar is
-# heard under the two notes that lead into the next time through, or,
-# the second time, in the half bar the melody leaves empty.
 #
 # Chosen by ear on 2026-11-30 among three sketches of the theme, over the
 # one bar played sixteen times: « nebula-beat-turn.txt » under

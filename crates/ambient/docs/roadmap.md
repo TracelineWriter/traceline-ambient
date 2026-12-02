@@ -12,8 +12,9 @@ Last gone through on 2026-11-28, against the commits of that day.
 ## Where things stand
 
 - **Three kinds of piece in one notation**, written, generated and groove,
-  and pieces that mix them. Twenty-six shipped pieces, an album of eight
-  and a smaller one of three among them, and four playlists.
+  and pieces that mix them. Twenty-nine shipped pieces, an album of eight, a
+  smaller one of three and a piece in four parts among them, and five
+  playlists.
 - **A player** that plays a piece or a playlist, reloads a file as it is
   saved, and places the sound for headphones or loudspeakers by itself.
 - **A renderer** that writes a piece or a whole playlist to a file.
@@ -241,12 +242,34 @@ What is left:
   degree written on each bar looked at, and `check` marks none. By
   reading, each wanted one of the things left above: *minor* a chord
   outside the key, *lydian* a bass on another note than the root, *major*
-  a chord shorter than a bar. *Major* ships since that day as
+  a chord shorter than a bar. *Major* shipped that day as
   `pieces/landing.txt`, on the author's word and under the title the
   sketches had: the same music, to the bit, as the 1:48 that was heard.
+  It is kept as a sketch since 2026-12-02, on the author's word again,
+  as `pieces/sketches/landing.txt`: the same file but for its header.
   `check` does not mark it: 5.2 dB. Not heard: Landing past its first
   chorus, at another seed, or at another tempo than the three sketches
   shared. No playlist plays it.
+- **A theme for Landing.** Proposed on 2026-12-01, as three sketches to
+  choose from by ear: `landing-theme-call`, `landing-theme-line` and
+  `landing-theme-riff`, eight bars of melody on a `lead` over the head,
+  on the band's own electric piano, opening one way and closing two, as
+  the chords do. Nothing was built for them: a section's tracks play over
+  the band, which no shipped piece had asked of it. Heard: the author
+  listened that day to a minute of each, the theme closing open and then
+  at home, and kept *line*, one long phrase of few notes. It stays a
+  sketch, on the author's word of 2026-12-02: Landing does not write it,
+  and is itself kept as a sketch since that day.
+  Measured: every note is in the key, and every held one on its chord
+  but an eleventh; the theme stands three decibels under the band;
+  `check` does not mark the sketch. It leaves Landing at 0:12, where the
+  theme comes in, and with the theme muted it is Landing, to the bit,
+  over six minutes at two seeds. Found on the way, by `check`: at its
+  usual level the theme stood four decibels above the band, and its long
+  notes came back by up to 8.6 dB in the room that moves; `still 1` and
+  a harder strike hold them under a decibel. Not heard: the sketch as it
+  plays, where the theme comes once a chorus and its two closes by
+  chance.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
@@ -633,26 +656,30 @@ heard only where a line says so:
   snare written ninth under their fullest sections, which the author
   therefore never heard: it is taken out of those already listened to,
   so that they stay what was heard.
-- **A piece in four parts, in draft.** The author heard four themes
-  written over the march's ground on 2026-11-30,
+- **A piece in four parts, « Blazing Rides ».** The author heard four
+  themes written over the march's ground on 2026-11-30,
   `pieces/sketches/epic-theme-*.txt`, and kept all four; heard the four
   at once, which was too loaded; and kept, of three lighter ways for
-  them to meet, two at a time, `epic-finale-pairs.txt`. A first draft of
-  the piece is beside them, `blazing-rides-*.txt` and a playlist, four
-  parts of six and a half minutes in all, under a working title: a
-  march, a gallop, a chorale and a last part that ends on the two pairs.
-  The author heard it through once that day and said two things, both
-  of its last seconds: three strokes of the kick came round again under
-  the choir as it died, a grid written shorter than its section, which
-  is corrected; and the choir took too long to die under a wind coming
-  up, so it is let go soon after the brass and the wind stays down,
-  which the author heard and kept. **The author heard it through again
-  on 2026-12-01 and said it holds for this version**, which may be
-  reworked later; nothing was said of one part apart from the others. It
-  was heard from the player, on headphones, and so placed around the
-  listener. Its levels are a measure's. It was first called a small
-  album: on 2026-12-01 the author said that, if it is published, it will
-  be as a piece, because of its length.
+  them to meet, two at a time, `epic-finale-pairs.txt`. The piece is
+  made of them, `pieces/blazing-rides-*.txt` and the playlist
+  `playlists/blazing-rides.txt`, four parts of six and a half minutes in
+  all: a march, a gallop, a chorale and a last part that ends on the two
+  pairs. The author heard a first draft through once that day and said
+  two things, both of its last seconds: three strokes of the kick came
+  round again under the choir as it died, a grid written shorter than
+  its section, which is corrected; and the choir took too long to die
+  under a wind coming up, so it is let go soon after the brass and the
+  wind stays down, which the author heard and kept. **The author heard
+  it through again on 2026-12-01 and said it holds for this version**,
+  which may be reworked later; nothing was said of one part apart from
+  the others. It was heard from the player, on headphones, and so placed
+  around the listener. Its levels are a measure's. It was first called a
+  small album: on 2026-12-01 the author said that, if it is published,
+  it will be as a piece, because of its length. It was kept as a sketch
+  until then, under a working title, which the author kept that day.
+  Moving it among the shipped pieces changed nothing in its sound: the
+  playlist renders as it did, to the bit. Its ending was then lifted a
+  tone, at the author's word, which is the next entry.
 - **A section in another key.** Asked for on 2026-12-01, once the piece
   above had been heard. A key is said once, for the piece, and a motif
   moves by degrees: the lift a theme is given the last time it comes
@@ -667,20 +694,49 @@ heard only where a line says so:
   `pieces/sketches/epic-lift.txt` plays the end of the piece as it is
   and then with its second pair of themes and its close a tone higher,
   two sections of two lines each: **the author heard it on 2026-12-01
-  and said the lift holds**. The piece itself is not changed by it and
-  still ends in D minor. Measured: where D and A stood out in the first,
+  and said the lift holds**, then asked for it in the piece. The last
+  part says `higher 2` in its second pair and in its close, and the
+  piece ends in E minor. The lift was heard in that sketch, from the
+  four bars that lead to the two pairs, and not in the piece played
+  through. Measured in the sketch: where D and A stood out in the first,
   E and B do in the second, by 8 dB at least, and `check` finds the bass
-  on its chord at every place a chord starts.
+  on its chord at every place a chord starts. Measured in the piece: the
+  playlist renders as it did, to the sample, up to the second pair, at
+  5:49, and differs from there to its end; the pair before it is what it
+  was, and over the last chord E and B stand out where D and A did.
+- **A tempo that broadens or presses.** Asked for on 2026-12-02. A tempo
+  was said once for a section and jumped at the next: a piece could not
+  broaden into its last chord. `tempo` is now a curve like the wind's,
+  `tempo: 104 > 104 > 80`, which the playhead reads a step at a time:
+  each step lasts a sixteenth note at the tempo the curve has reached, a
+  note held through it lasts as long as the steps it is written for, and
+  the echo and a slow oscillator counted in steps are told of each new
+  length. It was not put to the author as a choice of wordings: a curve
+  is how the notation already says that something moves through a
+  section. Every piece and sketch there was renders as it did, to the
+  bit, on a hundred and seventy-seven renders: where no tempo moves,
+  each line that turns a tempo into time is the one it was.
+  `pieces/sketches/epic-broaden.txt` plays the end of « Blazing
+  Rides » as it is, and then with the last two bars of its second pair
+  slowing from 104 to 80 and its close at 80: **the author heard it on
+  2026-12-02 and said the broadening holds**. The piece itself is not
+  changed by it. Measured: the fifty-one strokes of the kick found there
+  fall within a millisecond of the steps the curve gives; the two bars
+  that slow last 2.44 s and 2.78 s, where the six before them last
+  2.31 s each.
 
 What is left, in the order proposed:
 
-- **Of the piece in four parts**: it is still a sketch under a working
-  title, and the author may rework it. Its brass is tongued, each note
-  let go at nine tenths, because a note said again on a recorded line
-  was silenced by the end of the one before; and `check` still marks
-  four held notes in it, since it reads a held note with the settings of
-  its sound and not with a section's curve, which is how those notes are
-  sent to the room that holds still.
+- **Of the piece in four parts**: the author may rework it, and has not
+  heard it through since its ending was lifted. Its brass is tongued,
+  each note let go at nine tenths, because a note said again on a
+  recorded line was silenced by the end of the one before; and `check`
+  still marks four held notes in it, since it reads a held note with the
+  settings of its sound and not with a section's curve, which is how
+  those notes are sent to the room that holds still. It marks a fifth
+  since the lift: the last note of the trombones, which no curve sends
+  to that room, comes back by 3.3 dB on E where it did by 1.5 on D, read
+  on what stands in for them without a bank.
 - **Of notes shorter than a step**: a drum grid writes them since
   2026-12-01, as a group that fills a beat, under *Electronic music
   with a beat* below; a motif played `varied` must be in whole
@@ -699,11 +755,14 @@ What is left, in the order proposed:
   and is refused otherwise; its mode cannot change; a passage shorter
   than a section is not moved; and nothing prepares a lift but what the
   piece writes before it.
+- **Of a tempo that moves**: it moves in straight lines through one
+  section, a step at a time, and the next section starts at its own;
+  nothing holds one note beyond its time, as a pause does; the tape
+  echo's repeats bend in pitch while its time changes, which nothing
+  turns off; and it has not been tried under a band.
 - Beyond these: chords on a recorded instrument, more than five lines,
-  drums other than the three of one kit, a room shorter than the one
-  there is, and a tempo that broadens or presses, which jumps from one
-  section to the next and cannot glide. The first two are the entry on
-  the desk.
+  drums other than the three of one kit, and a room shorter than the one
+  there is. The first two are the entry on the desk.
 
 ## Electronic music with a beat
 
@@ -989,9 +1048,12 @@ so:
   either yet.
 
   Left: the hat and the cymbals of these kits are the usual box's; how
-  long the gate holds cannot be set; and the drums made from their
-  modes, a snare the author chose by ear among them, are still
-  instruments a line of notes is given, and no kit of the grid.
+  long the gate holds cannot be set, and `gated` is a drum made that
+  way, not a gate: nothing shuts the room of another drum, which is
+  what *A guide to the effects of electronic music* means by the drums
+  shut by a gate; and the drums made from their modes, a snare the
+  author chose by ear among them, are still instruments a line of
+  notes is given, and no kit of the grid.
 
 Built elsewhere the same day, under *Music that is dark and hard*
 below, and met as `main` was brought in: what a drive does, `bite`,
@@ -1110,6 +1172,21 @@ Built since, on 2026-12-01, and heard once:
   2026-12-01** on the climb of the sketches, its chord held and then
   rising an octave through its last four bars: it rises.
 
+- **A chord driven as one sound**: `grind`, a setting of the pad alone.
+  The drive is each note's own, so the notes of a chord did not grind
+  against one another. With it the chord is pushed into one curve, its
+  notes together, and dulled after as by a loudspeaker; it is driven as
+  if at its full level and given its level back, so that a chord that
+  dies away is not brought back up. A first version without that was
+  measured on the struck chords of the anthem: 7 dB louder in the
+  whole for the same peaks, the tails come back up, which undid what
+  `sustain` had given them. A grind of 0, the default, asks nothing.
+  Measured: two pure tones a fifth apart driven together sound a
+  third, their difference, twenty times louder than clean; the struck
+  chords of the anthem stand within 2 dB of where they stood. **Heard
+  by the author on 2026-12-01** on four bars of those chords, with
+  none of it, 0.5 and 1: the anthem takes 0.5.
+
 What is left, by what the sketches ran into:
 
 - **Drums.** The grids are still three drums of one kit, with one level
@@ -1119,8 +1196,6 @@ What is left, by what the sketches ran into:
   generated part that names one plays it at its own notes, which was
   not tried. A cymbal's six modes are few: nothing was done to hear
   whether it rings like a cymbal or like a bell in noise.
-- **A chord driven as one sound.** The drive is each note's own, so the
-  notes of a chord of the pad do not grind against one another.
 - **A pump that keeps time.** The time to come back is fixed, a sixth of
   a second, and does not follow the tempo; a line given an instrument
   takes none of it, and what a line sent to the echo does not give way.
@@ -1464,53 +1539,32 @@ is for an ear: the twenty-six files that read the album, nine pieces and
 seventeen sketches, render as they did, to the bit, and so do four
 pieces that do not read it.
 
-The theme of the first part begins half a bar early. It was four phrases
-of two bars, sung twice, and every one of the eight began on the first
-beat of a bar, the beat its chord begins on: the melody, the chords, the
-bass and the drums all came round together. Now a phrase begins on the
-third beat of the bar before its chord, and its first two notes lead to
-the bar line where they followed it. The theme's first two notes are the
-last of the section before it, and its last note ends half a bar before
-its own section does. The notes, their strengths and everything under
-them are what they were. Chosen by ear on 2026-12-01 among three sketches
-of where the phrases fall and over the theme as it was:
-`pieces/sketches/nebula-eight-upbeat.txt`, with `-plain`, `-long` and
-`-short` beside it. In the sketch the first time through is as written.
-In the part it is `varied`, as it was, and the takes of a theme cut
-after its first two notes are not the ones the part had. Read from the
-notes of the sketch: fifteen of the melody's notes are outside the chord
-under them, where eight were, and the D that leads into the theme passes
-a semitone over the C sharp of the bass, octaves apart, for an eighth
-note. Measured over four and a half minutes with seeds 1, 2 and 3, the
-sequence as it was: without its lead the part renders as it did, to the
-bit, and over the theme the whole is as loud as it was, to three
-hundredths of a decibel. With seed 1, on both passes, the lead sounds
-the written notes of the second time half a bar earlier than it did. For
-the two notes sung in the section before the theme, the lead's filter is
-held through that section where the theme's begins: the tail of the note
-before it, 47 dB under full scale, is darker by a difference 20 dB under
-that tail. `check` finds no note that a take adds a semitone from
-another line.
-
-Under that theme the sequence makes room for the phrases. Heard by the
-author on 2026-12-01, on an excerpt of the part with seed 1, from the
-two bars before the theme into the section after it, the upbeat left a
-doubt: perhaps too dense against the sequence, which is a restless one.
-Measured on the take heard, it was not the notes of the sequence: under
-the theme it adds two to those the sketch has, in sixteen bars, and
-leaves a few out. With the phrases begun early, the two notes a phrase
-begins with fell on the half bar where the sequence, still on the chord
-before, runs towards the bar line, and where the melody used to hold a
-long note. Now the sequence leaves out the second half of every other
-bar under the theme, and of the last bar before it: the two notes are
-sung over its echo, and it comes back on the first beat with the chord.
-Chosen by ear the same day on the same excerpt, among three: the part
-with the upbeat alone, this, and the sequence kept whole with less of it
-sent into the echo under the theme, a line `sequence.echo: 0.4 > 0.4` in
-that section, which was not kept. That is one take of the eight; the
-others were not heard. Measured with seeds 1, 2 and 3: without its
-sequence the part renders as it did with the upbeat alone, to the bit;
-with seed 1 the excerpt is 0.13 dB quieter.
+The theme of the first part began half a bar early for a day, and is
+back on the bar. It is four phrases of two bars, sung twice, and every
+one of the eight begins on the first beat of a bar, the beat its chord
+begins on: the melody, the chords, the bass and the drums all come round
+together. Three sketches of where the phrases fall are kept beside the
+theme as it is: `pieces/sketches/nebula-eight-upbeat.txt`, `-long` and
+`-short`, with `-plain`. The author chose `upbeat` by ear on 2026-12-01,
+the same melody note for note with each phrase begun on the third beat
+of the bar before its chord, and the part played it. Heard there on an
+excerpt with seed 1, it left a doubt: perhaps too dense against the
+sequence, which is a restless one. The sequence was then made to leave
+out the second half of every other bar under the theme, chosen by ear
+the same day over the upbeat alone and over the sequence kept whole with
+less of it sent into the echo. On 2026-12-02 the return of the last part
+was written the same way, in a working copy, and heard on an excerpt
+with seed 1. The author doubted the upbeat still, in both parts, and
+took it back: the first part is the file it was, its sequence whole, and
+the return never changed. What the ear doubted the second time was not
+said, and nothing that follows stands for it. Read from the notes of the
+sketch: begun half a bar early, fifteen of the melody's notes are
+outside the chord under them, where eight are, and the D that leads into
+the theme passes a semitone over the C sharp of the bass, octaves apart,
+for an eighth note. Measured on the take heard in the first part: the
+two notes a phrase begins with fall on the half bar where the sequence,
+still on the chord before, runs towards the bar line, and where the
+melody on the bar holds a long note.
 
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
@@ -1559,18 +1613,15 @@ What is left:
   `nebula-phrase-hand.txt` and `-breath` are kept: a hand left to
   chance, and notes parted where a player breathes, which may be laid
   over the marks.
-- **The return of the last part still sings the theme on the bar.** It
-  says it is the first theme as the first part played it, and the first
-  part now begins each phrase half a bar early, over a sequence that
-  leaves that half bar empty. Whether the return takes the upbeat, and
-  the sequence's silences with it, is for an ear: there the section
-  before the theme ends on a beat where nothing sounds, written to be
-  the breath before it, and the two notes that lead in would take that
-  beat and the one before it, where the lead still holds its long note.
-  The sketches `nebula-eight-long.txt` and `-short` are kept: the second
-  time through the theme a bar longer, its last phrase begun twice, or a
-  bar shorter, its second phrase not left to rest. Either may be laid
-  over the upbeat.
+- **Every phrase of the theme begins on the first beat of a bar.** In
+  the first part and in the return of the last, the melody, the chords,
+  the bass and the drums come round together every eight bars. Found by
+  reading the notes, not by ear, and beginning the phrases half a bar
+  early was tried and taken back, as said above. The sketches
+  `nebula-eight-long.txt` and `-short` are kept: the second time through
+  the theme a bar longer, its last phrase begun twice, or a bar shorter,
+  its second phrase not left to rest. Neither was chosen when the upbeat
+  was.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
@@ -2080,7 +2131,25 @@ What is left, by what each would open:
   three sketches: a small oscillation is left, no longer unpleasant.
   It is not put there: it is what grains of a held note do, and a
   longer `grain` slows it. Not said yet: which of the three is worth
-  a piece. Left: a cloud is made of its
+  a piece.
+
+  A piece made of it and of the table wave, under the working title
+  Tidewater, `pieces/sketches/tidewater.txt`. A round of four chords
+  in a just tuning on D, all four of them pure in it, on a pad whose
+  place in its table travels; over the round's last bar the cloud's
+  memory is held, and for the next eight the pad is silent and the
+  line is said again over D minor as grains. Proposed as two grounds
+  with no line and three lines over the first ground, and chosen by
+  ear (2026-12-01): the ground with an organ on `drawbars`, a cloud
+  that glitters and a pluck on `fold`, over the voice on `formant`;
+  and the line that is a call and its rest, heard over the other
+  ground. The two were put together and a close added; the five
+  sketches are gone. Measured: `check` marks nothing, the line comes
+  back by 0.4 dB; the cloud alone, brought up while it is held, is a
+  decibel under the pad it replaces; a quarter of the bass is above
+  90 Hz. Heard whole since (2026-12-02), the line over the ground that
+  was chosen, the held chord and the close, and found good. It is
+  kept as a sketch until it has a title of its own. Left: a cloud is made of its
   own sound and of nothing else; only the six synthesisers have one;
   grains are not played slower nor backwards, and how many sound at
   once cannot be set.
@@ -2223,6 +2292,52 @@ What is left, by what each would open:
 
 What is left of granular is in the table above: other matter than a
 sound's own.
+
+## A guide to the effects of electronic music
+
+Asked for on 2026-12-02. Nothing of it is written.
+
+[`theory.md`](theory.md) gives the ideas the engine rests on. It does not
+say what an effect is to the ear: whoever writes a piece knows that a
+synthesiser has a `drive`, an echo and a share of the pump, and not which
+of them makes the sound of a record they have in mind. The names are the
+way in. One says « the pump of French house » or « a dub echo » long
+before one says a setting.
+
+Wanted, a document beside the theory, with an entry for each effect:
+
+- **What it is and how it is known by ear**, in a few lines: what is done
+  to the sound, and what one hears that tells it from its neighbours.
+- **An example to play.** A short piece or a passage that has the effect
+  and little else, heard without it and then with it in one file at one
+  level, and the exact command that plays it. Where the engine cannot
+  make the effect, the entry says so and names the entry of this roadmap
+  that would open it: the guide is then also a list of what is missing,
+  read from the side of the ear.
+- **Who made it theirs.** The artists who made the effect a signature, or
+  who brought it to everyone's ears, each with a record and, where it
+  helps, the moment in it: the echo of dub, the drums shut by a gate in
+  the 1980s, the pump of a compressor that follows the kick, the filter
+  that opens over a loop, the voice tuned until it steps, the slice said
+  again, the tape that wavers.
+- **When to use it, and when not.** What the effect is good for and on
+  which part, how much of it is enough, what it costs the rest of the
+  piece, and what it does not go with: an echo that fills the gaps a
+  melody needs, a pump under music that has no beat. Where the engine
+  has the effect, the settings to start from, in the words of the
+  notation.
+
+Two things it must keep true. An example is a sound made by this engine,
+and what it shows is only measured until the author has heard it: the
+guide says which, as this file does. And a name, a record and a date are
+checked against a source before they are written, never set down from
+memory: an effect credited to the wrong record is worse than no credit.
+
+Open questions: which effects come first, those the engine already has
+or those the sketches under *Electronic music with a beat* ran into;
+whether the examples are pieces of their own or passages of shipped
+ones; and whether the guide is written in both languages, as the
+notation is.
 
 ## Marking a moment while listening, to say what is wrong with it
 

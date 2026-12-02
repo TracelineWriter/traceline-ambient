@@ -330,6 +330,7 @@ commencer par le mot `sound`, `motif`, `part` ou `lofi`, ni être `drone`. Ses r
 | --- | --- | --- | --- |
 | `bars 8` | La longueur de la section. Obligatoire | 1 à 4096 | refus |
 | `tempo 110` | Battements par minute pour cette section | 20 à 300 | le `tempo` du morceau, ou 100 |
+| `tempo: 104 > 80` | Le tempo bouge pendant la section, en ralentissant ou en pressant : voir [Un tempo qui bouge](#un-tempo-qui-bouge) | 20 à 300 | le tempo reste fixe |
 | `wind 0.6` | Niveau du vent. `wind: 0.9 > 0.2` le fait bouger : voir [Les courbes](#les-courbes) | 0 à 1 | 0 |
 | `echo 3` | Durée de l'écho à bande, en pas | 0,25 à 16 | 3 |
 | `higher 2` | La section sonne autant de demi-tons au-dessus de là où elle est écrite, et avec `lower 7` autant en dessous : voir [Une autre tonalité pour un passage](#une-autre-tonalité-pour-un-passage) | 1 à 24 | là où elle est écrite |
@@ -1450,8 +1451,9 @@ Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
   C'est un choix et non un nombre : aucune courbe ne le déplace, et il ne
   fait rien tant que `drive` vaut 0. Un fuzz s'entend surtout sur un son
   de plusieurs oscillateurs, un `detune` ou quelques `voices`. Sur le pad,
-  chaque note d'un accord est saturée à part : les notes ne se frottent
-  pas entre elles comme les cordes d'une guitare dans un amplificateur.
+  chaque note d'un accord est saturée à part : pour que les notes se
+  frottent entre elles, comme les cordes d'une guitare dans un
+  amplificateur, la nappe a `grind`.
 - `chorus` ajoute des copies du son qui dérivent quelques millisecondes
   derrière lui, une de chaque côté. C'est ce qui fait sonner un oscillateur
   comme plusieurs et élargit un son étroit ; sur la nappe, c'est le
@@ -1585,6 +1587,27 @@ partir :
 Tout le reste est ce que le tableau donne pour le soliste. Un oscillateur
 lent sur la nappe tourne pour toutes ses notes ensemble : un accord s'ouvre
 et se referme d'un seul mouvement. `pieces/halo.txt` en est une étude.
+
+La nappe a un réglage qu'aucune autre machine n'a, `grind`, de 0 à 1 et 0
+par défaut : à quel point un accord est saturé comme un seul son. Un
+`drive` tord chaque note à part, et un accord de notes saturées reste un
+accord propre de ces notes. Saturées ensemble, chaque note tord les
+autres, et l'on entend des sons qu'aucune ne joue, leurs sommes et leurs
+différences : le grain d'un accord de guitare dans un amplificateur. Ce
+qui en sort est assourdi comme par un haut-parleur, d'autant plus que la
+saturation est forte. Une quinte, ou une quinte et une octave, reste un
+accord ; une tierce devient rugueuse, et quatre notes serrées sont un
+grondement.
+
+```text
+[sound pad]
+grind 0.8
+```
+
+L'accord est saturé comme s'il était à son plein niveau, quel que soit son
+niveau : celui qui s'éteint garde sa couleur en s'éteignant, et un
+`sustain` ou le pompage dessous s'entendent comme avant. C'est un nombre,
+et une courbe le déplace. Une note seule ne change presque pas.
 
 `[sound drums]` en a trois. `level`, de 0 à 2 et 1 par défaut, vaut pour la
 batterie dans son ensemble. `kit` choisit ce qui joue les grilles : `box`,
@@ -1808,7 +1831,8 @@ wind: 0.9 > 0.2
 - **Ce qu'elle déplace** est une machine et un de ses réglages, reliés par
   un point : n'importe quel réglage d'un bloc `[sound …]`, comme
   `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`. `wind`
-  seul déplace le vent de la section.
+  seul déplace le vent de la section, et `tempo` son
+  [tempo](#un-tempo-qui-bouge).
 - **Où elle va** : deux valeurs ou plus, séparées par `>`. La première est
   celle du début de la section, la dernière celle de la fin, et le réglage
   va de l'une à l'autre en ligne droite.
@@ -1855,6 +1879,37 @@ quand le morceau recommence.
 
 Un niveau fixé par une courbe remplace celui du bloc de son pour la
 section : il ne le multiplie pas.
+
+### Un tempo qui bouge
+
+`tempo` est une courbe comme les autres. C'est ainsi qu'un morceau
+s'élargit avant son dernier accord, ou presse vers ce qui suit :
+
+```text
+[close]
+bars 4
+tempo: 104 > 104 > 80
+```
+
+La section commence à 104 battements par minute, y reste pendant sa
+première moitié et a ralenti jusqu'à 80 à sa fin. Chaque valeur est un
+tempo, de 20 à 300.
+
+Le tempo se lit pas à pas : chaque pas dure ce que dure une double croche
+au tempo que la courbe a atteint. Une mesure qui ralentit est plus longue
+que la précédente, et une note tenue à travers elle dure autant que les
+pas pour lesquels elle est écrite. Ce qui se compte en pas ralentit ou
+presse avec lui : la batterie, un swing, la durée de l'écho et un
+oscillateur lent dont l'allure est un `turn`. L'écho à bande suit comme
+le fait une bande : ses répétitions changent un peu de hauteur pendant
+que sa durée change.
+
+Une section dont le tempo bouge commence à la première valeur de sa
+courbe, et ne dit son tempo que de cette façon : une ligne `tempo` écrite
+après la courbe est refusée. Reprise par `like`, la courbe vient avec la
+section, et une ligne `tempo` ou une autre courbe prend sa place. La
+section suivante commence à son propre tempo : pour continuer là où une
+courbe s'est arrêtée, donnez-lui ce tempo.
 
 ## Les morceaux générés
 
@@ -2681,8 +2736,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   fait un musicien. Les cordes ne peuvent être ni déplacées ni rendues
   inégales, ni le groupe d'un groove, dont le retard est celui du
   moteur.
-- Pas de changement progressif de tempo, ni de changement de tempo à
-  l'intérieur d'une section.
+- Un tempo ne bouge que comme le fait une courbe, en ligne droite à
+  travers sa section et pas à pas. Rien ne tient une note au-delà de sa
+  durée, comme le fait un point d'orgue, et un tempo ne continue pas de
+  bouger dans la section suivante. Un tempo qui bouge n'a pas été essayé
+  sous le groupe d'un groove.
 
 **Mouvement dans le temps**
 
@@ -2700,7 +2758,7 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   Une partie générée jouée par un synthétiseur ne connaît pas les pas :
   son oscillateur s'en tient à son `rate`. Les cordes et la batterie n'en
   ont pas.
-- Le tempo et l'écho ne peuvent pas suivre une courbe.
+- La durée de l'écho ne peut pas suivre une courbe.
 
 **Écriture**
 
@@ -2803,10 +2861,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   L'endroit où elle est lue est le même pour tous les oscillateurs
   d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
   `travel`, mais la force de sa frappe ne le déplace pas.
-- La saturation est celle de chaque note : un accord du pad n'est pas
-  saturé comme un seul son, et les cordes n'en ont pas. Elle n'a pas de
-  coupe plus plate que `soft` après le filtre : poussé au bout, `soft`
-  est déjà presque plat.
+- La saturation est celle de chaque note, et les cordes n'en ont pas.
+  Seule la nappe sature un accord comme un seul son, par `grind`, qui a
+  une seule courbe et un seul haut-parleur, ceux du moteur : rien ne
+  choisit comment il mord ni à quel point il est sourd. Une partie que le
+  moteur compose sur le synthétiseur de la nappe n'en a pas. La
+  saturation n'a pas de coupe plus plate que `soft` après le filtre :
+  poussé au bout, `soft` est déjà presque plat.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un

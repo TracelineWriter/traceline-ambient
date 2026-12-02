@@ -566,6 +566,16 @@ impl Chorus {
 /// sound changes its colour and not its place in the mix.
 const DRIVE_PUSH: f32 = 7.0;
 const DRIVE_EVEN: f32 = 0.9;
+/// The same for a chord of the pad driven as one sound: how much of it
+/// goes in, how much harder it is pushed when driven all the way, and
+/// what it is turned back to, so that the chord stays where it stood in
+/// the mix. And the hertz above which the loudspeaker after it lets
+/// little through. Set by measuring the struck chords of one sketch.
+const GRIND_IN: f32 = 0.5;
+const GRIND_PUSH: f32 = 11.0;
+const GRIND_OUT: f32 = 2.0;
+const GRIND_EVEN: f32 = 0.6;
+const GRIND_CONE: f32 = 3500.0;
 /// The same two for a drive that cuts peaks flat before the filter, and
 /// for one that turns them back: each is pushed as far as it takes to
 /// be what it is, and turned down to stand where the soft one does. Set
@@ -883,6 +893,13 @@ impl Mono {
             self.turn = (into / self.patch.turn.max(LFO_FASTEST)).fract();
             self.draw();
         }
+    }
+
+    /// Tells the synthesiser that a step of the piece now lasts so many
+    /// frames, inside a section whose tempo moves. A slow oscillator
+    /// counted in steps goes on from where it is, at the new pace.
+    fn pace(&mut self, step_frames: f32) {
+        self.step_frames = step_frames;
     }
 
     /// Changes how the synthesiser is set, while it plays.
@@ -1779,6 +1796,8 @@ struct Mix {
     drums_reverb: f32,
     drums_drive: f32,
     drums_pump: f32,
+    /// How hard a chord of the pad is driven as one sound.
+    pad_grind: f32,
     sequence2: f32,
     lead2: f32,
     pad: f32,
@@ -1818,6 +1837,7 @@ impl Mix {
             drums_reverb: sounds.drums_reverb,
             drums_drive: sounds.drums_drive,
             drums_pump: sounds.drums_pump,
+            pad_grind: sounds.pad_grind,
             sequence2: sounds.sequence2.level,
             lead2: sounds.lead2.level,
             pad: sounds.pad.level,
@@ -1888,6 +1908,7 @@ impl Mix {
         step(&mut self.drums_reverb, goal.drums_reverb);
         step(&mut self.drums_drive, goal.drums_drive);
         step(&mut self.drums_pump, goal.drums_pump);
+        step(&mut self.pad_grind, goal.pad_grind);
         step(&mut self.sequence2, goal.sequence2);
         step(&mut self.lead2, goal.lead2);
         step(&mut self.pad, goal.pad);
@@ -2061,6 +2082,12 @@ impl Poly {
     fn keep_time(&mut self, step_frames: f32, into: f32) {
         for note in &mut self.notes {
             note.keep_time(step_frames, into);
+        }
+    }
+
+    fn pace(&mut self, step_frames: f32) {
+        for note in &mut self.notes {
+            note.pace(step_frames);
         }
     }
 
@@ -2449,6 +2476,10 @@ pub(crate) struct Machines {
     kit: Kit,
     kits: [DrumKit; Drum::COUNT],
     pump: Pump,
+    /// The loudspeaker after a chord driven as one sound: where each
+    /// side has got to, and how fast it follows.
+    cone: [f32; 2],
+    cone_follow: f32,
     /// The hand drum, for the pieces that ask for it.
     hand: HandDrum,
     echo: Echo,
@@ -2521,6 +2552,8 @@ impl Machines {
             kit: Kit::new(sample_rate),
             kits: kits(sounds),
             pump: Pump::new(rate),
+            cone: [0.0; 2],
+            cone_follow: 1.0 - (-TAU * GRIND_CONE / rate).exp(),
             hand: HandDrum::new(rate),
             echo: Echo::new(rate),
             wind: [Noise::new(&mut rng), Noise::new(&mut rng)],
@@ -2808,6 +2841,22 @@ impl Machines {
                 self.time_own_echoes();
                 self.keep_time();
             }
+            Event::Pace { seconds } => {
+                self.step_seconds = seconds as f32;
+                self.step_turn = 1.0 / (seconds * f64::from(self.sample_rate));
+                self.time_own_echoes();
+                let frames = self.step_frames();
+                for mono in [
+                    &mut self.sequence,
+                    &mut self.bass,
+                    &mut self.lead,
+                    &mut self.sequence2,
+                    &mut self.lead2,
+                ] {
+                    mono.pace(frames);
+                }
+                self.poly.pace(frames);
+            }
         }
     }
 
@@ -2907,6 +2956,42 @@ impl Machines {
         let poly = if self.poly_awake {
             let level = gives(5) * POLY_LEVEL * mix.pad;
             let poly = self.poly.tick(tone);
+            // Driven as one sound: the notes of the chord are pushed
+            // into the same curve together, so that each bends the
+            // others, and what comes of it is dulled as a loudspeaker
+            // dulls an amplifier. A pad that is not asked for it is
+            // left as it is.
+            let poly = if mix.pad_grind > 1e-4 {
+                // How loud the chord is, as its loudest note is: it is
+                // driven as if it were at its full level, and given its
+                // level back after, so that a chord that dies away keeps
+                // its colour as it goes and does not come back up, as
+                // one pushed harder into the curve would.
+                let loud = self
+                    .poly
+                    .notes
+                    .iter()
+                    .fold(0.0f32, |loud, note| loud.max(note.level));
+                if loud > 1e-4 {
+                    let push = GRIND_IN * (1.0 + GRIND_PUSH * mix.pad_grind) / loud;
+                    let even = loud * GRIND_OUT / (1.0 + GRIND_EVEN * mix.pad_grind);
+                    let driven = [poly.0, poly.1].map(|side| even * (push * side).tanh());
+                    for (cone, side) in self.cone.iter_mut().zip(driven) {
+                        *cone += (side - *cone) * self.cone_follow;
+                    }
+                    // The dullness comes in with the drive: a little of
+                    // it leaves the chord its top.
+                    let dull = mix.pad_grind.min(1.0);
+                    (
+                        driven[0] + (self.cone[0] - driven[0]) * dull,
+                        driven[1] + (self.cone[1] - driven[1]) * dull,
+                    )
+                } else {
+                    poly
+                }
+            } else {
+                poly
+            };
             // Worn as a chord, both sides read at the same moments.
             let (crush, downsample) = (mix.crush[5], mix.downsample[5]);
             let poly = (
@@ -3477,6 +3562,70 @@ mod tests {
         straight.play(57, 0.6, 4.0, 0.0, false);
         let same: Vec<f32> = (0..24_000).map(|_| straight.tick(1.0)).collect();
         assert_eq!(before, same);
+    }
+
+    #[test]
+    fn a_chord_driven_as_one_sound_grinds_and_one_note_alone_hardly_changes() {
+        // Two pure tones a fifth apart on the pad, or one of them alone,
+        // and how much is heard at a pitch neither plays: the difference
+        // of the two, an octave under the lower, which only two notes
+        // bent by one curve make.
+        let played = |grind: f32, notes: &[i32]| -> Vec<f32> {
+            let mut sounds = Sounds {
+                pad_grind: grind,
+                ..Sounds::default()
+            };
+            sounds.pad.wave = Wave::Sine;
+            sounds.pad.voices = 1.0;
+            sounds.pad.detune = 0.0;
+            sounds.pad.attack = 0.01;
+            sounds.pad.opening = 0.0;
+            sounds.pad.cutoff = 8000.0;
+            sounds.pad.reverb = 0.0;
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            let mut chord = [0; crate::piece::CHORD];
+            chord[..notes.len()].copy_from_slice(notes);
+            machines.play(&Event::Stack {
+                notes: chord,
+                count: notes.len(),
+                velocity: 0.8,
+                seconds: 2.0,
+                late: 0.0,
+            });
+            (0..48_000)
+                .map(|_| {
+                    let out = machines.tick().direct;
+                    out.0 + out.1
+                })
+                .collect()
+        };
+        // How much of a sound is at one pitch.
+        let at = |sound: &[f32], hz: f32| {
+            let (mut sine, mut cosine) = (0.0f64, 0.0f64);
+            for (frame, value) in sound.iter().enumerate() {
+                let angle = f64::from(TAU * hz) * frame as f64 / RATE;
+                sine += f64::from(*value) * angle.sin();
+                cosine += f64::from(*value) * angle.cos();
+            }
+            ((sine * sine + cosine * cosine).sqrt() / sound.len() as f64) as f32
+        };
+        // A3 and E4, 220 and 329.63 Hz: their difference is 109.63.
+        let between = 329.63 - 220.0;
+        let clean = played(0.0, &[57, 64]);
+        let ground = played(1.0, &[57, 64]);
+        assert!(
+            at(&ground, between) > 20.0 * at(&clean, between),
+            "{} {}",
+            at(&ground, between),
+            at(&clean, between)
+        );
+        // And the chord stands about where it stood.
+        let loudness =
+            |sound: &[f32]| (sound.iter().map(|v| v * v).sum::<f32>() / sound.len() as f32).sqrt();
+        let against = loudness(&ground[24_000..]) / loudness(&clean[24_000..]);
+        assert!((0.5..2.0).contains(&against), "{against}");
+        // Not asked for, it is the pad as it was, to the bit.
+        assert_eq!(clean, played(0.0, &[57, 64]));
     }
 
     #[test]

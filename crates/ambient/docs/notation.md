@@ -313,6 +313,7 @@ start with the word `sound`, `motif`, `part` or `lofi`, nor be `drone`. Its sett
 | --- | --- | --- | --- |
 | `bars 8` | The section's length. Required | 1 to 4096 | refused |
 | `tempo 110` | Beats per minute for this section | 20 to 300 | the piece's `tempo`, or 100 |
+| `tempo: 104 > 80` | The tempo moves through the section, slowing or quickening: see [A tempo that moves](#a-tempo-that-moves) | 20 to 300 | the tempo holds still |
 | `wind 0.6` | Level of the wind. `wind: 0.9 > 0.2` makes it move: see [Curves](#curves) | 0 to 1 | 0 |
 | `echo 3` | Time of the tape echo, in steps | 0.25 to 16 | 3 |
 | `higher 2` | The section sounds that many semitones above where it is written, and with `lower 7` that many below: see [Another key for a passage](#another-key-for-a-passage) | 1 to 24 | where it is written |
@@ -1375,8 +1376,8 @@ Four settings are **effects**, and each synthesiser has its own:
   It is a choice and not a number, so no curve moves it, and it does
   nothing while `drive` is 0. A fuzz tells most on a sound of several
   oscillators, a `detune` or a few `voices`. On the pad each note of a
-  chord is driven by itself: the notes do not grind against one another
-  as the strings of a guitar do in an amplifier.
+  chord is driven by itself: for the notes to grind against one another,
+  as the strings of a guitar do in an amplifier, the pad has `grind`.
 - `chorus` adds copies of the sound that drift a few milliseconds behind
   it, one to each side. It is what makes one oscillator sound like several
   and a narrow sound wide; on the pad it is the classic string-synthesiser
@@ -1502,6 +1503,26 @@ lead does. Unless told, the pad is slow to come and slow to go:
 Everything else is as the table gives it for the lead. A slow oscillator
 on the pad turns for all its notes together, so a chord opens and closes
 as one. `pieces/halo.txt` is a study of it.
+
+The pad has one setting that no other machine has, `grind`, from 0 to 1
+and 0 by default: how hard a chord is driven as one sound. A `drive`
+bends each note by itself, and a chord of driven notes is still a clean
+chord of them. Driven together, each note bends the others, and tones
+are heard that none of them plays, their sums and their differences:
+the grain of a chord of a guitar in an amplifier. What comes of it is
+dulled as a loudspeaker dulls it, the more so the more it is driven. A
+fifth, or a fifth and an octave, stays a chord; a third roughens, and
+four notes close together are a growl.
+
+```text
+[sound pad]
+grind 0.8
+```
+
+The chord is driven as if it were at its full level whatever its level
+is, so one that dies away keeps its colour as it goes, and a `sustain`
+or the pump under it is heard as it was. It is a number, and a curve
+moves it. One note alone hardly changes.
 
 `[sound drums]` has three. `level`, from 0 to 2 and 1 by default, is for the
 drums as a whole. `kit` chooses what plays the grids: `box`, the default, is
@@ -1709,7 +1730,7 @@ wind: 0.9 > 0.2
 - **What it moves** is a machine and one of its settings, joined by a dot:
   any setting of any `[sound …]` block, such as `lead.cutoff`,
   `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
-  section's wind.
+  section's wind, and `tempo` its [tempo](#a-tempo-that-moves).
 - **Where it goes** is two or more values separated by `>`. The first is
   where the setting stands when the section starts, the last where it
   stands when the section ends, and it moves between them in straight
@@ -1757,6 +1778,34 @@ the piece comes round again.
 
 A level set by a curve replaces the level of the sound block for that
 section: it does not multiply it.
+
+### A tempo that moves
+
+`tempo` is a curve like the others. It is how a piece broadens before its
+last chord, or presses on toward what follows:
+
+```text
+[close]
+bars 4
+tempo: 104 > 104 > 80
+```
+
+The section starts at 104 beats a minute, holds there for its first half
+and has slowed to 80 by its end. Each value is a tempo, from 20 to 300.
+
+The tempo is read a step at a time: each step is as long as a sixteenth
+note is at the tempo the curve has reached. A bar that slows is longer
+than the bar before it, and a note held through it lasts as long as the
+steps it is written for. What is counted in steps slows or quickens with
+it: the drums, a swing, the echo's time and a slow oscillator whose pace
+is a `turn`. The tape echo follows as a tape does, its repeats bending in
+pitch a little while its time changes.
+
+A section whose tempo moves starts at the first value of its curve, and
+says its tempo that way only: a `tempo` line written after the curve is
+refused. Taken with `like`, the curve comes with the section, and a
+`tempo` line or another curve takes its place. The next section starts at
+its own tempo: to go on from where a curve ended, give it that tempo.
 
 ## Generated pieces
 
@@ -2545,7 +2594,11 @@ are not forgotten and so that a writer does not look for what is not there.
   others, as a player does. The strings cannot be moved or made uneven,
   and neither can the band of a groove, whose own lateness is the
   engine's.
-- No gradual change of tempo, and no change of tempo inside a section.
+- A tempo moves only as a curve does, in straight lines through its
+  section and a step at a time. Nothing holds one note beyond its time,
+  as a pause does, and a tempo does not go on moving into the next
+  section. A tempo that moves has not been tried under the band of a
+  groove.
 
 **Movement over time**
 
@@ -2560,7 +2613,7 @@ are not forgotten and so that a writer does not look for what is not there.
   with the notes. A generated part that plays a synthesiser is not told
   the steps: its oscillator keeps to its `rate`. The strings and the
   drums have none.
-- The tempo and the echo cannot follow a curve.
+- The echo's time cannot follow a curve.
 
 **Writing**
 
@@ -2654,9 +2707,12 @@ are not forgotten and so that a writer does not look for what is not there.
   one for all the oscillators of a note. A note carries it as it opens
   and closes, with `travel`, but how hard the note is struck does not
   move it.
-- The drive is each note's own: a chord of the pad is not driven as one
-  sound, and the strings have none. It has no cut flatter than `soft`
-  after the filter: driven all the way, `soft` is all but flat already.
+- The drive is each note's own, and the strings have none. Only the pad
+  drives a chord as one sound, with `grind`, and that has one curve and
+  one loudspeaker, the engine's: nothing chooses how it bites or how
+  dull it is. A part the engine composes on the pad's synthesiser has
+  none. The drive has no cut flatter than `soft` after the filter:
+  driven all the way, `soft` is all but flat already.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend
