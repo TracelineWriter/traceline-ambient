@@ -29,6 +29,13 @@
 #                  0 to 1. Strings recorded as they swell into a note speak
 #                  at once when their notes start past the swell
 #
+# A bank may also say how a note is played by modulators: rules that move
+# a setting with the strength of a note or its height. What plays our bank
+# reads none of them. A take may have them spelled out:
+#   spelled        each zone is cut into zones of six strengths and six
+#                  notes, and each says what the modulators would have made
+#                  of a note in its middle
+#
 # A SoundFont can hold several instruments under one number, each in a
 # bank of its own, the first being General MIDI's. One in another bank is
 # written with the bank after a dot, as in 48.1. An instrument made here
@@ -44,6 +51,14 @@
 #
 # The piano is the general bank's. A detailed one is the matter of a
 # second bank, laid over this one: see detailed.txt beside this file.
+#
+# It is taken spelled since 2026-12-02. Its source opens its filter with
+# the strength of a note and joins its three layers by modulators alone:
+# without them it was played through a filter shut at 300 Hz, and a note
+# struck between 0.78 and 1.125 of the usual strength was twenty decibels
+# under one struck harder. Measured since: one note grows steadily with
+# its strength, and the layers meet within a decibel and a half. Not heard:
+# the piano kept by ear on 2026-11-27 was the one with its filter shut.
 
 name Traceline Ambient
 
@@ -60,7 +75,7 @@ credit FluidR3 (original version) by Frank Wen, Copyright (c) 2000-02
 credit Mono conversion (FluidR3Mono) by Michael Cowgill, Copyright (c) 2014-17
 credit Temple Blocks instrument provided by Ethan Winer, Copyright (c) 2002
 credit Drumline Cymbals provided by Michael Schorsch, Copyright (c) 2016
-take piano
+take piano spelled
 take electric-piano
 take marimba
 take vibraphone

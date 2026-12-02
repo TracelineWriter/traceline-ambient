@@ -1621,6 +1621,9 @@ What exists:
   second one of the same recordings, kept under a number of its own, and
   the bank holds a recording once however many instruments play it: the
   short strings add nothing to its weight.
+- `spelled`, built on 2026-12-02: a take whose bank says by modulators
+  how a note is played by its strength and its height has them written
+  into its zones, for a player that reads none. The piano is taken so.
 - **The selection, settled by ear (2026-11-29).** Twenty-four instruments
   were each heard alone, recorded against the engine's own. Twenty are
   taken from the general bank: every bowed and blown one, the choir, the
@@ -1646,6 +1649,20 @@ What is left:
   measure made on 2026-11-27 said that, played softly, the general bank's
   piano has almost nothing above 2 kHz (-54 dB) where Salamander has
   -20 dB; by ear, heard alone, the general bank's was the one kept.
+  That piano was not the one its bank means. Found on 2026-12-02: the
+  general bank opens the piano's filter with the strength of a note and
+  joins its three layers by modulators, and what plays our bank reads
+  none: the piano was played through a filter shut at 300 Hz, and a
+  note struck between 0.78 and 1.125 of the usual strength was twenty
+  decibels under one struck harder. The recipe now takes it `spelled`:
+  the tool writes into the zones what the modulators say of a note.
+  Measured: one note grows steadily with its strength, the layers meet
+  within a decibel and a half, and a phrase at a `strike` of 1 is
+  within a decibel of the engine's own piano. No shipped piece plays
+  this piano, and Chapel renders as it did, to the bit; the piano
+  sketches are louder and brighter. Not heard: the choice between the
+  two pianos was made on the one with its filter shut, and is to be
+  heard again.
 - **Cutting a detailed instrument down further.** Salamander is sixteen
   strengths of about 80 MB each; kept up to strength 80 it is still
   780 MB. To be
@@ -2566,7 +2583,9 @@ line plays are still what this row asks for.
   dB under the harp; and named `piano`, the engine's own, it sounds
   with a bank or without, 7 dB under the harp. So it is the general
   bank's piano that has nothing at soft strengths, and nothing of the
-  engine's. The two sketches were heard with the bank and found good.
+  engine's. The cause was found the same day and the piano is taken
+  otherwise since: see *What goes in the second bank*. The two
+  sketches were heard with the bank and found good.
   Not heard in a piece.
 
   Left: a cloud is made of its own sound and of nothing else; the

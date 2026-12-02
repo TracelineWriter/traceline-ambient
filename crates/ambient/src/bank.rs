@@ -12,6 +12,12 @@
 //! starts. A take may say those otherwise, and so make a second
 //! instrument of the same recordings, which the file then holds once.
 //!
+//! A bank may also say how a recording is played by *modulators*: rules
+//! that move a setting with the strength of a note or its height. The
+//! engine's player reads none of them. A take can have them spelled out,
+//! see [`Bank::spell_out`], so that the instrument is played as its bank
+//! means it.
+//!
 //! What goes into that file is written down in a *recipe*, a text file
 //! kept with the code: where each source is fetched from, how to know it
 //! is the right file, its licence and credits, and which instruments are
@@ -45,6 +51,28 @@ const RELEASE: u16 = 38;
 const START: u16 = 0;
 const START_COARSE: u16 = 4;
 const COARSE: u32 = 32_768;
+/// How much a zone turns its recording down, in tenths of a decibel, and
+/// how sharp the peak of its filter is.
+const ATTENUATION: u16 = 48;
+const RESONANCE: u16 = 9;
+
+/// How many strengths, and how many notes, a zone answers to once its
+/// modulators are spelled out: what a modulator moves smoothly is then
+/// moved by steps, this many strengths or notes at a time. Small enough
+/// that a step is not a seam: on the general bank's piano the steps
+/// between strengths are under half a decibel.
+const SPELLED: u8 = 6;
+
+/// What the engine's player does with the strength of a note, whatever
+/// the bank says: it turns the note down as the format's own rule does, a
+/// modulator of this amount on [`STRIKE`].
+const PLAYER_STRIKE: f32 = 960.0;
+/// And what it plays of the attenuation a zone says: four tenths.
+const PLAYER_ATTENUATION: f32 = 0.4;
+/// The modulator every instrument has unless it says otherwise: a softer
+/// note is quieter, along the format's hollow curve. Its controller, what
+/// it moves, and no second controller nor transform.
+const STRIKE: (u16, u16, u16, u16) = (0x0502, ATTENUATION, 0, 0);
 
 /// Silent samples the format wants after each recording.
 const PADDING: usize = 46;
@@ -172,6 +200,84 @@ pub struct Shape {
     /// section recorded as it swells into a note speaks at once when its
     /// notes start past the swell.
     pub past: Option<f32>,
+}
+
+/// How far a controller of a modulator has turned for a note, from 0 to
+/// 1, or from -1 to 1 for one that goes both ways. `None` for a controller
+/// that a note does not set, a wheel or a pedal, or a curve not read here.
+/// No controller at all counts for one.
+fn turned(controller: u16, key: f32, strength: f32) -> Option<f32> {
+    if controller == 0 {
+        return Some(1.0);
+    }
+    // The low byte names it; its top bit is set for a wheel or a pedal.
+    let value = match controller & 0xFF {
+        2 => strength,
+        3 => key,
+        _ => return None,
+    };
+    let falling = controller & 0x100 != 0;
+    let along = match controller >> 10 {
+        // A straight line.
+        0 => {
+            let along = value / 128.0;
+            if falling {
+                1.0 - along
+            } else {
+                along
+            }
+        }
+        // The hollow curve: as decibels go, over a range of 96.
+        1 => {
+            let left = if falling { value } else { 127.0 - value };
+            if left <= 0.0 {
+                1.0
+            } else {
+                (-20.0 / 96.0 * (left * left / (127.0 * 127.0)).log10()).min(1.0)
+            }
+        }
+        _ => return None,
+    };
+    Some(if controller & 0x200 != 0 {
+        2.0 * along - 1.0
+    } else {
+        along
+    })
+}
+
+/// What tells one modulator from another: its two controllers, what it
+/// moves and its transform. Two of a kind do not add up: the one said
+/// nearer the note stands for the other.
+fn kind(modulator: &[u8; 10]) -> (u16, u16, u16, u16) {
+    (
+        u16_at(modulator, 0),
+        u16_at(modulator, 2),
+        u16_at(modulator, 6),
+        u16_at(modulator, 8),
+    )
+}
+
+/// What a modulator moves for a note and by how much, if it is one that a
+/// note alone sets: led by the strength of the note or by its height, and
+/// moving a plain setting. `None` for any other, which is left as it is.
+fn moved(modulator: &[u8; 10], key: f32, strength: f32) -> Option<(u16, f32)> {
+    let (first, what, second, transform) = kind(modulator);
+    let plain = what < 0x8000 && ![KEY_RANGE, VELOCITY_RANGE, INSTRUMENT, SAMPLE].contains(&what);
+    if first == 0 || transform != 0 || !plain {
+        return None;
+    }
+    let amount = f32::from(u16_at(modulator, 4) as i16);
+    Some((
+        what,
+        amount * turned(first, key, strength)? * turned(second, key, strength)?,
+    ))
+}
+
+/// A range cut into stretches of [`SPELLED`].
+fn stretches(range: (u8, u8)) -> impl Iterator<Item = (u8, u8)> {
+    (range.0..=range.1)
+        .step_by(usize::from(SPELLED))
+        .map(move |from| (from, from.saturating_add(SPELLED - 1).min(range.1)))
 }
 
 /// A time in seconds as the format writes one: in « timecents », 1200 to
@@ -555,6 +661,136 @@ impl<'a> Bank<'a> {
         }
     }
 
+    /// Spells out, zone by zone, what the bank's modulators say of a note
+    /// by its strength and its height, and takes those modulators away.
+    /// It is meant for a bank of one instrument, as [`Bank::take`]
+    /// returns.
+    ///
+    /// The engine's player reads the settings of a zone and none of its
+    /// modulators. A bank that opens its filter with the strength of a
+    /// note is then played with the filter shut, and layers that its
+    /// modulators join are a step apart. Each zone of the preset is cut
+    /// into zones of a few strengths and a few notes, and each of those
+    /// says what the modulators would have made of a note in its middle.
+    /// The recordings weigh nothing more.
+    ///
+    /// Two things are the player's own and are allowed for: it turns a
+    /// soft note down by the format's usual rule whatever the bank says
+    /// in its place, and it plays four tenths of the attenuation a zone
+    /// says. Read are the modulators of the preset's zones and those an
+    /// instrument says for all its zones; one led by a wheel or a pedal
+    /// stays, as does one said by a single zone of an instrument.
+    pub fn spell_out(&mut self) {
+        let read = |modulator: &[u8; 10]| moved(modulator, 0.0, 0.0).is_some();
+        // What each instrument says for all its zones.
+        let mut instruments: Vec<Vec<[u8; 10]>> = Vec::new();
+        for instrument in &mut self.instruments {
+            let own = instrument
+                .zones
+                .first_mut()
+                .filter(|zone| zone.get(SAMPLE).is_none());
+            instruments.push(own.map_or_else(Vec::new, |zone| {
+                let said = zone.modulators.iter().copied().filter(read).collect();
+                zone.modulators.retain(|modulator| !read(modulator));
+                said
+            }));
+        }
+        for preset in &mut self.presets {
+            let shared = preset
+                .zones
+                .first()
+                .filter(|zone| zone.get(INSTRUMENT).is_none())
+                .cloned();
+            let mut zones = Vec::new();
+            for zone in &preset.zones {
+                let mut kept = zone.modulators.clone();
+                kept.retain(|modulator| !read(modulator));
+                let Some(instrument) = zone.get(INSTRUMENT) else {
+                    zones.push(Zone {
+                        entries: zone.entries.clone(),
+                        modulators: kept,
+                    });
+                    continue;
+                };
+                // The preset's modulators, the zone's own standing for
+                // those of a kind said for all of them; then the
+                // instrument's, which add to them.
+                let mut moving: Vec<[u8; 10]> = shared
+                    .iter()
+                    .flat_map(|shared| &shared.modulators)
+                    .copied()
+                    .filter(read)
+                    .collect();
+                for modulator in zone.modulators.iter().filter(|modulator| read(modulator)) {
+                    match moving
+                        .iter_mut()
+                        .find(|other| kind(other) == kind(modulator))
+                    {
+                        Some(other) => *other = *modulator,
+                        None => moving.push(*modulator),
+                    }
+                }
+                let said = instruments.get(instrument as usize);
+                let said = said.map_or(&[][..], Vec::as_slice);
+                // An instrument that says its own rule for the strength
+                // of a note has it in place of the usual one.
+                let usual = !said.iter().any(|modulator| kind(modulator) == STRIKE);
+                moving.extend_from_slice(said);
+                let own = |what: u16| {
+                    let shared = shared.as_ref().and_then(|shared| shared.get(what));
+                    zone.get(what).or(shared).map_or(0, |amount| amount as i16)
+                };
+                for strengths in stretches(zone.range(VELOCITY_RANGE)) {
+                    for keys in stretches(zone.range(KEY_RANGE)) {
+                        let key = (f32::from(keys.0) + f32::from(keys.1)) / 2.0;
+                        let strength = (f32::from(strengths.0) + f32::from(strengths.1)) / 2.0;
+                        let mut added: BTreeMap<u16, f32> = BTreeMap::new();
+                        for modulator in &moving {
+                            if let Some((what, by)) = moved(modulator, key, strength) {
+                                *added.entry(what).or_default() += by;
+                            }
+                        }
+                        // The player's rule for the strength of a note is
+                        // the usual one: where the instrument has its own,
+                        // the usual one is taken back out.
+                        let quieter = added.entry(ATTENUATION).or_default();
+                        if !usual {
+                            let rule = turned(STRIKE.0, key, strength).unwrap_or(0.0);
+                            *quieter -= PLAYER_STRIKE * rule;
+                        }
+                        *quieter /= PLAYER_ATTENUATION;
+                        let range = |(from, to): (u8, u8)| u16::from(from) | u16::from(to) << 8;
+                        let mut entries =
+                            vec![(KEY_RANGE, range(keys)), (VELOCITY_RANGE, range(strengths))];
+                        entries.extend(zone.entries.iter().filter(|(what, _)| {
+                            ![KEY_RANGE, VELOCITY_RANGE, INSTRUMENT].contains(what)
+                                && !added.contains_key(what)
+                        }));
+                        for (what, by) in added {
+                            // Nothing moved, and nothing of its own to
+                            // say: what is said for all zones stands.
+                            if by.round() == 0.0 && zone.get(what).is_none() {
+                                continue;
+                            }
+                            let mut amount = f32::from(own(what)) + by;
+                            if what == RESONANCE {
+                                amount = amount.max(0.0);
+                            }
+                            let amount = amount.round().clamp(-32_768.0, 32_767.0) as i16;
+                            entries.push((what, amount as u16));
+                        }
+                        entries.push((INSTRUMENT, instrument));
+                        zones.push(Zone {
+                            entries,
+                            modulators: kept.clone(),
+                        });
+                    }
+                }
+            }
+            preset.zones = zones;
+        }
+    }
+
     /// Names the bank's instruments, as a bank of one is named once it is
     /// no longer the instrument its source called so. A name of the
     /// format is twenty letters at most.
@@ -879,6 +1115,8 @@ pub struct Take {
     pub as_program: u16,
     pub cut: Cut,
     pub shape: Shape,
+    /// Whether its modulators are spelled out: see [`Bank::spell_out`].
+    pub spelled: bool,
     /// The line of the recipe that asks for it.
     pub line: usize,
 }
@@ -1035,7 +1273,7 @@ fn key(name: &str) -> Option<u8> {
 /// One « take » line: an instrument, and how it is taken.
 fn take(value: &str, line: usize) -> Result<Take, String> {
     let wrong = || {
-        "a take names an instrument and how it is taken, as in « take piano as 0 loudest 80 keys a0 c7 », and how its notes are played, with attack, release and past".to_string()
+        "a take names an instrument and how it is taken, as in « take piano as 0 loudest 80 keys a0 c7 », and how its notes are played, with attack, release, past and spelled".to_string()
     };
     let program = |name: &str| {
         crate::soundfont::program(name).ok_or_else(|| {
@@ -1049,11 +1287,13 @@ fn take(value: &str, line: usize) -> Result<Take, String> {
         as_program: taken,
         cut: Cut::default(),
         shape: Shape::default(),
+        spelled: false,
         line,
     };
     while let Some(word) = words.next() {
         match word {
             "as" => take.as_program = program(words.next().ok_or_else(wrong)?)?,
+            "spelled" => take.spelled = true,
             "loudest" => {
                 let loudest: u8 = words
                     .next()
@@ -1234,6 +1474,11 @@ pub fn build(recipe: &Recipe, folder: &Path) -> Result<Built, String> {
                     )
                 })?;
             taken.shape(take.shape);
+            // After the shape: a time a take sets is the time at every
+            // strength, and its modulators are gone by now.
+            if take.spelled {
+                taken.spell_out();
+            }
             let mut said = format!(
                 "{} from {}: {}",
                 crate::soundfont::program_name(take.as_program),
@@ -1253,6 +1498,9 @@ pub fn build(recipe: &Recipe, folder: &Path) -> Result<Built, String> {
             }
             if let Some(level) = take.shape.past {
                 said.push_str(&format!(", past {level} of its level"));
+            }
+            if take.spelled {
+                said.push_str(", its modulators spelled out");
             }
             // Played otherwise, it is no longer what its source names.
             if take.shape != Shape::default() {
@@ -1538,6 +1786,127 @@ mod tests {
             )
             .unwrap();
         assert_eq!(low.recordings.len(), 3);
+    }
+
+    #[test]
+    fn what_modulators_say_of_a_note_is_spelled_out_zone_by_zone() {
+        let modulator = |first: u16, what: u16, amount: i16| {
+            let mut bytes = [0; 10];
+            bytes[..2].copy_from_slice(&first.to_le_bytes());
+            bytes[2..4].copy_from_slice(&what.to_le_bytes());
+            bytes[4..6].copy_from_slice(&amount.to_le_bytes());
+            bytes
+        };
+        // The strength of a note, rising along a line, and falling along
+        // the hollow curve; and the wheel, which no note sets.
+        let (harder, softer, wheel) = (0x0002, STRIKE.0, 0x0081);
+        // How far the filter's envelope opens it.
+        const OPENED: u16 = 11;
+        let sounds = sounds(1, 50);
+        let bank = |own_rule: bool| Bank {
+            presets: vec![Preset {
+                name: named("Piano"),
+                program: 0,
+                bank: 0,
+                reserved: [0; 3],
+                zones: vec![
+                    // For every zone: an attenuation, and a filter that a
+                    // harder note opens.
+                    Zone {
+                        entries: vec![(ATTENUATION, 130)],
+                        modulators: vec![modulator(harder, OPENED, 6400)],
+                    },
+                    // One layer, with its own rule for a soft note.
+                    Zone {
+                        entries: vec![
+                            (KEY_RANGE, 60 | 71 << 8),
+                            (VELOCITY_RANGE, 74 << 8),
+                            (ATTACK, 5),
+                            (INSTRUMENT, 0),
+                        ],
+                        modulators: vec![
+                            modulator(softer, ATTENUATION, 700),
+                            modulator(wheel, OPENED, 100),
+                        ],
+                    },
+                ],
+            }],
+            instruments: vec![Instrument {
+                name: named("Piano"),
+                zones: vec![
+                    Zone {
+                        entries: vec![(8, 6237)],
+                        // The usual rule, set to nothing: the preset's
+                        // stands in its place.
+                        modulators: if own_rule {
+                            vec![modulator(softer, ATTENUATION, 0)]
+                        } else {
+                            Vec::new()
+                        },
+                    },
+                    Zone {
+                        entries: vec![(SAMPLE, 0)],
+                        modulators: Vec::new(),
+                    },
+                ],
+            }],
+            recordings: vec![Recording {
+                name: named("rec"),
+                data: &sounds[0],
+                looped: (2, 6),
+                rate: 44_100,
+                pitch: 60,
+                correction: 0,
+                link: 0,
+                kind: 1,
+            }],
+        };
+        let mut spelled = bank(true);
+        spelled.spell_out();
+        let zones = &spelled.presets[0].zones;
+        // What is said for all zones stays, without its modulator.
+        assert_eq!(zones[0].entries, vec![(ATTENUATION, 130)]);
+        assert!(zones[0].modulators.is_empty());
+        // Thirteen stretches of strengths by two of notes, end to end.
+        assert_eq!(zones.len(), 1 + 13 * 2);
+        let ranges: Vec<((u8, u8), (u8, u8))> = zones[1..]
+            .iter()
+            .map(|zone| (zone.range(VELOCITY_RANGE), zone.range(KEY_RANGE)))
+            .collect();
+        assert_eq!(ranges[0], ((0, 5), (60, 65)));
+        assert_eq!(ranges[1], ((0, 5), (66, 71)));
+        assert_eq!(ranges[25], ((72, 74), (66, 71)));
+        for zone in &zones[1..] {
+            // The ranges first and the instrument last, as the format
+            // wants; what the zone said besides is kept, and so is the
+            // modulator a note does not set.
+            assert_eq!(zone.entries[0].0, KEY_RANGE);
+            assert_eq!(zone.entries[1].0, VELOCITY_RANGE);
+            assert_eq!(zone.entries.last(), Some(&(INSTRUMENT, 0)));
+            assert_eq!(zone.get(ATTACK), Some(5));
+            assert_eq!(zone.modulators, vec![modulator(wheel, OPENED, 100)]);
+        }
+        // The hardest stretch, a note of strength 73: the filter opens by
+        // 6400 x 73 / 128. The bank turns it down by 700 along the curve
+        // where the player turns it down by 960: the difference is taken
+        // back, as the player plays four tenths of what a zone says.
+        let hardest = &zones[26];
+        assert_eq!(hardest.get(OPENED), Some(3650));
+        assert_eq!(hardest.get(ATTENUATION), Some(65));
+        // A softer note opens the filter less.
+        assert_eq!(zones[1].get(OPENED), Some(125));
+        // The instrument's rule is gone with the rest: the file says the
+        // same to a player that reads modulators.
+        assert!(spelled.instruments[0].zones[0].modulators.is_empty());
+        // What is spelled out is a SoundFont in its own right.
+        let file = spelled.write("Spelled", "").unwrap();
+        assert_eq!(Bank::read(&file).unwrap(), spelled);
+
+        // Where the instrument keeps the usual rule, the preset's adds to
+        // it, and nothing is taken back.
+        let mut added = bank(false);
+        added.spell_out();
+        assert_eq!(added.presets[0].zones[26].get(ATTENUATION), Some(305));
     }
 
     #[test]
@@ -1840,7 +2209,7 @@ mod tests {
         credit Somebody, 2020
         credit Somebody else
         take piano loudest 60 keys c1 c7   # the soft piano
-        take tubular-bells as glockenspiel
+        take tubular-bells as glockenspiel spelled
         take piano as 0.3 past 0.5 attack 0.02 release 0.3";
 
     #[test]
@@ -1865,6 +2234,8 @@ mod tests {
             (14, 9)
         );
         assert_eq!(source.takes[1].shape, Shape::default());
+        // Its modulators spelled out, and the piano's left as they are.
+        assert!(source.takes[1].spelled && !source.takes[0].spelled);
         // One made otherwise than the bank says, in another bank of ours.
         assert_eq!(
             (source.takes[2].program, source.takes[2].as_program),
@@ -1892,7 +2263,7 @@ mod tests {
                 "« release » is followed by a time",
             ),
             ("past 0.5", "past 2", "« past » is followed by"),
-            ("past 0.5", "skip 0.5", "attack, release and past"),
+            ("past 0.5", "skip 0.5", "attack, release, past and spelled"),
             ("loudest 60", "loudest 200", "from 1 to 127"),
             ("keys c1 c7", "keys c7 c1", "the lowest and the highest"),
             ("size 1234", "size big", "is not a size"),
