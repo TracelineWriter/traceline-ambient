@@ -2010,7 +2010,12 @@ What is left:
   the last changes to its sounds. It is to be heard through again.
 - Mirage, outside the album, was reworked the same way: a hand drum, a
   call ornamented each time, and three new passages. Two of the melodies
-  sketched for it are not used.
+  sketched for it are not used. On 2026-12-02 its road was heard to
+  sound odd on the chord of F, where the sequence played the ostinato
+  moved up a degree: F, C, F and the scale's G sharp, with no line over
+  it. Heard beside the figure written for that chord, on one excerpt of
+  the second road, the figure was kept; the first road has it too and
+  was not heard apart.
 
 ## A loudness that does not depend on chance
 
