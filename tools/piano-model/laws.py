@@ -403,7 +403,39 @@ def fit_all():
     out["knock"] = fit_blow()
     out["blows"] = fit_blows(out["knock"])
     out["hard"] = fit_hard()
+    out["beats"] = fit_beats(d)
     return out
+
+
+def fit_beats(d):
+    """Which partials of each recorded string beat, and how fast.
+
+    A partial that falls fast and then lingers is told as two tones, and
+    the law of `apart` sets every such pair a fraction of a hertz apart.
+    Two tones apart beat: where the first has fallen to the level of the
+    second they cancel for a moment, and the partial drops and comes
+    back. Most partials of the recording do not: they fall in two
+    stages and never dip. Played from that law, the fifth partial of A1
+    dips by 22 dB where the recording's does not move.
+
+    So each recorded string says which of its partials were measured as
+    two tones apart, at two strengths or more, and by how many hertz in
+    the middle of those. Every other partial has its two tones on one
+    frequency, a quarter turn from each other: they then add as energies
+    do, and the partial falls in two stages without a dip.
+    """
+    keys = sorted(set(d["key"]))
+    apart = []
+    for one_key in keys:
+        told = {}
+        mine = d["key"] == one_key
+        for n in sorted(set(d["n"][mine])):
+            found = d["apart"][mine & (d["n"] == n)]
+            found = found[np.isfinite(found)]
+            if len(found) >= 2:
+                told[str(int(n))] = float(np.median(found))
+        apart.append(told)
+    return {"keys": [int(one_key) for one_key in keys], "apart": apart}
 
 
 # The partials a string's curve above the firm blow is told at: between
