@@ -1119,6 +1119,7 @@ filter that opens when a note starts and closes as it dies.
 | `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
 | `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
 | `from` | For a line given a recording: how many seconds into it a note starts. See [A recording from outside](#a-recording-from-outside) | 0 to 3600 | 0 | 0 | 0 |
+| `slices` | For a line given a recording: how many equal slices it is cut into, from where its notes start to its end. The note is then the slice. 0 cuts nothing | 0 to 64 | 0 | 0 | 0 |
 
 `length` is how a line is articulated. Unless told, a sequence is
 detached, each note let go at three quarters of its length, a bass a
@@ -1926,13 +1927,40 @@ recording, and `vibrato` makes its pace waver as a tape's does; on a
 lead, which has one unless told, write `vibrato 0`. It goes through what
 the whole piece goes through on its way out.
 
+**Slices.** `slices` cuts the recording into so many equal parts, from
+where its notes start, which `from` says, to its end. The note is then
+the slice, and no longer the pace: `c4` is the first, `c#4` the second,
+each semitone up the next, and each is read as it was made. A note
+that names no slice, below `c4` or past the last, is silent. A note
+longer than its slice reads on into the next. Two bars cut into sixteen
+are sixteen eighth notes, to be written in any order:
+
+```text
+[sound sequence]
+instrument recording break
+from 0.6
+slices 16
+
+[beat]
+bars 2
+sequence: c4:2 c4:2 d4:2 c#4:2 f4:2 d#4:2 d4:2 d#5:2 | c4:2 c#5:2 bb4:2 a4:2 c4:2 c4:2 d5:2 d#5:2 |
+```
+
+**Backwards.** A `~` before a note, which on a synthesiser is a slide,
+reads the recording backwards for that note: the stretch the note would
+have read forwards, its last moment first. `~d4:2` is the third slice
+turned round, and `~c4:32` two bars of it from their end. It comes in
+over the line's `attack`, as any note that starts inside a recording.
+
 A [chord](#chords-on-a-line) on such a line reads the recording at as
-many paces at once, and the [pedal](#the-pedal) does nothing to it.
+many paces at once, or as many slices, and the [pedal](#the-pedal) does
+nothing to it.
 
 A recording has no tempo the engine knows: one made at the tempo of the
 piece falls on its bars, and any other does not.
 `pieces/sketches/recording-break.txt` plays two bars of the engine's own
-drums, rendered to a file, in each of these ways.
+drums, rendered to a file, in each of these ways, and
+`recording-slices.txt` cuts them into slices and turns some round.
 
 ## Curves
 
@@ -2997,11 +3025,14 @@ are not forgotten and so that a writer does not look for what is not there.
   a chord to play it harder or softer. Nor can a line be given one of
   the six instruments a loop makes for itself: `pad`, `strings`, `flute`,
   `reed`, `glass` or `pluck`.
-- A recording from outside is read forwards, from one place a note, at
-  the pace its note asks: it cannot be read backwards, nor made longer or
-  shorter without its pitch moving, and the engine does not know its
-  tempo, so nothing fits it to the bars of a piece. It is cut into slices
-  only by where each note starts, in seconds. It is one channel, in the
+- A recording from outside cannot be made longer or shorter without its
+  pitch moving, and the engine does not know its tempo, so nothing fits
+  it to the bars of a piece. Its slices are equal parts of what lies
+  between where its notes start and its end: nothing finds the strokes
+  in it, a slice has the pace it was made at, and there are sixty-four
+  at most, of which a line reaches those its notes can name. A note is
+  read forwards or backwards whole, at one pace: the pace does not move
+  inside a note, so there is no scratch. It is one channel, in the
   middle, and a file of 16 bits. A generated part cannot be given one,
   nor the drum grids; `check` and the desktop player are not given
   recordings, and read such a line as silent.

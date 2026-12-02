@@ -389,6 +389,7 @@ impl Kit {
             release: 0.05,
             from: 0.0,
             rise: 0.0,
+            backwards: false,
         });
     }
 
@@ -459,6 +460,7 @@ impl Keys {
             release,
             from: 0.0,
             rise: 0.0,
+            backwards: false,
         });
     }
 
