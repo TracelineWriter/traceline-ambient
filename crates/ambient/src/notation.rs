@@ -7157,7 +7157,6 @@ kick: as floor
             ("Tide", 3, include_str!("../pieces/tide.txt")),
             ("Shore", 4, include_str!("../pieces/shore.txt")),
             ("Attic", 4, include_str!("../pieces/attic.txt")),
-            ("Landing", 7, include_str!("../pieces/landing.txt")),
             ("Nebula II", 4, include_str!("../pieces/nebula-2.txt")),
             ("Nebula III", 3, include_str!("../pieces/nebula-3.txt")),
             ("Nebula IV", 5, include_str!("../pieces/nebula-4.txt")),

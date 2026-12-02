@@ -2,8 +2,9 @@
 
 Three proposals, to choose from by ear, for the eight bars of melody
 Landing has not got. The author heard a minute of each on 2026-12-01 and
-kept *line*. It stays a sketch, on the author's word of the day after:
-the shipped piece, `pieces/landing.txt`, is unchanged.
+kept *line*. It stays a sketch, on the author's word of the day after,
+and so does Landing, which does not write it: `landing.txt`, beside this
+note.
 
 The section of Landing that carries its chords is called `head`, as the
 tune of a standard is, and nobody plays one there: the melody of the band
@@ -12,7 +13,7 @@ for each pass. A theme written once is what a piece is known by.
 
 ## What the three share
 
-Each is Landing as it ships, with a `lead` line in `head` and in
+Each is Landing as it is, with a `lead` line in `head` and in
 `head-away`: four bars that open the same way each time, and four that
 close two ways, as the chords under them do. The theme is written once,
 as three motifs, `theme`, `home` and `away`.
@@ -24,7 +25,7 @@ as three motifs, `theme`, `home` and `away`.
 - **How loud.** About three decibels under the band that plays under it.
 
 Nothing was built for them: a section's own tracks play over the band.
-Landing would be the first shipped piece to write one.
+No shipped piece writes one.
 
 ## The three
 
