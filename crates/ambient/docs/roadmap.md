@@ -1581,6 +1581,20 @@ What is left, by what the sketches ran into:
   takes none of it, and what a line sent to the echo does not give way.
 - The rest is the entry on the desk.
 
+Looked at on 2026-12-02: what a driven sound folds back, the tones
+that belong to no note. Measured on one held note of one oscillator,
+from A2 to E6, as what is not a harmonic of it: a sound that is not
+driven keeps it 64 dB under itself or lower; `fuzz` 26 to 45 dB under,
+nearly as much at a `drive` of 0.3 as at 1; `fold` driven all the way
+through a filter at 6 kHz 10 to 18 dB under; `soft` 25 to 39 dB under
+there, and 54 or lower through a filter at 1500 Hz. No shipped piece
+uses `fuzz` or `fold`; nineteen sketches do, Foundry among them. A
+fuzz cut between the frames folded back 14 dB less on those notes, at
+the same level; in twelve bars of Foundry it stood 37 dB under the
+music. Heard: the author listened the same day to those bars with the
+fuzz as it is and with that one, and kept the fuzz as it is. `fold`
+and a bright `soft` were measured and not heard.
+
 ## A way in and a way out: MIDI, stems, files to hand on
 
 Found on 2026-11-29, by reading the crate against what a tool for making
@@ -1674,6 +1688,19 @@ the bit before and after. No shipped piece asks for them, Lantern
 included: which do is not said. Left: it is one amount for the whole
 piece, every sound has the same walls at the same distance, and nothing
 was heard on headphones, on sampled instruments or under a band.
+
+Built on 2026-12-02, the first of those settings: `pan`, where a
+sequence or a lead stands between left and right, and around the
+listener for headphones. The fixed cast stays: the setting's default is
+the place each line had, and a line that is moved keeps its weight.
+Measured: with none written, 35 renders, of every shipped piece and of
+Foundry, five of them for headphones, are the same to the bit before and
+after. Heard: the author listened the same day to the sketch `pan`,
+the arpeggio of Lantern where a sequence stands, then crossing from the
+left to the right under a lead that does not move, and kept the
+setting. Nothing was heard for headphones. Left: the bass, the pad, the strings, the drums and
+the echo are not placed by the piece, nor a line given an instrument;
+and a second line stays where it was when its first is moved.
 
 ## A live side: the music follows events
 
@@ -2174,6 +2201,15 @@ measures. The album finished as one file needed 2.2 dB and no limiting.
 It is not in the engine: a piece played live is as loud as its `level`
 makes it.
 
+Looked at on 2026-12-02: the engine's last stage, the soft curve every
+piece leaves through. Measured over three minutes of Lantern, Nebula VI,
+Attic, Shore and Cloister, rendered with it and without: what it adds
+stands 34 to 46 dB under the music, nearly all of it under 6 kHz, it
+takes 0.05 to 0.2 dB of level, and the limiter before it never acts on
+those five. Heard: the author listened the same day to the 22 seconds of
+Nebula VI it touches most, as they are and without the curve, at the
+same level, and kept the curve.
+
 What is left:
 
 - **The surges it found.** Built: the `check` example renders each piece
@@ -2267,7 +2303,8 @@ What is left is mostly for the day the engine is in the application:
 - A written piece is about a decibel narrower in stereo since the lead
   came to the middle. If that is missed on loudspeakers, widen the strings
   and the echo, not the two voices.
-- A piece cannot choose where its machines stand.
+- A piece chooses where its sequences and its leads stand, with `pan`,
+  and nothing else: see *A desk the piece sets*.
 - The lofi band is placed as the stereo mix it makes, not player by
   player; a synthesiser of several voices is thick and not wide, being one
   sound in one place.
