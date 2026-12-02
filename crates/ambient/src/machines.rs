@@ -2734,7 +2734,7 @@ impl Machines {
             }
         }
         match *event {
-            Event::Chord { notes, count } => {
+            Event::Chord { notes, count, .. } => {
                 // The chord before fades out under the new one.
                 for voice in &mut self.pad {
                     voice.target = 0.0;
@@ -3792,6 +3792,7 @@ mod tests {
             machines.play(&Event::Chord {
                 notes: [chord[0], chord[1], chord[2], chord[3], 0, 0],
                 count: 4,
+                seconds: 0.0,
             });
             for frame in 0..220_000 {
                 if frame % 32 == 0 {
@@ -4015,6 +4016,7 @@ mod tests {
             Event::Chord {
                 notes: [50, 57, 62, 65, 0, 0],
                 count: 4,
+                seconds: 0.0,
             },
             Event::Note {
                 layer: Layer::Sequence,
@@ -4794,6 +4796,7 @@ mod tests {
         let chord = Event::Chord {
             notes: [57, 60, 64, 0, 0, 0],
             count: 3,
+            seconds: 0.0,
         };
         let strings = |echo: f32| {
             let sounds = Sounds {

@@ -749,6 +749,39 @@ heard only where a line says so:
   fall within a millisecond of the steps the curve gives; the two bars
   that slow last 2.44 s and 2.78 s, where the six before them last
   2.31 s each.
+- **A recorded choir under the chorale.** A line that an instrument
+  plays writes chords since 2026-12-02, as a piano's hand does, so what
+  holds the chords of a piece need not be the string machine. Three
+  sketches of the chorale of « Blazing Rides »,
+  `pieces/sketches/epic-bed-*.txt`, hold its chords on the string
+  machine set as a choir, as the piece does, on the bank's choir, and on
+  its string section, each on the line the chorale leaves free and at
+  the level the first measures alone. **The author heard the three on
+  2026-12-02 and kept the recorded choir.** The piece itself is not
+  changed. `check` marks the chords the recorded line holds, which come
+  back by 4.3 dB: read, and not heard as a fault.
+- **The strings on an instrument.** Built on 2026-12-02, once the
+  recorded choir was kept. A chord on a line takes one of the five
+  lines, and in the last part of the piece all five are taken: the
+  horns, the trombones, the figure, the timpani and the bass. So the
+  strings' own sound block may name an instrument for their chords, as
+  a line's does, `instrument sampled choir or ensemble`, with a `strike`
+  beside its level. The chords are written as they were; each is struck
+  at once and held for as long as it is written, which a chord now says
+  as it is played, where the string machine holds one until the next.
+  An instrument is let through at a share set by measure, so that it
+  stands where the string machine stood at the same level: a first
+  trial without it left the choir 10 dB over under the last chord,
+  where a curve moves the strings' level. Every piece and sketch there
+  was renders as it did, to the bit, on two hundred and seven renders.
+  `pieces/sketches/epic-choir-tutti.txt` is the end of the piece with
+  one block more, and no level in it: **the author heard it on
+  2026-12-02, after the same ending as the piece has it, and said the
+  recorded choir is better and holds in the tutti**, though it has not
+  yet the power of a real choir. The piece itself is not changed.
+  Measured: the bank's choir alone stands 0.1 dB under the string
+  machine alone through the two pairs of themes, and 0.7 dB under it on
+  the last chord.
 
 What is left, in the order proposed:
 
@@ -785,9 +818,17 @@ What is left, in the order proposed:
   nothing holds one note beyond its time, as a pause does; the tape
   echo's repeats bend in pitch while its time changes, which nothing
   turns off; and it has not been tried under a band.
-- Beyond these: chords on a recorded instrument, more than five lines,
-  drums other than the three of one kit, and a room shorter than the one
-  there is. The first two are the entry on the desk.
+- **Of the strings on an instrument**: the recorded choir has not yet
+  the power of a real choir, the author said on 2026-12-02. It was heard
+  struck at 0.8 and standing, by measure, where the string machine
+  stood: struck harder, given more notes to a chord, or laid over the
+  string machine, it has not been tried. Its chords are struck at the
+  usual strength, with no mark to play one harder or softer; it is not
+  placed for headphones, as no instrument of a line is; and the pad is
+  still a synthesiser's alone.
+- Beyond these: more than five lines, drums other than the three of one
+  kit, and a room shorter than the one there is. The first is the entry
+  on the desk.
 
 ## Electronic music with a beat
 

@@ -2363,8 +2363,13 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
 }
 
 fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Read<()> {
-    // What plays a line in place of its synthesiser is a choice too.
+    // What plays a line in place of its synthesiser is a choice too, and
+    // so is what plays the strings' chords in place of the string machine.
     if name == "instrument" {
+        if machine == "strings" {
+            sounds.strings_played = line_instrument(machine, value)?;
+            return Ok(());
+        }
         let patch = match machine {
             "sequence" => &mut sounds.sequence,
             "bass" => &mut sounds.bass,
@@ -2373,7 +2378,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             "lead2" => &mut sounds.lead2,
             _ => {
                 return Err(format!(
-                    "the {machine} has no setting called « instrument »: only a line of single notes is given one, the sequence, the bass, the lead, sequence2 or lead2"
+                    "the {machine} has no setting called « instrument »: only a line of single notes is given one, the sequence, the bass, the lead, sequence2 or lead2, and the strings for their chords"
                 ))
             }
         };
@@ -2389,8 +2394,10 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         "from" => Some("starts its notes inside a recording"),
         _ => None,
     };
+    // The strings are struck too, where an instrument plays their chords.
+    let struck = machine == "strings" && name == "strike";
     if let Some(what) =
-        of_a_line.filter(|_| !Layer::ALL.iter().any(|layer| layer.name() == machine))
+        of_a_line.filter(|_| !struck && !Layer::ALL.iter().any(|layer| layer.name() == machine))
     {
         return Err(format!(
             "the {machine} has no setting called « {name} »: only a line of single notes {what}, the sequence, the bass, the lead, sequence2 or lead2"
@@ -4393,6 +4400,53 @@ kick: x... x... x... x...
             let error = Piece::parse(text).unwrap_err();
             assert_eq!(error.line, line, "{error}");
             assert!(error.message.contains(expected), "{error}");
+        }
+    }
+
+    #[test]
+    fn the_strings_are_given_an_instrument_for_their_chords() {
+        let piece = |block: &str| {
+            Piece::parse(&format!(
+                "[sound strings]\n{block}\n[a]\nbars 1\nstrings: [a2 e3 a3]:16"
+            ))
+        };
+        // Left alone, the string machine plays them, as it always has.
+        let plain = piece("level 1").unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(plain.sounds.strings_played, None);
+        assert_eq!(plain.sounds.strings_strike, 0.0);
+        // A sampled instrument, with what stands in for it, and how hard
+        // it is played apart from its level.
+        let choir = piece("instrument sampled choir or ensemble\nstrike 0.8\nlevel 0.6")
+            .unwrap_or_else(|error| panic!("{error}"));
+        let played = choir.sounds.strings_played.expect("an instrument");
+        assert!(matches!(played.instrument, Instrument::Sampled(_)));
+        assert_eq!(played.stand_in, Some(Instrument::Ensemble));
+        assert_eq!(
+            (choir.sounds.strings_strike, choir.sounds.strings_level),
+            (0.8, 0.6)
+        );
+        // Without a bank, and with no stand-in named, the string machine
+        // is what plays; with one, the stand-in.
+        fn said(piece: &Piece) -> (&str, String, String) {
+            piece.players(None, 48_000).pop().expect("the strings")
+        }
+        assert_eq!(said(&choir).2, Instrument::Ensemble.name());
+        let alone = piece("instrument sampled choir").unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(said(&alone).0, "strings");
+        assert_eq!(said(&alone).2, "the string machine");
+        // One of the engine's own plays as asked, and a strike moves.
+        piece("instrument vibes").unwrap_or_else(|error| panic!("{error}"));
+        Piece::parse(
+            "[sound strings]\ninstrument vibes\n[a]\nbars 1\nstrings: [a2 e3 a3]:16\nstrings.strike: 0.5 > 1",
+        )
+        .unwrap_or_else(|error| panic!("{error}"));
+        // The pad and the drums are still what they are.
+        for block in ["[sound pad]\nstrike 0.8", "[sound drums]\nstrike 0.8"] {
+            let error = Piece::parse(&format!("{block}\n[a]\nbars 1\nkick: x")).unwrap_err();
+            assert!(
+                error.message.contains("only a line of single notes"),
+                "{error}"
+            );
         }
     }
 
@@ -8057,8 +8111,8 @@ kick: as floor
                 "only a line of single notes",
             ),
             (
-                "[sound strings]\ninstrument sampled choir",
-                "only a line of single notes",
+                "[sound strings]\ninstrument flute",
+                "cannot play the strings",
             ),
             (
                 "[sound drums]\ninstrument marimba",
@@ -8241,7 +8295,6 @@ kick: as floor
         for (block, said) in [
             ("[sound lead]\nstrike 3", "strike must be between 0 and 2"),
             ("[sound pad]\nstrike 1", "only a line of single notes"),
-            ("[sound strings]\nstrike 1", "only a line of single notes"),
             ("[sound drums]\nstrike 1", "only a line of single notes"),
         ] {
             let error = Piece::parse(&format!("{block}\n{LINE}")).unwrap_err();

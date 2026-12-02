@@ -122,6 +122,18 @@ impl PartPlayer {
         )
     }
 
+    /// The player of the strings' chords, where a piece names an
+    /// instrument for them: as bright as the instrument is, with no waver
+    /// but its own.
+    pub(crate) fn chords(
+        outboard: Outboard,
+        sounds: &Sounds,
+        bank: Option<&SoundBank>,
+        sample_rate: f64,
+    ) -> Self {
+        Self::with(outboard, 1.0, None, None, sounds, None, bank, sample_rate)
+    }
+
     /// The player of a written line that names an instrument. It is as
     /// bright as the instrument is, wavers as the line's sound block
     /// says, and stays where the instrument puts it between the two
