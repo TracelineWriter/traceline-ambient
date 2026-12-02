@@ -696,6 +696,12 @@ pub enum DrumKit {
     Deep,
     /// The rhythm box, dry: every drum cut short.
     Dry,
+    /// The rhythm box, struck hard: a kick that starts on a click and
+    /// falls from high, a snare that cracks.
+    Hard,
+    /// The same strokes, big: a kick that holds, and a snare whose noise
+    /// is held up and then shut, as a room that a gate closes.
+    Gated,
 }
 
 /// One of the machines a piece can set.

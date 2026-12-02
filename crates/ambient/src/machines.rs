@@ -1293,7 +1293,8 @@ struct Box1 {
     level: f32,
     wait: Option<(u32, f32)>,
     drum: Drum,
-    /// Which box it is: the usual one, the long low one or the dry one.
+    /// Which box it is: the usual one, the long low one, the dry one, or
+    /// one of the two that hit.
     kit: DrumKit,
     /// For the open hat: the frames until the closed hat falls and
     /// closes it, whether it is being closed, and how much of it is
@@ -1304,10 +1305,10 @@ struct Box1 {
     damping: f32,
 }
 
-/// How a drum of the rhythm box is made, for one of its three variants:
-/// the seconds its body takes to die, the pitch it falls to and the pitch
-/// it falls from above that, in hertz, the seconds that fall takes, and
-/// how loud it is beside the usual box.
+/// How a drum of the rhythm box is made, for one of its variants: the
+/// seconds its body takes to die, the pitch it falls to and the pitch it
+/// falls from above that, in hertz, the seconds that fall takes, and how
+/// loud it is beside the usual box.
 struct Shape {
     fall: f32,
     hertz: f32,
@@ -1328,6 +1329,47 @@ const CLAP_BURST: f32 = 0.005;
 const CLAP_SPREAD: f32 = 0.033;
 /// The seconds an open hat takes to be damped once the closed one falls.
 const HAT_CLOSES: f32 = 0.012;
+
+/// What a box that hits adds to its kick and to its snare, and the other
+/// boxes have none of. What a drum's own drive would add is not here: the
+/// drive of the drums cuts a stroke flat already.
+///
+/// For a kick: how many hertz above its fall it starts, which is down at
+/// once and is heard as the click of the beater, and the seconds its body
+/// holds before it dies away. For a snare: how loud the stroke itself is,
+/// a burst of noise that no filter rounds; and, where a gate holds the
+/// drum up as a room would and then shuts it, the seconds until it shuts
+/// and how loud the noise is held meanwhile. A snare held at nothing has
+/// no gate.
+struct Hit {
+    snap: f32,
+    hold: f32,
+    held: f32,
+}
+
+/// The seconds the click of a kick takes to come down, and the stroke of
+/// a snare to be over.
+const SNAP_SECONDS: f32 = 0.002;
+/// The seconds the tone of a snare that hits takes to settle on its
+/// pitch, and how loud that tone is beside its noise.
+const SNARE_SETTLES: f32 = 0.012;
+const SNARE_TONE: f32 = 0.5;
+/// How much of what is above its band the stroke of such a snare lets
+/// through: the crack. What a gate holds up has none of it.
+const SNARE_BRIGHT: f32 = 0.6;
+/// The seconds a gate takes to shut.
+const GATE_SHUTS: f32 = 0.012;
+
+fn hit(kit: DrumKit, drum: Drum) -> Option<Hit> {
+    let hit = |snap, hold, held| Some(Hit { snap, hold, held });
+    match (kit, drum) {
+        (DrumKit::Hard, Drum::Kick) => hit(2400.0, 0.02, 0.0),
+        (DrumKit::Hard, Drum::Snare) => hit(0.5, 0.0, 0.0),
+        (DrumKit::Gated, Drum::Kick) => hit(1600.0, 0.06, 0.0),
+        (DrumKit::Gated, Drum::Snare) => hit(0.5, 0.16, 0.6),
+        _ => None,
+    }
+}
 
 fn shape(kit: DrumKit, drum: Drum) -> Shape {
     let shape = |fall, hertz, drop, drop_fall, level| Shape {
@@ -1362,6 +1404,16 @@ fn shape(kit: DrumKit, drum: Drum) -> Shape {
         (DrumKit::Dry, Drum::Kick) => shape(0.055, 52.0, 120.0, 0.014, 1.15),
         (DrumKit::Dry, Drum::Snare) => shape(0.03, 220.0, 0.0, 0.02, 1.1),
         (DrumKit::Dry, _) => shape(0.008, 0.0, 0.0, 0.0, 1.1),
+        // Struck hard: a kick that falls from high and fast, a snare
+        // whose tone falls onto its pitch. What else makes them hit is
+        // in `hit`; their other drums are the usual box's.
+        (DrumKit::Hard, Drum::Kick) => shape(0.09, 50.0, 170.0, 0.022, 1.0),
+        (DrumKit::Hard, Drum::Snare) => shape(0.055, 185.0, 120.0, 0.05, 0.7),
+        // The same strokes, big: a kick that holds for longer and is
+        // then soon gone, and a snare whose own noise is soon over,
+        // under what the gate holds up.
+        (DrumKit::Gated, Drum::Kick) => shape(0.07, 46.0, 150.0, 0.03, 1.0),
+        (DrumKit::Gated, Drum::Snare) => shape(0.05, 170.0, 130.0, 0.07, 0.7),
         (_, Drum::Kick) => shape(0.12, 45.0, 85.0, 0.03, 1.0),
         (_, Drum::Snare) => shape(0.06, 190.0, 0.0, 0.04, 1.0),
         (_, _) => shape(0.018, 0.0, 0.0, 0.0, 1.0),
@@ -1436,22 +1488,55 @@ impl Box1 {
         self.age += 1;
         let fall = |seconds: f32| (-t / seconds).exp();
         let shape = shape(self.kit, self.drum);
-        let value = match self.drum {
-            Drum::Kick => {
+        // What is left of something that holds for a while and then
+        // dies away.
+        let after = |hold: f32, seconds: f32| (-(t - hold).max(0.0) / seconds).exp();
+        let value = match (self.drum, hit(self.kit, self.drum)) {
+            (Drum::Kick, None) => {
                 // A sine that drops from a thud to a hum.
                 let hz = shape.hertz + shape.drop * fall(shape.drop_fall);
                 self.phase = (self.phase + hz / self.sample_rate).fract();
                 (self.phase * TAU).sin() * fall(shape.fall)
             }
-            Drum::Snare => {
+            (Drum::Kick, Some(hit)) => {
+                // The same sine, which starts far above its fall, the
+                // click, and holds before it dies.
+                let hz = shape.hertz
+                    + shape.drop * fall(shape.drop_fall)
+                    + hit.snap * fall(SNAP_SECONDS);
+                self.phase = (self.phase + hz / self.sample_rate).fract();
+                (self.phase * TAU).sin() * after(hit.hold, shape.fall)
+            }
+            (Drum::Snare, None) => {
                 self.phase = (self.phase + shape.hertz / self.sample_rate).fract();
                 self.band.tick(self.noise.white()).band * fall(shape.fall)
                     + 0.3 * (self.phase * TAU).sin() * fall(shape.drop_fall)
             }
-            Drum::Hat | Drum::HatPedal => {
+            (Drum::Snare, Some(hit)) => {
+                // A tone that falls onto its pitch, under noise: the
+                // stroke itself, the crack above the band, which dies
+                // with it, and the band. A gate holds the band up and
+                // then shuts the whole drum.
+                let hz = shape.hertz + shape.drop * fall(SNARE_SETTLES);
+                self.phase = (self.phase + hz / self.sample_rate).fract();
+                let white = self.noise.white();
+                let heard = self.band.tick(white);
+                let struck = fall(shape.fall);
+                let gate = if hit.held > 0.0 {
+                    after(hit.hold, GATE_SHUTS)
+                } else {
+                    1.0
+                };
+                let tone = SNARE_TONE * (self.phase * TAU).sin() * fall(shape.drop_fall);
+                let noise = heard.band * struck.max(hit.held)
+                    + SNARE_BRIGHT * heard.high * struck
+                    + hit.snap * white * fall(SNAP_SECONDS);
+                (noise + tone) * gate
+            }
+            (Drum::Hat | Drum::HatPedal, _) => {
                 0.5 * self.band.tick(self.noise.white()).high * fall(shape.fall)
             }
-            Drum::Clap => {
+            (Drum::Clap, _) => {
                 // Bursts first, each struck anew, then one tail.
                 let hands = if t < CLAP_SPREAD {
                     (-(t % CLAP_EVERY) / CLAP_BURST).exp()
@@ -1460,7 +1545,7 @@ impl Box1 {
                 };
                 self.band.tick(self.noise.white()).band * hands
             }
-            Drum::Open => {
+            (Drum::Open, _) => {
                 // The hat, left to ring, until the closed one falls.
                 if let Some(wait) = self.closing {
                     if wait == 0 {
@@ -1475,7 +1560,7 @@ impl Box1 {
                 }
                 0.5 * self.band.tick(self.noise.white()).high * fall(shape.fall) * self.left
             }
-            Drum::Crash => {
+            (Drum::Crash, _) => {
                 // Noise from higher up than a snare's and lower than a
                 // hat's: the splash of the stroke, gone at once, over a
                 // wash that takes its time.
@@ -3230,6 +3315,115 @@ mod tests {
         assert!(dry.0 < 0.02, "{dry:?}");
         // And it hums lower: fewer turns in the same time.
         assert!(deep.1 < usual.1, "{deep:?} against {usual:?}");
+    }
+
+    #[test]
+    fn the_box_has_two_variants_that_hit() {
+        // One stroke of a drum on a kit, frame by frame.
+        let run = |kit: DrumKit, drum: Drum| -> Vec<f32> {
+            let sounds = Sounds {
+                drums_kit: kit,
+                ..Sounds::default()
+            };
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.play(&Event::Drum {
+                drum,
+                velocity: 0.6,
+                late: 0.0,
+            });
+            (0..(0.4 * RATE) as usize)
+                .map(|frame| {
+                    if frame % 32 == 0 {
+                        machines.control(32.0 / RATE, 0.5);
+                    }
+                    let out = machines.tick();
+                    assert!(out.direct.0.is_finite() && out.direct.0.abs() < 1.0);
+                    out.direct.0
+                })
+                .collect()
+        };
+        let frames = |seconds: f64| (seconds * RATE) as usize;
+        let peak = |heard: &[f32]| heard.iter().fold(0.0f32, |peak, v| peak.max(v.abs()));
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // How often a sound rises through silence, and how much it moves
+        // from one frame to the next: what is high in it.
+        let turns = |heard: &[f32]| {
+            heard
+                .windows(2)
+                .filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0)
+                .count()
+        };
+        let moves = |heard: &[f32]| {
+            let steps: Vec<f32> = heard.windows(2).map(|pair| pair[1] - pair[0]).collect();
+            loud(&steps)
+        };
+        let usual = run(DrumKit::Box, Drum::Kick);
+        for kit in [DrumKit::Hard, DrumKit::Gated] {
+            let kick = run(kit, Drum::Kick);
+            // A kick that hits starts on a click: it has turned several
+            // times in four thousandths of a second, where the usual one
+            // has not come round once.
+            let click = frames(0.004);
+            assert!(turns(&kick[..click]) >= 3, "{kit:?}");
+            assert_eq!(turns(&usual[..click]), 0);
+            // It is no louder at its loudest: it hits by what it is
+            // made of.
+            assert!(peak(&kick) < 1.06 * peak(&usual), "{kit:?}");
+            // Its body holds where the usual one is already dying.
+            let body = frames(0.015)..frames(0.03);
+            assert!(peak(&kick[body.clone()]) > 0.97 * peak(&kick), "{kit:?}");
+            assert!(peak(&usual[body]) < 0.92 * peak(&usual));
+        }
+        // The big one holds for longer than the hard one, and is then
+        // gone sooner than the usual one.
+        let (hard, gated) = (
+            run(DrumKit::Hard, Drum::Kick),
+            run(DrumKit::Gated, Drum::Kick),
+        );
+        let held = frames(0.045)..frames(0.06);
+        assert!(peak(&gated[held.clone()]) > 0.97 * peak(&gated));
+        assert!(peak(&hard[held]) < 0.85 * peak(&hard));
+        let gone = frames(0.3)..frames(0.4);
+        assert!(peak(&gated[gone.clone()]) < 0.5 * peak(&usual[gone]));
+
+        // A snare that hits cracks: there is more high in its first
+        // fiftieth of a second than in the usual one's, by far.
+        let usual = run(DrumKit::Box, Drum::Snare);
+        let (hard, gated) = (
+            run(DrumKit::Hard, Drum::Snare),
+            run(DrumKit::Gated, Drum::Snare),
+        );
+        let stroke = frames(0.02);
+        for (kit, snare) in [(DrumKit::Hard, &hard), (DrumKit::Gated, &gated)] {
+            assert!(
+                moves(&snare[..stroke]) > 2.0 * moves(&usual[..stroke]),
+                "{kit:?}"
+            );
+        }
+        // The hard one is then as short as the usual one. The gate
+        // holds the big one up for a sixth of a second, and shuts it:
+        // it is twice as loud where the hard one is dying, and silent
+        // where the usual one can still be heard.
+        let up = frames(0.1)..frames(0.15);
+        assert!(loud(&hard[up.clone()]) < 2.0 * loud(&usual[up.clone()]));
+        assert!(loud(&gated[up.clone()]) > 2.0 * loud(&hard[up.clone()]));
+        let shut = frames(0.23)..frames(0.3);
+        assert!(loud(&gated[shut.clone()]) < 0.01 * loud(&gated[up]));
+        assert!(loud(&gated[shut.clone()]) < 0.5 * loud(&usual[shut]));
+
+        // What hits is the kick and the snare: the other drums of both
+        // kits are the usual box's, to the sample.
+        for kit in [DrumKit::Hard, DrumKit::Gated] {
+            for drum in [Drum::Hat, Drum::Clap, Drum::Open, Drum::Crash] {
+                assert_eq!(
+                    run(kit, drum),
+                    run(DrumKit::Box, drum),
+                    "{drum:?} on {kit:?}"
+                );
+            }
+        }
     }
 
     #[test]
