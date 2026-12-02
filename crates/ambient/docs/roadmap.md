@@ -1439,10 +1439,12 @@ What is left, by what the sketches ran into:
   and not something a measure can say: that none of them is some
   existing riff. Not heard: their « open » sections, where the second
   and the third change the chords under the pad.
-- **A piece from that riff, « Foundry ».** `pieces/foundry.txt`,
-  1:57: the riff alone, doubled, over a pad, a bar that holds and
-  rolls into a theme, the theme and its answer, the riff again, and
-  an end on the bar that stops. Every sound in it is one an ear has
+- **A piece from that riff, « Foundry ».** Kept as a sketch,
+  `pieces/sketches/foundry.txt`, 1:57: the riff alone, doubled, over
+  a pad, a bar that holds and rolls into a theme, the theme and its
+  answer, the riff again, and an end on the bar that stops. It was
+  first put among the shipped pieces, which the author had not asked
+  for, and moved back the same day. Every sound in it is one an ear has
   passed on a sketch. Three themes were proposed over the riff,
   `brut-theme-long.txt`, `brut-theme-stops.txt` and
   `brut-theme-fall.txt`. **Heard by the author on 2026-12-02: the
@@ -1471,6 +1473,22 @@ What is left, by what the sketches ran into:
   a quarter of a second of the piece starting over. Nothing else was
   said of the form, of the « open » section, where the pad holds E
   under the riff's F, or of the end.
+  The theme then said one thing, the same phrase of four bars three
+  times in four. Its sixteen bars were written again three ways:
+  `foundry-theme-varied.txt`, the phrase turned upward the second
+  time; `foundry-theme-second.txt`, a second idea in short notes that
+  stops where the riff stops; `foundry-theme-grown.txt`, the phrase a
+  third higher. No note of them is held a semitone from the riff,
+  read in the notes before they were heard. **The author chose the
+  second by ear**, the three one after the other, and the piece takes
+  it. The riff came back after the theme as it was before it, eight
+  bars the same as « open ». That return was made again three ways:
+  `foundry-back-short.txt`, four bars only; `foundry-back-bare.txt`,
+  four bars of the bass and the kick alone, then the rest at once;
+  `foundry-back-echo.txt`, the theme's second idea under the last
+  four bars. **The author chose the second by ear**, each heard from
+  the close of the theme to the end. Not said: whether the piece
+  through holds with its new theme and its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
