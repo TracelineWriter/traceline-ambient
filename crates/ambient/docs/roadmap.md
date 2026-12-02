@@ -2541,7 +2541,15 @@ line plays are still what this row asks for.
   heard render the same files, to the byte; the first piano sketch,
   which strikes a little above it, is 0.2 dB louder. The bank's piano
   has no such forte: a piece struck hard now differs more with a bank
-  and without. Left: a partial too faint to be kept at the firm blow is
+  and without. Its level was set again that day, by measure and not by
+  ear: note for note, on eleven keys at four strengths, the bank's piano
+  was 2.6 dB louder, which the piece the level was first set on had
+  hidden, the table holding its long low notes longer. It is now 2 dB
+  higher: the four pieces written for a piano are as loud from the table
+  as from the bank, within 0.4 dB, where they were 1.6 to 2.3 under, and
+  `sketches/piano.txt` is 2.2 dB louder from the table than from the
+  bank. Every render of the piano is 2 dB louder for it and nothing else.
+  Left: a partial too faint to be kept at the firm blow is
   not brought in for a hard one, and a hard note falls as the firm one
   does; the pedal's
   strings that answer one another and the sound of a key let go are not

@@ -245,6 +245,16 @@ from the recording by the same measure. The table says it in one number
 more a partial and a line a band of the blow, and the engine plays it. Up
 to a firm blow the table of `n` is that of `m`, number for number.
 
+The level the engine gives the table was set again the same day, by
+measure. Note for note, on eleven keys at four strengths, the bank's piano
+was 2.6 dB louder than the engine's: the level had been set on
+`piano.txt` alone, whose long low notes the table holds longer than the
+bank does, and that hid it. It is now 2 dB higher. The four pieces written
+for a piano are as loud from the table as from the bank, within 0.4 dB,
+and `piano.txt` is 2.2 dB louder from the table. What this file says
+above of the table against the bank's piano, piece by piece, was measured
+before that.
+
 Two things are left as they are. A partial too faint to be kept at the
 firm blow is not brought into the table for a hard one. And a hard note
 falls as the firm one does: whether it falls faster was not looked at.
