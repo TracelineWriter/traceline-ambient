@@ -1,8 +1,8 @@
-# Landing — an original lofi piece on written chords. The band is the lofi
-# style's: an electric piano, a bass and a drum kit, all recorded. What is
-# written is the shape of the piece and its harmony: who plays in each
-# section, and the chords it stands on, which the band follows where
-# Attic's works its own out as it plays.
+# Landing — an original lofi piece on written chords, whole, kept as a
+# sketch. The band is the lofi style's: an electric piano, a bass and a
+# drum kit, all recorded. What is written is the shape of the piece and
+# its harmony: who plays in each section, and the chords it stands on,
+# which the band follows where Attic's works its own out as it plays.
 #
 # It is a tune with a bridge, in F major. After four bars of piano, a
 # chorus of four sections comes round for as long as the piece is left to
@@ -14,9 +14,15 @@
 # a section is known by how it opens, and does not end the same way every
 # time.
 #
+# Its chords were chosen by ear among three, and it shipped for two days.
+# The author keeps it here, a sketch, since 2026-12-02. A theme for its
+# head was chosen by ear among three as well, and is kept beside it, in
+# landing-theme-line. What was compared is in landing.md and
+# landing-theme.md.
+#
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
-#       --example play -- --piece crates/ambient/pieces/landing.txt
+#       --example play -- --piece crates/ambient/pieces/sketches/landing.txt
 
 format 1
 title Landing

@@ -148,6 +148,10 @@ pub(crate) enum Event {
     /// echo counts its time in, and what a slow oscillator counted in
     /// steps keeps time by.
     Step { seconds: f64, into: f64 },
+    /// A step changes length inside a section, whose tempo moves: its
+    /// new length, in seconds. Nothing is counted again from it, as it
+    /// is from a `Step`: a slow oscillator goes on from where it was.
+    Pace { seconds: f64 },
 }
 
 /// The shape of a synthesiser's oscillators, which is most of what it
@@ -1059,6 +1063,9 @@ impl Sounds {
 pub(crate) enum Aim {
     /// The section's wind.
     Wind,
+    /// The section's tempo: the playhead reads it, step by step, and no
+    /// machine is told.
+    Tempo,
     /// A setting of a machine.
     Sound(Machine, Setting),
 }
@@ -1627,7 +1634,33 @@ impl Section {
     /// How long it lasts: it is a whole number of sixteenth notes, each a
     /// quarter of a beat.
     fn seconds(&self) -> f64 {
-        (self.steps / self.fine) as f64 * 15.0 / self.tempo
+        self.gliding(0, self.steps)
+            .unwrap_or((self.steps / self.fine) as f64 * 15.0 / self.tempo)
+    }
+
+    /// The curve its tempo follows, if it moves.
+    fn pace(&self) -> Option<&Curve> {
+        self.curves.iter().find(|curve| curve.aim == Aim::Tempo)
+    }
+
+    /// Beats per minute on one of its steps: its tempo, or where its
+    /// curve has brought that by then.
+    pub(crate) fn tempo_at(&self, step: usize) -> f64 {
+        match self.pace() {
+            None => self.tempo,
+            Some(curve) => f64::from(curve.at(step as f64 / self.steps as f64)),
+        }
+    }
+
+    /// How long `steps` of its steps last from step `from` on, in
+    /// seconds, where its tempo moves and no two steps last the same.
+    /// `None` where it does not: every step is then as long as another,
+    /// and whoever asks multiplies, as it did before a tempo could move.
+    pub(crate) fn gliding(&self, from: usize, steps: usize) -> Option<f64> {
+        let curve = self.pace()?;
+        let (all, fine) = (self.steps as f64, self.fine as f64);
+        let step = |at: usize| 15.0 / f64::from(curve.at(at as f64 / all)) / fine;
+        Some((from..from + steps).map(step).sum())
     }
 
     /// The notes of the chord sounding on a step, as a set of pitch
@@ -2025,8 +2058,9 @@ impl Piece {
                         .filter_map(move |mark| match mark.what {
                             What::Note { layer, note, .. } if layer == line => {
                                 // In the steps its section is counted in.
-                                let seconds =
-                                    mark.steps as f64 * 15.0 / section.tempo / section.fine as f64;
+                                let seconds = section.gliding(mark.at, mark.steps).unwrap_or(
+                                    mark.steps as f64 * 15.0 / section.tempo / section.fine as f64,
+                                );
                                 Some((seconds, section, *mark, note))
                             }
                             _ => None,
@@ -2042,8 +2076,11 @@ impl Piece {
             // Time for the engine to come in before the note, and for the
             // note to die after it, counted as its section is and made
             // up to a whole number of sixteenth notes.
+            // Where the section's tempo moves, the note is set at the
+            // tempo it starts in.
             let fine = section.fine;
-            let step = 15.0 / section.tempo / fine as f64;
+            let tempo = section.tempo_at(mark.at);
+            let step = 15.0 / tempo / fine as f64;
             let (before, after) = ((6.0 / step).ceil() as usize, (3.0 / step).ceil() as usize);
             let steps = (before + mark.steps + after).next_multiple_of(fine);
             let mut piece = self.clone();
@@ -2051,7 +2088,7 @@ impl Piece {
                 name: name.to_string(),
                 steps,
                 fine,
-                tempo: section.tempo,
+                tempo,
                 wind: 0.0,
                 echo: section.echo,
                 tracks: vec![Line {
@@ -2260,7 +2297,9 @@ impl Piece {
                         against: (track, note_name(of)),
                         above: note > of,
                         steps: steps / fine,
-                        seconds: (steps / fine) as f64 * 15.0 / section.tempo,
+                        seconds: section
+                            .gliding(start, steps)
+                            .unwrap_or((steps / fine) as f64 * 15.0 / section.tempo),
                         takes: (versions.len(), line.versions.len()),
                     });
                 }
@@ -2729,7 +2768,7 @@ impl Playhead {
     /// the part of one its section is counted in.
     pub(crate) fn step_seconds(&self, piece: &Piece) -> f64 {
         let section = &piece.sections[self.section];
-        15.0 / section.tempo / section.fine as f64
+        15.0 / section.tempo_at(self.step) / section.fine as f64
     }
 
     /// Plays one step: fills `out` with what is written on it, then moves
@@ -2752,9 +2791,13 @@ impl Playhead {
         // A sixteenth note, which is what a swing, a lateness and an echo
         // are counted in; and the step the section itself is counted in,
         // which is shorter where something written in it is.
-        let length = 15.0 / section.tempo;
+        let length = 15.0 / section.tempo_at(self.step);
         let fine = section.fine;
         let step = length / fine as f64;
+        // How long a note written for so many steps lasts from here: so
+        // many times this step, unless the tempo moves under it.
+        let now = self.step;
+        let lasting = |steps: usize| section.gliding(now, steps).unwrap_or(steps as f64 * step);
         // What a line's `length` says on this step: its sound block, or
         // the section's curve for it, which a note takes as it starts.
         let progress = self.step as f64 / section.steps as f64;
@@ -2814,12 +2857,19 @@ impl Playhead {
                 seconds: length,
                 into: self.step as f64 / fine as f64,
             });
+        } else if section.tempo_at(self.step - 1) != section.tempo_at(self.step) {
+            // The tempo has moved since the step before: the echo and
+            // whatever counts in steps are told the new length.
+            out.push(Event::Echo {
+                seconds: section.echo * length,
+            });
+            out.push(Event::Pace { seconds: length });
         }
         for (line, picked) in section.tracks.iter().zip(self.picked) {
             let track = line.version(picked);
             let at = self.step % track.length;
             for mark in track.marks.iter().filter(|mark| mark.at == at) {
-                let written = mark.steps as f64 * step;
+                let written = lasting(mark.steps);
                 out.push(match mark.what {
                     What::Note { layer, note, slide } => Event::Note {
                         layer,
@@ -2914,9 +2964,7 @@ impl Playhead {
                         note,
                         velocity: piece.sits[Sits::of_layer(Layer::Sequence)]
                             .strike(mark.velocity, &mut self.touch),
-                        seconds: mark.steps as f64
-                            * step
-                            * held(Layer::Sequence, said(Layer::Sequence)),
+                        seconds: lasting(mark.steps) * held(Layer::Sequence, said(Layer::Sequence)),
                         late: within(
                             piece.sits[Sits::of_layer(Layer::Sequence)].place(
                                 late,
@@ -2995,14 +3043,13 @@ fn read_on<'a>(
     seconds: f64,
     each: &mut impl FnMut(&'a Section, usize),
 ) -> f64 {
-    // A step of the section: a sixteenth note, or the part of one it is
-    // counted in.
-    let length = 15.0 / section.tempo / section.fine as f64;
     let (mut step, mut left) = (step, seconds);
     while left > 0.0 && step < section.steps {
         each(section, step);
+        // A step of the section: a sixteenth note, or the part of one it
+        // is counted in, at the tempo the section has there.
+        left -= 15.0 / section.tempo_at(step) / section.fine as f64;
         step += 1;
-        left -= length;
     }
     left
 }
@@ -3303,6 +3350,60 @@ mod tests {
         assert!(lates[..11].iter().all(|late| near(*late, 0.4 * 0.125)));
         assert!(lates[11..].iter().all(|late| near(*late, 0.9 * 0.03125)));
         assert!(kicks.iter().all(|kick| near(kick.1, 0.4 * 0.125)));
+    }
+
+    #[test]
+    fn a_tempo_that_moves_gives_each_step_its_own_length() {
+        const SLOWING: &str =
+            "tempo 120\n[sound lead]\nlength 0.5\n[a]\nbars 1\ntempo: 120 > 60\nlead: a4:16\nhat: x...x...x...x...";
+        // The length of each step of a pass, the length of the lead's
+        // note, and how many times the echo and the machines are told
+        // of a new length.
+        let walk = |text: &str| {
+            let piece = Piece::parse(text).unwrap();
+            let mut playhead = Playhead::cast_from(1);
+            playhead.begin(&piece);
+            let mut events = Events::new();
+            let (mut steps, mut note, mut echoes, mut paces) = (Vec::new(), 0.0, 0, 0);
+            for _ in 0..16 {
+                let step = playhead.step_seconds(&piece);
+                steps.push(step);
+                playhead.advance(&piece, &mut events);
+                for event in events.iter() {
+                    match *event {
+                        Event::Note { seconds, .. } => note = seconds,
+                        Event::Echo { .. } => echoes += 1,
+                        // A sixteenth note, which this section counts in.
+                        Event::Pace { seconds } => {
+                            assert_eq!(seconds, step);
+                            paces += 1;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            (piece.pass_seconds(1).unwrap(), steps, note, echoes, paces)
+        };
+        let (whole, steps, note, echoes, paces) = walk(SLOWING);
+        // A sixteenth at 120 to the minute, each step longer than the
+        // one before, and the last where the curve has got to by then.
+        assert_eq!(steps[0], 0.125);
+        assert!(steps.windows(2).all(|pair| pair[1] > pair[0]));
+        assert!((steps[15] - 15.0 / 63.75).abs() < 1e-12);
+        // The section lasts what its steps add up to, and the note
+        // written for all of it sounds for half of that: it slows with
+        // the bar it is in.
+        let sum: f64 = steps.iter().sum();
+        assert!((whole - sum).abs() < 1e-9, "{whole} against {sum}");
+        assert!((note - 0.5 * sum).abs() < 1e-9, "{note} against {sum}");
+        // The echo and what counts in steps are told on every step.
+        assert_eq!((echoes, paces), (16, 15));
+        // At a tempo that stays, a step is a step and nothing is told
+        // but as the section begins.
+        let (whole, steps, note, echoes, paces) = walk(&SLOWING.replace("tempo: 120 > 60\n", ""));
+        assert_eq!(steps, [0.125; 16]);
+        assert_eq!((whole, note), (2.0, 1.0));
+        assert_eq!((echoes, paces), (1, 0));
     }
 
     #[test]
