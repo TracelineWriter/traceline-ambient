@@ -3100,13 +3100,36 @@ line plays are still what this row asks for.
   bank: the widow's two lines come back by 1.7 dB where their
   synthesisers do by 0.8 to 1.5; the lion's two, whose first is a
   recorded horn, by 4.1 and 4.4, where theirs do by under 1, and are
-  marked. Not
-  looked into: whether that is the horn's own swell, which an ear
-  takes for the instrument, or a note heard to be played again. The
-  lion was found good by ear with the bank, and the mark undoes
-  nothing. With a bank the two columns, loudspeakers and headphones,
-  say the same to a tenth of a decibel on every line tried; why was
-  not looked into either.
+  marked.
+
+  Looked into (2026-12-03), on the lion's longest note, an E of five
+  seconds, set alone as `check` sets it. It is the recording, and
+  nothing the engine adds. With no room at all the note still comes
+  back by 3.0 dB, of the 4.1; the room that holds still adds the
+  rest. Its `echo`, its `swell` and its `vibrato` change nothing: a
+  line played by an instrument takes no echo and no swell, the render
+  is the same to the bit with them and without, and without the
+  vibrato it measures the same. Held twelve seconds, dry, the horn
+  takes two seconds to come to its level, wavering on the way, by 4
+  dB on a C a sixth above, and from there it goes round: the same
+  rise and fall of one to two decibels every three seconds or so, the
+  loop of the recording and the player's breath in it. A C measures
+  6.3 dB and a G above it 4.3, dry. So the mark is a recorded horn
+  being one, which `check` cannot tell from a note played again, and
+  no setting of the piece takes it away. The lion was found good by
+  ear with the bank, and the mark undoes nothing. Not heard for this:
+  whether an ear takes the loop's three seconds for the instrument or
+  for a machine.
+
+  The two columns, loudspeakers and headphones, say the same to a
+  tenth of a decibel with a bank, on every line tried and on the eight
+  ways that note was set. The two renders are not the same sound, so
+  the tool does render both. But a line played by an instrument is
+  not placed for headphones as its synthesiser is, which the notation
+  says among its limits: the line itself is the same in both, and what
+  differs around it does not change how far it falls and rises.
+  Nothing is amiss in the tool. Why a synthesiser's line does measure
+  differently on headphones was not looked into.
 
   The room, which the engine can do something about. Its lengths move,
   so that a long tail does not ring like metal, and what it gives back
