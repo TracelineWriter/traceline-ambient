@@ -2189,6 +2189,52 @@ What is left, by what each would open:
 What is left of granular is in the table above: other matter than a
 sound's own.
 
+## A guide to the effects of electronic music
+
+Asked for on 2026-12-02. Nothing of it is written.
+
+[`theory.md`](theory.md) gives the ideas the engine rests on. It does not
+say what an effect is to the ear: whoever writes a piece knows that a
+synthesiser has a `drive`, an echo and a share of the pump, and not which
+of them makes the sound of a record they have in mind. The names are the
+way in. One says « the pump of French house » or « a dub echo » long
+before one says a setting.
+
+Wanted, a document beside the theory, with an entry for each effect:
+
+- **What it is and how it is known by ear**, in a few lines: what is done
+  to the sound, and what one hears that tells it from its neighbours.
+- **An example to play.** A short piece or a passage that has the effect
+  and little else, heard without it and then with it in one file at one
+  level, and the exact command that plays it. Where the engine cannot
+  make the effect, the entry says so and names the entry of this roadmap
+  that would open it: the guide is then also a list of what is missing,
+  read from the side of the ear.
+- **Who made it theirs.** The artists who made the effect a signature, or
+  who brought it to everyone's ears, each with a record and, where it
+  helps, the moment in it: the echo of dub, the drums shut by a gate in
+  the 1980s, the pump of a compressor that follows the kick, the filter
+  that opens over a loop, the voice tuned until it steps, the slice said
+  again, the tape that wavers.
+- **When to use it, and when not.** What the effect is good for and on
+  which part, how much of it is enough, what it costs the rest of the
+  piece, and what it does not go with: an echo that fills the gaps a
+  melody needs, a pump under music that has no beat. Where the engine
+  has the effect, the settings to start from, in the words of the
+  notation.
+
+Two things it must keep true. An example is a sound made by this engine,
+and what it shows is only measured until the author has heard it: the
+guide says which, as this file does. And a name, a record and a date are
+checked against a source before they are written, never set down from
+memory: an effect credited to the wrong record is worse than no credit.
+
+Open questions: which effects come first, those the engine already has
+or those the sketches under *Electronic music with a beat* ran into;
+whether the examples are pieces of their own or passages of shipped
+ones; and whether the guide is written in both languages, as the
+notation is.
+
 ## Marking a moment while listening, to say what is wrong with it
 
 The engine is judged by ear, and the ear's verdicts come back as a
