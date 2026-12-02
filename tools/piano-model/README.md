@@ -12,11 +12,11 @@ in `crates/ambient/assets/piano`, where it is the engine's own piano;
 `play` and `render` are given another with `--piano`, and then play a
 piano from it in place of the bank's.
 
-**Where it stands.** Fourteen things have been heard: four on the phrase,
+**Where it stands.** Fifteen things have been heard: four on the phrase,
 three in a piece, one from files of both, one on a run of high notes and in
 the piece, one on the three highest notes of that run, one on three pieces
-written for a piano, one on notes struck hard, and the last two on low
-notes. The first
+written for a piano, one on notes struck hard, two on low notes, and the
+last on notes held long. The first
 version crackled in its short notes, and
 `c-tables-blow` no longer does since the blow is measured between the
 partials (see `knock.py`). And `d-laws`, the piano played from
@@ -291,11 +291,46 @@ the recording where `o` sits 4.3.
 Heard on eight of the lowest notes, as the recording, then `o`, then `p`,
 the author found `p` better and kept it (2026-12-02): the fourteenth
 thing heard. And not yet right: a vibration that does not belong was
-heard as a note ends. Measured on those notes once let go, the sketch
-stops falling where the recording goes on: on A0 its lowest band comes
-back by 6 dB a third of a second after the key is let go, and on C1 the
-band from 1250 to 2500 Hz ends 20 dB over the recording. `o` does the
-same: it is not of `p`'s making, and what it is was not found.
+heard as a note ends, one that sings a little.
+
+What was first written here of that vibration was wrong: that once a low
+note is let go the sketch stops falling and comes back. It came of a
+measure taken at the very end of a file that was cut there. Measured
+again on the whole sound, `p` follows the recording within 1 to 3 dB in
+every band all through a note's dying away.
+
+What the measure does find is a partial that dips and comes back while
+the note is held. A partial that falls fast and then lingers is told as
+two tones, and a law for the whole piano sets every such pair a fraction
+of a hertz apart. Two tones apart beat: as the first falls to the level
+of the second they cancel for a moment. On A1 at a firm blow the fifth
+partial dips by 22 dB in `p` where the recording's does not move, the
+sixth by 20 for 10, the twelfth by 12 for 4; F#1 and D#1 have such
+partials too, and A0 and C1 none that was found. `o` and the sketches
+before it do the same.
+
+`q-laws-still` is `p` but for that. Each recorded string says which of
+its partials were measured as two tones apart, at two strengths or more,
+and by how much (see `fit_beats` in `laws.py`): those beat, as they were
+measured to. Every other pair shares one frequency, a quarter turn
+apart, so that the partial falls in two stages and does not dip. On A1
+the fifth partial then dips by 2 dB, the sixth by 2 and the twelfth by 1.
+
+Heard on six notes held three seconds, A1, F#1 and D#1 at a firm blow
+and A2, middle C and A4 at a medium one, as the recording, then `p`, then
+`q`, `q` is the one kept (2026-12-02): the fifteenth thing heard. Two
+things the measure says of it. It stills more than the recording does in
+places: the sixth partial of A1 swings 10 dB there and 2 in `q`, where
+the measure had not told a beat that is real. And over those six notes
+it is no nearer the recording than `p`, 4.1 dB for 4.0: what it mends
+does not show in a mean.
+
+One more thing was heard of `q`: on the very low notes it seems to die a
+little too soon. Measured, a low note is as loud in `q` as in `p` all
+through, within 0.3 dB, so `q` does not fall faster; and in both A1 falls
+late a little faster than the recording, 2 dB under where it stood after
+three seconds. A partial that no longer comes back may be what is heard:
+that is a guess, and nothing was changed for it.
 
 Two things are left as they are. A partial too faint to be kept at the
 firm blow is not brought into the table for a hard one. And a hard note
@@ -383,7 +418,7 @@ the hammer's blow, and under a high key that key's own blow. It is some ten
 times as long as the laws it is read
 out of, so that the engine has nothing to work out when a key is struck.
 It carries the credit of the piano it was measured on, which goes where
-the table goes. The piano it writes down is `p-laws-deep`, the sketch
+the table goes. The piano it writes down is `q-laws-still`, the sketch
 kept by ear.
 
 The engine's own piano is a copy of that file,

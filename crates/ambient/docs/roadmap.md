@@ -2791,9 +2791,20 @@ line plays are still what this row asks for.
   of its high partials: that brings A0 to within 3 dB there. Heard after
   it on eight of the lowest notes, the author found it better and kept
   it (2026-12-02), and heard a vibration that does not belong as a note
-  ends: measured, once a low note is let go the piano stops falling
-  where the recording goes on, and what that is was not found. Only the
-  keys up to G2 change.
+  ends, one that sings a little. What was first written here of it,
+  that a low note let go stops falling, was wrong: a measure taken at
+  the cut end of a file. Measured again, partials dip and come back
+  while a note is held that do not move in the recording, the fifth of
+  A1 by 22 dB: a partial that falls in two stages is told as two tones,
+  which a law for the whole piano set a fraction of a hertz apart, and
+  apart they cancel as the first falls to the second. The two now sit
+  apart only where a string was measured to beat. Heard on six notes
+  held three seconds, after the recording and after the piano as it
+  was, the author kept it (2026-12-02). It stills more than the
+  recording in places: the sixth partial of A1 swings 10 dB there and 2
+  here. And on the very low notes it was heard to die a little too
+  soon: measured it is as loud as before all through a note, within
+  0.3 dB, and nothing was changed for that. Every key changes for it.
   Left: a partial too faint to be kept at the firm blow is
   not brought in for a hard one, and a hard note falls as the firm one
   does; the pedal's
