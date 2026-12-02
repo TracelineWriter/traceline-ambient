@@ -1481,7 +1481,14 @@ What is left, by what the sketches ran into:
   third higher. No note of them is held a semitone from the riff,
   read in the notes before they were heard. **The author chose the
   second by ear**, the three one after the other, and the piece takes
-  it. Not heard: the piece through with it.
+  it. The riff came back after the theme as it was before it, eight
+  bars the same as « open ». That return was made again three ways:
+  `foundry-back-short.txt`, four bars only; `foundry-back-bare.txt`,
+  four bars of the bass and the kick alone, then the rest at once;
+  `foundry-back-echo.txt`, the theme's second idea under the last
+  four bars. **The author chose the second by ear**, each heard from
+  the close of the theme to the end. Not said: whether the piece
+  through holds with its new theme and its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:

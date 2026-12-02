@@ -14,7 +14,7 @@
 #   theme    the theme, then a second idea in short notes that stops
 #            where the riff stops
 #   again    the answer, and a close made of both, with open hats
-#   back     the riff alone again, as « open »
+#   back     the riff bare, as the piece began, then all of it at once
 #   out      the fourth bar three times, and one note left to ring
 #            through two bars of silence
 #
@@ -59,6 +59,11 @@
 # Its sixteen bars were written again three ways, and the author chose
 # by ear « foundry-theme-second.txt »: the phrase, a second idea, the
 # answer, and a close.
+#
+# The riff then came back after the theme as it was before it. That
+# return was made again three ways, and the author chose by ear
+# « foundry-back-bare.txt »: four bars of the bass and the kick alone,
+# then the rest at once.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
@@ -220,8 +225,24 @@ lead2: -:124 f3! c3 g2 e2! |
 open: ......x.......x.
 
 [back]
-like open
-lead2: -:60 c3! c3 g2! g2 | -:56 f3! f3 c3! c3 g2! g2 e2:2! |
+bars 8
+bass: e1:2! e1 e1 f1:2! e1 e1 e1 g1:2! e1 f1:2 e1:2 |
+bass: e1:2! e1 e1 f1:2! e1 e1 e1 a1:2! g1:2 f1:2 e1 |
+bass: e2:2! e1 e1 f2:2! e1 e1 e1 g2:2! e1 f2:2 e2:2 |
+bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
+bass.cutoff: 200 > 420 > 420
+sequence: -:64 |
+sequence: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+sequence: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+sequence: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+sequence.cutoff: 3200 > 3200
+pad: -:64 [e3 b3 e4 g4]:16 [f3 a3 c4 e4]:16 [e3 b3 e4 g4]:16 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8
+sequence2: -:64 | -:4 f#3:4! -:4 f#3:4! | -:4 f#3:4! -:4 f#3:4! | -:4 f#3:4! -:4 f#3:4! | -:4 f#3:4! -:4 f#3:4! |
+lead2: -:120 f3! f3 c3! c3 g2! g2 e2:2! |
+crash: ................................................................o...............................................................
+kick: x...x...x...x...
+hat: ................................................................x.x.x.x.x.x.x.xxx.x.x.x.x.x.x.xxx.x.x.x.x.x.x.xxx.x.x.x.x.x.x.xx
 
 [out]
 bars 6
