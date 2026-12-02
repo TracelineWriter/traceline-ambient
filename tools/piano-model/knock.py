@@ -25,7 +25,7 @@ from multiprocessing import Pool
 
 import numpy as np
 
-from grid import LAYERS, NOTES
+from grid import HARD, LAYERS, NOTES
 from measure import WORK, recording, stiff
 from reduce import load
 
@@ -100,7 +100,7 @@ def one(note):
 
 
 if __name__ == "__main__":
-    notes = ["%sv%d" % (name, layer) for name in NOTES for layer in LAYERS]
+    notes = ["%sv%d" % (name, layer) for name in NOTES for layer in LAYERS + HARD]
     with Pool(8) as pool:
         knocks = dict(pool.imap(one, notes))
     with open(os.path.join(WORK, "knocks.json"), "w") as out:

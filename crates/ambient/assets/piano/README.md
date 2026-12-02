@@ -11,7 +11,7 @@ and the hammer's blow as noise in bands. It holds no recording.
 | `piano.txt` | Salamander Grand Piano by Alexander Holm, in the SF2 version assembled by roberto@zenvoid.org for the FreePats project: <https://freepats.zenvoid.org/Piano/SalamanderGrandPiano/SalamanderGrandPiano-SF2-V3+20200602.tar.xz> | Creative Commons Attribution 3.0 (CC BY 3.0): <https://creativecommons.org/licenses/by/3.0/> |
 
 **What was changed.** Nothing of the recording is here. Each of its
-notes was measured, at six of the strengths it was recorded at: the
+notes was measured, at nine of the strengths it was recorded at: the
 frequency, the level and the fall of each partial on its two sides, and
 the hammer's blow between the partials. Laws along the keyboard were
 fitted to those measures, and what each string keeps to itself beside

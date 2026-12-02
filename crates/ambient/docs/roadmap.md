@@ -2330,8 +2330,24 @@ What is left, by what each would open:
   the middle of the moments of that piece. Against that piano each octave of the
   sound is within 5 dB: 4 to 5 over under 125 Hz, within 3 from there
   up. Its two sides share as little as the bank's, 1.5 dB under what
-  they share for 0.9 there. Left: nothing above a firm blow was
-  measured, and a harder one is that blow made louder; the pedal, the
+  they share for 0.9 there. Above a firm blow the bank keeps nothing,
+  and the piano played that blow made louder: the recording has six
+  layers more, and at the hardest a string's first partials start 7 dB
+  louder than at the firm blow and its high ones 15 to 28. Three of
+  those layers were measured, and each string now says, as a curve along
+  its partials, what a step of strength above the firm blow adds, the
+  blow with it. Heard on fifteen notes struck hard, after the recording
+  and after the firm blow made louder, it is the one the author kept
+  (2026-12-02). Measured on those notes it sits 5.8 dB from the
+  recording, as the piano does at the medium strengths, where the firm
+  blow sat 8.6 and 4.2 dB under it. Up to a firm blow the table is what
+  it was, number for number, and the four pieces for a piano that were
+  heard render the same files, to the byte; the first piano sketch,
+  which strikes a little above it, is 0.2 dB louder. The bank's piano
+  has no such forte: a piece struck hard now differs more with a bank
+  and without. Left: a partial too faint to be kept at the firm blow is
+  not brought in for a hard one, and a hard note falls as the firm one
+  does; the pedal's
   strings that answer one another and the sound of a key let go are not
   there; some of its notes fall and come back, as often as those of the
   recording do and not always the same ones; from G#5 to G6, measured,

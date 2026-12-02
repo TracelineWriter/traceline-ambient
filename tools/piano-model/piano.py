@@ -35,6 +35,13 @@ added, so that what differs is the piano and nothing else:
     m-laws-blow      `l` with, from A4 up, each string's own blow: as
                      loud in each band, and falling as fast, as that
                      string was measured to
+    n-laws-forte     `m` up to a firm blow, and above it what the three
+                     hard layers of the recording add: each string's
+                     partials louder by so much a step of strength, the
+                     high ones far more than the first, and the blow
+                     with them. It is not in the files of notes alone
+                     and of the phrase, where nothing is struck harder
+                     than a firm blow and it is `m`
 
 `d-laws` was heard to hold beside the recording, with some notes dying
 away sooner than they do there. It is kept as it was heard; `f` and `g`
@@ -57,6 +64,10 @@ high notes of `k` were heard to die a little too soon. Heard after `k`,
 recording; `m` is the answer to that, and heard after `l` on its last
 three notes it is the one kept. On its two sides it is what `table.py`
 writes down for the engine.
+Above a firm blow the bank keeps nothing, and `m` plays that blow made
+louder. The recording has six layers more: measured at the hardest, it is
+louder than `m` and brighter with it; `n` is the answer to that, and
+heard after `m` on notes struck hard it is the one kept.
 
     python3 tools/piano-model/piano.py
 
@@ -80,12 +91,15 @@ from knock import EDGES
 from laws import (
     ALONE_PACE,
     FAST,
+    FIRMEST,
     FIRST,
     GONE,
+    HARD_STRENGTH,
     MOMENTS,
     NEAR,
     SIDE_OCTAVES,
     SLOW,
+    STEP,
     STRENGTH,
     STRUCK_AT,
     UNDER,
@@ -93,6 +107,7 @@ from laws import (
     dips,
     fall_design,
     hammer_level,
+    hats,
     level_design,
     rate_design,
 )
@@ -124,6 +139,8 @@ with open(os.path.join(WORK, "laws.json")) as source:
     LAWS = json.load(source)
 
 LAYER_OF = {strength: layer for layer, strength in STRENGTH.items()}
+# The recording above the firm blow, to hear a sketch beside it there.
+LAYER_OF.update({strength: layer for layer, strength in HARD_STRENGTH.items()})
 
 
 def recorded_key(key):
@@ -482,7 +499,7 @@ def play(tones, seconds):
     return out
 
 
-def blow(key, strength, seconds, right=False, own=False):
+def blow(key, strength, seconds, right=False, own=False, harder=0.0):
     """The hammer's blow from its law: noise in a few bands, each as
     loud as measured and falling as fast. The noise of a key is always
     the same noise. With `right` it is the blow as the right side has
@@ -492,7 +509,9 @@ def blow(key, strength, seconds, right=False, own=False):
     each band as much louder than the law says, and falling as fast, as
     that string was measured to; a key that was not recorded takes the
     blow of the recorded one nearest to it. See `fit_blows` in
-    `laws.py`."""
+    `laws.py`. `harder` is how many steps of strength above the firm
+    blow the key is struck: each band is then as much louder as the hard
+    layers say, see `fit_hard` there."""
     kept = None
     if own and recorded_key(key) >= LAWS["blows"]["from"]:
         string = LAWS["blows"]["keys"].index(recorded_key(key))
@@ -518,6 +537,8 @@ def blow(key, strength, seconds, right=False, own=False):
         if kept and kept[1][number] is not None:
             level += kept[0][number]
             falls = kept[1][number]
+        if harder:
+            level += LAWS["hard"]["blow"][number] * harder
         inside = np.where((hertz >= band["from"]) & (hertz < band["to"]), spectrum, 0)
         if right:
             at = EDGES.index(band["from"])
@@ -558,9 +579,32 @@ def reference(key, strength, seconds, right=False):
     return out
 
 
+def forte_partials(key, strength):
+    """The partials of `m` at a firm blow, each as much louder as a
+    blow that hard makes it: so many dB a step of strength above the
+    firm one, by the curve of the recorded string the key is played
+    from. See `fit_hard` in `laws.py`."""
+    hard = LAWS["hard"]
+    over = (strength - FIRMEST) / STEP
+    at = np.log2(hard["partials"])
+    curve = np.array(hard["louder"][hard["keys"].index(recorded_key(key))])
+    partials = fall_partials(key, FIRMEST, True, hammer=True, struck=True, top=True)
+    for partial in partials:
+        place = np.clip(np.array([math.log2(partial["n"])]), at[0], at[-1])
+        partial["level"] += over * float((hats(place, at) @ curve)[0])
+    return partials
+
+
 def note(sketch, key, strength, seconds):
     if sketch == "reference":
         return reference(key, strength, seconds)
+    if sketch == "n-laws-forte" and strength > FIRMEST:
+        harder = (strength - FIRMEST) / STEP
+        return play(tones_of(forte_partials(key, strength)), seconds) + blow(
+            key, FIRMEST, seconds, own=True, harder=harder
+        )
+    if sketch == "n-laws-forte":
+        sketch = "m-laws-blow"
     if sketch == "a-plain":
         return play(table_tones(key, strength, 1), seconds)
     if sketch == "b-tables":
@@ -633,9 +677,20 @@ def phrase(sketch):
 
 def both_sides(sketch, key, strength, seconds):
     """A note on its two sides: the recording's, those of the sketch
-    `j`, which is `i` on two sides, or those of `k`, of `l` or of `m`."""
+    `j`, which is `i` on two sides, or those of `k`, of `l`, of `m` or
+    of `n`, which is `m` up to a firm blow."""
     if sketch == "reference":
         return reference(key, strength, seconds), reference(key, strength, seconds, right=True)
+    if sketch == "n" and strength > FIRMEST:
+        partials = with_sides(key, forte_partials(key, strength))
+        harder = (strength - FIRMEST) / STEP
+        return (
+            play(tones_of(partials), seconds) + blow(key, FIRMEST, seconds, own=True, harder=harder),
+            play(tones_of(partials, right=True), seconds)
+            + blow(key, FIRMEST, seconds, right=True, own=True, harder=harder),
+        )
+    if sketch == "n":
+        sketch = "m"
     partials = with_sides(
         key, fall_partials(key, strength, True, hammer=True, struck=sketch in ("k", "l", "m"), top=sketch in ("l", "m"))
     )
@@ -665,6 +720,42 @@ def phrase_sides(sketch):
         at = int(when * RATE)
         out[at : at + len(sound)] += sound[: len(out) - at]
     return out
+
+
+# Notes struck harder than the firm blow, to hear what a sketch makes of
+# a forte: along the keyboard at the hardest layer that was measured,
+# then one key from a medium blow up through the three hard ones.
+FORTE = [
+    ("A1", 124),
+    ("A2", 124),
+    ("D3", 124),
+    ("A3", 124),
+    ("C4", 124),
+    ("E4", 124),
+    ("A4", 124),
+    ("C5", 124),
+    ("A5", 124),
+    ("C6", 124),
+    ("C4", 48),
+    ("C4", 76),
+    ("C4", 92),
+    ("C4", 108),
+    ("C4", 124),
+]
+
+
+def forte_sides(sketch):
+    """The notes of `FORTE` on two sides, each held a second. The sketch
+    `m` is given as the engine plays it above a firm blow: that firm
+    blow. The engine then makes it louder as hard as the key is struck,
+    as it does every note, the recording's too: that is left out of all
+    three alike, so what is heard here is what differs."""
+    parts = []
+    for name, strength in FORTE:
+        played = min(strength, FIRMEST) if sketch == "m" else strength
+        sides = both_sides(sketch, key_of(name), played, 2.0)
+        parts += [np.stack([held(side, 1.0, 0.8)[: int(1.4 * RATE)] for side in sides], 1)]
+    return np.concatenate(parts)
 
 
 def breadth(sound):
@@ -736,3 +827,17 @@ if __name__ == "__main__":
         write_wav(os.path.join(WORK, "listen", "phrase-%s-two-sides.wav" % name), music * both, RATE)
         right = 10 * math.log10(float(np.mean(music[:, 1] ** 2)) / float(np.mean(music[:, 0] ** 2)))
         print("%-16s apart %+5.1f, right %+5.1f" % (name, breadth(music), right))
+    # Above the firm blow: the recording at its hard layers, `m` as the
+    # engine plays it there, and `n`. One gain for these three, no
+    # louder than the others': a forte may be louder than any of them.
+    forte = {sketch: forte_sides(sketch) for sketch in ("reference", "m", "n")}
+    top = max(float(np.abs(sound).max()) for sound in forte.values())
+    hard = min(both, 0.89 / top)
+    print("gain given to the files of notes struck hard: %+.1f dB" % (20 * math.log10(hard)))
+    print("above the firm blow: how far from the recording, and how much louder the recording is, dB")
+    for sketch in ("reference", "m", "n"):
+        write_wav(os.path.join(WORK, "listen", "forte-%s-two-sides.wav" % sketch), forte[sketch] * hard, RATE)
+        if sketch != "reference":
+            heard, played = forte["reference"][:, 0], forte[sketch][:, 0]
+            louder = 10 * math.log10(float(np.mean(heard**2)) / float(np.mean(played**2)))
+            print("%-16s %5.1f away, %+5.1f louder" % (sketch, far(heard, played), louder))

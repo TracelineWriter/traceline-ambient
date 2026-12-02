@@ -23,9 +23,13 @@
 //! tone to the next, which is what the breadth of a recorded piano is
 //! made of. A table that says nothing of them is a piano in the middle.
 //!
-//! It was measured up to a firm blow, not a hard one: a harder one is
-//! that firm blow made louder, which is also what the bank does with its
-//! own.
+//! The laws of a table are told up to a firm blow, the firmest a bank
+//! keeps. A table may say what a harder one adds beside them: how much
+//! louder each partial and each band of the blow is for a step of
+//! strength above it, the high partials far more than the first, which
+//! is a brighter note and not only a louder one. A table that says
+//! nothing of it plays that firm blow made louder, which is what the
+//! bank does with its own.
 
 use crate::dsp::{Filter, Noise};
 use crate::rng::Rng;
@@ -105,6 +109,9 @@ struct Partial {
     bend: f32,
     /// How fast it falls, in decibels a second.
     pace: f32,
+    /// How much louder a step of strength above the firmest blow makes
+    /// it, in decibels: `0` in a table that tells nothing above it.
+    harder: f32,
     /// Where its first tone sits between the two sides.
     place: Place,
     linger: Option<Linger>,
@@ -127,6 +134,9 @@ struct Band {
     /// it the two sides share: `1` is the same noise on both.
     right: f32,
     shared: f32,
+    /// How much louder a step of strength above the firmest blow makes
+    /// it, in decibels: `0` in a table that tells nothing above it.
+    harder: f32,
 }
 
 /// What a key keeps of a band of the blow to itself: how much louder it
@@ -257,7 +267,26 @@ impl Table {
                         falls,
                         right,
                         shared,
+                        harder: 0.0,
                     });
+                }
+                "harder" => {
+                    let values = numbers(words)?;
+                    let [from, harder] = values[..] else {
+                        return Err(format!(
+                            "line {number}: « harder » is followed by two numbers: where a band of the blow starts in hertz, and how many decibels a step of strength above the firmest blow adds to it"
+                        ));
+                    };
+                    let Some(band) = table
+                        .blow
+                        .iter_mut()
+                        .find(|band| (band.from - from).abs() < 0.5)
+                    else {
+                        return Err(format!(
+                            "line {number}: no band of the blow starts at {from} Hz: « harder » names a band by where it starts, as a « blow » line above it does"
+                        ));
+                    };
+                    band.harder = harder;
                 }
                 "key" => {
                     let values = numbers(words)?;
@@ -320,11 +349,18 @@ impl Table {
                     table.keys[key].own[band] = Some(Own { louder, falls });
                 }
                 _ => {
-                    let values = numbers(line.split_whitespace())?;
+                    let mut values = numbers(line.split_whitespace())?;
                     let Some(key) = key else {
                         return Err(format!(
                             "line {number}: a partial belongs to a key: write « key », its number and how fast it is let go before its partials"
                         ));
+                    };
+                    // A partial is told in an odd count of numbers. One
+                    // more, at the end, is how much louder a step of
+                    // strength above the firmest blow makes it.
+                    let harder = match values.len() {
+                        6 | 8 | 10 | 14 => values.pop().unwrap_or(0.0),
+                        _ => 0.0,
                     };
                     // Five numbers or nine tell a partial in the middle;
                     // seven or thirteen give each of its tones a place
@@ -367,7 +403,7 @@ impl Table {
                         }
                         _ => {
                             return Err(format!(
-                                "line {number}: a partial is five numbers, or nine where a second tone lingers, and seven or thirteen with the place of each tone between the two sides; this line has {}",
+                                "line {number}: a partial is five numbers, or nine where a second tone lingers, and seven or thirteen with the place of each tone between the two sides, and one more for what a blow harder than the firmest adds; this line has {}",
                                 values.len()
                             ));
                         }
@@ -396,6 +432,7 @@ impl Table {
                         rise,
                         bend,
                         pace,
+                        harder,
                         place,
                         linger,
                     });
@@ -681,6 +718,13 @@ fn struck(velocity: f32) -> (f32, f32) {
     (reach, (velocity / 127.0).powi(2))
 }
 
+/// How many steps of strength above the firmest blow a key is struck:
+/// none up to it. What the table says a harder blow adds is counted in
+/// these, and a table that says nothing of it adds nothing.
+fn over(velocity: f32) -> f32 {
+    (velocity.min(127.0) - FIRMEST).max(0.0) / STEP
+}
+
 /// One part played on the measured piano.
 pub(crate) struct Piano {
     table: Arc<Table>,
@@ -734,11 +778,15 @@ impl Piano {
             return;
         };
         let (reach, louder) = struck(velocity);
+        let over = over(velocity);
         let rate = self.sample_rate;
         let faster = self.table.firmer * reach;
         let mut tones = 0;
         for partial in &told.partials {
-            let level = partial.level + partial.rise * reach + partial.bend * reach * reach;
+            let level = partial.level
+                + partial.rise * reach
+                + partial.bend * reach * reach
+                + partial.harder * over;
             // Not heard, or too high for this sample rate to hold.
             if level < UNHEARD || f64::from(partial.hertz) >= 0.45 * rate {
                 continue;
@@ -799,7 +847,8 @@ impl Piano {
             let mut level = band.level
                 + band.octave * octaves
                 + band.strength * reach
-                + band.bend * reach * reach;
+                + band.bend * reach * reach
+                + band.harder * over;
             let mut falls = band.falls;
             // Where the key has a blow of its own, that one.
             if let Some(own) = told.own[index] {
@@ -982,9 +1031,9 @@ mod tests {
                 "this line has 3",
             ),
             (
-                "measured-piano 1\nkey 60 80\n440 -20 6 -1 4 10\n",
+                "measured-piano 1\nkey 60 80\n440 -20 6 -1\n",
                 "line 3",
-                "this line has 6",
+                "this line has 4",
             ),
             (
                 "measured-piano 1\nblow 315 630 -40 0 6 0 60 0 2\n",
@@ -1308,6 +1357,65 @@ mod tests {
         piano.play(60, 60.0, 1.0);
         assert!(piano.notes.iter().any(|note| note.live && note.tones == 3));
     }
+    #[test]
+    fn a_blow_harder_than_the_firmest_adds_what_the_table_says() {
+        // One key, one partial of 440 Hz and no blow: told as it was,
+        // and told with 6 dB more for a step of strength above the firm
+        // blow.
+        let table = |partial: &str| format!("{HEADING}\nfirmer 0\nkey 69 80\n{partial}\n");
+        let plain = table("440 -20 0 0 4");
+        let hard = table("440 -20 0 0 4 6");
+        let loud = |sound: &[f32]| {
+            (sound.iter().map(|sample| sample * sample).sum::<f32>() / sound.len() as f32).sqrt()
+        };
+        // Up to the firm blow the two are one note, to the sample.
+        for velocity in [40.0, FIRMEST] {
+            assert_eq!(
+                played(&hard, 69, velocity, 1.0, 0.5),
+                played(&plain, 69, velocity, 1.0, 0.5)
+            );
+        }
+        // A step above it, the note is 6 dB louder than the firm blow
+        // made louder; half a step, 3 dB; and nothing is added past the
+        // hardest a key can be struck.
+        for (velocity, added) in [(FIRMEST + STEP, 6.0), (FIRMEST + STEP / 2.0, 3.0)] {
+            let gain = loud(&played(&hard, 69, velocity, 1.0, 0.5))
+                / loud(&played(&plain, 69, velocity, 1.0, 0.5));
+            assert!(
+                (20.0 * gain.log10() - added).abs() < 0.05,
+                "{velocity}: {gain}"
+            );
+        }
+        let past =
+            loud(&played(&hard, 69, 140.0, 1.0, 0.5)) / loud(&played(&hard, 69, 127.0, 1.0, 0.5));
+        assert!((past - (140.0f32 / 127.0).powi(2)).abs() < 0.001, "{past}");
+        // The blow is told the same way, a band at a time, and a band
+        // that is not of the table is refused with its line.
+        let blow = format!("{HEADING}\nfirmer 0\nblow 315 630 -40 0 0 0 60\nharder 315 5\nkey 69 80\n440 -200 0 0 4\n");
+        let bare = blow.replace("harder 315 5\n", "");
+        let gain = loud(&played(&blow, 69, FIRMEST + STEP, 1.0, 0.05))
+            / loud(&played(&bare, 69, FIRMEST + STEP, 1.0, 0.05));
+        assert!((20.0 * gain.log10() - 5.0).abs() < 0.05, "{gain}");
+        assert_eq!(
+            played(&blow, 69, FIRMEST, 1.0, 0.05),
+            played(&bare, 69, FIRMEST, 1.0, 0.05)
+        );
+        for (wrong, said) in [
+            ("harder 100 5", "no band of the blow starts at 100 Hz"),
+            ("harder 315", "« harder » is followed by two numbers"),
+        ] {
+            let error = Table::read(&blow.replace("harder 315 5", wrong)).expect_err(wrong);
+            assert!(error.contains("line 4") && error.contains(said), "{error}");
+        }
+        // The table the engine ships says it for every partial.
+        let shipped = Table::read(SHIPPED).expect("the shipped table");
+        assert!(shipped
+            .keys
+            .iter()
+            .all(|key| key.partials.iter().all(|partial| partial.harder > 0.0)));
+        assert!(shipped.blow.iter().any(|band| band.harder > 0.0));
+    }
+
     #[test]
     fn the_table_the_engine_ships_is_read_and_its_keys_sound() {
         // It is the engine's own piano: were it not read, there would be

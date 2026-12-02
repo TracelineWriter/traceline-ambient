@@ -2026,8 +2026,9 @@ used. The others are **held**: the note rises over its `attack`, lasts its
 note has its own length: `hold` is how long the key stays down. So it is
 for `piano`: its note dies away as a string does, and is damped when the
 key is let go. A louder part strikes it harder, which is brighter and not
-only louder, up to a firm blow: it was measured no further, and a harder
-one is that blow made louder.
+only louder, up to the hardest a key can be struck: above a firm blow a
+note gains far more in its high partials than in its first, as it does on
+the piano it was measured on.
 
 `marimba`, `vibes`, `kalimba` and `bowl` are struck as well, and made
 another way: each is the few frequencies its bar, its tine or its bowl
