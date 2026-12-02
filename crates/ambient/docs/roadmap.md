@@ -1098,8 +1098,12 @@ the two bars cut into syllables that two synthesisers say in turn, one
 on « a » and one on « o ». The three lines alone are at one level by
 measure. Asked which sings best, the author answered the lead. So a
 sung line is written for a lead, and neither a vowel that moves nor a
-recording is waited for to write one. Not sketched: words said in
-time on few pitches, and a shout.
+recording is waited for to write one. The refrain of `electro-hook`
+was then written again that way, its mouth taken away: four phrases of
+two bars, each with its breath, in place of eight bars of notes set
+down. Heard against the refrain as it was, in one file with the lead
+at one level, and kept. Not sketched: words said in time on few
+pitches, and a shout.
 
 What is left, in the order proposed: a recording played by a piece;
 the cuts; and the cast, which is the entry on the desk.
