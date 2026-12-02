@@ -2216,6 +2216,12 @@ Wanted, a document beside the theory, with an entry for each effect:
   the 1980s, the pump of a compressor that follows the kick, the filter
   that opens over a loop, the voice tuned until it steps, the slice said
   again, the tape that wavers.
+- **When to use it, and when not.** What the effect is good for and on
+  which part, how much of it is enough, what it costs the rest of the
+  piece, and what it does not go with: an echo that fills the gaps a
+  melody needs, a pump under music that has no beat. Where the engine
+  has the effect, the settings to start from, in the words of the
+  notation.
 
 Two things it must keep true. An example is a sound made by this engine,
 and what it shows is only measured until the author has heard it: the
