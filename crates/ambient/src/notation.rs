@@ -781,6 +781,8 @@ enum Kind {
     Grid(Drum),
     /// The pedal of whatever has one: the spans it is held down for.
     Pedal,
+    /// What was just heard, said again: the spans it is said for.
+    Again,
 }
 
 fn kind(name: &str) -> Option<Kind> {
@@ -795,6 +797,7 @@ fn kind(name: &str) -> Option<Kind> {
         "chords" => Kind::Harmony,
         "arp" => Kind::Ranks,
         "pedal" => Kind::Pedal,
+        "again" => Kind::Again,
         "kick" => Kind::Grid(Drum::Kick),
         "snare" => Kind::Grid(Drum::Snare),
         "hat" => Kind::Grid(Drum::Hat),
@@ -1413,6 +1416,20 @@ impl Draft {
                 (Kind::Pedal, other) => {
                     return Err(format!(
                         "« {other} » has no place on the pedal: write ped and how long it is held down, as in ped:16, and - while it is up, as in -:4"
+                    ))
+                }
+                // What was just heard is said again or it is not: « x »
+                // and how long the slice is.
+                (Kind::Again, "x") if velocity == NORMAL => Some(What::Again),
+                (Kind::Again, "x") => {
+                    return Err(
+                        "what is said again is said as it was, at no strength: write x and how long the slice is, as in x:2, without ! or ?"
+                            .into(),
+                    )
+                }
+                (Kind::Again, other) => {
+                    return Err(format!(
+                        "« {other} » has no place on the again track: write x and how many steps of what was just heard are said again, as in x:2, and - where the piece plays on, as in -:8"
                     ))
                 }
             };
@@ -2642,6 +2659,10 @@ fn curve(name: &str, written: &str) -> Read<Curve> {
         (Aim::Wind, (0.0, 1.0), "the wind".to_string())
     } else if name == "tempo" {
         (Aim::Tempo, TEMPOS, "the tempo".to_string())
+    } else if name == "dull" {
+        (Aim::Dull, crate::piece::DULLS, "dull".to_string())
+    } else if name == "thin" {
+        (Aim::Thin, crate::piece::THINS, "thin".to_string())
     } else {
         let (machine_name, setting_name) = name.split_once('.').unwrap_or((name, ""));
         let machine = Machine::named(machine_name).ok_or_else(|| {
@@ -2837,6 +2858,7 @@ fn finish(
     let mut tracks = Vec::new();
     let (mut motif, mut harmony, mut strings) = (None, None, None);
     let mut pedal = None;
+    let mut again = None;
     let mut written_sequence = false;
     // The chords a varied motif lands on: the harmony if the section
     // writes one, else what the strings play.
@@ -2913,6 +2935,8 @@ fn finish(
             // So has the pedal, which is no track to be played either:
             // the notes it holds are told of it as they start.
             Kind::Pedal => pedal = line.versions.into_iter().next(),
+            // And what is said again, which is of the whole piece.
+            Kind::Again => again = line.versions.into_iter().next(),
             Kind::Chords => {
                 strings = line.versions.first().cloned();
                 tracks.push(line);
@@ -2977,6 +3001,7 @@ fn finish(
         arp,
         harmony: section_harmony,
         pedal,
+        again,
         parts: Vec::new(),
         drone: draft.drone.map_or(1.0, |(_, level)| level),
         band: draft.band.map_or([1.0; PLAYERS], |(_, band)| band),
@@ -3018,7 +3043,7 @@ fn raise(marks: &mut [Mark], by: i32) -> Result<(), i32> {
         let notes = match &mut mark.what {
             What::Note { note, .. } => std::slice::from_mut(note),
             What::Chord { notes, count, .. } | What::Stack { notes, count } => &mut notes[..*count],
-            What::Drum { .. } | What::Rank { .. } | What::Pedal => continue,
+            What::Drum { .. } | What::Rank { .. } | What::Pedal | What::Again => continue,
         };
         for note in notes {
             *note += by;
@@ -3342,7 +3367,7 @@ impl Piece {
                 }
                 // A name with a dot, the wind or the tempo, is a curve and
                 // not a track.
-                if name == "wind" || name == "tempo" || name.contains('.') {
+                if matches!(name, "wind" | "tempo" | "dull" | "thin") || name.contains('.') {
                     let curve = curve(name, written).map_err(fail)?;
                     if let Some(at) = draft.taken_curves.iter().position(|aim| *aim == curve.aim) {
                         // The one taken with a « like » line gives way.
@@ -3375,6 +3400,11 @@ impl Piece {
                             track.name
                         )));
                     }
+                    if track.kind == Kind::Again {
+                        return Err(fail(
+                            "the again track has one version only: what it says again is whatever was just heard, whichever version that was".into(),
+                        ));
+                    }
                     if track.kind == Kind::Pedal {
                         return Err(fail(
                             "the pedal track has one version only: the notes it holds are picked for each pass, and the pedal is the same under them all".into(),
@@ -3399,7 +3429,7 @@ impl Piece {
                 }
                 let kind = kind(name).ok_or_else(|| {
                     fail(format!(
-                        "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp, chords and pedal"
+                        "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp, chords, pedal and again"
                     ))
                 })?;
                 let fresh = || Draft {
@@ -4260,7 +4290,7 @@ lead.cutoff: 200 > 800
                     What::Chord { notes, count, .. } | What::Stack { notes, count } => {
                         found.extend(&notes[..count]);
                     }
-                    What::Drum { .. } | What::Rank { .. } | What::Pedal => {}
+                    What::Drum { .. } | What::Rank { .. } | What::Pedal | What::Again => {}
                 }
             }
             found
@@ -8243,6 +8273,66 @@ kick: as floor
             let error = Piece::parse(&format!("{block}\n[a]\nbars 1\nlead: a4:16")).unwrap_err();
             assert!(error.message.contains(said), "{block}: {error}");
             assert_eq!(error.line, 2, "{block}");
+        }
+    }
+
+    #[test]
+    fn a_section_writes_what_is_said_again_as_spans() {
+        let section = |lines: &str| {
+            Piece::parse(&format!("[a]\nbars 1\nlead: a4:16\n{lines}"))
+                .map(|piece| piece.sections[0].clone())
+        };
+        let said = section("again: -:8 x:4 x:2 x:2").expect("an again track");
+        // The first of a run, and those that follow it without a gap.
+        assert_eq!(said.again_at(8), Some((4, true)));
+        assert_eq!(said.again_at(12), Some((2, false)));
+        assert_eq!(said.again_at(14), Some((2, false)));
+        assert_eq!(said.again_at(0), None);
+        assert_eq!(said.again_at(9), None);
+        // It is no track to be played, and a section without one says
+        // nothing again.
+        assert_eq!(said.tracks.len(), 1);
+        assert_eq!(section("").expect("a section").again_at(8), None);
+        // Two runs apart are each a first.
+        let apart = section("again: -:4 x:2 -:6 x:2 -:2").expect("two runs");
+        assert_eq!(apart.again_at(4), Some((2, true)));
+        assert_eq!(apart.again_at(12), Some((2, true)));
+        // What has no place on it is refused with what to write.
+        for (lines, said) in [
+            ("again: -:8 a4:8", "has no place on the again track"),
+            ("again: -:8 x:8!", "at no strength"),
+            ("again: -:8 x:8\nor: -:12 x:4", "one version only"),
+        ] {
+            let error = section(lines).unwrap_err();
+            assert!(error.message.contains(said), "{lines}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_section_says_what_the_whole_piece_is_heard_through() {
+        let section = |lines: &str| {
+            Piece::parse(&format!("[a]\nbars 1\nlead: a4:16\n{lines}"))
+                .map(|piece| piece.sections[0].curves.clone())
+        };
+        // Two curves of a section, with no machine before them.
+        let curves = section("dull: 400 > 20000\nthin: 20 > 800 > 20").expect("two curves");
+        assert_eq!(curves[0].aim, Aim::Dull);
+        assert_eq!(curves[0].points, [400.0, 20_000.0]);
+        assert_eq!(curves[1].aim, Aim::Thin);
+        assert_eq!(curves[1].points, [20.0, 800.0, 20.0]);
+        // Out of its range, written once too often or with one value,
+        // each is refused with what to write.
+        for (lines, said) in [
+            ("dull: 50 > 400", "dull must be between 100 and 20000"),
+            ("thin: 20 > 9000", "thin must be between 20 and 8000"),
+            (
+                "dull: 400 > 800\ndull: 800 > 400",
+                "dull already has a curve",
+            ),
+            ("thin: 400", "at least two values"),
+        ] {
+            let error = section(lines).unwrap_err();
+            assert!(error.message.contains(said), "{lines}: {error}");
         }
     }
 

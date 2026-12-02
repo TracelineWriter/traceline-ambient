@@ -18,6 +18,7 @@ use crate::instrument::Instrument;
 use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
+use crate::piece::{DULLS, THINS};
 use crate::place::PlaceSound;
 use crate::reverb::{Early, Reverb, Shimmer};
 use crate::rng::Rng;
@@ -76,6 +77,18 @@ const RETURN_CEILING: f32 = 28.0;
 /// lofi band, built on a recorded piano that lives in that range, is left
 /// alone.
 const SCOOP_HERTZ: f32 = 450.0;
+
+/// How sharp the filters are that a section hears the whole piece
+/// through, with no peak where they cut, and the seconds they take to
+/// get a third of the way to where they are asked to be.
+const WHOLE_WIDTH: f32 = 0.707;
+
+/// The seconds of what was just heard that are kept for a section that
+/// says a slice of it again: a slice may be half of them long. And the
+/// frames a change between saying again and playing on is eased over.
+const AGAIN_KEPT_SECONDS: f64 = 8.0;
+const AGAIN_EASES: u32 = 64;
+const WHOLE_SECONDS: f64 = 0.02;
 const SCOOP_WIDTH: f32 = 0.8;
 const SCOOP_DEPTH: f32 = 0.44;
 
@@ -512,6 +525,33 @@ pub struct AmbientEngine {
     return_follow: f32,
     scoop: [Filter; 2],
     scoop_depth: f32,
+    /// What the whole piece is heard through where a section asks: the
+    /// hertz it is dulled above and thinned under, where each is now on
+    /// its way there, and a filter a side for each. At rest at the far
+    /// ends, neither is run.
+    whole_asked: (f32, f32),
+    whole: (f32, f32),
+    whole_dull: [Filter; 2],
+    whole_thin: [Filter; 2],
+    /// What was just heard, kept so that a section may say a slice of it
+    /// again: the last seconds of each side, and where the next frame is
+    /// written. Empty for a piece that never asks.
+    kept: [Box<[f32]>; 2],
+    kept_at: usize,
+    /// The slice a step asks to be said again from now: its frames, and
+    /// whether it is the first of its run.
+    again_asked: Option<(usize, bool)>,
+    /// The slice being said: where it starts in what was heard, how long
+    /// it is, how far into it the saying is, and the frames left to say.
+    again: Option<(usize, usize, usize, usize)>,
+    /// The slice of the run being said, for the next of the run to say
+    /// the start of it again: where it starts and how long it is.
+    again_run: (usize, usize),
+    /// The frames since the last change between saying again and playing
+    /// on, and the frame last heard: a change is eased from it, so that
+    /// it does not click.
+    again_eased: u32,
+    again_last: (f32, f32),
     /// The limiter's memory of the latest peak, and how fast it forgets.
     crest: f32,
     crest_release: f32,
@@ -576,6 +616,16 @@ impl AmbientEngine {
         let key = piece.as_ref().and_then(|piece| piece.key);
         let level = piece.as_ref().map_or(1.0, |piece| piece.level);
         let shimmer = piece.as_ref().map_or(0.0, |piece| piece.shimmer);
+        // What was just heard is kept only for a piece that says some of
+        // it again: every other is left exactly as it was.
+        let says_again = piece
+            .as_ref()
+            .is_some_and(|piece| piece.sections.iter().any(|section| section.again.is_some()));
+        let kept_frames = if says_again {
+            (AGAIN_KEPT_SECONDS * config.sample_rate as f64) as usize
+        } else {
+            0
+        };
         let walls = piece.as_ref().map_or(0.0, |piece| piece.walls);
         let tuning = piece.as_ref().map_or(Tuning::EQUAL, |piece| piece.tuning);
         let air_asked = piece.as_ref().map_or(1.0, |piece| piece.air);
@@ -879,6 +929,17 @@ impl AmbientEngine {
             early: Early::new(sample_rate),
             walls,
             scoop: [0, 1].map(|_| Filter::new(SCOOP_HERTZ, SCOOP_WIDTH, sample_rate as f32)),
+            whole_asked: (DULLS.1, THINS.0),
+            whole: (DULLS.1, THINS.0),
+            whole_dull: [0, 1].map(|_| Filter::new(DULLS.1, WHOLE_WIDTH, sample_rate as f32)),
+            whole_thin: [0, 1].map(|_| Filter::new(THINS.0, WHOLE_WIDTH, sample_rate as f32)),
+            kept: [0, 1].map(|_| vec![0.0; kept_frames].into_boxed_slice()),
+            kept_at: 0,
+            again_asked: None,
+            again: None,
+            again_run: (0, 0),
+            again_eased: AGAIN_EASES,
+            again_last: (0.0, 0.0),
             // The electric piano lives where the scoop digs.
             scoop_depth: if generated == Some(Style::Lofi) || banded {
                 0.0
@@ -931,6 +992,19 @@ impl AmbientEngine {
             return false;
         }
         std::mem::swap(&mut written.piece, piece);
+        // A piece saved with an again track it did not have is given
+        // what it needs to keep what is heard: this is not the audio
+        // callback, and may allocate.
+        let says_again = written
+            .piece
+            .sections
+            .iter()
+            .any(|section| section.again.is_some());
+        if says_again && self.kept[0].is_empty() {
+            let kept = (AGAIN_KEPT_SECONDS * self.sample_rate) as usize;
+            self.kept = [0, 1].map(|_| vec![0.0; kept].into_boxed_slice());
+            self.kept_at = 0;
+        }
         self.level = written.piece.level;
         self.shimmer = written.piece.shimmer;
         self.walls = written.piece.walls;
@@ -1165,7 +1239,8 @@ impl AmbientEngine {
     pub fn render(&mut self, out: &mut [f32]) {
         let mut frames = out.chunks_exact_mut(2);
         for frame in &mut frames {
-            let (left, right) = self.next_frame();
+            let live = self.next_frame();
+            let (left, right) = self.said_again(live);
             frame[0] = left;
             frame[1] = right;
         }
@@ -1198,12 +1273,16 @@ impl AmbientEngine {
             }
             self.drone_section_target = playing.drone;
             let curves = &written.piece.sections[section].curves;
+            // A section that says nothing of it hears the piece whole.
+            self.whole_asked = (DULLS.1, THINS.0);
             if !curves.is_empty() || written.curved {
                 let mut sounds = written.piece.sounds;
                 for curve in curves {
                     let value = curve.at(progress);
                     match curve.aim {
                         Aim::Wind => written.machines.set_wind(value),
+                        Aim::Dull => self.whole_asked.0 = value,
+                        Aim::Thin => self.whole_asked.1 = value,
                         // The playhead counts its steps by it; no
                         // machine has a tempo to set.
                         Aim::Tempo => {}
@@ -1227,6 +1306,29 @@ impl AmbientEngine {
             }
             let brightness = (self.conductor.brightness() * self.shading[0]).min(1.0);
             written.machines.control(dt, brightness);
+        }
+        // The whole piece's filters follow what is asked, by ratio, so
+        // that a jump from one section to the next is a quick sweep and
+        // not a click.
+        if self.whole != self.whole_asked {
+            let follow = (dt / WHOLE_SECONDS).min(1.0) as f32;
+            let near = |now: f32, asked: f32| {
+                let next = now * (asked / now).powf(follow);
+                if (next / asked - 1.0).abs() < 1e-3 {
+                    asked
+                } else {
+                    next
+                }
+            };
+            self.whole = (
+                near(self.whole.0, self.whole_asked.0),
+                near(self.whole.1, self.whole_asked.1),
+            );
+            let rate = self.sample_rate as f32;
+            for side in 0..2 {
+                self.whole_dull[side].set(self.whole.0, WHOLE_WIDTH, rate);
+                self.whole_thin[side].set(self.whole.1, WHOLE_WIDTH, rate);
+            }
         }
         self.brightness = self.conductor.brightness();
         let shade = self.shading[0];
@@ -1269,6 +1371,61 @@ impl AmbientEngine {
             // A band brings its own grain; the air only fills in behind it.
             self.air_gain *= BAND_AIR;
         }
+    }
+
+    /// The frame to be heard: the one just made, or, where a section
+    /// says a slice of what was just heard again, that slice in its
+    /// place. The piece plays on underneath, unheard, and is where it
+    /// would have been when the saying is over. A piece that never asks
+    /// keeps nothing and is given back its frame untouched.
+    fn said_again(&mut self, live: (f32, f32)) -> (f32, f32) {
+        let kept = self.kept[0].len();
+        if kept == 0 {
+            return live;
+        }
+        if let Some((frames, first)) = self.again_asked.take() {
+            // The first of a run says the frames just before it; one
+            // that follows says the start of that same slice.
+            if first || self.again_run.1 == 0 {
+                let length = frames.clamp(1, kept / 2);
+                self.again_run = ((self.kept_at + kept - length) % kept, length);
+            }
+            let (from, length) = self.again_run;
+            self.again = Some((from, length, 0, frames.max(1)));
+            self.again_eased = 0;
+        }
+        // The last frame of a slice is said as it was: what follows it
+        // is what is eased.
+        let mut over = false;
+        let out = match &mut self.again {
+            Some((from, length, at, left)) => {
+                let index = (*from + *at % *length) % kept;
+                *at += 1;
+                *left -= 1;
+                over = *left == 0;
+                (self.kept[0][index], self.kept[1][index])
+            }
+            None => live,
+        };
+        let out = if self.again_eased < AGAIN_EASES {
+            self.again_eased += 1;
+            let ease = self.again_eased as f32 / AGAIN_EASES as f32;
+            (
+                self.again_last.0 + ease * (out.0 - self.again_last.0),
+                self.again_last.1 + ease * (out.1 - self.again_last.1),
+            )
+        } else {
+            out
+        };
+        if over {
+            self.again = None;
+            self.again_eased = 0;
+        }
+        self.again_last = out;
+        self.kept[0][self.kept_at] = out.0;
+        self.kept[1][self.kept_at] = out.1;
+        self.kept_at = (self.kept_at + 1) % kept;
+        out
     }
 
     fn next_frame(&mut self) -> (f32, f32) {
@@ -1459,6 +1616,11 @@ impl AmbientEngine {
                 let (section, step) = written.playhead.sounding();
                 let playing = &written.piece.sections[section];
                 self.chord = playing.chord_notes(step);
+                // A slice of what was just heard, said again from here.
+                if let Some((steps, first)) = playing.again_at(step) {
+                    let frames = (steps as f64 * seconds * self.sample_rate) as usize;
+                    self.again_asked = Some((frames, first));
+                }
                 // The band plays the same step, with the players the
                 // section asks for. It counts sixteenths: where the
                 // section is counted finer, it plays on those only.
@@ -1684,6 +1846,25 @@ impl AmbientEngine {
             left += fade * WET * space * early.0;
             right += fade * WET * space * early.1;
         }
+        // What a section hears the whole piece through, where it asks:
+        // dulled above a frequency, thinned under another. A piece that
+        // asks for neither is not passed through either.
+        let (left, right) = if self.whole.0 < DULLS.1 {
+            (
+                self.whole_dull[0].tick(left).low,
+                self.whole_dull[1].tick(right).low,
+            )
+        } else {
+            (left, right)
+        };
+        let (left, right) = if self.whole.1 > THINS.0 {
+            (
+                self.whole_thin[0].tick(left).high,
+                self.whole_thin[1].tick(right).high,
+            )
+        } else {
+            (left, right)
+        };
         // The piece's own level comes before the limiter, which then
         // keeps a piece turned up under the ceiling like any other.
         let left = self.level * self.scoop[0].dip(left, self.scoop_depth);
@@ -4069,6 +4250,152 @@ mod tests {
                 .iter()
                 .all(|sample| sample.is_finite() && sample.abs() <= 1.0));
         }
+    }
+
+    #[test]
+    fn a_section_says_a_slice_of_what_was_just_heard_again() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A bar of two seconds: its second half says again the quarter
+        // of a second... the beat before it, then half of that, twice.
+        let render = |again: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\n[a]\nbars 1\n\
+                 lead: a4:4 c5:4 e5:4 g5:4\nbass: a1:8 e2:8\n\
+                 kick: x...x...x...x...\nhat: x.x.x.x.x.x.x.x.\n{again}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{again}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 10 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize;
+        let plain = render("", 512);
+        let said = render("again: -:8 x:4 x:2 x:2", 512);
+        // The fourth bar starts six seconds in. Its first half is the
+        // piece as it is, to the sample, once the change from the bar
+        // before has been eased.
+        let eased = AGAIN_EASES as usize;
+        assert!(said[frames(6.0) + eased..frames(7.0)] == plain[frames(6.0) + eased..frames(7.0)]);
+        // Its third beat is its second said again: what was heard half a
+        // second before.
+        assert!(said[frames(7.0) + eased..frames(7.5)] == said[frames(6.5) + eased..frames(7.0)]);
+        assert!(said[frames(7.0) + eased..frames(7.5)] != plain[frames(7.0) + eased..frames(7.5)]);
+        // Then the first half of that beat, twice: a slice that follows
+        // another says the start of the same one.
+        for start in [7.5, 7.75] {
+            assert!(
+                said[frames(start) + eased..frames(start + 0.25)]
+                    == said[frames(6.5) + eased..frames(6.75)],
+                "{start}"
+            );
+        }
+        // The piece played on underneath: where the saying is over it is
+        // where it would have been, to the sample.
+        assert!(said[frames(8.0) + eased..frames(9.0)] == plain[frames(8.0) + eased..frames(9.0)]);
+        // No frame of a change jumps further than the music does.
+        let step = |heard: &[f32]| {
+            heard
+                .windows(2)
+                .fold(0.0f32, |most, pair| most.max((pair[1] - pair[0]).abs()))
+        };
+        assert!(
+            step(&said[frames(6.0)..frames(9.0)]) < 1.5 * step(&plain[frames(6.0)..frames(9.0)])
+        );
+        // Whatever the size of the blocks it is asked for.
+        assert!(said == render("again: -:8 x:4 x:2 x:2", 64));
+        assert!(said == render("again: -:8 x:4 x:2 x:2", 477));
+        assert!(said.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_section_hears_the_whole_piece_dulled_or_thinned() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // Two sections of a bar of two seconds each: the first may say
+        // what the piece is heard through, the second says nothing.
+        let render = |curves: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\nplay a b\n[a]\nbars 1\n\
+                 lead: a4:4 c5:4 e5:8\nbass: a1:8 e2:8\n\
+                 kick: x...x...x...x...\nhat: x.x.x.x.x.x.x.x.\n{curves}\n\
+                 [b]\nbars 1\nlead: a4:4 c5:4 e5:8\nbass: a1:8 e2:8\n\
+                 kick: x...x...x...x...\nhat: x.x.x.x.x.x.x.x."
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{curves}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 12 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize;
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // What is high in a sound, and what is low: how much it moves
+        // from one frame to the next, and what a slow follower keeps.
+        let high = |heard: &[f32]| {
+            let steps: Vec<f32> = heard.windows(2).map(|pair| pair[1] - pair[0]).collect();
+            loud(&steps)
+        };
+        let low = |heard: &[f32]| {
+            let mut kept = 0.0f32;
+            let followed: Vec<f32> = heard
+                .iter()
+                .map(|sample| {
+                    kept += 0.05 * (sample - kept);
+                    kept
+                })
+                .collect();
+            loud(&followed)
+        };
+        let whole = render("", 512);
+        // The third pass of the first section, eight seconds in, and of
+        // the second, ten seconds in.
+        let (first, second) = (frames(8.2)..frames(9.8), frames(10.5)..frames(11.9));
+
+        // Dulled above 300 Hz, three quarters of the top of the section
+        // are taken away and its bottom is left.
+        let dulled = render("dull: 300 > 300", 512);
+        assert!(high(&dulled[first.clone()]) < 0.35 * high(&whole[first.clone()]));
+        assert!(low(&dulled[first.clone()]) > 0.7 * low(&whole[first.clone()]));
+        // Thinned under 1500 Hz, it is the other way round.
+        let thinned = render("thin: 1500 > 1500", 512);
+        assert!(low(&thinned[first.clone()]) < 0.25 * low(&whole[first.clone()]));
+        assert!(high(&thinned[first.clone()]) > 0.5 * high(&whole[first.clone()]));
+        // A curve opens it through the section: duller at its start
+        // than at its end.
+        let opened = render("dull: 200 > 3500", 512);
+        let (start, end) = (frames(8.1)..frames(8.6), frames(9.4)..frames(9.9));
+        let share = |heard: &[f32], span: std::ops::Range<usize>| {
+            high(&heard[span.clone()]) / high(&whole[span])
+        };
+        assert!(share(&opened, start) < 0.5 * share(&opened, end));
+        // The section after it says nothing, and hears the piece whole
+        // again: to the sample, once the filter has let go.
+        for heard in [&dulled, &thinned, &opened] {
+            assert_eq!(heard[second.clone()], whole[second.clone()]);
+        }
+        // At the far end of each nothing is taken away, and nothing is
+        // changed: to the sample.
+        assert_eq!(render("dull: 20000 > 20000\nthin: 20 > 20", 512), whole);
+        // Whatever the size of the blocks it is asked for.
+        let both = "dull: 400 > 3000\nthin: 20 > 600";
+        let blocks = render(both, 512);
+        assert_eq!(blocks, render(both, 64));
+        assert_eq!(blocks, render(both, 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
     }
 
     #[test]

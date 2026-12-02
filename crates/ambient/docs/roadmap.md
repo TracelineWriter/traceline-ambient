@@ -1327,9 +1327,80 @@ what is said in time. Nothing here goes round faster than twenty times a
 second, where a throat that rasps beats thirty to eighty times; that was
 not tried, and no ear asked for it.
 
+- **A passage heard thin, and let open.** Built on 2026-12-02, the
+  first of the cuts, which the author chose to start with. Two curves
+  of a section, with no machine before them, say what the whole piece
+  is heard through, its room and its echo with it: `dull`, the hertz
+  above which it is taken away, and `thin`, the hertz under which it
+  is. Each is gentle, with no peak where it cuts, and at its far end
+  takes nothing. A section that says nothing hears the piece whole,
+  whatever the one before it did, the filter letting go over a few
+  hundredths of a second. A piece with neither renders as it did, to
+  the bit, checked on a hundred and eighty-nine renders of ten
+  minutes.
+
+  Measured, in tests: dulled above 300 Hz a section keeps its bottom
+  and loses three quarters of its top, and thinned under 1500 Hz the
+  other way round; the section after it is the piece whole again, to
+  the sample; and the render is the same whatever the size of the
+  blocks asked for. A sketch, `pieces/sketches/cut-thin.txt`: one
+  groove four bars at a time, as down a telephone, as from the next
+  room, opening, and whole. Measured on it: the telephone has 22 dB
+  less under 250 Hz and 17 dB less over 4 kHz than the whole, and is
+  11 dB quieter in all, nothing making up for what is taken away; the
+  next room has 41 dB less over 4 kHz and its bottom whole; and no
+  step where a section gives way to the next is larger than those of
+  the music itself.
+
+  **Heard by the author on 2026-12-02**, the four passages one after
+  the other in one file, ten seconds each: it holds. Told beforehand
+  that the telephone is 11 dB quieter than the rest, and asked to say
+  in which passage should something be wrong, the author named none.
+
+  Left, of this one: a passage is filtered as a whole or not at all,
+  not one sound of it; the filter has no peak, so it does not sing as
+  a synthesiser's does; and what it takes away is not made up for.
+
+- **A slice of what was just heard, said again.** Built on 2026-12-02,
+  the second of the cuts. A section writes it as a track of its own,
+  `again`, in spans, as a pedal is written: `x` and a length says that
+  many steps again, and a rest is the piece playing on. The first span
+  of a run says the steps just before it, and one that follows another
+  without a gap says the start of that same slice for its own length,
+  so that shorter and shorter a slice stutters. What is said is the
+  whole piece as it was heard, its room and its echo with it, and the
+  piece plays on underneath, unheard: where the saying is over it is
+  where it would have been. The engine keeps the last eight seconds
+  heard, for a piece that has such a track and for no other. A piece
+  without one renders as it did, to the bit, checked on a hundred
+  and ninety renders of ten minutes.
+
+  Measured, in tests: a beat said again is the beat before it, to the
+  sample, once the change has been eased over sixty-four frames; a
+  slice that follows says the first half of the same beat; the bar
+  after is the piece as it is, to the sample; and no frame of a change
+  jumps further than half as much again as the music does. A sketch,
+  `pieces/sketches/cut-again.txt`: a groove as it is, then with a fill
+  made of its second beat said again and halved, then climbing, a
+  beat said four times, half of it eight and a quarter of it sixteen.
+  Measured on it: each slice is the stretch it should be, within the
+  last bit of a file of 16, and the largest step is that of the
+  groove left alone, within a tenth.
+
+  **Heard by the author on 2026-12-02**, the three passages one after
+  the other in one file, ten seconds each: it holds. Asked whether
+  the fill is one that would be played or a record that skips, and
+  whether the climb climbs, the author said no more than that.
+
+  Left, of the cuts: nothing shuts the echo and the room. Of this one:
+  a slice is of the whole piece, not of one sound; it is said as it
+  was, never backwards, slower or higher; and it is counted in steps
+  from where it is said, so it cannot reach further back than the
+  steps just before it.
+
 What is left, in the order proposed: of a recording played by a
-piece, what the entry above leaves; the cuts; and the cast, which is
-the entry on the desk.
+piece, what its entry leaves; of the cuts, what theirs leaves; and
+the cast, which is the entry on the desk.
 
 ## Music that is dark and hard
 

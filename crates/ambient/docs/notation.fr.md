@@ -2095,8 +2095,9 @@ wind: 0.9 > 0.2
 - **Ce qu'elle déplace** est une machine et un de ses réglages, reliés par
   un point : n'importe quel réglage d'un bloc `[sound …]`, comme
   `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`. `wind`
-  seul déplace le vent de la section, et `tempo` son
-  [tempo](#un-tempo-qui-bouge).
+  seul déplace le vent de la section, `tempo` son
+  [tempo](#un-tempo-qui-bouge), et `dull` et `thin` ce à travers quoi
+  [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci).
 - **Où elle va** : deux valeurs ou plus, séparées par `>`. La première est
   celle du début de la section, la dernière celle de la fin, et le réglage
   va de l'une à l'autre en ligne droite.
@@ -2143,6 +2144,62 @@ quand le morceau recommence.
 
 Un niveau fixé par une courbe remplace celui du bloc de son pour la
 section : il ne le multiplie pas.
+
+### Tout le morceau, assourdi ou aminci
+
+Deux courbes n'ont pas de machine devant elles, et valent pour tout ce que
+le morceau fait sonner à la fois, sa salle et son écho compris : un passage
+entendu comme de la pièce d'à côté, ou comme au téléphone, puis laissé
+s'ouvrir.
+
+```text
+[far]
+bars 4
+dull: 400 > 400 > 20000
+thin: 500 > 20
+```
+
+- `dull` est la fréquence, en hertz, au-dessus de laquelle le morceau est
+  retiré, de 100 à 20000. À 20000, rien ne l'est.
+- `thin` est celle en dessous de laquelle il est retiré, de 20 à 8000. À
+  20, rien ne l'est.
+
+Les deux ensemble laissent ce qui se trouve entre elles. Chacune est
+douce, sans bosse là où elle coupe. Une section qui n'a pas de telle
+courbe entend le morceau entier, quoi qu'ait fait la section d'avant : le
+filtre lâche en quelques centièmes de seconde, et le changement est un
+balayage rapide, pas un clic. Pour en tenir une immobile pendant une
+section, écrivez sa valeur deux fois : `dull: 800 > 800`.
+
+### Ce qui vient d'être entendu, redit
+
+Une section peut redire une tranche de ce qui vient d'être entendu : tout
+le morceau tel qu'il a sonné, et non l'une de ses pistes. Elle l'écrit
+comme une piste à elle, `again`, en tenues : `x` et une durée redit autant
+de pas, et un silence, c'est le morceau qui continue.
+
+```text
+[fill]
+bars 1
+kick:  x...x...x...x...
+again: -:8 x:4 x:2 x:2
+```
+
+- La première tenue d'une suite redit les pas qui la précèdent : `x:4` sur
+  le troisième temps, c'est le deuxième temps redit.
+- Une tenue qui en suit une autre sans intervalle redit le début de cette
+  même tranche, pour sa propre durée : `x:2 x:2` ensuite, c'est la première
+  moitié de ce temps, deux fois. De plus en plus court, une tranche
+  bégaie.
+- Une tenue plus longue que sa tranche la redit en boucle.
+- Le morceau continue dessous, sans s'entendre, et quand la redite est
+  finie il est là où il aurait été : rien n'est en retard.
+
+Ce qui est redit est ce qui a été entendu, salle et écho compris, et le
+passage dans une tranche et hors d'elle est adouci sur un millième de
+seconde environ, pour qu'il ne claque pas. Une tranche dure quatre
+secondes au plus. La piste se répète comme toute piste, n'a qu'une
+version, et ne prend ni `!` ni `?`.
 
 ### Un tempo qui bouge
 

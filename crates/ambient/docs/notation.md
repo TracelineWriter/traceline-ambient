@@ -1980,7 +1980,9 @@ wind: 0.9 > 0.2
 - **What it moves** is a machine and one of its settings, joined by a dot:
   any setting of any `[sound …]` block, such as `lead.cutoff`,
   `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
-  section's wind, and `tempo` its [tempo](#a-tempo-that-moves).
+  section's wind, `tempo` its [tempo](#a-tempo-that-moves), and `dull`
+  and `thin` what the whole piece is heard through:
+  [see below](#the-whole-piece-dulled-or-thinned).
 - **Where it goes** is two or more values separated by `>`. The first is
   where the setting stands when the section starts, the last where it
   stands when the section ends, and it moves between them in straight
@@ -2028,6 +2030,60 @@ the piece comes round again.
 
 A level set by a curve replaces the level of the sound block for that
 section: it does not multiply it.
+
+### The whole piece, dulled or thinned
+
+Two curves have no machine before them, and are for everything the piece
+sounds at once, its room and its echo with it: a passage heard as from
+the next room, or as down a telephone, and then let open.
+
+```text
+[far]
+bars 4
+dull: 400 > 400 > 20000
+thin: 500 > 20
+```
+
+- `dull` is the hertz above which the piece is taken away, from 100 to
+  20000. At 20000 nothing is.
+- `thin` is the hertz under which it is taken away, from 20 to 8000. At
+  20 nothing is.
+
+Both together leave what lies between them. Each is gentle, with no peak
+where it cuts. A section that has no such curve hears the piece whole,
+whatever the section before it did: the filter lets go over a few
+hundredths of a second, so the change is a quick sweep and not a click.
+To hold one still through a section, write its value twice:
+`dull: 800 > 800`.
+
+### What was just heard, said again
+
+A section may say again a slice of what was just heard: the whole piece
+as it sounded, not one of its tracks. It writes it as a track of its own,
+`again`, in spans: `x` and a length says again that many steps, and a rest
+is the piece playing on.
+
+```text
+[fill]
+bars 1
+kick:  x...x...x...x...
+again: -:8 x:4 x:2 x:2
+```
+
+- The first span of a run says the steps just before it: `x:4` on the
+  third beat is the second beat again.
+- A span that follows another without a gap says the start of that same
+  slice, for its own length: `x:2 x:2` after it is the first half of that
+  beat, twice. Shorter and shorter, a slice stutters.
+- A span longer than its slice says it round again.
+- The piece plays on underneath, unheard, and where the saying is over it
+  is where it would have been: nothing is late.
+
+What is said is what was heard, the room and the echo with it, and the
+change into a slice and out of it is eased over a thousandth of a second
+or so, so that it does not click. A slice is four seconds at most. The
+track repeats as any track does, has one version, and takes no `!` or
+`?`.
 
 ### A tempo that moves
 
