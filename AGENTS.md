@@ -185,7 +185,9 @@ cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
   have nothing left to start, or with their last pass cut short, and,
   as a number and no mark, how long the piece rings after its last
   note; `--playlist FILE` gives that number for an album as it ends.
-  Run it on a piece you changed.
+  `--soundfont FILE.sf2` has it hear a piece's recorded instruments,
+  where without it each is heard as what stands in for it. Run it on a
+  piece you changed.
 - Pull requests run the engine tests and the desktop player's unit tests.
   The player also runs clippy; its native playback probe is run by hand.
   See `crates/player/README.md` for its gate and native window journey.

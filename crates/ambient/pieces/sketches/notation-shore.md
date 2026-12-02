@@ -28,6 +28,9 @@ own for a block of degrees: see
 [the word of a block](#the-word-of-a-block-says-its-alphabet-tried-on-mirage).
 `notation-nebula-album.txt` is the album of Nebula with the same two
 words: see [the album](#the-two-words-tried-on-the-album-of-nebula).
+`notation-words.md` is the table of words the one form reads beside its
+rules, written once and passed over every piece: see
+[every piece](#one-form-passed-over-every-piece).
 
 What a piece is made of, whatever the writing, is in two notes beside this
 one. `notation-kinds.md` has the kinds of thing a piece holds, what each
@@ -746,6 +749,103 @@ could be changed in the tree: it is held as a word and what follows. The
 26 comments at the end of a line in the shipped pieces, read from format
 1. A comment inside a block of music, between two of its lines.
 
+## One form, passed over every piece
+
+The one form had been written for three files, each by a script that knew
+its piece. Here it is passed over all of them by two scripts that know no
+piece: one writes a format 1 file in one form, the other writes it back.
+What they know of the words they read from a table, `notation-words.md`:
+the words that open a block, the machines, what takes a line of music,
+and the three words given a note outside one.
+
+The writing is literal. Nothing is named that format 1 does not name. A
+motif becomes `notes` or `degrees` by what it holds, a backing a `lot`, a
+section a `section`; a track loses its colon, a drum's line is
+`drums.kick`, and a note has a capital.
+
+**Measured, on 2026-12-02**, on the main branch at `0b99347`.
+
+| The files | How many | Read into a tree, and written back as they are | Back in format 1, byte for byte |
+| --- | --- | --- | --- |
+| `pieces/`: 29 pieces and 2 albums | 31 | 31 | 31 |
+| The sketches that are pieces | 127 | 127 | 127 |
+
+A file that comes back byte for byte, its comments with it, is the file
+the engine read: nothing was rendered, and nothing was heard. The scripts
+are checks and are not kept; the table is.
+
+In one form the 31 files have 376 blocks: 133 sections, 125 parts, 46
+figures in notes and 45 in degrees, 10 sounds, 9 drones, 7 lots and a
+block of the lofi style. 81 of the 91 figures are on one line. They hold
+763 lines of music and 221 settings that move, and 1,495 comments, of
+which 915 lines stand above a thing, 554 apart and 26 at the end of a
+line. They are 214 written lines longer, 3,219 for 3,005, and 1,332
+characters: the lines that close a block.
+
+**What held.**
+
+- *Six rules read every file.* No written line of format 1 holds a brace,
+  and no file asked for a seventh rule.
+- *The reader acts on few words.* Eight open a block, seventeen take a
+  line of music, three are given a note. The 113 others, 127 rows with
+  their places, pass as a word and what it is given: the scripts do not
+  know them.
+- *No motif holds notes and degrees.* 91 in the shipped files and 84 in
+  the sketches are one or the other.
+- *A word the engine gains is a row.* The sketches write what no shipped
+  piece does. Their 46 settings more were read with no change. Three more
+  drums, a drum's own sound and the pedal were not: eight sketches did not
+  come back. Five rows were added to the table, and one rule to the
+  scripts, that a drum has one name where it plays and where its sound is
+  set, `drums.kick` for `kick:` and `[sound kick]`. The eight came back.
+
+**What the pieces showed.**
+
+- *A part of loops may bear a machine's name.* Chapel and Cloister have a
+  `[part strings]`. The table first told a machine by its name, and those
+  two files did not come back. A part of loops is told by its `loops`,
+  which it must have.
+- *A line in a section is not always in notes.* The band follows chords
+  written as degrees of the key, `chords 6:64 4:32 5:32`: no shipped piece
+  does it, and 49 of the 91 `chords` lines of the sketches do. The rule
+  tried on Mirage, that a number is never a pitch in a section, does not
+  hold for that line.
+- *The capital of a note is taken where a chord has a name.* One sketch,
+  `attic-chords-names.txt`, which nothing reads, writes its chords as a
+  chart does and says itself that `G7` and `G9` are notes as well. With a
+  capital for every note there is no case left to tell them apart. It is
+  the one file that did not come back, and is not counted above.
+- *Ten words are written at more than one place*, and are not the same
+  thing at each: `loop` is the section a piece returns to and the lengths
+  of a part's loops, `level` is a piece's, a part's and a sound's. Two
+  words that open a block are settings as well, `drone` in a section and
+  `notes` in a part of loops. The reader takes a word in its place and is
+  not troubled; an eye may be.
+- *The dot has three jobs*: 122 lines of the drums, 13 settings of the
+  arpeggiator, 180 settings that move.
+- *A line of music that goes on is several instructions.* 277 times an
+  entry is written again on the next line to continue it, and 21 lines
+  are an `or`: the tree has them as neighbours, and only the table of
+  entries says they are one line, or another way to play the line above.
+- *65 of the 221 settings that move do not*: `lead.still 1 > 1`. The
+  literal writing keeps them. Format 1 tells a setting that moves by its
+  colon; here ` > ` does, and a setting written once where it holds could
+  not be told from one that cannot move without the table.
+- *What a word is given has its own notation*, which the tree holds as
+  one string: the order of `play` in 25 files, the parts and their shares
+  in 52 lines, what `like` takes and leaves out in 19, the 32 layers of
+  the drones, the 35 lines taken `as` another.
+- *12 names in 9 files are a figure and a section or a part*, `theme`
+  and `call` among them, the figures of an album counted with the piece
+  that reads it.
+
+**Not tried.** The five playlists, which are another format. A line of
+music cut into its things. Anything past the literal: the settings that
+do not move written as settings, a sound given a name, a figure that
+waits for one. The other columns of the table, what each word is given,
+its bounds and whether it may move: `notation-settings.md` has them for
+an older state of the engine.
+
 ## The trials, counted
 
 Written lines, comments and blank lines not counted. A count, which says
@@ -757,6 +857,7 @@ nothing of which reads best.
 | Mirage | 198 | 205 | three sections on one backing, 66 lines to 33 |
 | Mirage, in one form | 199 | 206 | the same; 177 characters fewer than the line above |
 | The album of Nebula | 87 | 58 | a figure and its name on one line; 99 characters more |
+| Every file of `pieces/`, literally | 3,005 | 3,219 | nowhere: nothing is named that was not |
 | Tide | 63 | 81 | the versions of the voice, in their section |
 | Solstice | 219 | 248 | the far voice, eight curves to four lines |
 | Solstice, in one form | 219 | 250 | the same; 61 characters fewer than the line above |

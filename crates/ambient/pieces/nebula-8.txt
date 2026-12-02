@@ -27,6 +27,11 @@ album nebula-album.txt
 [motif pulse-a]
 a3:2! e4:2 a4:2 e4:2 c#4:2 e4:2 a4:2 e4:2 |
 
+# The album's pace on A major, written out for the same reason: the
+# pulse above kept to the beats.
+[motif pace-a]
+a3:2! -:2 e4:2 -:2 c#4:2 -:2 e4:2 -:2 |
+
 # A square wave whose width sways: hollow and moving, for an arpeggio that
 # runs under every melody of the album in turn.
 [sound sequence]
@@ -162,12 +167,21 @@ lead.voices: 5 > 5
 lead.detune: 14 > 14
 lead.cutoff: 1300 > 1700 > 2300 > 1700
 strings: as path
-# The pulse is « varied », as the first part plays it under its theme: a
-# note of the chord slips in now and then, and none moves in time.
-sequence: pulse varied 0.25 busy 0.8 pulse varied 0.25 busy 0.8
-sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
-sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
-sequence: pulse-a varied 0.25 busy 0.8 pulse-a varied 0.25 busy 0.8
+# The sequence answers the melody, as the first part's does under its
+# theme. In a bar where the melody moves, it keeps to the beats, the
+# album's « pace »; in a bar where the melody holds, it plays the pulse
+# whole. The second time the melody moves for three bars before it
+# rests, and the sequence waits with it. The pulse is « varied », as the
+# first part plays it: a note of the chord slips in now and then, and
+# none moves in time. The pace is as written.
+sequence: pace pulse varied 0.25 busy 0.8
+sequence: pace down 2 pulse down 2 varied 0.25 busy 0.8
+sequence: pace down 4 pulse down 4 varied 0.25 busy 0.8
+sequence: pace-a pulse-a varied 0.25 busy 0.8
+sequence: pace pace
+sequence: pace down 2 pulse down 2 varied 0.25 busy 0.8
+sequence: pace down 4 pulse down 4 varied 0.25 busy 0.8
+sequence: pace-a pulse-a varied 0.25 busy 0.8
 bass: walk
 # The theme is sung at three strengths, as the first part sings it: the
 # album's four phrases with their marks, as written, then the second
