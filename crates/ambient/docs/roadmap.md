@@ -1862,7 +1862,14 @@ write it: its two sequences, which weave one figure, stand at -0.5 and
 0.5 where two lines of a kind stand at 0.22 either side. The author
 chose that on 2026-12-02 from twenty seconds of the piece as it was
 and with them apart; measured there, what its two sides do not share
-went from 13.4 dB under what they share to 8.3. Left: the bass, the pad, the strings, the drums and
+went from 13.4 dB under what they share to 8.3. Lantern is the second:
+its arpeggio, which is its melody, stands in the middle, at 0. The
+author chose that the same day from twenty seconds of the piece as it
+was and with the arpeggio there. Measured: alone, the arpeggio no longer
+leans left by 3.5 dB, and is narrower for it, its echo answering from
+the middle too, what the two sides do not share going from 6.9 dB under
+what they share to 12.3; once the bass and the strings are in, nothing
+measured moves. Left: the bass, the pad, the strings, the drums and
 the echo are not placed by the piece, nor a line given an instrument;
 and a second line stays where it was when its first is moved.
 
