@@ -1155,6 +1155,13 @@ Built since, on 2026-12-01, and heard once:
   one after the other: all three stay, and the deep one is the choice
   for this music, not a verdict on the others. Their levels are set by
   measure: alone, their peaks stand at two thirds of the rhythm box's.
+  **Heard in `brut-build.txt` on 2026-12-02**, its last bar and the
+  riff after it: the toms are heard well enough. Measured before
+  that, they are 5 to 8 dB under the rest in each of their three
+  fills, and close to the recorded toms of a rhythm box, nearly all
+  in their lowest mode; recorded toms under a stick have 12 to 18 dB
+  more between 600 Hz and 5 kHz, which ours do not have and were not
+  asked to.
 
 - **Snare drums and cymbals made the same way**, with one thing more: a
   body may say that a noise goes on after its blow, how much, for how
