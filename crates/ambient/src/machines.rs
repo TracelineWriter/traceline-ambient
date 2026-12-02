@@ -885,6 +885,13 @@ impl Mono {
         }
     }
 
+    /// Tells the synthesiser that a step of the piece now lasts so many
+    /// frames, inside a section whose tempo moves. A slow oscillator
+    /// counted in steps goes on from where it is, at the new pace.
+    fn pace(&mut self, step_frames: f32) {
+        self.step_frames = step_frames;
+    }
+
     /// Changes how the synthesiser is set, while it plays.
     fn set_patch(&mut self, patch: Patch) {
         let fresh = Self::new(patch, self.sample_rate);
@@ -1968,6 +1975,12 @@ impl Poly {
         }
     }
 
+    fn pace(&mut self, step_frames: f32) {
+        for note in &mut self.notes {
+            note.pace(step_frames);
+        }
+    }
+
     fn set_tuning(&mut self, tuning: Tuning) {
         self.tuning = tuning;
         for note in &mut self.notes {
@@ -2730,6 +2743,22 @@ impl Machines {
                 self.into = into;
                 self.time_own_echoes();
                 self.keep_time();
+            }
+            Event::Pace { seconds } => {
+                self.step_seconds = seconds as f32;
+                self.step_turn = 1.0 / (seconds * f64::from(self.sample_rate));
+                self.time_own_echoes();
+                let frames = self.step_frames();
+                for mono in [
+                    &mut self.sequence,
+                    &mut self.bass,
+                    &mut self.lead,
+                    &mut self.sequence2,
+                    &mut self.lead2,
+                ] {
+                    mono.pace(frames);
+                }
+                self.poly.pace(frames);
             }
         }
     }

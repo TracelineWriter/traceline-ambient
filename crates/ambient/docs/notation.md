@@ -313,6 +313,7 @@ start with the word `sound`, `motif`, `part` or `lofi`, nor be `drone`. Its sett
 | --- | --- | --- | --- |
 | `bars 8` | The section's length. Required | 1 to 4096 | refused |
 | `tempo 110` | Beats per minute for this section | 20 to 300 | the piece's `tempo`, or 100 |
+| `tempo: 104 > 80` | The tempo moves through the section, slowing or quickening: see [A tempo that moves](#a-tempo-that-moves) | 20 to 300 | the tempo holds still |
 | `wind 0.6` | Level of the wind. `wind: 0.9 > 0.2` makes it move: see [Curves](#curves) | 0 to 1 | 0 |
 | `echo 3` | Time of the tape echo, in steps | 0.25 to 16 | 3 |
 | `higher 2` | The section sounds that many semitones above where it is written, and with `lower 7` that many below: see [Another key for a passage](#another-key-for-a-passage) | 1 to 24 | where it is written |
@@ -1669,7 +1670,7 @@ wind: 0.9 > 0.2
 - **What it moves** is a machine and one of its settings, joined by a dot:
   any setting of any `[sound …]` block, such as `lead.cutoff`,
   `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
-  section's wind.
+  section's wind, and `tempo` its [tempo](#a-tempo-that-moves).
 - **Where it goes** is two or more values separated by `>`. The first is
   where the setting stands when the section starts, the last where it
   stands when the section ends, and it moves between them in straight
@@ -1717,6 +1718,34 @@ the piece comes round again.
 
 A level set by a curve replaces the level of the sound block for that
 section: it does not multiply it.
+
+### A tempo that moves
+
+`tempo` is a curve like the others. It is how a piece broadens before its
+last chord, or presses on toward what follows:
+
+```text
+[close]
+bars 4
+tempo: 104 > 104 > 80
+```
+
+The section starts at 104 beats a minute, holds there for its first half
+and has slowed to 80 by its end. Each value is a tempo, from 20 to 300.
+
+The tempo is read a step at a time: each step is as long as a sixteenth
+note is at the tempo the curve has reached. A bar that slows is longer
+than the bar before it, and a note held through it lasts as long as the
+steps it is written for. What is counted in steps slows or quickens with
+it: the drums, a swing, the echo's time and a slow oscillator whose pace
+is a `turn`. The tape echo follows as a tape does, its repeats bending in
+pitch a little while its time changes.
+
+A section whose tempo moves starts at the first value of its curve, and
+says its tempo that way only: a `tempo` line written after the curve is
+refused. Taken with `like`, the curve comes with the section, and a
+`tempo` line or another curve takes its place. The next section starts at
+its own tempo: to go on from where a curve ended, give it that tempo.
 
 ## Generated pieces
 
@@ -2505,7 +2534,11 @@ are not forgotten and so that a writer does not look for what is not there.
   others, as a player does. The strings cannot be moved or made uneven,
   and neither can the band of a groove, whose own lateness is the
   engine's.
-- No gradual change of tempo, and no change of tempo inside a section.
+- A tempo moves only as a curve does, in straight lines through its
+  section and a step at a time. Nothing holds one note beyond its time,
+  as a pause does, and a tempo does not go on moving into the next
+  section. A tempo that moves has not been tried under the band of a
+  groove.
 
 **Movement over time**
 
@@ -2520,7 +2553,7 @@ are not forgotten and so that a writer does not look for what is not there.
   with the notes. A generated part that plays a synthesiser is not told
   the steps: its oscillator keeps to its `rate`. The strings and the
   drums have none.
-- The tempo and the echo cannot follow a curve.
+- The echo's time cannot follow a curve.
 
 **Writing**
 
