@@ -959,6 +959,20 @@ for each synthesiser, so that a sequence or a lead may give way; and
 toms, snares and cymbals made from their modes, which a line of notes
 is given. They are instruments, not drums of a grid: a kit has none.
 
+**A line in a singer's place** (2026-12-02). This music is often sung,
+and the engine has no singer. A voice does not play the same part from
+one record to the next, so three sketches, `pieces/sketches/sung-*.txt`,
+give a line one part each, over the same chords, bass and drums and
+from the same two bars: a lead phrased as a singer phrases, with
+breaths, slides and a late waver; the two bars said four times the
+same while the chords change under them, through a mouth and worn; and
+the two bars cut into syllables that two synthesisers say in turn, one
+on « a » and one on « o ». The three lines alone are at one level by
+measure. Asked which sings best, the author answered the lead. So a
+sung line is written for a lead, and neither a vowel that moves nor a
+recording is waited for to write one. Not sketched: words said in
+time on few pitches, and a shout.
+
 What is left, in the order proposed: of the drums, a kit that hits; a
 recording played by a piece; the cuts; and the cast, which is the
 entry on the desk.
