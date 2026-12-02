@@ -16,9 +16,10 @@
 # about as loud as « written »; whether a syllable starts and ends
 # cleanly; and what « few », « many » and « slow » are against it.
 #
-# Nothing of this was heard: its levels are set by measure. And the
-# voice here is the engine's own, a synthesiser through a mouth, which
-# has no consonants: « consonants » does nothing to hear on it.
+# Heard on 2026-12-02, the six one after the other: it works. Its
+# levels are set by measure. The voice here is the engine's own, a
+# synthesiser through a mouth, which has no consonants: « consonants »
+# does nothing to hear on it.
 #
 # Make the voice first: vocoder-voice.txt says how. Then play it, from
 # the root of the repository:

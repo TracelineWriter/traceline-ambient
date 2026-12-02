@@ -1277,12 +1277,15 @@ so:
   bands and in six, and 3 dB under in thirty-two; between two syllables
   it falls to a tenth of what it is on them.
 
-  **Nothing of it was heard.** Its levels, the span of its bands, 110
-  to 7600 Hz, and how wide they are, are set by measure on a voice that
-  is not one. Whether a spoken « la la la » is understood on a line,
-  whether sixteen bands and a fiftieth of a second are the right
-  defaults, and whether it belongs in the break it was made for, are
-  for the author's ear, on a take of the author's voice.
+  **Heard by the author on 2026-12-02**, the six ways one after the
+  other in one file, four seconds each: it works. Nothing was said of
+  one way apart from the others, nor of the defaults, sixteen bands
+  and a fiftieth of a second. What was heard is the engine's own
+  voice, which is not one: whether a spoken « la la la » is understood
+  on a line, and whether it belongs in the break it was made for, are
+  still for the author's ear, on a take of the author's voice. The
+  levels, the span of the bands, 110 to 7600 Hz, and how wide they
+  are, are set by measure.
 
   Left: the pad's chords, which are what a vocoder is best known on,
   have no voice, nor has a line given an instrument; a voice cannot be
