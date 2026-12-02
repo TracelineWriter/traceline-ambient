@@ -653,8 +653,11 @@ impl Band {
         }
     }
 
-    /// One frame of the band.
-    pub(crate) fn tick(&mut self) -> BandFrame {
+    /// One frame of the band. `heard` is how much of the piano, of the
+    /// bass and of the drums is let through, each turned down before the
+    /// tape and its share of the reverberation, so that a player heard
+    /// alone is on a tape of its own. All at one, nothing is touched.
+    pub(crate) fn tick(&mut self, heard: [f32; 3]) -> BandFrame {
         // The recordings are read at the tape's speed, which wobbles.
         let drift = self.wear.drift();
         let mut keys = match &mut self.grand {
@@ -665,13 +668,19 @@ impl Band {
             keys = self.chorus.tick(keys, self.keys_chorus);
         }
         let drums = self.kit.tick(drift);
-        let bass = BASS_LEVEL * self.bass.tick();
+        let [heard_keys, heard_bass, heard_drums] = heard;
+        let keys = (heard_keys * keys.0, heard_keys * keys.1);
+        let drums = (heard_drums * drums.0, heard_drums * drums.1);
+        let bass = heard_bass * (BASS_LEVEL * self.bass.tick());
+        // The tape's hiss and the record's crackle are nobody's: they
+        // stay as long as one player is heard, and go with the last.
+        let anyone = heard_keys.max(heard_bass).max(heard_drums);
 
         // The piano and the drums go on the tape. The bass stays off it:
         // a deep note is the loudest thing in the band, and squeezed with
         // the rest it is what gives way first: it was heard to break up.
         let worn = self.wear.tick([keys.0 + drums.0, keys.1 + drums.1]);
-        let surface = worn.surface;
+        let surface = [anyone * worn.surface[0], anyone * worn.surface[1]];
         let mut direct = [0.0f32; 2];
         let mut players = [0.0f32; 2];
         for side in 0..2 {
@@ -736,8 +745,8 @@ mod tests {
         // Before a note is played, a worn tape already hisses.
         let (mut quiet, mut hiss) = (0.0f32, 0.0f32);
         for _ in 0..4_800 {
-            quiet += clean.tick().direct.0.abs();
-            hiss += worn.tick().direct.0.abs();
+            quiet += clean.tick([1.0; 3]).direct.0.abs();
+            hiss += worn.tick([1.0; 3]).direct.0.abs();
         }
         assert_eq!(quiet, 0.0);
         assert!(hiss > 0.0 && hiss / 4_800.0 < 0.01, "{hiss}");
@@ -771,7 +780,7 @@ mod tests {
             if frame % 32 == 0 {
                 band.control(32.0 / RATE);
             }
-            let out = band.tick();
+            let out = band.tick([1.0; 3]);
             for value in [out.direct.0, out.direct.1, out.send.0, out.send.1] {
                 assert!(value.is_finite());
                 peak = peak.max(value.abs());
@@ -819,7 +828,7 @@ mod tests {
                 if frame % 32 == 0 {
                     band.control(32.0 / RATE);
                 }
-                let (left, right) = band.tick().direct;
+                let (left, right) = band.tick([1.0; 3]).direct;
                 out.push(left + right);
             }
             out

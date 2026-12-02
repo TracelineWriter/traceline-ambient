@@ -133,15 +133,24 @@ audio; that launch is not a listening check.
 A piece is still written in a text editor; a graphical score editor is
 left for later.
 
-Left, of the switches for sounds, and noticed by the author on Landing
-on 2026-12-01:
+Noticed by the author on Landing on 2026-12-01, of the switches for
+sounds, and built on 2026-12-02:
 
-- **The band of a groove is one sound.** In a lofi piece the piano, the
-  bass, the drums and the melody are all the band's, so its switch takes
-  out nearly everything, and nothing leaves the bass alone or the drums
-  out. Wanted: a name for each of the band's players, which `heard`
-  decides and the band's mix has to obey, with a render identical to the
-  bit when everything is heard.
+- **The band of a groove was one sound.** In a lofi piece the piano, the
+  bass, the drums and the melody are all the band's, so its switch took
+  out nearly everything, and nothing left the bass alone or the drums
+  out. Each player now has a name `heard` decides and the band's mix
+  obeys: `keys`, `bass` and `drums`, with `band` for the three. `bass`
+  and `drums` are also the machines of those names, so one switch is
+  the bass whoever plays it. A player is turned down before the tape,
+  and the hiss and the crackle stay while one of them is heard. With
+  everything heard the render is identical to the bit: thirty-four
+  renders, every shipped piece, Attic whole and for headphones, and the
+  lofi style on two seeds. Tests pin the names and that each player is
+  heard alone and left out. Measured and tested, not heard: no one has
+  listened to a player alone. Left: the melody apart from the chords,
+  both being the piano's, and the hats apart from the kick and the
+  snare.
 
 Done since, on 2026-12-01: the window has a switch only for the sounds
 the piece gives something to play, which `heard` says: Landing, which
