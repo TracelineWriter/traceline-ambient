@@ -1509,6 +1509,22 @@ two notes a phrase begins with fall on the half bar where the sequence,
 still on the chord before, runs towards the bar line, and where the
 melody on the bar holds a long note.
 
+The cradle song of the last part is a fourth higher, note for note. The
+part sings the four phrases of the sixth part moved up three degrees,
+into D minor. Two of them, `rise` and `settle`, have a B, which is not a
+note of D minor: moved by degrees it came out as an F where the song a
+fourth higher has an E, a short note in the one and a held note in the
+other, over a chord of C. That was found on 2026-12-02 by a count of the
+figures written in notes that a piece moves, and not by ear. The author
+chose the E by ear the same day, on an excerpt of the section with seed
+1, as it was and then a fourth higher, and the part writes those two
+phrases out. Measured with seed 1: over five and a half minutes of VIII
+without its lead, the part renders as it did, to the bit; the whole is
+the same to the bit up to the first of the two notes. `check` marks
+nothing it did not mark. The eight other times a piece moves a figure
+written in notes, all of them in this album, the figure has no note
+outside the scale it is moved in.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
