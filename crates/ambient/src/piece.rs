@@ -115,8 +115,14 @@ impl Sits {
 /// Something for the machines to do.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Event {
-    /// The strings change chord; no notes means they fall silent.
-    Chord { notes: [i32; CHORD], count: usize },
+    /// The strings change chord; no notes means they fall silent. The
+    /// string machine holds a chord until the next. An instrument that
+    /// plays the strings holds it for `seconds`, its written length.
+    Chord {
+        notes: [i32; CHORD],
+        count: usize,
+        seconds: f64,
+    },
     /// The pad plays these notes together, for a time.
     Stack {
         notes: [i32; CHORD],
@@ -660,6 +666,13 @@ pub struct Sounds {
     pub strings_vowel: Vowel,
     /// How loud the strings are in the mix; `1` is their usual level.
     pub strings_level: f32,
+    /// How hard the strings are played, apart from their level, where an
+    /// instrument plays them: as a line's `strike` is. `0`, unset, leaves
+    /// that to their level.
+    pub strings_strike: f32,
+    /// What plays the strings' chords in place of the string machine, if
+    /// the piece names an instrument for them; see [`Played`].
+    pub(crate) strings_played: Option<Played>,
     /// How loud the drums are in the mix; `1` is their usual level.
     /// How much of the strings goes into the echo, and into the
     /// reverberation, `1` being their usual.
@@ -986,6 +999,7 @@ impl Sounds {
                     Setting::Tone => Some(&mut self.strings_tone),
                     Setting::Phaser => Some(&mut self.phaser),
                     Setting::Level => Some(&mut self.strings_level),
+                    Setting::Strike => Some(&mut self.strings_strike),
                     Setting::Echo => Some(&mut self.strings_echo),
                     Setting::Reverb => Some(&mut self.strings_reverb),
                     _ => None,
@@ -1364,6 +1378,8 @@ impl Default for Sounds {
             phaser: 0.14,
             strings_vowel: Vowel::Off,
             strings_level: 1.0,
+            strings_strike: 0.0,
+            strings_played: None,
             strings_echo: 0.0,
             strings_reverb: 1.0,
             drums_level: 1.0,
@@ -2572,6 +2588,13 @@ impl Piece {
                         .map_or_else(|| "its synthesiser".to_string(), Instrument::name);
                 Some((layer.name(), played.instrument.name(), playing))
             }))
+            // And the strings, if an instrument is to play their chords.
+            .chain(self.sounds.strings_played.map(|played| {
+                let playing =
+                    crate::soundfont::line_played_by(played, bank, f64::from(sample_rate))
+                        .map_or_else(|| "the string machine".to_string(), Instrument::name);
+                ("strings", played.instrument.name(), playing)
+            }))
             .collect()
     }
 
@@ -2827,6 +2850,7 @@ impl Playhead {
             out.push(Event::Chord {
                 notes: [0; CHORD],
                 count: 0,
+                seconds: 0.0,
             });
         }
         self.sounding = (self.section, self.step);
@@ -2945,7 +2969,11 @@ impl Playhead {
                             pedal: pedalled(mark.steps, share),
                         }
                     }
-                    What::Chord { notes, count, .. } => Event::Chord { notes, count },
+                    What::Chord { notes, count, .. } => Event::Chord {
+                        notes,
+                        count,
+                        seconds: written,
+                    },
                     // The pad holds what it is given for all its length:
                     // its release joins one chord to the next.
                     What::Stack { notes, count } => Event::Stack {
@@ -3275,7 +3303,9 @@ mod tests {
             0,
             Event::Chord {
                 notes: [50, 57, 65, 0, 0, 0],
-                count: 3
+                count: 3,
+                // A bar at 120 to the minute, as it is written.
+                seconds: 2.0,
             }
         )));
         // Nothing else is written in the intro.
@@ -3525,6 +3555,28 @@ mod tests {
         assert!(lates[..11].iter().all(|late| near(*late, 0.4 * 0.125)));
         assert!(lates[11..].iter().all(|late| near(*late, 0.9 * 0.03125)));
         assert!(kicks.iter().all(|kick| near(kick.1, 0.4 * 0.125)));
+    }
+
+    #[test]
+    fn a_chord_of_the_strings_says_how_long_it_is_written() {
+        // What an instrument that plays the strings holds each chord for:
+        // the string machine holds one until the next, and never asked.
+        let piece = Piece::parse("tempo 120\n[a]\nbars 2\nstrings: [a2 e3 a3]:8 -:8 [f2 c3 f3]:16")
+            .unwrap();
+        let mut playhead = Playhead::cast_from(1);
+        playhead.begin(&piece);
+        let mut events = Events::new();
+        let mut chords = Vec::new();
+        for step in 0..32 {
+            playhead.advance(&piece, &mut events);
+            for event in events.iter() {
+                if let Event::Chord { count, seconds, .. } = *event {
+                    chords.push((step, count, seconds));
+                }
+            }
+        }
+        // Half a bar, a silence that falls where it is written, and a bar.
+        assert_eq!(chords, [(0, 3, 1.0), (8, 0, 1.0), (16, 3, 2.0)]);
     }
 
     #[test]
@@ -3875,9 +3927,15 @@ mod tests {
             for machine in [Machine::Sequence, Machine::Bass, Machine::Lead] {
                 assert_eq!(has(&mut sounds, machine, setting), synth, "{setting:?}");
             }
+            // The strike is for the instrument that may play their chords.
             let strings = matches!(
                 setting,
-                Setting::Tone | Setting::Phaser | Setting::Level | Setting::Echo | Setting::Reverb
+                Setting::Tone
+                    | Setting::Phaser
+                    | Setting::Level
+                    | Setting::Strike
+                    | Setting::Echo
+                    | Setting::Reverb
             );
             assert_eq!(has(&mut sounds, Machine::Strings, setting), strings);
             let drums = matches!(

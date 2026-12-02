@@ -1197,7 +1197,9 @@ a sound rich in harmonics: a sawtooth, several `voices`, a low or middle
 note; a high note has too few harmonics to fill a mouth.
 
 `[sound strings]` has three settings, and takes a `vowel` as well: with
-one, the string machine is a choir.
+one, the string machine is a choir. It may also name an instrument that
+plays its chords in place of the machine: see
+[The strings on an instrument](#the-strings-on-an-instrument).
 
 | Setting | Meaning | Range | Default |
 | --- | --- | --- | --- |
@@ -1764,6 +1766,37 @@ Two hands of a piano, each on a line: four voices in two lines.
   instruments, or a sampled one and what stands in for it, as in
   `instrument sampled piano or piano`. The pad and the strings are where a
   synthesiser plays chords.
+
+### The strings on an instrument
+
+The strings' chords are the string machine's, unless their sound block
+names an instrument as a line's does. The chords are written as before, on
+the `strings` track; only what sounds them changes.
+
+```text
+[sound strings]
+instrument sampled choir or ensemble
+strike 0.8
+level 0.6
+```
+
+- Each chord is struck at once and held for as long as it is written, where
+  the string machine holds one until the next. A rest lets it go.
+- `level`, `strike` and `reverb` are what a line's are: without a `strike`
+  the level is how hard the chords are played, and with one it is their
+  place in the mix. Curves move them, as in `strings.level: 0.2 > 1`.
+- At the same `level`, an instrument stands about where the string machine
+  stood: a level the piece already gives its strings, or moves by a curve,
+  still means what it meant. Give the block a `strike` and leave its level
+  as it was.
+- `tone`, `vowel`, the phaser and the share of the echo are the string
+  machine's, and do nothing to an instrument.
+- Without a bank the chords fall on the instrument named after `or`, and
+  with none named on the string machine, set as its block sets it.
+- It takes none of the five lines: a piece whose lines are all in use has
+  its chords on an instrument all the same.
+
+The pad is still a synthesiser's alone.
 
 ### The pedal
 
@@ -2864,9 +2897,11 @@ are not forgotten and so that a writer does not look for what is not there.
 - A line given an instrument keeps to what an instrument can take: it has
   no tape echo and no slide, it is not placed for headphones as its
   synthesiser is, and its instrument cannot change from one section to the
-  next. The pad and the strings cannot be given one, nor can a line be
-  given one of the six instruments a loop makes for itself: `pad`,
-  `strings`, `flute`, `reed`, `glass` or `pluck`.
+  next. The pad cannot be given one, and the strings are given one for
+  their chords only: it is struck at the usual strength, with no mark on
+  a chord to play it harder or softer. Nor can a line be given one of
+  the six instruments a loop makes for itself: `pad`, `strings`, `flute`,
+  `reed`, `glass` or `pluck`.
 - For headphones every machine of a written piece has a place of its own
   around the head: the sequence to the left, the lead to the right, their
   echoes far on the other side, the strings wide, the drums as a kit seen

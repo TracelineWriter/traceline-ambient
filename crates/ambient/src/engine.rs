@@ -17,7 +17,7 @@ use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
 use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
-use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, CHORD};
+use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
 use crate::place::PlaceSound;
 use crate::reverb::{Reverb, Shimmer};
 use crate::rng::Rng;
@@ -253,6 +253,14 @@ fn rings_until(voice: &LoopVoice, frame: u64, sample_rate: f64) -> u64 {
 /// the bank keeps about the place its synthesiser had in the mix.
 const LINE_LEVEL: f32 = 0.25;
 
+/// How much of what an instrument sounds for the strings is let through,
+/// beside what a line's is. Their chords are several notes at once, and
+/// their level was written for the string machine: a piece that moves it
+/// by a curve must still mean what it meant. Set by measurement, on the
+/// bank's choir struck at 0.8, so that strings given an instrument keep
+/// about the place the string machine had in the mix.
+const CHORDS_TRIM: f32 = 0.27;
+
 /// A written line that an instrument plays in place of its synthesiser.
 struct LinePlayer {
     player: PartPlayer,
@@ -290,6 +298,9 @@ struct LinePlayer {
     /// it is let through as that changes.
     place: u32,
     heard: f32,
+    /// How much of it is let through beside all that: all of it for a
+    /// line, and [`CHORDS_TRIM`] for the strings.
+    trim: f32,
 }
 
 impl LinePlayer {
@@ -302,6 +313,14 @@ impl LinePlayer {
         self.shape = cloud::Shape::of(patch);
         self.attack = f64::from(patch.attack);
         self.release = f64::from(patch.release);
+    }
+
+    /// What the strings' sound block says that an instrument can take,
+    /// for the one that plays their chords.
+    fn set_chords(&mut self, sounds: &Sounds) {
+        self.level = sounds.strings_level;
+        self.strike = sounds.strings_strike;
+        self.reverb = sounds.strings_reverb;
     }
 
     /// How hard the line is played. An instrument has no level of its
@@ -349,6 +368,9 @@ struct Written {
     /// plays it in place of its synthesiser, if the piece names one that
     /// can be played here.
     lines: [Option<LinePlayer>; 5],
+    /// The instrument that plays the strings' chords in place of the
+    /// string machine, if the piece names one that can be played here.
+    chords: Option<LinePlayer>,
     events: Events<crate::piece::Event>,
     next_step: f64,
     /// How many frames the step being sounded lasts; `0` before the first.
@@ -706,6 +728,7 @@ impl AmbientEngine {
                         release: 0.0,
                         place: heard_place(layer),
                         heard: 1.0,
+                        trim: 1.0,
                     };
                     line.set(patch);
                     // It starts where it is asked to be: nothing fades in.
@@ -713,6 +736,40 @@ impl AmbientEngine {
                     line.clouding = line.clouded;
                     line.player.set_tuning(Played::tuning(patch.played, tuning));
                     Some(line)
+                }),
+                chords: piece.sounds.strings_played.and_then(|played| {
+                    let instrument = soundfont::line_played_by(played, bank, sample_rate)?;
+                    let mut chords = LinePlayer {
+                        player: PartPlayer::chords(
+                            instrument.outboard()?,
+                            &piece.sounds,
+                            bank,
+                            sample_rate,
+                        ),
+                        next: [None; CHORD],
+                        pedal: false,
+                        level: 1.0,
+                        strike: 0.0,
+                        gain: 1.0,
+                        reverb: 1.0,
+                        still: 0.0,
+                        // The strings have no cloud: this one is never run.
+                        cloud: Cloud::new(sample_rate as f32, 16 + u64::from(heard::STRINGS)),
+                        clouded: 0.0,
+                        clouding: 0.0,
+                        shape: cloud::Shape::of(&piece.sounds.pad),
+                        attack: 0.0,
+                        release: 0.0,
+                        place: heard::STRINGS,
+                        heard: 1.0,
+                        trim: CHORDS_TRIM,
+                    };
+                    chords.set_chords(&piece.sounds);
+                    chords.gain = chords.asked();
+                    chords
+                        .player
+                        .set_tuning(Played::tuning(Some(played), tuning));
+                    Some(chords)
                 }),
                 machines: {
                     let mut machines =
@@ -866,6 +923,9 @@ impl AmbientEngine {
                 line.set(written.piece.sounds.patch(layer));
             }
         }
+        if let Some(chords) = &mut written.chords {
+            chords.set_chords(&written.piece.sounds);
+        }
         // A tuning saved into the file is heard from the next note on,
         // on the machines and the band; the loops keep the one they
         // were cast in.
@@ -878,6 +938,12 @@ impl AmbientEngine {
                 line.player
                     .set_tuning(Played::tuning(played, written.piece.tuning));
             }
+        }
+        if let Some(chords) = &mut written.chords {
+            let played = written.piece.sounds.strings_played;
+            chords
+                .player
+                .set_tuning(Played::tuning(played, written.piece.tuning));
         }
         if let Some(lofi) = &mut self.lofi {
             lofi.band.set_tuning(written.piece.tuning);
@@ -1059,12 +1125,13 @@ impl AmbientEngine {
             step(now, self.heard.part(part));
         }
         let heard = self.heard;
-        for line in self
-            .written
-            .iter_mut()
-            .flat_map(|written| &mut written.lines)
-            .flatten()
-        {
+        for line in self.written.iter_mut().flat_map(|written| {
+            written
+                .lines
+                .iter_mut()
+                .flatten()
+                .chain(&mut written.chords)
+        }) {
             step(&mut line.heard, heard.has(line.place));
         }
         self.heard_moving = moving;
@@ -1131,6 +1198,9 @@ impl AmbientEngine {
                         line.set(sounds.patch(layer));
                     }
                 }
+                if let Some(chords) = &mut written.chords {
+                    chords.set_chords(&sounds);
+                }
                 written.curved = !curves.is_empty();
             }
             let brightness = (self.conductor.brightness() * self.shading[0]).min(1.0);
@@ -1145,12 +1215,13 @@ impl AmbientEngine {
         for player in self.players.iter_mut().flatten() {
             player.control(dt, voice_brightness);
         }
-        for line in self
-            .written
-            .iter_mut()
-            .flat_map(|written| &mut written.lines)
-            .flatten()
-        {
+        for line in self.written.iter_mut().flat_map(|written| {
+            written
+                .lines
+                .iter_mut()
+                .flatten()
+                .chain(&mut written.chords)
+        }) {
             line.player.control(dt, voice_brightness);
         }
         let drone_brightness = ((0.25 + 0.35 * self.brightness) * shade).min(1.0);
@@ -1333,6 +1404,24 @@ impl AmbientEngine {
                             continue;
                         }
                     }
+                    // A chord of the strings goes to the instrument
+                    // that plays them, if there is one, and the string
+                    // machine is not told: struck at the usual strength,
+                    // and held for as long as it is written.
+                    if let Event::Chord {
+                        notes,
+                        count,
+                        seconds,
+                    } = *event
+                    {
+                        if let Some(chords) = &mut written.chords {
+                            chords.next = [None; CHORD];
+                            for (slot, note) in chords.next.iter_mut().zip(&notes[..count]) {
+                                *slot = Some((0, *note, 1.0, seconds));
+                            }
+                            continue;
+                        }
+                    }
                     written.machines.play(event);
                 }
                 // The loops follow the chord this step is on, and those
@@ -1402,7 +1491,12 @@ impl AmbientEngine {
             band = (band.0 + frame.direct.0, band.1 + frame.direct.1);
             band_send = (band_send.0 + frame.send.0, band_send.1 + frame.send.1);
             still_send = frame.still;
-            for line in written.lines.iter_mut().flatten() {
+            for line in written
+                .lines
+                .iter_mut()
+                .flatten()
+                .chain(&mut written.chords)
+            {
                 let struck = line.struck();
                 for slot in &mut line.next {
                     match *slot {
@@ -1427,7 +1521,7 @@ impl AmbientEngine {
                 // no strike is set apart it stays at one, and the line
                 // is what it was, to the bit.
                 line.gain += (line.asked() - line.gain) * line_glide;
-                let through = line.heard * line.gain;
+                let through = line.heard * line.gain * line.trim;
                 let (l, r) = (through * l, through * r);
                 band = (band.0 + l, band.1 + r);
                 if line.still > 0.0 {
@@ -3262,6 +3356,54 @@ mod tests {
         let mut other = Piece::parse(WRITTEN).unwrap();
         assert!(!generated.replace_piece(&mut other));
         assert_eq!(other, Piece::parse(WRITTEN).unwrap());
+    }
+
+    #[test]
+    fn an_instrument_plays_the_strings_in_place_of_the_string_machine() {
+        // Two chords of half a bar, each followed by half a bar of
+        // silence, on the string machine and on a vibraphone, which the
+        // engine has of its own and needs no bank for.
+        const CHORDS: &str = "[a]\nbars 2\nstrings: [a3 c4 e4]:8 -:8 [f3 a3 c4]:8 -:8";
+        let config = AmbientConfig {
+            seed: 3,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let play = |block: &str, block_frames: usize| {
+            // No bed of air: what is silent here is silent.
+            let piece = Piece::parse(&format!("tempo 120\nair 0\n{block}\n{CHORDS}")).unwrap();
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 16 * RATE as usize * 2];
+            for chunk in out.chunks_mut(block_frames * 2) {
+                engine.render(chunk);
+            }
+            out
+        };
+        let machine = play("", 4096);
+        let vibes = play("[sound strings]\ninstrument vibes", 4096);
+        // Exact whatever the block size, and another sound altogether.
+        assert_eq!(vibes, play("[sound strings]\ninstrument vibes", 97));
+        assert_ne!(vibes, machine);
+        // How loud a render is over a stretch, in seconds.
+        let loud = |samples: &[f32], from: f64, to: f64| {
+            let stretch = &samples
+                [(from * f64::from(RATE)) as usize * 2..(to * f64::from(RATE)) as usize * 2];
+            (stretch.iter().map(|s| f64::from(s * s)).sum::<f64>() / stretch.len() as f64).sqrt()
+        };
+        // The vibraphone is struck where each chord is written, well past
+        // the fade-in: on the third time round, each chord stands over
+        // what is left of the one before, just before it.
+        for chord in [8.0, 10.0] {
+            let (before, after) = (
+                loud(&vibes, chord - 0.2, chord - 0.02),
+                loud(&vibes, chord, chord + 0.2),
+            );
+            assert!(after > 2.0 * before, "at {chord}: {after} after {before}");
+        }
+        // Turned down to nothing, the strings are silent on an
+        // instrument as they are on the machine: nothing else plays them.
+        let silent = play("[sound strings]\ninstrument vibes\nstrike 1\nlevel 0", 4096);
+        assert!(loud(&silent, 8.0, 12.0) < 0.05 * loud(&vibes, 8.0, 12.0));
     }
 
     #[test]

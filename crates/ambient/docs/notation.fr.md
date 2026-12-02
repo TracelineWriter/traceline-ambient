@@ -1263,7 +1263,9 @@ harmoniques : une dent de scie, plusieurs `voices`, une note grave ou
 médium ; une note aiguë a trop peu d'harmoniques pour remplir une bouche.
 
 `[sound strings]` a trois réglages, et prend aussi une `vowel` : avec
-elle, la machine à cordes est un chœur.
+elle, la machine à cordes est un chœur. Il peut aussi nommer un instrument
+qui joue ses accords à la place de la machine : voir
+[Les cordes sur un instrument](#les-cordes-sur-un-instrument).
 
 | Réglage | Sens | Bornes | Par défaut |
 | --- | --- | --- | --- |
@@ -1865,6 +1867,41 @@ lignes.
   moteur, ou un instrument échantillonné et ce qui le remplace, comme dans
   `instrument sampled piano or piano`. C'est sur la nappe et sur les cordes
   qu'un synthétiseur joue des accords.
+
+### Les cordes sur un instrument
+
+Les accords des cordes sont ceux de la machine à cordes, sauf si leur bloc
+de son nomme un instrument comme le fait celui d'une ligne. Les accords
+s'écrivent comme avant, sur la piste `strings` ; seul ce qui les fait
+sonner change.
+
+```text
+[sound strings]
+instrument sampled choir or ensemble
+strike 0.8
+level 0.6
+```
+
+- Chaque accord est frappé d'un coup et tenu aussi longtemps qu'il est
+  écrit, là où la machine à cordes en tient un jusqu'au suivant. Un silence
+  le lâche.
+- `level`, `strike` et `reverb` sont ce qu'ils sont pour une ligne : sans
+  `strike`, le niveau est la force avec laquelle les accords sont joués,
+  et avec lui c'est leur place dans le mixage. Des courbes les déplacent,
+  comme dans `strings.level: 0.2 > 1`.
+- Au même `level`, un instrument se tient à peu près là où se tenait la
+  machine à cordes : un niveau que le morceau donne déjà à ses cordes, ou
+  déplace par une courbe, veut toujours dire ce qu'il voulait dire. Donnez
+  un `strike` au bloc et laissez son niveau comme il était.
+- `tone`, `vowel`, le phaser et la part d'écho sont ceux de la machine à
+  cordes, et ne font rien à un instrument.
+- Sans banque, les accords reviennent à l'instrument nommé après `or`, et
+  si aucun n'est nommé à la machine à cordes, réglée comme son bloc la
+  règle.
+- Cela ne prend aucune des cinq lignes : un morceau dont toutes les lignes
+  sont prises a quand même ses accords sur un instrument.
+
+La nappe reste celle d'un synthétiseur, et de lui seul.
 
 ### La pédale
 
@@ -3026,10 +3063,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Une ligne à qui l'on donne un instrument s'en tient à ce qu'un instrument
   peut prendre : elle n'a ni écho à bande ni glissé, elle n'est pas placée
   au casque comme l'est son synthétiseur, et son instrument ne peut pas
-  changer d'une section à l'autre. La nappe et les cordes ne peuvent pas en
-  recevoir un, et une ligne ne peut pas recevoir l'un des six instruments
-  qu'une boucle fabrique pour elle-même : `pad`, `strings`, `flute`, `reed`,
-  `glass` ou `pluck`.
+  changer d'une section à l'autre. La nappe ne peut pas en recevoir un, et
+  les cordes n'en reçoivent un que pour leurs accords : il est frappé à la
+  force habituelle, sans marque sur un accord pour le jouer plus fort ou
+  plus doux. Une ligne ne peut pas non plus recevoir l'un des six
+  instruments qu'une boucle fabrique pour elle-même : `pad`, `strings`,
+  `flute`, `reed`, `glass` ou `pluck`.
 - Au casque, chaque machine d'un morceau écrit a sa place autour de la
   tête : la séquence à gauche, le solo à droite, leurs échos loin de l'autre
   côté, les cordes larges, la batterie comme un kit vu de face, et un vent
