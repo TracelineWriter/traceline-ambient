@@ -50,10 +50,12 @@ loop call
 [motif ostinato]
 1:2! 5:2 1':2 2':2 1':2 5:2 3:2 2:2 |
 
-# The sequence on the chord of F, for the sections where a melody sings
-# on that chord: the ostinato moved up a degree has the scale's G sharp in
-# it, a semitone under the A of the chord, and a line that rests on that A
-# runs into it. This figure keeps to the notes of the chord.
+# The sequence on the chord of F. The ostinato moved up a degree has the
+# scale's G sharp in it, a semitone under the A of the chord: a line that
+# rests on that A runs into it, and with no line over it the figure is
+# heard as F minor against the chord. This one keeps to the notes of the
+# chord. Chosen by ear for the road on 2026-12-02, over the moved
+# ostinato it played until then.
 [motif ostinato-f]
 2:2! 6:2 2':2 4':2 2':2 6:2 4:2 2:2 |
 
@@ -176,7 +178,8 @@ lead: call -:32 answer -:32
 # call plainly once, in the section before; here every phrase is
 # « varied », and so is every other bar of the sequence. The loops
 # follow the chords written here, and the motifs are moved with them: up
-# a degree for F, down a degree for D.
+# a degree for F, down a degree for D. The sequence alone is not moved
+# onto F: it plays the figure written for that chord.
 [road]
 bars 16
 wind 0.1
@@ -184,7 +187,7 @@ parts bed:0.7 oud glass:0.6
 drone 0.4
 chords: [e2 g#2 b2]:32 [f2 a2 c3]:32 [e2 g#2 b2]:32 [d2 f2 a2]:32
 sequence: ostinato ostinato varied 0.25 busy 0.7
-sequence: ostinato up 1 ostinato up 1 varied 0.25 busy 0.7
+sequence: ostinato-f ostinato-f varied 0.25 busy 0.7
 sequence: ostinato ostinato varied 0.25 busy 0.7
 sequence: ostinato down 1 ostinato down 1 varied 0.25 busy 0.7
 bass: ground ground

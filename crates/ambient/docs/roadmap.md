@@ -1439,10 +1439,12 @@ What is left, by what the sketches ran into:
   and not something a measure can say: that none of them is some
   existing riff. Not heard: their « open » sections, where the second
   and the third change the chords under the pad.
-- **A piece from that riff, « Foundry ».** `pieces/foundry.txt`,
-  1:57: the riff alone, doubled, over a pad, a bar that holds and
-  rolls into a theme, the theme and its answer, the riff again, and
-  an end on the bar that stops. Every sound in it is one an ear has
+- **A piece from that riff, « Foundry ».** Kept as a sketch,
+  `pieces/sketches/foundry.txt`, 1:57: the riff alone, doubled, over
+  a pad, a bar that holds and rolls into a theme, the theme and its
+  answer, the riff again, and an end on the bar that stops. It was
+  first put among the shipped pieces, which the author had not asked
+  for, and moved back the same day. Every sound in it is one an ear has
   passed on a sketch. Three themes were proposed over the riff,
   `brut-theme-long.txt`, `brut-theme-stops.txt` and
   `brut-theme-fall.txt`. **Heard by the author on 2026-12-02: the
@@ -1471,6 +1473,22 @@ What is left, by what the sketches ran into:
   a quarter of a second of the piece starting over. Nothing else was
   said of the form, of the « open » section, where the pad holds E
   under the riff's F, or of the end.
+  The theme then said one thing, the same phrase of four bars three
+  times in four. Its sixteen bars were written again three ways:
+  `foundry-theme-varied.txt`, the phrase turned upward the second
+  time; `foundry-theme-second.txt`, a second idea in short notes that
+  stops where the riff stops; `foundry-theme-grown.txt`, the phrase a
+  third higher. No note of them is held a semitone from the riff,
+  read in the notes before they were heard. **The author chose the
+  second by ear**, the three one after the other, and the piece takes
+  it. The riff came back after the theme as it was before it, eight
+  bars the same as « open ». That return was made again three ways:
+  `foundry-back-short.txt`, four bars only; `foundry-back-bare.txt`,
+  four bars of the bass and the kick alone, then the rest at once;
+  `foundry-back-echo.txt`, the theme's second idea under the last
+  four bars. **The author chose the second by ear**, each heard from
+  the close of the theme to the end. Not said: whether the piece
+  through holds with its new theme and its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
@@ -1573,6 +1591,21 @@ says nothing must sound exactly as it does now.
   where its machines stand, under enveloping sound, and each sound in a
   file of its own, under a way in and a way out.
 
+Built on 2026-12-02, of what a room is: `walls`, a setting of the piece,
+gives the room its first echoes. The reverberation answers a sound 97 ms
+after it and gives nothing before, a tail behind an instrument that
+stands nowhere; twelve echoes between 11 and 74 ms now come in between,
+of what each sound sends to the reverberation. Heard: the author
+listened on 2026-12-02 to one passage of Lantern without them and with
+them at `1`, three bars of the arpeggio alone and seven with the bass
+and the strings, and kept them. Measured on that passage: what they add
+stands 17 dB under the whole, which is 0.15 dB louder for it. With none
+asked, six renders, of four pieces and the two styles, are the same to
+the bit before and after. No shipped piece asks for them, Lantern
+included: which do is not said. Left: it is one amount for the whole
+piece, every sound has the same walls at the same distance, and nothing
+was heard on headphones, on sampled instruments or under a band.
+
 ## A live side: the music follows events
 
 Today a piece changes with time alone, section after section, and from
@@ -1621,6 +1654,9 @@ What exists:
   second one of the same recordings, kept under a number of its own, and
   the bank holds a recording once however many instruments play it: the
   short strings add nothing to its weight.
+- `spelled`, built on 2026-12-02: a take whose bank says by modulators
+  how a note is played by its strength and its height has them written
+  into its zones, for a player that reads none. The piano is taken so.
 - **The selection, settled by ear (2026-11-29).** Twenty-four instruments
   were each heard alone, recorded against the engine's own. Twenty are
   taken from the general bank: every bowed and blown one, the choir, the
@@ -1646,6 +1682,20 @@ What is left:
   measure made on 2026-11-27 said that, played softly, the general bank's
   piano has almost nothing above 2 kHz (-54 dB) where Salamander has
   -20 dB; by ear, heard alone, the general bank's was the one kept.
+  That piano was not the one its bank means. Found on 2026-12-02: the
+  general bank opens the piano's filter with the strength of a note and
+  joins its three layers by modulators, and what plays our bank reads
+  none: the piano was played through a filter shut at 300 Hz, and a
+  note struck between 0.78 and 1.125 of the usual strength was twenty
+  decibels under one struck harder. The recipe now takes it `spelled`:
+  the tool writes into the zones what the modulators say of a note.
+  Measured: one note grows steadily with its strength, the layers meet
+  within a decibel and a half, and a phrase at a `strike` of 1 is
+  within a decibel of the engine's own piano. No shipped piece plays
+  this piano, and Chapel renders as it did, to the bit; the piano
+  sketches are louder and brighter. Not heard: the choice between the
+  two pianos was made on the one with its filter shut, and is to be
+  heard again.
 - **Cutting a detailed instrument down further.** Salamander is sixteen
   strengths of about 80 MB each; kept up to strength 80 it is still
   780 MB. To be
@@ -2010,13 +2060,19 @@ What is left:
   the last changes to its sounds. It is to be heard through again.
 - Mirage, outside the album, was reworked the same way: a hand drum, a
   call ornamented each time, and three new passages. Two of the melodies
-  sketched for it are not used. Its harmony turned on four chords, E, F,
-  E and D minor, in every section that had any. On 2026-12-02 two
-  passages that leave them were sketched, `pieces/sketches/mirage-away-a.txt`
-  and `-b.txt`, and heard between two turns of the road: eight bars held
-  on F were taken over eight in A minor, and put after the solo, before
-  the road comes back. Heard as a sketch only: the piece as a whole, with
-  the passage where it now is, is to be heard.
+  sketched for it are not used. On 2026-12-02 its road was heard to
+  sound odd on the chord of F, where the sequence played the ostinato
+  moved up a degree: F, C, F and the scale's G sharp, with no line over
+  it. Heard beside the figure written for that chord, on one excerpt of
+  the second road, the figure was kept; the first road has it too and
+  was not heard apart.
+  Its harmony turned on four chords, E, F, E and D minor, in every
+  section that had any. The same day two passages that leave them were
+  sketched, `pieces/sketches/mirage-away-a.txt` and `-b.txt`, and heard
+  between two turns of the road as it was before that figure: eight bars
+  held on F were taken over eight in A minor, and put after the solo,
+  before the road comes back. Heard as a sketch only: the piece as a
+  whole, with the passage where it now is, is to be heard.
 
 ## A loudness that does not depend on chance
 
@@ -2567,7 +2623,9 @@ line plays are still what this row asks for.
   dB under the harp; and named `piano`, the engine's own, it sounds
   with a bank or without, 7 dB under the harp. So it is the general
   bank's piano that has nothing at soft strengths, and nothing of the
-  engine's. The two sketches were heard with the bank and found good.
+  engine's. The cause was found the same day and the piano is taken
+  otherwise since: see *What goes in the second bank*. The two
+  sketches were heard with the bank and found good.
   Not heard in a piece.
 
   Left: a cloud is made of its own sound and of nothing else; the

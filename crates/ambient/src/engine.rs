@@ -19,7 +19,7 @@ use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
 use crate::place::PlaceSound;
-use crate::reverb::{Reverb, Shimmer};
+use crate::reverb::{Early, Reverb, Shimmer};
 use crate::rng::Rng;
 use crate::score::{self, Score};
 use crate::soundfont::{self, SoundBank};
@@ -93,6 +93,11 @@ const LIMIT_RELEASE_SECONDS: f64 = 0.5;
 /// times as large as it is fed, so that this is a tail that climbs for a
 /// few octaves as it dies, and not one that grows.
 const SHIMMER_FEED: f32 = 0.16;
+
+/// How loud the room's first echoes are at a `walls` of `1`, beside the
+/// reverberation's answer: some 12 dB under a sound that sends a quarter
+/// of itself, which is a wall a few steps away.
+const EARLY_LEVEL: f32 = 2.0;
 
 /// Seconds over which the two energies are followed.
 const RETURN_SECONDS: f64 = 1.0;
@@ -499,6 +504,10 @@ pub struct AmbientEngine {
     sent: f32,
     returned: f32,
     return_gain: f32,
+    /// The room's first echoes, and how much of them the piece asks
+    /// for: `0`, none, unless it writes `walls`.
+    early: Early,
+    walls: f32,
     return_follow: f32,
     scoop: [Filter; 2],
     scoop_depth: f32,
@@ -566,6 +575,7 @@ impl AmbientEngine {
         let key = piece.as_ref().and_then(|piece| piece.key);
         let level = piece.as_ref().map_or(1.0, |piece| piece.level);
         let shimmer = piece.as_ref().map_or(0.0, |piece| piece.shimmer);
+        let walls = piece.as_ref().map_or(0.0, |piece| piece.walls);
         let tuning = piece.as_ref().map_or(Tuning::EQUAL, |piece| piece.tuning);
         let air_asked = piece.as_ref().map_or(1.0, |piece| piece.air);
         // The patches a part's synthesiser takes, if a part plays one.
@@ -865,6 +875,8 @@ impl AmbientEngine {
             sent: 0.0,
             returned: 0.0,
             return_gain: 1.0,
+            early: Early::new(sample_rate),
+            walls,
             scoop: [0, 1].map(|_| Filter::new(SCOOP_HERTZ, SCOOP_WIDTH, sample_rate as f32)),
             // The electric piano lives where the scoop digs.
             scoop_depth: if generated == Some(Style::Lofi) || banded {
@@ -920,6 +932,7 @@ impl AmbientEngine {
         std::mem::swap(&mut written.piece, piece);
         self.level = written.piece.level;
         self.shimmer = written.piece.shimmer;
+        self.walls = written.piece.walls;
         self.air_asked = written.piece.air;
         written.playhead.rebase(&written.piece);
         written.machines.set_sounds(&written.piece.sounds);
@@ -1572,6 +1585,16 @@ impl AmbientEngine {
         // What climbed an octave out of the tail goes round again, beside
         // what is sent: counted as sent, so that the guard below holds
         // the two together.
+        // The room's first echoes, of what is sent and not of what
+        // climbed: heard beside the reverberation's answer, and left out
+        // of what the guard below counts.
+        let early = if self.walls > 0.0 {
+            let echoes = self.early.tick(send[0], send[1]);
+            let level = EARLY_LEVEL * self.walls;
+            (level * echoes.0, level * echoes.1)
+        } else {
+            (0.0, 0.0)
+        };
         send[0] += self.climbed.0;
         send[1] += self.climbed.1;
         let (wet_left, wet_right) = self.reverb.tick(send[0], send[1]);
@@ -1649,8 +1672,14 @@ impl AmbientEngine {
         {
             self.probe[3] += f64::from(DRY * DRY * (left * left + right * right));
         }
-        let left = fade * (DRY * left + WET * space * wet_left + place_direct.0);
-        let right = fade * (DRY * right + WET * space * wet_right + place_direct.1);
+        let mut left = fade * (DRY * left + WET * space * wet_left + place_direct.0);
+        let mut right = fade * (DRY * right + WET * space * wet_right + place_direct.1);
+        // Added apart, so that a piece without them is the same sum as
+        // it always was.
+        if self.walls > 0.0 {
+            left += fade * WET * space * early.0;
+            right += fade * WET * space * early.1;
+        }
         // The piece's own level comes before the limiter, which then
         // keeps a piece turned up under the ceiling like any other.
         let left = self.level * self.scoop[0].dip(left, self.scoop_depth);
@@ -2837,6 +2866,35 @@ mod tests {
         // And it is a setting of the piece, said where its level is.
         let error = Piece::parse(&format!("air 2\n{LOW}")).expect_err("refused");
         assert!(error.message.contains("air"), "{error}");
+    }
+
+    #[test]
+    fn walls_change_what_is_heard_and_do_not_make_a_piece_louder() {
+        const SHORT: &str = "tempo 120\n[sound lead]\nrelease 0.01\nreverb 1\n\
+                             echo 0\n[a]\nbars 2\nlead: a3:1 -:31";
+        let heard = |text: &str| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(AmbientConfig::default(), piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 5];
+            engine.render(&mut out);
+            out
+        };
+        let plain = heard(SHORT);
+        // None asked is none at all.
+        assert_eq!(plain, heard(&format!("walls 0\n{SHORT}")));
+        let walled = heard(&format!("walls 1\n{SHORT}"));
+        assert!(walled != plain);
+        // The second pass, past the rise a piece comes in over.
+        let loud = |out: &[f32]| {
+            out[2 * 48_000 * 4..]
+                .iter()
+                .map(|s| f64::from(s * s))
+                .sum::<f64>()
+        };
+        let whole = (loud(&plain), loud(&walled));
+        println!("whole {:.5} {:.5}", whole.0, whole.1);
+        // They place the sound; they do not make the piece louder.
+        assert!(whole.1 < 1.25 * whole.0, "{} {}", whole.0, whole.1);
     }
 
     #[test]
