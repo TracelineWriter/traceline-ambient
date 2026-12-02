@@ -11,8 +11,9 @@ tempo 104
 key d harmonic-minor  # what the motifs below are moved by
 loop pulse            # the dawn and the air are heard once; the rest comes round
 
-# Its motifs and its sounds are the album's: the pulse of the sequence,
-# the theme and its three answers.
+# Its motifs and its sounds are the album's: the pulse of the sequence
+# and the pace it keeps to under a melody that moves, the theme and its
+# three answers.
 album nebula-album.txt
 
 # This part walks the four chords: its bass is the album's « walk », a
@@ -91,10 +92,26 @@ echo 3
 sequence.cutoff: 900 > 650 > 650 > 1100 > 650   # it breathes under the theme
 lead.cutoff: 1300 > 1700 > 2300 > 1700          # and the lead brightens on its second pass
 strings: as path
-sequence: pulse varied 0.25 busy 0.8 pulse varied 0.25 busy 0.8
-sequence: pulse down 2 varied 0.25 busy 0.8 pulse down 2 varied 0.25 busy 0.8
-sequence: pulse down 4 varied 0.25 busy 0.8 pulse down 4 varied 0.25 busy 0.8
-sequence: pulse down 3 varied 0.25 busy 0.8 pulse down 3 varied 0.25 busy 0.8
+# The sequence answers the melody. In a bar where the melody moves, it
+# keeps to the beats: the album's « pace », four notes where the pulse
+# has eight. In a bar where the melody holds, it plays the pulse whole.
+# The first time that is a bar and a bar, four times. The second time
+# the melody moves for three bars before it rests, and the sequence
+# waits with it. The pace is played as written; the pulse is « varied »,
+# as it was.
+#
+# Chosen by ear on 2026-12-02 among three sketches of the sequence under
+# the theme, over the pulse in every bar: « nebula-pulse-answer.txt »
+# under « sketches/ », with « -rests » and « -led » beside it. Nothing
+# is « varied » in the sketches.
+sequence: pace pulse varied 0.25 busy 0.8
+sequence: pace down 2 pulse down 2 varied 0.25 busy 0.8
+sequence: pace down 4 pulse down 4 varied 0.25 busy 0.8
+sequence: pace down 3 pulse down 3 varied 0.25 busy 0.8
+sequence: pace pace
+sequence: pace down 2 pulse down 2 varied 0.25 busy 0.8
+sequence: pace down 4 pulse down 4 varied 0.25 busy 0.8
+sequence: pace down 3 pulse down 3 varied 0.25 busy 0.8
 bass: walk varied 0.2
 # First time. A ~ slides into the note that follows it: here, into the long
 # note each line comes to rest on. Each line is « varied »: a passing note,
