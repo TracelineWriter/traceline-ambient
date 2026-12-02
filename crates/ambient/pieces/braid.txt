@@ -33,10 +33,13 @@ loop weave
 [motif reply]
 -:16 | 3':6 2':2 1':8 |
 
+# The two sequences stand further apart than two lines of a kind do
+# unasked, so that the figure is heard to go from one side to the other.
 [sound sequence]
 cutoff 800
 resonance 2
 release 0.1
+pan -0.5
 
 # What it does not say it takes from the first sequence: a second line
 # starts as the first is set, and changes only what makes it another.
@@ -44,6 +47,7 @@ release 0.1
 wave square
 width 0.3
 cutoff 1100
+pan 0.5
 
 [sound lead]
 cutoff 1600

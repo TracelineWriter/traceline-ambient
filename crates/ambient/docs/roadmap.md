@@ -1857,7 +1857,12 @@ Foundry, five of them for headphones, are the same to the bit before and
 after. Heard: the author listened the same day to the sketch `pan`,
 the arpeggio of Lantern where a sequence stands, then crossing from the
 left to the right under a lead that does not move, and kept the
-setting. Nothing was heard for headphones. Left: the bass, the pad, the strings, the drums and
+setting. Nothing was heard for headphones. Braid is the first piece to
+write it: its two sequences, which weave one figure, stand at -0.5 and
+0.5 where two lines of a kind stand at 0.22 either side. The author
+chose that on 2026-12-02 from twenty seconds of the piece as it was
+and with them apart; measured there, what its two sides do not share
+went from 13.4 dB under what they share to 8.3. Left: the bass, the pad, the strings, the drums and
 the echo are not placed by the piece, nor a line given an instrument;
 and a second line stays where it was when its first is moved.
 
