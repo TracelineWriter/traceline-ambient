@@ -1,9 +1,9 @@
 # Landing with a theme: three sketches of a melody over its head
 
 Three proposals, to choose from by ear, for the eight bars of melody
-Landing has not got. The author heard a minute of each on 2026-12-01 and
+Landing had not got. The author heard a minute of each on 2026-12-01 and
 kept *line*. It stays a sketch, on the author's word of the day after,
-and so does Landing, which does not write it: `landing.txt`, beside this
+and so does Landing, which writes it since: `landing.txt`, beside this
 note.
 
 The section of Landing that carries its chords is called `head`, as the
@@ -13,10 +13,10 @@ for each pass. A theme written once is what a piece is known by.
 
 ## What the three share
 
-Each is Landing as it is, with a `lead` line in `head` and in
-`head-away`: four bars that open the same way each time, and four that
-close two ways, as the chords under them do. The theme is written once,
-as three motifs, `theme`, `home` and `away`.
+Each is Landing as it was, without a theme, with a `lead` line in `head` and
+in `head-away`: four bars that open the same way each time, and four that
+close two ways, as the chords under them do. The theme is written once, as
+three motifs, `theme`, `home` and `away`.
 
 - **Where it plays.** Over the piano, the bass and the hat of the head:
   once in the four sections of a chorus, and first. With everyone and in
@@ -113,23 +113,30 @@ cargo run -p traceline-ambient --release --features playback --example play -- -
 cargo run -p traceline-ambient --release --features playback --example play -- --piece crates/ambient/pieces/sketches/landing-theme-riff.txt
 ```
 
-## The sketch that was kept, beside Landing
+## What Landing became
 
-`landing-theme-line.txt` is Landing with three motifs, the sound of a
-`lead`, and a `lead` line in `head` and in `head-away`. Measured on
-2026-12-01, on whole renders of six minutes at seeds 1 and 2:
+Landing, itself kept as a sketch, writes *line* since 2026-12-02, on the
+author's word: three motifs, the sound of a `lead`, and a `lead` line in
+`head` and in `head-away`. It is the same music as
+`landing-theme-line.txt`. Measured that day, on whole renders of six
+minutes at seeds 1 and 2:
 
-- **It leaves Landing at 0:12**, bar 5, where the theme comes in.
-- **The band is Landing's.** With the theme muted, the sketch is the same
-  file as Landing, to the bit, at both seeds.
-- **`check` does not mark it**: 5.5 dB, against 5.2 for Landing, and its
+- **It changes at 0:12**, bar 5, where the theme comes in.
+- **The band is what it was.** With the theme muted, Landing is the same
+  file as before, to the bit, at both seeds.
+- **`check` does not mark it**: 5.5 dB, against 5.2 before, and its
   longest note comes back by 0.2 dB.
+
+At seed 2 the theme closes open the first time it comes, at 0:12, and at
+home the second, at 1:48. The first 2:15 of Landing at that seed:
+
+```bash
+cargo run -p traceline-ambient --release --example render -- --piece crates/ambient/pieces/sketches/landing.txt --seed 2 --bits 16 --minutes 2.25 --out target/ambient/sketches/landing.wav
+```
 
 ## What is not settled
 
-- **Whether Landing takes it.** The author kept *line* and kept it a
-  sketch.
-- **The sketch as it plays.** The theme was heard for a minute, its two
+- **Landing as it plays.** The theme was heard for a minute, its two
   closes one after the other. In the piece it comes once a chorus, every
   96 seconds, and its closes by chance.
 - **Where the theme plays.** Here in the head alone, a quarter of each
