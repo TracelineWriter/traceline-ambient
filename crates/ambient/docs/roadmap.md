@@ -1202,8 +1202,30 @@ recording is waited for to write one. The refrain of `electro-hook`
 was then written again that way, its mouth taken away: four phrases of
 two bars, each with its breath, in place of eight bars of notes set
 down. Heard against the refrain as it was, in one file with the lead
-at one level, and kept. Not sketched: words said in time on few
-pitches, and a shout.
+at one level, and kept.
+
+Two parts of a voice are not a line that sings, and each had three
+sketches the same day, the same four bars on three sounds at one level.
+**Words said in time**, `said-*.txt`: syllables a sixteenth long on
+struck keys, on a taut tom, through a mouth. The author leaned to the
+tom, too dull and too much of a drum. `said-drum-bright`, the skin
+struck harder and doubled by a click high up, was heard and is still too
+much of a drum. `said-mouth-struck` turns the shares round, the mouth
+for the body and the tom for its blow, at half the mouth's level: heard
+after the tom alone, in one file at one level, and kept as a stand-in,
+in the author's words, until something better is found. Until then words
+said in time are written for two lines on the same notes, a mouth and a
+skin under it; their sound is not settled. **A shout**, `shout-*.txt`: a
+held note come at from under, on a throat that breaks up, on metal, on a
+voice gone hoarse. None rasped or burst enough. `shout-burst`, its level
+thrown about twenty times a second with a blow of noise where it starts,
+was heard, and the author's word is that it is not a shout. So a shout
+is not written as a line of a synthesiser, and no further sound of one
+is tried: what is left for it is a recording of one, which a line may be
+given since the entry above was built. None has been, nor a word for
+what is said in time. Nothing here goes round faster than twenty times a
+second, where a throat that rasps beats thirty to eighty times; that was
+not tried, and no ear asked for it.
 
 What is left, in the order proposed: of a recording played by a
 piece, what the entry above leaves; the cuts; and the cast, which is
