@@ -1238,6 +1238,63 @@ so:
   slices not hold together as a rhythm, the author named no place.
   Nothing was said of one way apart from the others.
 
+- **A line heard through a recorded voice.** Built on 2026-12-02, for a
+  break where a synthetic piece wants a human voice saying « la la la »
+  on its melody, from an author who does not sing: a vocoder, in
+  `vocoder`. A line's sound block names the voice as a line names a
+  recording it plays, `spoken recording lala`, the file is given the
+  same way, `--recording lala=FILE.wav`, and `vocoder`, from 0 to 1 and
+  0 unless told, is how much of the line the voice takes, which a curve
+  brings in for a section. The author chose both that day, against
+  naming the recording with `vocoder` itself, and against a voice
+  played by the notes of another line: the voice starts with the
+  section, `from` seconds into its file, and again each time a section
+  starts. `bands`, 4 to 32, `follow`, the seconds a band takes to follow
+  the voice, and `consonants`, how much of the voice's own top is let
+  through, are its other settings. The recording is brought to one
+  level where it speaks when the engine is built, so that how loud a
+  take was made does not count. Without its file a line sounds as it is
+  written, and `play` says which and what to pass. A piece that names
+  no voice renders as it did, to the bit, checked on twenty-two renders
+  of a minute and a half.
+
+  Measured, in tests: the line is heard where the voice speaks, about
+  as loud as it was written, and all but gone between two syllables;
+  the line keeps its pitch and takes the bands of the vowel; a take
+  twenty times quieter gives the same; without the file, with a bank
+  that holds another, or at a `vocoder` of 0, the piece is what it is
+  without a voice, to the sample; the voice starts again with each
+  section; and the render is the same whatever the size of the blocks
+  asked for.
+
+  A sketch, `pieces/sketches/vocoder.txt`: a phrase of two bars on a
+  wall of seven sawtooths, as written, through the voice, half through
+  it, in six bands, in thirty-two, and followed over a seventh of a
+  second. No recording of a voice exists yet: its voice is the engine's
+  own, a synthesiser through a mouth saying seven syllables, rendered
+  to a file by `vocoder-voice.txt`. Measured on it: through the voice
+  the phrase is as loud as written, within half a decibel, in sixteen
+  bands and in six, and 3 dB under in thirty-two; between two syllables
+  it falls to a tenth of what it is on them.
+
+  **Heard by the author on 2026-12-02**, the six ways one after the
+  other in one file, four seconds each: it works. Nothing was said of
+  one way apart from the others, nor of the defaults, sixteen bands
+  and a fiftieth of a second. What was heard is the engine's own
+  voice, which is not one: whether a spoken « la la la » is understood
+  on a line, and whether it belongs in the break it was made for, are
+  still for the author's ear, on a take of the author's voice. The
+  levels, the span of the bands, 110 to 7600 Hz, and how wide they
+  are, are set by measure.
+
+  Left: the pad's chords, which are what a vocoder is best known on,
+  have no voice, nor has a line given an instrument; a voice cannot be
+  placed later in a section than its start, cut into syllables or said
+  in another order, which a voice played by the notes of a line would
+  give; nothing tells a consonant from a vowel, so `consonants` is the
+  top of the voice all the time it speaks; and a take is a WAV of 16
+  bits, which a telephone's recording must first be turned into.
+
   Left then: reading backwards and slices by number, which the next
   entry is; and what that entry leaves.
 
@@ -1834,7 +1891,12 @@ Foundry, five of them for headphones, are the same to the bit before and
 after. Heard: the author listened the same day to the sketch `pan`,
 the arpeggio of Lantern where a sequence stands, then crossing from the
 left to the right under a lead that does not move, and kept the
-setting. Nothing was heard for headphones. Left: the bass, the pad, the strings, the drums and
+setting. Nothing was heard for headphones. Braid is the first piece to
+write it: its two sequences, which weave one figure, stand at -0.5 and
+0.5 where two lines of a kind stand at 0.22 either side. The author
+chose that on 2026-12-02 from twenty seconds of the piece as it was
+and with them apart; measured there, what its two sides do not share
+went from 13.4 dB under what they share to 8.3. Left: the bass, the pad, the strings, the drums and
 the echo are not placed by the piece, nor a line given an instrument;
 and a second line stays where it was when its first is moved.
 
@@ -2345,6 +2407,31 @@ takes 0.05 to 0.2 dB of level, and the limiter before it never acts on
 those five. Heard: the author listened the same day to the 22 seconds of
 Nebula VI it touches most, as they are and without the curve, at the
 same level, and kept the curve.
+
+Built on 2026-12-02: a second answer to a peak, for music with drums. A
+piece turned up past the limiter dipped on every kick: the limiter turns
+the whole mix down for a peak and lets go over half a second. Measured on
+a piece with a kick on every beat, at `level 1.25`, by comparing it with
+the same piece played too quietly for any limiter: the mix moved by
+3.2 dB from one sixteenth to the next. `clip`, in a piece's header, has so
+many decibels of a peak flattened instead, and the limiter answer only
+what passes that; with `clip 3` the same passage moved by 0.5 dB and came
+out 1 dB louder, 4.5% of its samples above the knee where the flattening
+starts. `render --finish --clip 3` does the same for a loud master, on a
+curve rebuilt four times finer than the samples so that the ceiling holds
+between them: finished at -9 LUFS, that passage moved by 1.1 dB where it
+moved by 2.9, and the fourth part of Blazing Rides finished at -11 LUFS
+asked nothing of the limiter where it asked 3 dB. A piece without `clip`
+and a render without `--clip` are identical to the bit to what they were:
+checked on seven renders, pieces, a seed, the lofi style, a playlist and a
+finished one. All of this is measured. Heard once, and kept by the
+author on 2026-12-02: one piece with a kick on every beat, at `level 1.25` with
+`clip 3`, finished at -9.5 LUFS with `--clip 3`. From how many decibels
+a flattened kick sounds crushed has not been heard: the « 3 or 4 » of
+the notation is an estimate.
+The engine's own flattening is done on the samples, with no finer curve:
+what it adds above half the sample rate folds back, which the soft stage
+of a piece without `clip` does too.
 
 What is left:
 
@@ -3047,13 +3134,36 @@ line plays are still what this row asks for.
   bank: the widow's two lines come back by 1.7 dB where their
   synthesisers do by 0.8 to 1.5; the lion's two, whose first is a
   recorded horn, by 4.1 and 4.4, where theirs do by under 1, and are
-  marked. Not
-  looked into: whether that is the horn's own swell, which an ear
-  takes for the instrument, or a note heard to be played again. The
-  lion was found good by ear with the bank, and the mark undoes
-  nothing. With a bank the two columns, loudspeakers and headphones,
-  say the same to a tenth of a decibel on every line tried; why was
-  not looked into either.
+  marked.
+
+  Looked into (2026-12-03), on the lion's longest note, an E of five
+  seconds, set alone as `check` sets it. It is the recording, and
+  nothing the engine adds. With no room at all the note still comes
+  back by 3.0 dB, of the 4.1; the room that holds still adds the
+  rest. Its `echo`, its `swell` and its `vibrato` change nothing: a
+  line played by an instrument takes no echo and no swell, the render
+  is the same to the bit with them and without, and without the
+  vibrato it measures the same. Held twelve seconds, dry, the horn
+  takes two seconds to come to its level, wavering on the way, by 4
+  dB on a C a sixth above, and from there it goes round: the same
+  rise and fall of one to two decibels every three seconds or so, the
+  loop of the recording and the player's breath in it. A C measures
+  6.3 dB and a G above it 4.3, dry. So the mark is a recorded horn
+  being one, which `check` cannot tell from a note played again, and
+  no setting of the piece takes it away. The lion was found good by
+  ear with the bank, and the mark undoes nothing. Not heard for this:
+  whether an ear takes the loop's three seconds for the instrument or
+  for a machine.
+
+  The two columns, loudspeakers and headphones, say the same to a
+  tenth of a decibel with a bank, on every line tried and on the eight
+  ways that note was set. The two renders are not the same sound, so
+  the tool does render both. But a line played by an instrument is
+  not placed for headphones as its synthesiser is, which the notation
+  says among its limits: the line itself is the same in both, and what
+  differs around it does not change how far it falls and rises.
+  Nothing is amiss in the tool. Why a synthesiser's line does measure
+  differently on headphones was not looked into.
 
   The room, which the engine can do something about. Its lengths move,
   so that a long tail does not ring like metal, and what it gives back

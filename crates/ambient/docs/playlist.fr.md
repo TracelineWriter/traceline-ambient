@@ -157,6 +157,13 @@ dire que le niveau demandé est plus que ce que la musique peut donner sans
 être écrasée. `--example analyze` mesure n'importe quel fichier WAV de la
 même façon.
 
+C'est sur une musique avec batterie, finie plus fort que cela, que le
+limiteur descend le plus : il baisse tout le mixage à chaque coup de
+batterie, et on entend la musique plonger sur chaque temps. `--clip 3`
+écrête à la place jusqu'à trois décibels d'une crête, pendant les quelques
+millisecondes qu'elle dure, et laisse au limiteur ce qui dépasse. C'est
+`0`, rien d'écrêté, par défaut.
+
 `--example play` accepte aussi `--finish` et `--loudness`, pour entendre un
 morceau ou une playlist tels qu'ils seront diffusés. Il rend d'abord la
 musique en silence pour en mesurer le niveau, en entier pour une playlist

@@ -11,6 +11,12 @@
 //! 3. a limiter that sees a peak coming and turns it down before it
 //!    arrives, rather than flattening it.
 //!
+//! Music with drums asks for a fourth, between the last two: a drum's
+//! peak turned down takes the whole mix with it, and with a drum on every
+//! beat a loud master is heard to dip on every beat. With `clip`, so many
+//! decibels of a peak are flattened instead, for the few milliseconds it
+//! lasts, and the limiter answers only what passes that.
+//!
 //! Loudness is measured the way broadcasters and streaming services do
 //! (ITU-R BS.1770: the ear's weighting, and a gate that leaves silences
 //! out), in LUFS. Peaks are measured between the samples as well as on
@@ -22,6 +28,7 @@
 //! than once; see [`finish`]. One gain for a whole render is also what
 //! keeps an album's quiet parts quieter than its loud ones.
 
+use crate::dsp::flatten;
 use std::collections::VecDeque;
 use std::f64::consts::PI;
 
@@ -39,6 +46,10 @@ pub struct Finish {
     /// all, to `1`: what passes its threshold comes out half as far
     /// above it.
     pub glue: f64,
+    /// How many decibels of a peak are flattened rather than turned
+    /// down. `0`, none, is the limiter alone; three or four keep a loud
+    /// master with drums from dipping on each of them.
+    pub clip: f64,
 }
 
 impl Default for Finish {
@@ -47,6 +58,7 @@ impl Default for Finish {
             loudness: -14.0,
             ceiling: -1.0,
             glue: 0.5,
+            clip: 0.0,
         }
     }
 }
@@ -86,6 +98,33 @@ const GLUE_MEAN: f64 = 0.025;
 /// Seconds the limiter sees ahead, and seconds it takes to let go.
 const LIMIT_AHEAD: f64 = 0.005;
 const LIMIT_RELEASE: f64 = 0.25;
+
+/// Where a flattened peak starts to bend, as a share of the level it is
+/// flattened to, and how far under the ceiling that level is, as a ratio:
+/// a flattened peak rises again a little between its samples, and this
+/// is the room left for it.
+const FLATTEN_KNEE: f32 = 0.75;
+const FLATTEN_ROOM: f32 = 0.944;
+
+/// How many times finer than the samples a peak is flattened, and how
+/// many frames each side the curve between them is rebuilt from.
+///
+/// Flattened sample by sample, a peak rises again between its samples,
+/// by decibels when something bright rides on it, and what the flattening
+/// adds above half the sample rate folds back under it as tones that
+/// belong to no note. So the curve is rebuilt four times finer, flattened
+/// there, and only what the flattening took is brought back down, through
+/// a filter that keeps what the samples can hold.
+const FLATTEN_OVER: usize = 4;
+const FLATTEN_SIDE: usize = 6;
+const FLATTEN_TAPS: usize = 2 * FLATTEN_SIDE;
+const FLATTEN_DOWN: usize = FLATTEN_TAPS * FLATTEN_OVER + 1;
+
+/// How many times over a peak is flattened. The filter that brings back
+/// what was taken rounds its corners, so a little of the peak is left
+/// standing after one pass; each further pass takes most of what the last
+/// one left.
+const FLATTEN_PASSES: usize = 4;
 
 /// Samples on each side of the point a peak is looked for between.
 const PEAK_SIDE: usize = 6;
@@ -346,8 +385,11 @@ pub struct Finisher {
     mean: f64,
     followed: f64,
     gain: f32,
-    /// The limiter.
+    /// The limiter: the level it lets a peak reach, which is the ceiling
+    /// unless some of the peak is to be flattened, and the level a peak
+    /// is then flattened to.
     ceiling: f32,
+    flat: Option<[Flattener; FLATTEN_PASSES]>,
     recover: f32,
     held: f32,
     peaks: Peaks,
@@ -364,6 +406,109 @@ pub struct Finisher {
     ahead: usize,
     frame: u64,
     deepest: f32,
+}
+
+/// Flattens what passes a knee so that it stays under a level, between
+/// the samples as on them. What goes in comes out [`FLATTEN_TAPS`] frames
+/// later, and to the bit when nothing in it passes the knee.
+#[derive(Debug, Clone)]
+struct Flattener {
+    knee: f32,
+    level: f32,
+    /// The weights that rebuild the curve at each quarter of the way from
+    /// one sample to the next, and those that bring what was taken back
+    /// down to one value a sample.
+    up: [[f32; FLATTEN_TAPS]; FLATTEN_OVER],
+    down: [f32; FLATTEN_DOWN],
+    past: [[f32; FLATTEN_TAPS]; 2],
+    at: usize,
+    /// What the flattening took from the curve, four values a frame.
+    took: [[f32; FLATTEN_DOWN]; 2],
+    took_at: usize,
+    /// The sound as it came, kept until what was taken from it is known.
+    late: [[f32; 2]; FLATTEN_TAPS],
+    late_at: usize,
+}
+
+impl Flattener {
+    fn new(level: f32) -> Self {
+        // A windowed sinc, `from` frames away from the point wanted.
+        let weight = |from: f64| {
+            let sinc = if from.abs() < 1e-9 {
+                1.0
+            } else {
+                (PI * from).sin() / (PI * from)
+            };
+            sinc * (PI * from / (2.0 * FLATTEN_SIDE as f64 + 1.0))
+                .cos()
+                .powi(2)
+        };
+        let mut up = [[0.0f32; FLATTEN_TAPS]; FLATTEN_OVER];
+        for (phase, row) in up.iter_mut().enumerate() {
+            let weights: Vec<f64> = (0..FLATTEN_TAPS)
+                .map(|tap| {
+                    weight(
+                        tap as f64 - (FLATTEN_SIDE - 1) as f64 - phase as f64 / FLATTEN_OVER as f64,
+                    )
+                })
+                .collect();
+            let whole: f64 = weights.iter().sum();
+            for (tap, weight) in row.iter_mut().zip(weights) {
+                *tap = (weight / whole) as f32;
+            }
+        }
+        let weights: Vec<f64> = (0..FLATTEN_DOWN)
+            .map(|tap| weight((tap as f64 - (FLATTEN_DOWN / 2) as f64) / FLATTEN_OVER as f64))
+            .collect();
+        let whole: f64 = weights.iter().sum();
+        let mut down = [0.0f32; FLATTEN_DOWN];
+        for (tap, weight) in down.iter_mut().zip(weights) {
+            *tap = (weight / whole) as f32;
+        }
+        Self {
+            knee: FLATTEN_KNEE * level,
+            level,
+            up,
+            down,
+            past: [[0.0; FLATTEN_TAPS]; 2],
+            at: 0,
+            took: [[0.0; FLATTEN_DOWN]; 2],
+            took_at: 0,
+            late: [[0.0; 2]; FLATTEN_TAPS],
+            late_at: 0,
+        }
+    }
+
+    fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        self.past[0][self.at] = left;
+        self.past[1][self.at] = right;
+        self.at = (self.at + 1) % FLATTEN_TAPS;
+        let mut back = [0.0f32; 2];
+        for phase in 0..FLATTEN_OVER {
+            for side in 0..2 {
+                let mut point = 0.0f32;
+                for (tap, weight) in self.up[phase].iter().enumerate() {
+                    point += weight * self.past[side][(self.at + tap) % FLATTEN_TAPS];
+                }
+                self.took[side][self.took_at] = flatten(point, self.knee, self.level) - point;
+            }
+            self.took_at = (self.took_at + 1) % FLATTEN_DOWN;
+            // The point on a sample is the first of the four: what was
+            // taken is brought down as it goes in, which lands the result
+            // a whole number of frames late.
+            if phase == 0 {
+                for (side, back) in back.iter_mut().enumerate() {
+                    for (tap, weight) in self.down.iter().enumerate() {
+                        *back += weight * self.took[side][(self.took_at + tap) % FLATTEN_DOWN];
+                    }
+                }
+            }
+        }
+        let was = self.late[self.late_at];
+        self.late[self.late_at] = [left, right];
+        self.late_at = (self.late_at + 1) % FLATTEN_TAPS;
+        (was[0] + back[0], was[1] + back[1])
+    }
 }
 
 impl Finisher {
@@ -383,7 +528,11 @@ impl Finisher {
             mean: 0.0,
             followed: 0.0,
             gain: ratio(gain) as f32,
-            ceiling: ratio(finish.ceiling.min(0.0)) as f32,
+            ceiling: (ratio(finish.ceiling.min(0.0)) * ratio(finish.clip.max(0.0))) as f32,
+            flat: (finish.clip > 0.0).then(|| {
+                let level = FLATTEN_ROOM * ratio(finish.ceiling.min(0.0)) as f32;
+                std::array::from_fn(|_| Flattener::new(level))
+            }),
             recover: speed(LIMIT_RELEASE) as f32,
             held: 1.0,
             peaks: Peaks::new(),
@@ -402,6 +551,10 @@ impl Finisher {
     /// Frames between a sound going in and coming out.
     pub fn latency(&self) -> usize {
         self.late.len()
+            + self
+                .flat
+                .as_ref()
+                .map_or(0, |_| FLATTEN_PASSES * FLATTEN_TAPS)
     }
 
     /// The most the limiter has turned a peak down so far, in decibels.
@@ -474,7 +627,13 @@ impl Finisher {
         let out = self.late[self.at];
         self.late[self.at] = [left, right];
         self.at = (self.at + 1) % self.late.len();
-        (limit * out[0], limit * out[1])
+        let (left, right) = (limit * out[0], limit * out[1]);
+        match &mut self.flat {
+            Some(passes) => passes
+                .iter_mut()
+                .fold((left, right), |(left, right), pass| pass.tick(left, right)),
+            None => (left, right),
+        }
     }
 }
 
@@ -639,6 +798,62 @@ mod tests {
         )
         .unwrap();
         (out, report)
+    }
+
+    #[test]
+    fn what_passes_under_the_knee_comes_out_as_it_went_in() {
+        let mut flattener = Flattener::new(0.8);
+        let sound = tone(997.0, 0.5, 0.05);
+        let out: Vec<f32> = sound
+            .chunks_exact(2)
+            .flat_map(|frame| {
+                let (left, right) = flattener.tick(frame[0], frame[1]);
+                [left, right]
+            })
+            .collect();
+        // The same samples, to the bit, a fixed number of frames late.
+        assert_eq!(
+            out[2 * FLATTEN_TAPS..],
+            sound[..sound.len() - 2 * FLATTEN_TAPS]
+        );
+    }
+
+    /// A held tone with a drum on it twice a second: a low thump four
+    /// times as large as the tone, gone in a tenth of a second.
+    fn tone_with_drums(seconds: f64) -> Vec<f32> {
+        (0..(seconds * RATE) as usize)
+            .flat_map(|frame| {
+                let time = frame as f64 / RATE;
+                let since = time % 0.5;
+                let drum = 0.8 * (-since / 0.03).exp() * (2.0 * PI * 60.0 * since).sin();
+                let sample = (0.2 * (2.0 * PI * 440.0 * time).sin() + drum) as f32;
+                [sample, sample]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn flattened_peaks_spare_the_limiter_and_stay_under_the_ceiling() {
+        let sound = tone_with_drums(8.0);
+        let loud = Finish {
+            loudness: -9.0,
+            glue: 0.0,
+            ..Finish::default()
+        };
+        let (_, turned) = finished(&loud, &sound);
+        let (out, flattened) = finished(&Finish { clip: 6.0, ..loud }, &sound);
+        // Without it the limiter takes decibels on every drum, and the
+        // tone between two drums goes down with them.
+        assert!(turned.limited > 3.0, "{turned:?}");
+        assert!(flattened.limited < 0.5, "{flattened:?}");
+        // The ceiling holds between the samples as on them.
+        assert!(flattened.peak <= loud.ceiling + 0.1, "{flattened:?}");
+        assert_eq!(out.len(), sound.len());
+        // And the master is as loud as was asked, or nearer to it.
+        assert!(
+            (flattened.after - loud.loudness).abs() <= (turned.after - loud.loudness).abs() + 0.1,
+            "{flattened:?} {turned:?}"
+        );
     }
 
     #[test]

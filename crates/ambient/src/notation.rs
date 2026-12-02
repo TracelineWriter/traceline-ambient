@@ -2420,6 +2420,39 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         patch.played = line_instrument(machine, value)?;
         return Ok(());
     }
+    // A recorded voice that shapes the line is called by a word of the
+    // piece's own, as a recording a line plays is, and its file is given
+    // to whoever plays the piece: the piece is read without it.
+    if name == "spoken" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            _ => {
+                return Err(format!(
+                    "the {machine} has no setting called « spoken »: only a line of single notes is shaped by a recorded voice, the sequence, the bass, the lead, sequence2 or lead2"
+                ))
+            }
+        };
+        if value == "off" {
+            patch.spoken = None;
+            return Ok(());
+        }
+        let label = value
+            .strip_prefix("recording")
+            .filter(|rest| rest.starts_with(char::is_whitespace))
+            .and_then(|rest| Label::new(rest.trim()))
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » does not name a voice: write « spoken recording » and one word of letters without accents, digits and dashes, {} at most, as in « spoken recording lala », or « spoken off ». Its file is given to the tool, « --recording lala=FILE.wav », and without it the line sounds as written",
+                    Label::MOST
+                )
+            })?;
+        patch.spoken = Some(label);
+        return Ok(());
+    }
     // What only a line of single notes has: how hard it is played, which
     // goes with the instrument that plays it, how long its notes are,
     // and where they start in a recording it is given.
@@ -2428,6 +2461,10 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         "length" => Some("says how much of a note sounds"),
         "from" => Some("starts its notes inside a recording"),
         "slices" => Some("cuts a recording into slices"),
+        "vocoder" => Some("is heard through a recorded voice"),
+        "bands" => Some("has bands for a recorded voice to shape"),
+        "follow" => Some("follows a recorded voice"),
+        "consonants" => Some("lets the consonants of a recorded voice through"),
         _ => None,
     };
     // The strings are struck too, where an instrument plays their chords.
@@ -3119,6 +3156,7 @@ impl Piece {
         let mut motifs = Motifs::default();
         let mut swing: Option<f64> = None;
         let mut level = 1.0f32;
+        let mut clip = 0.0f32;
         let mut shimmer = 0.0f32;
         let mut walls = 0.0f32;
         let mut tuning: Option<(usize, String)> = None;
@@ -3592,6 +3630,9 @@ impl Piece {
                 (Block::Top, "level") => {
                     level = range(value, "a level", 0.25, 4.0).map_err(fail)?.0 as f32;
                 }
+                (Block::Top, "clip") => {
+                    clip = range(value, "a clip", 0.0, 9.0).map_err(fail)?.0 as f32;
+                }
                 (Block::Top, "shimmer") => {
                     shimmer = range(value, "a shimmer", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
@@ -3759,7 +3800,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, walls, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -4181,6 +4222,7 @@ impl Piece {
             sits,
             tuning,
             level,
+            clip,
             shimmer,
             walls,
             air,
@@ -8344,6 +8386,84 @@ kick: as floor
         ] {
             let error = section(lines).unwrap_err();
             assert!(error.message.contains(said), "{lines}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_line_names_the_recorded_voice_that_shapes_it() {
+        const LINE: &str = "[a]\nbars 1\nlead: c4:16\npad: [a3 c4]:16";
+        let sounds = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n{LINE}"))
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"))
+                .sounds
+        };
+        // Unless told, no line has a voice, and what would shape it is
+        // set as it would be.
+        let plain = sounds("");
+        for layer in Layer::ALL {
+            let patch = plain.patch(layer);
+            assert_eq!(patch.spoken, None);
+            assert_eq!(
+                (patch.vocoder, patch.bands, patch.follow, patch.consonants),
+                (0.0, 16.0, 0.02, 0.0)
+            );
+        }
+        let said = sounds(
+            "[sound lead]\nspoken recording la-la_2\nvocoder 0.8\nbands 24\nfollow 0.05\nconsonants 0.3",
+        );
+        assert_eq!(said.lead.spoken, Label::new("la-la_2"));
+        assert_eq!(
+            (
+                said.lead.vocoder,
+                said.lead.bands,
+                said.lead.follow,
+                said.lead.consonants
+            ),
+            (0.8, 24.0, 0.05, 0.3)
+        );
+        // A second line takes after its first, and may be told otherwise.
+        assert_eq!(said.lead2.spoken, said.lead.spoken);
+        let apart = sounds("[sound lead]\nspoken recording lala\n[sound lead2]\nspoken off");
+        assert!(apart.lead.spoken.is_some() && apart.lead2.spoken.is_none());
+        // A curve moves how much of the line the voice takes.
+        let piece = Piece::parse(&format!("{LINE}\nlead.vocoder: 0 > 1")).expect("a curve");
+        assert_eq!(
+            piece.sections[0].curves[0].aim,
+            Aim::Sound(Machine::Lead, Setting::Vocoder)
+        );
+        // Each is refused with what to write.
+        for (blocks, said) in [
+            ("[sound lead]\nspoken lala", "write « spoken recording »"),
+            (
+                "[sound lead]\nspoken recording",
+                "write « spoken recording »",
+            ),
+            (
+                "[sound lead]\nspoken recording la la",
+                "write « spoken recording »",
+            ),
+            (
+                "[sound pad]\nspoken recording lala",
+                "only a line of single notes",
+            ),
+            ("[sound pad]\nvocoder 1", "only a line of single notes"),
+            ("[sound strings]\nbands 8", "only a line of single notes"),
+            (
+                "[sound lead]\nvocoder 1.5",
+                "vocoder must be between 0 and 1",
+            ),
+            ("[sound lead]\nbands 3", "bands must be between 4 and 32"),
+            (
+                "[sound lead]\nfollow 0.001",
+                "follow must be between 0.002 and 0.5",
+            ),
+            (
+                "[sound lead]\nconsonants 3",
+                "consonants must be between 0 and 2",
+            ),
+        ] {
+            let error = Piece::parse(&format!("{blocks}\n{LINE}")).unwrap_err();
+            assert!(error.message.contains(said), "{blocks}: {error}");
         }
     }
 

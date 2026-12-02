@@ -71,6 +71,16 @@ impl Sample {
         self.frames.len() as f64 / self.rate
     }
 
+    /// The rate it was recorded at, in frames per second.
+    pub(crate) fn rate(&self) -> f64 {
+        self.rate
+    }
+
+    /// Its frames, one after another.
+    pub(crate) fn frames(&self) -> &[f32] {
+        &self.frames
+    }
+
     #[cfg(test)]
     pub(crate) fn from_frames(frames: Vec<f32>, rate: f64) -> Self {
         Self {
@@ -82,7 +92,7 @@ impl Sample {
     /// The sound at a fractional position, read through a curve that
     /// passes through the four nearest frames (a Hermite spline). Silence
     /// outside the recording.
-    fn at(&self, position: f64) -> f32 {
+    pub(crate) fn at(&self, position: f64) -> f32 {
         let whole = position as usize;
         let t = (position - whole as f64) as f32;
         let frame = |index: isize| -> f32 {

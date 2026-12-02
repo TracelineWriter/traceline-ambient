@@ -28,8 +28,10 @@ use crate::piece::{
 };
 use crate::piece::{PAN_LEAD, PAN_LEAD2, PAN_SEQUENCE, PAN_SEQUENCE2};
 use crate::rng::Rng;
+use crate::soundfont::SoundBank;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
+use crate::vocoder::Vocoder;
 use crate::wavetable::{waves, Waves};
 use std::f32::consts::{PI, TAU};
 
@@ -1842,6 +1844,8 @@ struct Mix {
     /// second; and the same for the drums.
     crush: [f32; SYNTHS],
     downsample: [f32; SYNTHS],
+    /// How much of each line is heard through its recorded voice.
+    vocoder: [f32; SYNTHS],
     drums_crush: f32,
     drums_downsample: f32,
     /// The same for the strings and the drums, and the drums' drive.
@@ -1898,6 +1902,7 @@ impl Mix {
             pump: synths.map(|patch| patch.pump),
             crush: synths.map(|patch| patch.crush),
             downsample: synths.map(|patch| patch.downsample),
+            vocoder: synths.map(|patch| patch.vocoder),
             drums_crush: sounds.drums_crush,
             drums_downsample: sounds.drums_downsample,
             strings_echo: sounds.strings_echo,
@@ -1970,6 +1975,7 @@ impl Mix {
             step(&mut self.pump[index], goal.pump[index]);
             step(&mut self.crush[index], goal.crush[index]);
             step(&mut self.downsample[index], goal.downsample[index]);
+            step(&mut self.vocoder[index], goal.vocoder[index]);
         }
         step(&mut self.drums_crush, goal.drums_crush);
         step(&mut self.drums_downsample, goal.drums_downsample);
@@ -2530,6 +2536,9 @@ pub(crate) struct Machines {
     worn: [Worn; SYNTHS - 1],
     worn_pad: [Worn; 2],
     worn_drums: [Worn; 5],
+    /// The recorded voice that shapes each line, for the lines whose
+    /// sound names one that was given: see [`Machines::spoken_by`].
+    vocoders: [Option<Box<Vocoder>>; SYNTHS - 1],
     /// The clap, the open hat and the cymbal, which only a rhythm box
     /// has; whether the piece has played one yet, since until it has
     /// they are not run; and what wears each.
@@ -2622,6 +2631,7 @@ impl Machines {
             worn: [Worn::default(); SYNTHS - 1],
             worn_pad: [Worn::default(); 2],
             worn_drums: [Worn::default(); 5],
+            vocoders: [const { None }; SYNTHS - 1],
             more_awake: false,
             worn_more: [Worn::default(); 3],
             own: std::array::from_fn(|_| Echo::new(rate)),
@@ -2675,6 +2685,27 @@ impl Machines {
         }
     }
 
+    /// Gives each line the recorded voice its sound names, from the
+    /// bank that holds it. A line whose voice no bank holds has none,
+    /// and sounds as it is written. Done once, before anything plays:
+    /// this is where a recording is measured.
+    pub(crate) fn spoken_by(mut self, sounds: &Sounds, bank: Option<&SoundBank>) -> Self {
+        for (vocoder, layer) in self.vocoders.iter_mut().zip(Layer::ALL) {
+            let patch = sounds.patch(layer);
+            *vocoder = patch
+                .spoken
+                .and_then(|label| bank?.recorded(label))
+                .map(|take| {
+                    Box::new(Vocoder::new(
+                        take.clone(),
+                        patch,
+                        f64::from(self.sample_rate),
+                    ))
+                });
+        }
+        self
+    }
+
     pub(crate) fn start_wind_profile(&mut self, profile: WindProfile) {
         self.wind_profile = profile;
         self.wind_weights = std::array::from_fn(|i| f32::from(i == profile as usize));
@@ -2715,6 +2746,11 @@ impl Machines {
             mono.set_patch(patch);
             if !counted && patch.turn > 0.0 {
                 mono.keep_time(frames, into);
+            }
+        }
+        for (vocoder, layer) in self.vocoders.iter_mut().zip(Layer::ALL) {
+            if let Some(vocoder) = vocoder {
+                vocoder.set(sounds.patch(layer));
             }
         }
         let counted = self.poly.notes[0].patch.turn > 0.0;
@@ -2945,6 +2981,10 @@ impl Machines {
                 self.step_seconds = seconds as f32;
                 self.step_turn = 1.0 / (seconds * f64::from(self.sample_rate));
                 self.into = into;
+                // A recorded voice starts again with the section.
+                for vocoder in self.vocoders.iter_mut().flatten() {
+                    vocoder.start(into * seconds);
+                }
                 self.time_own_echoes();
                 self.keep_time();
             }
@@ -3120,11 +3160,19 @@ impl Machines {
             let (crush, downsample) = (mix.crush[which], mix.downsample[which]);
             self.worn[which].tick(line, crush, downsample, WORN_LINE, rate)
         };
-        let sequence = worn(0, self.sequence.tick(tone));
+        // Before that, each line through its recorded voice, if it has
+        // one: the voice is part of what the sound is. A line with none
+        // is not touched.
+        let vocoders = &mut self.vocoders;
+        let mut spoken = |which: usize, line: f32| match &mut vocoders[which] {
+            Some(vocoder) => vocoder.tick(line, mix.vocoder[which]),
+            None => line,
+        };
+        let sequence = worn(0, spoken(0, self.sequence.tick(tone)));
         let sequence = gives(0) * SEQUENCE_LEVEL * mix.sequence * sequence;
-        let lead = worn(2, self.lead.tick(tone));
+        let lead = worn(2, spoken(2, self.lead.tick(tone)));
         let lead = gives(2) * LEAD_LEVEL * mix.lead * lead;
-        let bass = worn(1, self.bass.tick(1.0));
+        let bass = worn(1, spoken(1, self.bass.tick(1.0)));
         let bass = gives(1) * BASS_LEVEL * mix.bass * bass;
         // The lead is all but in the middle, a shade to the right, and
         // the sequence leans left without being left there; the echo
@@ -3140,8 +3188,8 @@ impl Machines {
         // second sequence to the right. Two lines from one place are one
         // thick line; apart, each can be followed.
         let (sequence2, lead2) = if self.seconds_awake {
-            let sequence2 = worn(3, self.sequence2.tick(tone));
-            let lead2 = worn(4, self.lead2.tick(tone));
+            let sequence2 = worn(3, spoken(3, self.sequence2.tick(tone)));
+            let lead2 = worn(4, spoken(4, self.lead2.tick(tone)));
             (
                 gives(3) * SEQUENCE_LEVEL * mix.sequence2 * sequence2,
                 gives(4) * LEAD_LEVEL * mix.lead2 * lead2,

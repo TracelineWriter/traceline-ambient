@@ -61,7 +61,9 @@
 //! feature), `--recording NAME=FILE.wav` for a recording from outside that
 //! a piece calls by that name (16-bit PCM; it needs no feature, and may be
 //! given as many times as there are recordings; a line whose recording is
-//! not given is silent, which is said as the piece starts),
+//! not given is silent, which is said as the piece starts; a recorded
+//! voice that shapes a line is given the same way, and without it the
+//! line sounds as written, which is said too),
 //! `--lofi` for the lofi style, `--piece FILE` to play a
 //! written piece (see `pieces/nebula-1.txt`), `--binaural` for headphones, `--volume V`, and
 //! `--seconds S` to stop by itself instead of listening to the keyboard.
@@ -773,6 +775,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!(
                 "  {line} asks for the recording « {name} », which was not given: it is silent. Pass its file with --recording {name}=FILE.wav"
             );
+        }
+        // A voice that was not given leaves its line as it is written.
+        for (line, name) in piece.voices() {
+            if listed
+                .as_ref()
+                .is_some_and(|bank| bank.has_recording(&name))
+            {
+                println!("  {line} is shaped by the voice « {name} »");
+            } else {
+                println!(
+                    "  {line} asks for the voice « {name} », which was not given: it sounds as written. Pass its file with --recording {name}=FILE.wav"
+                );
+            }
         }
         if let Some(table) = &piano_table {
             println!("  a piano is played from the measured one: {table}");

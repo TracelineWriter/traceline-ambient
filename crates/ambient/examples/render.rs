@@ -24,7 +24,9 @@
 //! there is no bank. `--recording NAME=FILE.wav` gives a recording
 //! from outside that a piece calls by that name, 16-bit PCM, as many
 //! times as there are recordings; a line whose recording is not given is
-//! silent.
+//! silent. A recorded voice that shapes a line, which a piece names with
+//! `spoken recording NAME`, is given the same way; without it the line
+//! sounds as written.
 //!
 //! `--playlist FILE` renders a playlist instead. One that ends, its last
 //! entry counted in passes and `repeat no`, is rendered whole and to its
@@ -41,7 +43,9 @@
 //! `--loudness -16`), no peak above `--ceiling -1` decibels, and a gentle
 //! compressor (`--glue 0` to `1`, 0.5 unless said). The piece is rendered
 //! three times for it. A whole playlist finished this way keeps its quiet
-//! parts quieter than its loud ones.
+//! parts quieter than its loud ones. `--clip 3` flattens up to that many
+//! decibels of a peak instead of turning the whole mix down for it: for
+//! music with drums finished loud, which otherwise dips on every drum.
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -198,6 +202,7 @@ fn main() -> std::io::Result<()> {
             "--loudness" => finish_with(|finish, v| finish.loudness = v),
             "--ceiling" => finish_with(|finish, v| finish.ceiling = v),
             "--glue" => finish_with(|finish, v| finish.glue = v),
+            "--clip" => finish_with(|finish, v| finish.clip = v),
             "--rate" => value.parse().map(|v| sample_rate = v).is_ok(),
             "--intensity" => value.parse().map(|v| intensity = v).is_ok(),
             "--density" => value.parse().map(|v| density = v).is_ok(),
@@ -233,7 +238,7 @@ fn main() -> std::io::Result<()> {
                 "usage: render [--seed N] [--minutes M] [--rate HZ] [--binaural] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--recording NAME=FILE.wav]... [--playlist FILE] \
                  [--atmosphere {}] [--intensity 0..1] [--density 0..1] \
                  [--from TIME] [--solo NAMES] [--mute NAMES] \
-                 [--finish] [--loudness LUFS] [--ceiling DB] [--glue 0..1] [--bits 16|32] [--out FILE]",
+                 [--finish] [--loudness LUFS] [--ceiling DB] [--glue 0..1] [--clip DB] [--bits 16|32] [--out FILE]",
                 names.join("|")
             );
             std::process::exit(2);
