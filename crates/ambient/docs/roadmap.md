@@ -2274,9 +2274,16 @@ What is left, by what each would open:
   Measured with the bank: the viola's cloud alone, brought up, is
   under a decibel from the viola it was taken from; the harp's holds
   level for half a minute. Met on the way and left: `sampled piano`
-  on a line is all but silent with the general bank, thirty decibels
-  under a harp or a celesta, cloud or no cloud. The two sketches were
-  heard with the bank and found good. Not heard in a piece.
+  on a line is all but silent with the general bank alone, thirty
+  decibels under a harp or a celesta, cloud or no cloud, at the
+  strength a line is usually struck; at a `strike` of 2 it sounds.
+  Measured since (2026-12-02): with the detailed bank over the
+  general one, as a piece is meant to be played, that line sounds, 5
+  dB under the harp; and named `piano`, the engine's own, it sounds
+  with a bank or without, 7 dB under the harp. So it is the general
+  bank's piano that has nothing at soft strengths, and nothing of the
+  engine's. The two sketches were heard with the bank and found good.
+  Not heard in a piece.
 
   Left: a cloud is made of its own sound and of nothing else; the
   strings, the drums and a generated part have none; grains are not
