@@ -58,7 +58,7 @@
 //! | `spatial` | placement around the head, for headphones |
 //! | `engine` | the clock and the mixing desk |
 //! | `heard` | which of a piece's sounds are heard: one alone, or all but one |
-//! | `finish` | what a render is given before it is published: loudness, glue, a limiter |
+//! | `finish` | what a render is given before it is published: loudness, glue, flattened peaks, a limiter |
 //! | `dsp`, `rng` | shared parts: noise, a filter, the seeded chance |
 //! | `playback` | the sound card, behind the `playback` feature |
 //!

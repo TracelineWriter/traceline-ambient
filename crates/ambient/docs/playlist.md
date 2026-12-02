@@ -149,6 +149,12 @@ more than a few decibels means the loudness asked is more than the music
 can give without being squeezed. `--example analyze` measures any WAV file
 the same way.
 
+Music with drums finished louder than that is where the limiter goes down
+most: it turns the whole mix down for each drum, and the music is heard to
+dip on every beat. `--clip 3` flattens up to three decibels of a peak
+instead, for the few milliseconds it lasts, and leaves the limiter what
+passes that. It is `0`, nothing flattened, unless said.
+
 `--example play` takes `--finish` and `--loudness` too, to hear a piece or
 a playlist as it will be published. It first renders the music in silence
 to hear how loud it is, a playlist that ends in whole, which takes a

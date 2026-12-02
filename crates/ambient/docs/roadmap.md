@@ -2381,6 +2381,31 @@ those five. Heard: the author listened the same day to the 22 seconds of
 Nebula VI it touches most, as they are and without the curve, at the
 same level, and kept the curve.
 
+Built on 2026-12-02: a second answer to a peak, for music with drums. A
+piece turned up past the limiter dipped on every kick: the limiter turns
+the whole mix down for a peak and lets go over half a second. Measured on
+a piece with a kick on every beat, at `level 1.25`, by comparing it with
+the same piece played too quietly for any limiter: the mix moved by
+3.2 dB from one sixteenth to the next. `clip`, in a piece's header, has so
+many decibels of a peak flattened instead, and the limiter answer only
+what passes that; with `clip 3` the same passage moved by 0.5 dB and came
+out 1 dB louder, 4.5% of its samples above the knee where the flattening
+starts. `render --finish --clip 3` does the same for a loud master, on a
+curve rebuilt four times finer than the samples so that the ceiling holds
+between them: finished at -9 LUFS, that passage moved by 1.1 dB where it
+moved by 2.9, and the fourth part of Blazing Rides finished at -11 LUFS
+asked nothing of the limiter where it asked 3 dB. A piece without `clip`
+and a render without `--clip` are identical to the bit to what they were:
+checked on seven renders, pieces, a seed, the lofi style, a playlist and a
+finished one. All of this is measured. Heard once, and kept by the
+author on 2026-12-02: one piece with a kick on every beat, at `level 1.25` with
+`clip 3`, finished at -9.5 LUFS with `--clip 3`. From how many decibels
+a flattened kick sounds crushed has not been heard: the « 3 or 4 » of
+the notation is an estimate.
+The engine's own flattening is done on the samples, with no finer curve:
+what it adds above half the sample rate folds back, which the soft stage
+of a piece without `clip` does too.
+
 What is left:
 
 - **The surges it found.** Built: the `check` example renders each piece
@@ -3082,13 +3107,36 @@ line plays are still what this row asks for.
   bank: the widow's two lines come back by 1.7 dB where their
   synthesisers do by 0.8 to 1.5; the lion's two, whose first is a
   recorded horn, by 4.1 and 4.4, where theirs do by under 1, and are
-  marked. Not
-  looked into: whether that is the horn's own swell, which an ear
-  takes for the instrument, or a note heard to be played again. The
-  lion was found good by ear with the bank, and the mark undoes
-  nothing. With a bank the two columns, loudspeakers and headphones,
-  say the same to a tenth of a decibel on every line tried; why was
-  not looked into either.
+  marked.
+
+  Looked into (2026-12-03), on the lion's longest note, an E of five
+  seconds, set alone as `check` sets it. It is the recording, and
+  nothing the engine adds. With no room at all the note still comes
+  back by 3.0 dB, of the 4.1; the room that holds still adds the
+  rest. Its `echo`, its `swell` and its `vibrato` change nothing: a
+  line played by an instrument takes no echo and no swell, the render
+  is the same to the bit with them and without, and without the
+  vibrato it measures the same. Held twelve seconds, dry, the horn
+  takes two seconds to come to its level, wavering on the way, by 4
+  dB on a C a sixth above, and from there it goes round: the same
+  rise and fall of one to two decibels every three seconds or so, the
+  loop of the recording and the player's breath in it. A C measures
+  6.3 dB and a G above it 4.3, dry. So the mark is a recorded horn
+  being one, which `check` cannot tell from a note played again, and
+  no setting of the piece takes it away. The lion was found good by
+  ear with the bank, and the mark undoes nothing. Not heard for this:
+  whether an ear takes the loop's three seconds for the instrument or
+  for a machine.
+
+  The two columns, loudspeakers and headphones, say the same to a
+  tenth of a decibel with a bank, on every line tried and on the eight
+  ways that note was set. The two renders are not the same sound, so
+  the tool does render both. But a line played by an instrument is
+  not placed for headphones as its synthesiser is, which the notation
+  says among its limits: the line itself is the same in both, and what
+  differs around it does not change how far it falls and rises.
+  Nothing is amiss in the tool. Why a synthesiser's line does measure
+  differently on headphones was not looked into.
 
   The room, which the engine can do something about. Its lengths move,
   so that a long tail does not ring like metal, and what it gives back
