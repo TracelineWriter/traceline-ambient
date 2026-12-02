@@ -549,6 +549,64 @@ What is left:
   settled; a piece alone has no way to end but to be cut, so its number
   is seldom one; and the loops, the band and the drone are not read, so
   a section where they play on is read as if they did not.
+- **Each line alone, section by section, measured and not heard.**
+  Built on 2026-12-02, after a sketch where the author heard three
+  things `check` had said nothing of: cracks, a verse that fell away
+  after its refrain, and a piano that could not be heard. Each was then
+  found by hand, rendering every line alone and measuring it section
+  by section. `check` now does that. It plays each written piece
+  through once, whole and then once for each of its sounds alone, cuts
+  each render into the sections played, and gives a table of the
+  loudness of the whole and of each line in each. Under the table it
+  marks the melody, `lead` or the line `--melody` names, where it is
+  more than 4 dB under what it was in the section before; a line that
+  starts a note in a section and is more than 20 dB under the loudest
+  line there; and a click, a step from one sample to the next of a
+  hundredth of full scale or more that is two and a half times the
+  largest step within four hundredths of a second of it. `--fall`,
+  `--under` and `--no-clicks` make each fail the command; without
+  them they are places to listen. The drums and the band are left out
+  of the last two: a stroke is a jump by design, and too short for its
+  loudness to say how well it is heard.
+
+  Where a section starts is read from the piece as the default seed
+  plays it, by the walk that already found a piece's last note: each
+  step as long as the tempo makes it there, the order followed where
+  it offers a choice, and a piece that loops played to the end of its
+  order, once.
+
+  The click is set on the one that was heard. On a lead of three
+  sawtooths sung on « o », notes joined, the engine as it was before
+  the crack was cured has nine such steps in eleven seconds, between
+  2.6 and 7.3 times the largest step near them; as it is now, no step
+  of that line stands above its neighbours at all. A test holds the
+  line to that.
+
+  Run on the 28 shipped pieces written in sections, with no bank: no
+  click, no line more than 20 dB under the loudest of a section it
+  plays in, and one melody that falls, the lead of Nebula into its
+  last section, `drift`, 5.6 dB under what it was in `theme`, where
+  the whole falls 6.7. That piece was approved by ear as it is: the
+  mark is a place to listen and nothing more.
+
+  Run again with both banks: still no click and no line far under
+  another, and five melodies that fall. Nebula's is the same. The lead
+  of Blazing Rides I falls 4.2 dB into `echo` and 11.6 into `leave`,
+  on the bank's horn; on the synthesiser that stands in for it, it
+  rises by 0.8 there. Solstice's falls 4.5 dB into `prayer`, and the
+  lion's 5.3 into `dusk`. So what a bank's instrument does to a line's
+  level is only seen with the bank, and under each table `check` names
+  the lines it heard as a stand-in.
+
+  None of this is heard, and the thresholds are set on one sketch.
+
+  Left: a line alone is that line with its share of the echo and the
+  room, not what is left of it under the others, so nothing here says
+  what another line hides; what is cast and not written has its level
+  said and is never marked, since nothing says where it plays; a
+  melody is compared with the section just before and no further
+  back; and it is one render for each line, a quarter of an hour for
+  the shipped pieces on the machine it was written on.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without
