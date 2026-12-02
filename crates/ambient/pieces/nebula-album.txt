@@ -20,7 +20,8 @@ format 1
 # Chosen by ear on 2026-12-02, under the theme of the first part, among
 # three sketches of the sequence and over the pulse in every bar:
 # « nebula-pulse-answer.txt » under « sketches/ », with « -rests » and
-# « -led » beside it. One place takes it: the first part.
+# « -led » beside it. Two places take it: the first part, and the return
+# of the last.
 [motif pace]
 1:2! -:2 5:2 -:2 3:2 -:2 5:2 -:2 |
 
