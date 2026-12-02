@@ -7067,6 +7067,26 @@ kick: as floor
                 5,
                 include_str!("../pieces/solstice-3.txt"),
             ),
+            (
+                "Blazing Rides I: the oath",
+                6,
+                include_str!("../pieces/blazing-rides-1.txt"),
+            ),
+            (
+                "Blazing Rides II: the riders",
+                5,
+                include_str!("../pieces/blazing-rides-2.txt"),
+            ),
+            (
+                "Blazing Rides III: the return",
+                5,
+                include_str!("../pieces/blazing-rides-3.txt"),
+            ),
+            (
+                "Blazing Rides IV: the ascent",
+                7,
+                include_str!("../pieces/blazing-rides-4.txt"),
+            ),
         ];
         for (title, sections, text) in shipped {
             assert!(

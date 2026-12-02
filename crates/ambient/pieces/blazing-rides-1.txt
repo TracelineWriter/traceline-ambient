@@ -1,10 +1,11 @@
-# « Blazing Rides », part one of four: the oath. A first draft, kept as a
-# sketch until an ear has been through it; what the four parts share is
-# in blazing-rides-album.txt beside this file.
+# « Blazing Rides », part one of four: the oath. The four are played as
+# one piece of music by « playlists/blazing-rides.txt », and what they
+# share is in blazing-rides-album.txt beside this file.
 #
 # A march heard from where it passes. It is the march the author heard
-# on 2026-11-30, epic-march.txt, with its short strings and its timpani's
-# roll, and an end made to be left: the next part comes in over it.
+# on 2026-11-30, « sketches/epic-march.txt », with its short strings and
+# its timpani's roll, and an end made to be left: the next part comes in
+# over it.
 #
 #   gather   the figure comes in under a wind, and the horns try the
 #            first bar of the theme from far off
@@ -17,13 +18,13 @@
 #            twice more, from further each time
 #   leave    one chord with no third in it, and the wind
 #
-# The levels are the march's, set by measure. Of what is new here, the
-# last two sections, nothing has been heard.
+# The levels are the march's, set by measure. The author heard the piece
+# through on 2026-12-01 and said it holds for this version; nothing was
+# said of this part apart from the others.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
-#       --example play -- \
-#       --piece crates/ambient/pieces/sketches/blazing-rides-1.txt \
+#       --example play -- --piece crates/ambient/pieces/blazing-rides-1.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2
 
 format 1

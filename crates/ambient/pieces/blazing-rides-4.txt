@@ -1,13 +1,16 @@
-# « Blazing Rides », part four of four: the ascent. A first draft, kept
-# as a sketch until an ear has been through it; what the four parts share
-# is in blazing-rides-album.txt beside this file.
+# « Blazing Rides », part four of four: the ascent. The four are played
+# as one piece of music by « playlists/blazing-rides.txt », and what they
+# share is in blazing-rides-album.txt beside this file.
 #
 # The last part, back in D minor on the ground of the first, a little
 # quicker. Its own theme is the ascent, a long note and three quick ones
 # that run up to the next; the timpani have those three notes too. Then
 # the four themes of the piece meet two by two, which is what the author
 # kept on 2026-11-30 of three ways for them to meet: the oath under the
-# ascent, and the return under the riders.
+# ascent, and the return under the riders. The second pair and the chord
+# the piece ends on sound a tone higher than they are written, in E
+# minor. Nothing prepares that lift: the first pair ends on D minor and
+# the second begins on E minor.
 #
 #   dawn     the figure comes in under a wind, the timpani try the three
 #            quick notes, and the horns the first bar of the theme
@@ -16,16 +19,22 @@
 #            trombones under them, over a drum in threes and twos
 #   turn     four bars on the dominant: the figure, and a roll that grows
 #   first    the oath on the trombones, the ascent over it on the horns
-#   second   the return on the trombones, the riders over it on the horns
-#   close    one chord with no third in it, a last roll, and silence
+#   second   the return on the trombones, the riders over it on the
+#            horns, a tone higher
+#   close    one chord with no third in it, on E, a last roll, and
+#            silence
 #
-# The two pairs are epic-finale-pairs.txt, as they were heard. The
-# levels are set by measure. Of the rest, nothing has been heard.
+# The two pairs are « sketches/epic-finale-pairs.txt », as they were
+# heard. The author heard the piece through on 2026-12-01, when it ended
+# in D minor, and said it holds for this version; nothing was said of
+# this part apart from the others. The lift was taken into it afterwards
+# that day: the author heard it in « sketches/epic-lift.txt », which plays
+# this ending both ways, and said it holds. It has not been heard in the
+# piece played through. The levels are set by measure.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
-#       --example play -- \
-#       --piece crates/ambient/pieces/sketches/blazing-rides-4.txt \
+#       --example play -- --piece crates/ambient/pieces/blazing-rides-4.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2
 
 format 1
@@ -104,9 +113,12 @@ lead2.level: 0.6 > 0.6
 lead: ascent
 
 # The return on the trombones, the riders over it on the horns: the drum
-# in threes and twos.
+# in threes and twos. It is written on the ground, in D minor, and sounds
+# a tone higher: every note of it, the chords and the bass with the two
+# themes.
 [second]
 like ground
+higher 2
 wind 0.05
 lead2: return down 7
 lead2.level: 0.6 > 0.6
@@ -118,9 +130,11 @@ kick: X..x..x.x..x..x.
 # soon after the brass. The wind stays down: nothing is left to come in
 # over it. The author heard a first ending, in which the choir died over
 # ten seconds under a wind coming up, and found that too long; heard
-# this one on 2026-11-30, and kept it.
+# this one on 2026-11-30, and kept it. It is written on D, as it was
+# heard then, and sounds on E, where the lift has left the piece.
 [close]
 bars 6
+higher 2
 wind 0.05
 strings: [d3 a3 d4 a4]:52 -:44
 strings.level: 1.1 > 0.7 > 0.3

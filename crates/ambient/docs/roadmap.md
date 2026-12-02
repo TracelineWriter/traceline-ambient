@@ -12,8 +12,9 @@ Last gone through on 2026-11-28, against the commits of that day.
 ## Where things stand
 
 - **Three kinds of piece in one notation**, written, generated and groove,
-  and pieces that mix them. Twenty-six shipped pieces, an album of eight
-  and a smaller one of three among them, and four playlists.
+  and pieces that mix them. Thirty shipped pieces, an album of eight, a
+  smaller one of three and a piece in four parts among them, and five
+  playlists.
 - **A player** that plays a piece or a playlist, reloads a file as it is
   saved, and places the sound for headphones or loudspeakers by itself.
 - **A renderer** that writes a piece or a whole playlist to a file.
@@ -633,26 +634,30 @@ heard only where a line says so:
   snare written ninth under their fullest sections, which the author
   therefore never heard: it is taken out of those already listened to,
   so that they stay what was heard.
-- **A piece in four parts, in draft.** The author heard four themes
-  written over the march's ground on 2026-11-30,
+- **A piece in four parts, « Blazing Rides ».** The author heard four
+  themes written over the march's ground on 2026-11-30,
   `pieces/sketches/epic-theme-*.txt`, and kept all four; heard the four
   at once, which was too loaded; and kept, of three lighter ways for
-  them to meet, two at a time, `epic-finale-pairs.txt`. A first draft of
-  the piece is beside them, `blazing-rides-*.txt` and a playlist, four
-  parts of six and a half minutes in all, under a working title: a
-  march, a gallop, a chorale and a last part that ends on the two pairs.
-  The author heard it through once that day and said two things, both
-  of its last seconds: three strokes of the kick came round again under
-  the choir as it died, a grid written shorter than its section, which
-  is corrected; and the choir took too long to die under a wind coming
-  up, so it is let go soon after the brass and the wind stays down,
-  which the author heard and kept. **The author heard it through again
-  on 2026-12-01 and said it holds for this version**, which may be
-  reworked later; nothing was said of one part apart from the others. It
-  was heard from the player, on headphones, and so placed around the
-  listener. Its levels are a measure's. It was first called a small
-  album: on 2026-12-01 the author said that, if it is published, it will
-  be as a piece, because of its length.
+  them to meet, two at a time, `epic-finale-pairs.txt`. The piece is
+  made of them, `pieces/blazing-rides-*.txt` and the playlist
+  `playlists/blazing-rides.txt`, four parts of six and a half minutes in
+  all: a march, a gallop, a chorale and a last part that ends on the two
+  pairs. The author heard a first draft through once that day and said
+  two things, both of its last seconds: three strokes of the kick came
+  round again under the choir as it died, a grid written shorter than
+  its section, which is corrected; and the choir took too long to die
+  under a wind coming up, so it is let go soon after the brass and the
+  wind stays down, which the author heard and kept. **The author heard
+  it through again on 2026-12-01 and said it holds for this version**,
+  which may be reworked later; nothing was said of one part apart from
+  the others. It was heard from the player, on headphones, and so placed
+  around the listener. Its levels are a measure's. It was first called a
+  small album: on 2026-12-01 the author said that, if it is published,
+  it will be as a piece, because of its length. It was kept as a sketch
+  until then, under a working title, which the author kept that day.
+  Moving it among the shipped pieces changed nothing in its sound: the
+  playlist renders as it did, to the bit. Its ending was then lifted a
+  tone, at the author's word, which is the next entry.
 - **A section in another key.** Asked for on 2026-12-01, once the piece
   above had been heard. A key is said once, for the piece, and a motif
   moves by degrees: the lift a theme is given the last time it comes
@@ -667,20 +672,29 @@ heard only where a line says so:
   `pieces/sketches/epic-lift.txt` plays the end of the piece as it is
   and then with its second pair of themes and its close a tone higher,
   two sections of two lines each: **the author heard it on 2026-12-01
-  and said the lift holds**. The piece itself is not changed by it and
-  still ends in D minor. Measured: where D and A stood out in the first,
+  and said the lift holds**, then asked for it in the piece. The last
+  part says `higher 2` in its second pair and in its close, and the
+  piece ends in E minor. The lift was heard in that sketch, from the
+  four bars that lead to the two pairs, and not in the piece played
+  through. Measured in the sketch: where D and A stood out in the first,
   E and B do in the second, by 8 dB at least, and `check` finds the bass
-  on its chord at every place a chord starts.
+  on its chord at every place a chord starts. Measured in the piece: the
+  playlist renders as it did, to the sample, up to the second pair, at
+  5:49, and differs from there to its end; the pair before it is what it
+  was, and over the last chord E and B stand out where D and A did.
 
 What is left, in the order proposed:
 
-- **Of the piece in four parts**: it is still a sketch under a working
-  title, and the author may rework it. Its brass is tongued, each note
-  let go at nine tenths, because a note said again on a recorded line
-  was silenced by the end of the one before; and `check` still marks
-  four held notes in it, since it reads a held note with the settings of
-  its sound and not with a section's curve, which is how those notes are
-  sent to the room that holds still.
+- **Of the piece in four parts**: the author may rework it, and has not
+  heard it through since its ending was lifted. Its brass is tongued,
+  each note let go at nine tenths, because a note said again on a
+  recorded line was silenced by the end of the one before; and `check`
+  still marks four held notes in it, since it reads a held note with the
+  settings of its sound and not with a section's curve, which is how
+  those notes are sent to the room that holds still. It marks a fifth
+  since the lift: the last note of the trombones, which no curve sends
+  to that room, comes back by 3.3 dB on E where it did by 1.5 on D, read
+  on what stands in for them without a bank.
 - **Of notes shorter than a step**: a drum grid writes them since
   2026-12-01, as a group that fills a beat, under *Electronic music
   with a beat* below; a motif played `varied` must be in whole
