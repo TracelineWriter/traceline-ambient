@@ -1374,8 +1374,8 @@ Four settings are **effects**, and each synthesiser has its own:
   It is a choice and not a number, so no curve moves it, and it does
   nothing while `drive` is 0. A fuzz tells most on a sound of several
   oscillators, a `detune` or a few `voices`. On the pad each note of a
-  chord is driven by itself: the notes do not grind against one another
-  as the strings of a guitar do in an amplifier.
+  chord is driven by itself: for the notes to grind against one another,
+  as the strings of a guitar do in an amplifier, the pad has `grind`.
 - `chorus` adds copies of the sound that drift a few milliseconds behind
   it, one to each side. It is what makes one oscillator sound like several
   and a narrow sound wide; on the pad it is the classic string-synthesiser
@@ -1501,6 +1501,26 @@ lead does. Unless told, the pad is slow to come and slow to go:
 Everything else is as the table gives it for the lead. A slow oscillator
 on the pad turns for all its notes together, so a chord opens and closes
 as one. `pieces/halo.txt` is a study of it.
+
+The pad has one setting that no other machine has, `grind`, from 0 to 1
+and 0 by default: how hard a chord is driven as one sound. A `drive`
+bends each note by itself, and a chord of driven notes is still a clean
+chord of them. Driven together, each note bends the others, and tones
+are heard that none of them plays, their sums and their differences:
+the grain of a chord of a guitar in an amplifier. What comes of it is
+dulled as a loudspeaker dulls it, the more so the more it is driven. A
+fifth, or a fifth and an octave, stays a chord; a third roughens, and
+four notes close together are a growl.
+
+```text
+[sound pad]
+grind 0.8
+```
+
+The chord is driven as if it were at its full level whatever its level
+is, so one that dies away keeps its colour as it goes, and a `sustain`
+or the pump under it is heard as it was. It is a number, and a curve
+moves it. One note alone hardly changes.
 
 `[sound drums]` has three. `level`, from 0 to 2 and 1 by default, is for the
 drums as a whole. `kit` chooses what plays the grids: `box`, the default, is
@@ -2610,9 +2630,12 @@ are not forgotten and so that a writer does not look for what is not there.
   one for all the oscillators of a note. A note carries it as it opens
   and closes, with `travel`, but how hard the note is struck does not
   move it.
-- The drive is each note's own: a chord of the pad is not driven as one
-  sound, and the strings have none. It has no cut flatter than `soft`
-  after the filter: driven all the way, `soft` is all but flat already.
+- The drive is each note's own, and the strings have none. Only the pad
+  drives a chord as one sound, with `grind`, and that has one curve and
+  one loudspeaker, the engine's: nothing chooses how it bites or how
+  dull it is. A part the engine composes on the pad's synthesiser has
+  none. The drive has no cut flatter than `soft` after the filter:
+  driven all the way, `soft` is all but flat already.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
   cannot be set, only how much of it there is. A tone cannot bend
