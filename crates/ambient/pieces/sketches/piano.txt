@@ -12,11 +12,10 @@
 # then again with a second
 #       --soundfont target/ambient/traceline-ambient-detailed.sf2
 #
-# Without a bank it is played by the engine's own keys.
-#
-# A third piano is one measured and written down as a table, which the
-# engine plays by itself (see tools/piano-model/README.md). In place of
-# the second --soundfont, or with no bank at all:
+# Without a bank it is played by the engine's own piano: one measured on
+# the detailed bank's and written down as a table, which the engine ships
+# and plays by itself (see tools/piano-model/README.md). Another table,
+# made on that workbench, is heard in its place with
 #
 #       --piano target/ambient/piano-model/piano.txt
 

@@ -274,9 +274,11 @@ The synthesisers, the strings, the pad, the struck instruments, the
 generated parts and the drone, and the band's piano and bass all follow
 it. A sampled instrument does not: a bank plays its notes where it
 recorded them, and what stands in for it without a bank stays on the
-keyboard too, so that a piece is in one tuning with a bank and without. A tuning saved into a file that is playing is taken up by
-the next note of the machines and the band; loops keep the one they were
-cast in until the piece is started again.
+keyboard too, so that a piece is in one tuning with a bank and without.
+Nor does the `piano`: its strings are where they were measured. A tuning
+saved into a file that is playing is taken up by the next note of the
+machines and the band; loops keep the one they were cast in until the
+piece is started again.
 
 ## Sections
 
@@ -1632,6 +1634,7 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument snare`, `snare-deep` | a snare drum, a skin over wires |
 | `instrument cymbal`, `cymbal-wash` | a cymbal: a short note is a hat, a long one a crash |
 | `instrument keys` | the recorded electric piano of the lofi style |
+| `instrument piano` | the engine's own piano: a grand measured note by note on a recording, and played from the table of its partials |
 | `instrument ensemble` | a string machine of the line's own |
 | `instrument synthesiser` | its own synthesiser: for a second lead or sequence, which otherwise takes the instrument of the first |
 
@@ -1641,6 +1644,9 @@ feature, gives way to the instrument named after `or`; with none named, the
 line is played by its synthesiser, set as its block sets it. Write the
 block for both: the synthesiser is the piece's own version of the line. The
 `play` example says at the start what plays each such line.
+
+A line written for a piano says `instrument sampled piano or piano`: the
+bank's piano where there is one, and the engine's own where there is none.
 
 What the block says still counts, as far as an instrument can take it:
 
@@ -1863,6 +1869,7 @@ notes:
 | `glass` | a struck glass or a small bell: a pure tone under bright partials that are not in tune with it | a glint, high up |
 | `pluck` | a plucked string, a harp or a kalimba: bright at once, then dark | phrases and arpeggios |
 | `keys` | the electric piano of the lofi style, a recording | phrases; anything struck and warm |
+| `piano` | a grand piano: measured note by note on a recording and played from the table of its partials, with no recording in it | what is written for a piano: phrases, slow low notes, a chord run through |
 | `ensemble` | the string machine of the written pieces: wide and a little grainy | a body with more grain than `strings` |
 | `sequence`, `bass`, `lead` | the three synthesisers of the written pieces, each with the patch the piece gives it in its `[sound]` block | a plucked line, a low voice, a singing one |
 | `polysynth` | the pad of the written pieces, the synthesiser that plays chords, as `[sound pad]` sets it. It is not `pad`, which is the soft tone above | a body made of several oscillators a note, slow to come and to go; whatever the piece makes of its pad |
@@ -1882,7 +1889,11 @@ notes:
 its own. For them `hold` is how long the note rings, and `attack` is not
 used. The others are **held**: the note rises over its `attack`, lasts its
 `hold`, and fades over its `release`. `keys` is struck too, but a recorded
-note has its own length: `hold` is how long the key stays down.
+note has its own length: `hold` is how long the key stays down. So it is
+for `piano`: its note dies away as a string does, and is damped when the
+key is let go. A louder part strikes it harder, which is brighter and not
+only louder, up to a firm blow: it was measured no further, and a harder
+one is that blow made louder.
 
 `marimba`, `vibes`, `kalimba` and `bowl` are struck as well, and made
 another way: each is the few frequencies its bar, its tine or its bowl
@@ -1922,10 +1933,11 @@ A part can set its instrument, with three lines of its own:
 | `vibrato 8 5.5` | a vibrato of the part's own: its depth in cents, 0 to 50, and if wanted its rate in hertz, 0.5 to 12. `vibrato 0` takes it away | the instrument's: the flute and the strings have one |
 
 The players take them too, each in its own way. `brightness` turns up or
-down what `keys` and `ensemble` have above 800 Hz, and opens or closes the
-filter of a synthesiser. `vibrato` bends the pitch of `keys` and `ensemble`;
-on a synthesiser it takes the place of the patch's own, and its rate is the
-synthesiser's. `breath` is for the first six only.
+down what `keys`, `piano` and `ensemble` have above 800 Hz, and opens or
+closes the filter of a synthesiser. `vibrato` bends the pitch of `keys` and
+`ensemble`, and does nothing to `piano`; on a synthesiser it takes the
+place of the patch's own, and its rate is the synthesiser's. `breath` is
+for the first six only.
 
 A synthesiser played by a part is the piece's: write a `[sound lead]` block
 to shape it, as for a written track. It sounds up to four notes of the part
@@ -1966,9 +1978,9 @@ then played by a *stand-in*, one of the engine's own instruments:
 - the one the part names after `or`, as in `instrument sampled cello or
   ensemble`;
 - otherwise the nearest by family: bowed strings on `strings`, harp and
-  guitars on `pluck`, struck metal and wood on `glass`, pianos on `keys`,
-  flutes on `flute`, reeds, brass and organs on `reed`, voices and pads on
-  `pad`.
+  guitars on `pluck`, struck metal and wood on `glass`, pianos on `piano`,
+  electric pianos and the harpsichord on `keys`, flutes on `flute`, reeds,
+  brass and organs on `reed`, voices and pads on `pad`.
 
 A piece file never depends on a bank to be read. The `play` example says, as
 it starts, what plays each part, and which parts are stood in for.
@@ -2773,8 +2785,8 @@ are not forgotten and so that a writer does not look for what is not there.
   starts within a millisecond of its moment, not on its exact frame.
 - An instrument cannot be made in the file: a part sets brightness, breath
   and vibrato, but not the harmonics or the partials themselves.
-- `breath` does nothing on `keys`, `ensemble` and the synthesisers, and a
-  synthesiser's vibrato keeps its own rate.
+- `breath` does nothing on `keys`, `piano`, `ensemble` and the
+  synthesisers, and a synthesiser's vibrato keeps its own rate.
 - A part on a synthesiser shares the patch of the written track of the same
   name: the two cannot be set apart.
 - The place of a loop between left and right cannot be chosen.

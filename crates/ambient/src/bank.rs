@@ -1790,7 +1790,7 @@ mod tests {
         let asked = crate::instrument::Instrument::Sampled(ours);
         let played = |bank| crate::soundfont::played_by(asked, None, Some(bank), RATE);
         assert_eq!(played(&made), asked);
-        assert_eq!(played(&under), crate::instrument::Instrument::Keys);
+        assert_eq!(played(&under), crate::instrument::Instrument::Piano);
     }
 
     #[test]

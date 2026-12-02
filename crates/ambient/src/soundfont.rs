@@ -187,8 +187,11 @@ pub(crate) fn line_played_by(
 /// another bank is of the family of its program.
 pub(crate) fn fallback(number: u16) -> Instrument {
     match place(number).1 {
-        // Pianos and electric pianos.
-        0..=7 => Instrument::Keys,
+        // The pianos that have strings and a soundboard: the engine has
+        // one of its own, measured on a grand.
+        0..=3 => Instrument::Piano,
+        // Electric pianos, the harpsichord and the clavinet.
+        4..=7 => Instrument::Keys,
         // Struck metal, wood and glass.
         8..=15 => Instrument::Glass,
         // Organs and accordions.
@@ -622,7 +625,11 @@ mod tests {
             ("flute", Instrument::Flute),
             ("clarinet", Instrument::Reed),
             ("vibraphone", Instrument::Glass),
+            // A piano is stood in for by the engine's own, and what is
+            // struck but has no soundboard by the recorded electric one.
+            ("piano", Instrument::Piano),
             ("electric-piano", Instrument::Keys),
+            ("harpsichord", Instrument::Keys),
             ("warm-pad", Instrument::Pad),
             ("choir", Instrument::Pad),
         ] {
@@ -733,8 +740,13 @@ mod tests {
                 Instrument::Strings
             );
         }
-        // Without it a piano is the engine's keys, as before.
-        assert_eq!(played_by(piano, None, None, 48_000.0), Instrument::Keys);
+        // Without it a piano is the engine's own, measured too: the one
+        // it ships. A part may still choose another to stand in.
+        assert_eq!(played_by(piano, None, None, 48_000.0), Instrument::Piano);
+        assert_eq!(
+            played_by(piano, Some(Instrument::Keys), None, 48_000.0),
+            Instrument::Keys
+        );
         // Laid under or over another bank, it is still there.
         let other = SoundBank::measured_piano(&crate::piano::small_table()).expect("a table");
         assert!(other.improved_by(bank.clone()).measured(PIANO).is_some());

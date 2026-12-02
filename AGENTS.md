@@ -195,8 +195,9 @@ cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
 Everything made by the tools goes under `target/ambient/`, which git
 ignores: renders, albums, the banks and their sources, listening notes.
 Banks are hundreds of megabytes: never commit one, nor any audio that is
-not a shipped asset. A recording added to `assets/` needs its source, its
-licence and its credit in the README beside it, and in `NOTICE`.
+not a shipped asset. A recording added to `assets/`, or anything drawn
+from one as the piano's table is, needs its source, its licence and its
+credit in the README beside it, and in `NOTICE`.
 
 ## Where to look next
 
@@ -208,7 +209,7 @@ licence and its credit in the README beside it, and in `NOTICE`.
 | What is built, heard and left | `crates/ambient/docs/roadmap.md` |
 | What each tool takes | the top of each file in `crates/ambient/examples/` |
 | The bank of sampled instruments | `crates/ambient/bank/recipe.txt`, `detailed.txt` |
-| The shipped recordings and their licences | `crates/ambient/assets/lofi/README.md` |
+| The shipped recordings, the piano's table and their licences | the README in each folder of `crates/ambient/assets/` |
 
 ## Maintaining this file
 

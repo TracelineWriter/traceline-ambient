@@ -2,10 +2,11 @@
 //!
 //! Most parts are played by loop voices, which make their own sound. A
 //! part may instead name an instrument that already exists elsewhere in
-//! the engine: the recorded electric piano of the lofi style, the string
-//! machine of the written pieces, or one of their three synthesisers. The
-//! part still decides when a note starts and which one; a [`PartPlayer`]
-//! is what sounds it.
+//! the engine: the recorded electric piano of the lofi style, the piano
+//! played from the table of its partials, the string machine of the
+//! written pieces, or one of their three synthesisers. The part still
+//! decides when a note starts and which one; a [`PartPlayer`] is what
+//! sounds it.
 //!
 //! Each such part has a player of its own, so that its brightness, its
 //! vibrato and its place around the listener are its own too.
@@ -52,7 +53,8 @@ enum Sound {
     Strings(Box<StringMachine>),
     Synth(Box<PartSynth>),
     Struck(Box<Modal>),
-    /// The measured piano, played in place of a sampled one.
+    /// The measured piano: the engine's own, or one handed over in a
+    /// bank and played in place of a sampled one.
     Piano(Box<Piano>),
     /// A sampled instrument, and the sample rate its holds are counted at.
     #[cfg(feature = "soundfont")]
@@ -139,12 +141,22 @@ impl PartPlayer {
         bank: Option<&SoundBank>,
         sample_rate: f64,
     ) -> Self {
-        let sound = match outboard {
-            Outboard::Sampled(program) => Self::sampled(program, vibrato, bank, sample_rate),
-            Outboard::Keys => Sound::Keys(Box::new(match keys {
+        let recorded = || {
+            Sound::Keys(Box::new(match keys {
                 Some(keys) => keys.another(),
                 None => Keys::new(sample_rate),
-            })),
+            }))
+        };
+        let sound = match outboard {
+            Outboard::Sampled(program) => Self::sampled(program, vibrato, bank, sample_rate),
+            Outboard::Keys => recorded(),
+            // The engine's own piano. Its table is read, a test says so:
+            // were it not, the recorded piano would play rather than
+            // leave the part silent.
+            Outboard::Piano => match crate::piano::shipped() {
+                Some(table) => Sound::Piano(Box::new(Piano::new(table, sample_rate))),
+                None => recorded(),
+            },
             Outboard::Ensemble => Sound::Strings(Box::new(StringMachine::new(
                 sample_rate,
                 sounds.strings_vowel,

@@ -2231,6 +2231,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
             Instrument::Sampled(_)
                 | Instrument::Struck(_)
                 | Instrument::Keys
+                | Instrument::Piano
                 | Instrument::Ensemble
         )
     };
@@ -2240,7 +2241,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
     };
     let instrument = Instrument::named(asked).filter(takes_a_line).ok_or_else(|| {
         format!(
-            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys or ensemble, or « synthesiser » to keep its own"
+            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys, piano or ensemble, or « synthesiser » to keep its own"
         )
     })?;
     let stand_in = match stand_in {
@@ -2252,7 +2253,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
                 .filter(|_| matches!(instrument, Instrument::Sampled(_)))
                 .ok_or_else(|| {
                     format!(
-                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
+                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys, piano or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
                     )
                 })?,
         ),
@@ -6804,7 +6805,7 @@ kick: as floor
             (with("loops 3", "loops 40"), "between 1 and 32"),
             (
                 with("loops 3", "loops 3\ninstrument kazoo"),
-                "a part plays pad, flute, strings, reed, glass, pluck, keys, ensemble, sequence, bass, lead",
+                "a part plays pad, flute, strings, reed, glass, pluck, keys, piano, ensemble, sequence, bass, lead",
             ),
             (with("[part tune]", "[part body]"), "two parts called"),
             (with("layer 7 4 0.07", "layer 7 4"), "three numbers"),
@@ -7619,6 +7620,7 @@ kick: as floor
             "cymbal",
             "cymbal-wash",
             "keys",
+            "piano",
             "ensemble",
         ] {
             let named = sounds(&format!("[sound sequence]\ninstrument {own}"));
@@ -7628,6 +7630,11 @@ kick: as floor
                 "{own}"
             );
         }
+        // The bank's piano, and the engine's own where there is none.
+        let piano = sounds("[sound lead]\ninstrument sampled piano or piano");
+        let played = piano.lead.played.expect("the lead names an instrument");
+        assert_eq!(played.instrument, Instrument::Sampled(0));
+        assert_eq!(played.stand_in, Some(Instrument::Piano));
         // The second lead is the first again, instrument included, and
         // takes its own synthesiser back if it says so.
         assert_eq!(cello.lead2.played, cello.lead.played);

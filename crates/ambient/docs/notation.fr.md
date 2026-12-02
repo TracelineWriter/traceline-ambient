@@ -289,10 +289,11 @@ Les synthétiseurs, les cordes, la nappe, les instruments frappés, les
 parties générées et le bourdon, le piano et la basse du groupe le suivent
 tous. Un instrument échantillonné, non : une banque joue ses notes là où
 elle les a enregistrées, et ce qui le remplace sans banque reste aussi sur
-le clavier, pour qu'un morceau ait le même accord avec une banque et sans. Un accord enregistré dans un fichier qui joue est
-pris par la note suivante des machines et du groupe ; les boucles gardent
-celui dans lequel elles ont été tirées jusqu'à ce que le morceau soit
-relancé.
+le clavier, pour qu'un morceau ait le même accord avec une banque et sans.
+Le `piano` non plus : ses cordes sont là où elles ont été mesurées. Un
+accord enregistré dans un fichier qui joue est pris par la note suivante
+des machines et du groupe ; les boucles gardent celui dans lequel elles ont
+été tirées jusqu'à ce que le morceau soit relancé.
 
 ## Les sections
 
@@ -1723,6 +1724,7 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument snare`, `snare-deep` | une caisse claire, une peau sur des fils |
 | `instrument cymbal`, `cymbal-wash` | une cymbale : une note courte est une charleston, une longue un crash |
 | `instrument keys` | le piano électrique enregistré du style lofi |
+| `instrument piano` | le piano du moteur : un piano à queue mesuré note par note sur un enregistrement, et joué depuis la table de ses partiels |
 | `instrument ensemble` | une machine à cordes propre à la ligne |
 | `instrument synthesiser` | son propre synthétiseur : pour un second soliste ou une seconde séquence, qui sinon prend l'instrument du premier |
 
@@ -1733,6 +1735,10 @@ banque, ou de l'option `soundfont`, cède la place à l'instrument nommé après
 son bloc le règle. Écrivez le bloc pour les deux : le synthétiseur est la
 version de la ligne qui appartient au morceau. L'exemple `play` dit, au
 démarrage, ce qui joue chacune de ces lignes.
+
+Une ligne écrite pour un piano dit `instrument sampled piano or piano` : le
+piano de la banque là où il y en a une, et celui du moteur là où il n'y en
+a pas.
 
 Ce que dit le bloc compte encore, dans la mesure où un instrument peut le
 prendre :
@@ -1963,6 +1969,7 @@ partie confie ses notes :
 | `glass` | un verre frappé ou une petite cloche : un son pur sous des partiels brillants qui ne sont pas accordés avec lui | un éclat, tout en haut |
 | `pluck` | une corde pincée, harpe ou kalimba : brillante d'abord, puis sombre | les phrases et les arpèges |
 | `keys` | le piano électrique du style lofi, un enregistrement | les phrases ; tout ce qui est frappé et chaud |
+| `piano` | un piano à queue : mesuré note par note sur un enregistrement et joué depuis la table de ses partiels, sans aucun enregistrement dedans | ce qui s'écrit pour un piano : des phrases, des notes graves et lentes, un accord égrené |
 | `ensemble` | la machine à cordes des morceaux écrits : large et un peu granuleuse | un corps plus granuleux que `strings` |
 | `sequence`, `bass`, `lead` | les trois synthétiseurs des morceaux écrits, chacun avec le son que le morceau lui donne dans son bloc `[sound]` | une ligne pincée, une voix grave, une voix qui chante |
 | `polysynth` | la nappe des morceaux écrits, le synthétiseur qui joue des accords, tel que `[sound pad]` le règle. Ce n'est pas `pad`, qui est le son doux ci-dessus | un corps fait de plusieurs oscillateurs par note, lent à venir et à partir ; ce que le morceau fait de sa nappe |
@@ -1983,7 +1990,12 @@ d'elle-même. Pour eux, `hold` est la durée pendant laquelle la note
 résonne, et `attack` ne sert pas. Les autres sont **tenus** : la note monte
 pendant son `attack`, dure son `hold`, et s'efface pendant son `release`.
 `keys` est frappé lui aussi, mais une note enregistrée a sa propre durée :
-`hold` est le temps pendant lequel la touche reste enfoncée.
+`hold` est le temps pendant lequel la touche reste enfoncée. Il en va de
+même pour `piano` : sa note s'éteint comme une corde, et elle est étouffée
+quand la touche est relâchée. Une partie plus forte le frappe plus fort, ce
+qui est plus brillant et pas seulement plus fort, jusqu'à un coup ferme :
+il n'a pas été mesuré au-delà, et un coup plus dur est ce coup-là rendu
+plus fort.
 
 `marimba`, `vibes`, `kalimba` et `bowl` sont frappés eux aussi, et faits
 autrement : chacun est les quelques fréquences auxquelles sa lame ou son
@@ -2026,11 +2038,11 @@ Une partie peut régler son instrument, par trois lignes à elle :
 | `vibrato 8 5.5` | un vibrato propre à la partie : sa profondeur en cents, de 0 à 50, et si on veut sa vitesse en hertz, de 0,5 à 12. `vibrato 0` le retire | celui de l'instrument : la flûte et les cordes en ont un |
 
 Les musiciens les prennent aussi, chacun à sa façon. `brightness` monte ou
-baisse ce que `keys` et `ensemble` ont au-dessus de 800 Hz, et ouvre ou
-ferme le filtre d'un synthétiseur. `vibrato` fait onduler la hauteur de
-`keys` et d'`ensemble` ; sur un synthétiseur il remplace celui du son, et sa
-vitesse reste celle du synthétiseur. `breath` ne vaut que pour les six
-premiers.
+baisse ce que `keys`, `piano` et `ensemble` ont au-dessus de 800 Hz, et
+ouvre ou ferme le filtre d'un synthétiseur. `vibrato` fait onduler la
+hauteur de `keys` et d'`ensemble`, et ne fait rien à `piano` ; sur un
+synthétiseur il remplace celui du son, et sa vitesse reste celle du
+synthétiseur. `breath` ne vaut que pour les six premiers.
 
 Un synthétiseur joué par une partie est celui du morceau : écrivez un bloc
 `[sound lead]` pour le façonner, comme pour une piste écrite. Il fait
@@ -2075,8 +2087,9 @@ banque ne peut pas être jouée à la cadence audio en cours, ou le moteur a
   or ensemble` ;
 - sinon le plus proche par famille : les cordes frottées sur `strings`, la
   harpe et les guitares sur `pluck`, le métal et le bois frappés sur
-  `glass`, les pianos sur `keys`, les flûtes sur `flute`, les anches, les
-  cuivres et les orgues sur `reed`, les voix et les nappes sur `pad`.
+  `glass`, les pianos sur `piano`, les pianos électriques et le clavecin
+  sur `keys`, les flûtes sur `flute`, les anches, les cuivres et les orgues
+  sur `reed`, les voix et les nappes sur `pad`.
 
 Un fichier de morceau ne dépend jamais d'une banque pour être lu. L'exemple
 `play` dit, au démarrage, ce qui joue chaque partie, et quelles parties sont
@@ -2934,8 +2947,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Un instrument ne se fabrique pas dans le fichier : une partie règle la
   brillance, le souffle et le vibrato, mais pas les harmoniques ni les
   partiels eux-mêmes.
-- `breath` ne fait rien sur `keys`, `ensemble` et les synthétiseurs, et le
-  vibrato d'un synthétiseur garde sa propre vitesse.
+- `breath` ne fait rien sur `keys`, `piano`, `ensemble` et les
+  synthétiseurs, et le vibrato d'un synthétiseur garde sa propre vitesse.
 - Une partie sur un synthétiseur partage le son de la piste écrite du même
   nom : les deux ne se règlent pas séparément.
 - La place d'une boucle entre la gauche et la droite ne se choisit pas.

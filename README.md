@@ -20,8 +20,8 @@ sections, its loops and its tempo. With no piece at all it follows its own
 rules from a seed. How that text comes to be written is its author's
 business: by hand, with the help of an AI, or one and then the other. And
 no neural network makes the sound: an instrument is synthesised from
-rules, read from a recording, or, for a piano on trial, played from a
-model measured on the recordings of a real one.
+rules, read from a recording, or, for the piano, played from a model
+measured on the recording of a real one.
 
 It began as an endless ambient generator in the manner of Brian Eno's
 [*Music for Airports*](https://reverbmachine.com/blog/deconstructing-brian-eno-music-for-airports/):
@@ -229,3 +229,10 @@ lofi style, keep their own licences (CC BY 4.0 and CC0). They are named in
 [`crates/ambient/assets/lofi/README.md`](crates/ambient/assets/lofi/README.md).
 An application that ships the engine with those recordings must give that
 credit.
+
+The engine's piano holds no recording, but it is a table of numbers
+measured on one, the Salamander Grand Piano by Alexander Holm (CC BY 3.0),
+and drawn from it. It is named in `NOTICE` too, with its source and what
+was changed in
+[`crates/ambient/assets/piano/README.md`](crates/ambient/assets/piano/README.md),
+and an application that ships the engine must give that credit as well.

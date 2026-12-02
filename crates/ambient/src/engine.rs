@@ -2299,7 +2299,7 @@ mod tests {
         // at: the piece says its piano is played as asked.
         let piano = one_part("sampled piano");
         assert_eq!(piano.players(Some(&bank), RATE)[0].2, "sampled piano");
-        assert_eq!(piano.players(None, RATE)[0].2, "keys");
+        assert_eq!(piano.players(None, RATE)[0].2, "piano");
         let measured = render("sampled piano", Some(&bank), 512);
         assert!(measured.iter().all(|sample| sample.is_finite()));
         // Not the stand-in: the table.
@@ -2314,6 +2314,48 @@ mod tests {
             render("sampled cello", None, 512)
         );
         assert_eq!(render("pad", Some(&bank), 512), render("pad", None, 512));
+    }
+
+    #[test]
+    fn without_a_bank_a_piano_part_is_played_by_the_piano_the_engine_ships() {
+        let config = AmbientConfig {
+            seed: 3,
+            sample_rate: RATE,
+            density: 1.0,
+            ..AmbientConfig::default()
+        };
+        let render = |instrument: &str, bank: Option<&SoundBank>, block_frames: usize| {
+            let piece = one_part(instrument);
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(piece), bank),
+                None => AmbientEngine::with_piece(config, piece),
+            };
+            let mut out = vec![0.0; 20 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // The engine's own piano is an instrument a part may name, and
+        // it is what stands in for a sampled piano where no bank has
+        // one: the piece says so, and the two are one render.
+        let own = render("piano", None, 512);
+        assert!(own.iter().all(|sample| sample.is_finite()));
+        assert!(own.iter().any(|sample| sample.abs() > 0.001));
+        assert_eq!(one_part("sampled piano").players(None, RATE)[0].2, "piano");
+        assert_eq!(render("sampled piano", None, 512), own);
+        // Whatever the size of the blocks.
+        assert_eq!(own, render("piano", None, 64));
+        assert_eq!(own, render("piano", None, 477));
+        // It is the table the engine ships: handed over in a bank, as a
+        // table made on the workbench is, the same table plays the same.
+        let handed = SoundBank::measured_piano(crate::piano::SHIPPED).expect("the shipped table");
+        assert_eq!(render("sampled piano", Some(&handed), 512), own);
+        // A part that chose the recorded electric piano to stand in
+        // still has it.
+        let chosen = render("sampled piano or keys", None, 512);
+        assert_ne!(chosen, own);
+        assert_eq!(chosen, render("keys", None, 512));
     }
 
     /// The bank the trial was made with, if this machine has it: it is

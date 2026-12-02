@@ -7,3 +7,12 @@ for, in crates/ambient/assets/lofi/README.md:
 
 - Rhodes samples based on jRhodes3d by Jeffrey Learman, CC BY 4.0.
 - Drum samples from Virtuosity Drums by Versilian Studios, CC0.
+
+It also includes a piano that holds no recording: a table of numbers
+measured on one made by others, and drawn from it. Its source, what was
+changed and the credit it asks for are in
+crates/ambient/assets/piano/README.md:
+
+- Piano table measured on the Salamander Grand Piano by Alexander Holm,
+  in the SF2 version assembled by roberto@zenvoid.org for the FreePats
+  project, CC BY 3.0.
