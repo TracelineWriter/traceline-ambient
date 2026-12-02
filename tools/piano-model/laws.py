@@ -16,8 +16,8 @@ import numpy as np
 
 from grid import LAYERS, NOTES
 from knock import EDGES
-from measure import WORK, key_of, split, stiff
-from reduce import heard_at, level_at, load, tidy
+from measure import SOURCE, WORK, key_of, recording, split, stiff
+from reduce import heard_at, heard_over, level_at, load, tidy
 
 # The middle of the strengths each layer answers to, as the bank has them.
 STRENGTH = {1: 13, 2: 30, 4: 40, 6: 48, 8: 60, 10: 76}
@@ -392,8 +392,10 @@ def fit_all():
     out["struck"] = fit_struck(d)
     out["struck"]["hammer"] = fit_hammer(d, out["faint"], out["struck"])
     out["struck"]["above"] = fit_above(d, out["struck"]["hammer"], out["struck"])
+    out["top"] = fit_top()
     out["sides"] = fit_sides()
     out["knock"] = fit_blow()
+    out["blows"] = fit_blows(out["knock"])
     return out
 
 
@@ -730,6 +732,191 @@ def fit_hammer(d, faint, places=None):
     return out
 
 
+# Every way two tones can share a partial: how far under the start the
+# lingering one sits, how fast it dies, how fast the other does.
+UNDER = np.linspace(0.0, 45.0, 46)
+SLOW = np.geomspace(0.2, 120.0, 48)
+FAST = np.geomspace(0.5, 400.0, 48)
+# One tone alone, at every pace.
+ALONE_PACE = np.geomspace(0.2, 400.0, 96)
+# The strings whose first partials are told one by one, with nothing
+# from the laws: from this key up, A4, where a note is little more than
+# its first partials and the laws are off for them. See `fit_top`.
+TOP = 69
+# The stretches of a note the fall of such a partial is told over, in
+# seconds from the blow; and how much each counts: the first half second
+# holds most of what is heard of a high note.
+STRETCHES = [(0.0, 0.1), (0.1, 0.25), (0.25, 0.5), (0.5, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, 5.0)]
+COUNTS = np.array([2.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0])
+# A string tells its first partials only if the tones the measure gave
+# it hold the note once the blow is past: over this stretch, in seconds,
+# no more than this many dB under what the recording holds there.
+PAST_THE_BLOW = (0.1, 0.5)
+HELD = -3.0
+
+
+def kept_over(pace):
+    """How much of its energy a tone that falls by `pace` dB/s holds on
+    average over each of the stretches: one row a pace."""
+    rate = np.asarray(pace, dtype=float)[:, None] * math.log(10) / 10
+    start = np.array([stretch[0] for stretch in STRETCHES])
+    end = np.array([stretch[1] for stretch in STRETCHES])
+    return (np.exp(-rate * start) - np.exp(-rate * end)) / (rate * (end - start))
+
+
+def fit_top():
+    """What the high strings keep of their first partials: all of it.
+
+    From A4 up a note is little more than its first partials, and the
+    laws are off for them. Against the recording, over its first
+    second, a note comes out two decibels too soft at the medium
+    strengths from A4 to G5 and four to five from A5 to G6; at a firm
+    blow it is one to two too loud from A4 to G5, and three to seven
+    above A6. Two things are under it.
+
+    - The level of such a partial does not follow the strength as a
+      curve does: from one recorded strength to the next it goes up by
+      anything from one decibel to fourteen. So its level is kept at
+      each strength it was recorded at.
+    - Its fall is told from its peak, by how far under it the partial
+      sits a quarter of a second later and on from there. But the peak
+      of a high partial is a moment: the hammer's knock in its band, or
+      two strings that start together and then drift. A fall told from
+      there starts with a tone that dies at once and takes most of the
+      partial with it. Here the fall is told by what the partial holds
+      over each stretch of the note, from its first tenth of a second
+      on: one shape for all the strengths, one tone or two, the one
+      that comes nearest to what was measured at each of them.
+
+    A stretch says what the partial holds while the measure was still
+    following it. Past that, the partial is only known to be no louder
+    than when it was lost: a telling may sit under that but not over
+    it. Where the tones the measure gave it would be by then is a guess,
+    and a soft blow that loses a partial early says nothing against the
+    firm ones that follow it for seconds.
+
+    Nor does anything say how a partial falls after the last stretch,
+    so a tone that lingers is not let to die slower than the slowest
+    tone the measure found on that partial, at any strength.
+
+    A partial that fewer than two strengths found, or that none followed
+    for a quarter of a second, is left to the laws: nothing says how it
+    falls.
+
+    And a whole string is left to the laws where its measured tones do
+    not hold its note: where, from a tenth of a second after the blow
+    to half a second, all of them together sit three decibels or more
+    under the recording, in the middle of the strengths from 40 up. That
+    is so of F#7 and of C8, by 7 and 15 dB: what the recording holds
+    there is not those strings' partials. Told from such tones, a note
+    is a tick with nothing after it, and the laws were heard to do a
+    little better on both.
+    """
+    under, slow, fast = (grid.ravel() for grid in np.meshgrid(UNDER, SLOW, FAST, indexing="ij"))
+    keep = fast >= slow
+    under, slow, fast = under[keep], slow[keep], fast[keep]
+    share = (10 ** (-under / 10))[:, None]
+    two = 10 * np.log10((1 - share) * kept_over(fast) + share * kept_over(slow) + 1e-30)
+    one = 10 * np.log10(kept_over(ALONE_PACE) + 1e-30)
+    starts = np.array([stretch[0] for stretch in STRETCHES])
+    strengths = sorted(STRENGTH.values())
+    layer_of = {strength: layer for layer, strength in STRENGTH.items()}
+
+    def nearest(shapes, heard):
+        """For every shape, the level at each strength that suits it
+        best, and how far the whole then sits from what was heard."""
+        left, levels = 0.0, []
+        for level, counted in heard:
+            gap = level[None, counted] - shapes[:, counted]
+            suited = (gap * COUNTS[counted]).sum(1) / COUNTS[counted].sum()
+            left = left + (COUNTS[counted] * (gap - suited[:, None]) ** 2).sum(1)
+            # Past the last stretch that counts, no louder than there.
+            later = ~counted
+            most = max(float(level[counted][-1]), SILENCE)
+            over = np.maximum(suited[:, None] + shapes[:, later] - most, 0.0)
+            left = left + (COUNTS[later] * over**2).sum(1)
+            levels.append(suited)
+        return left, levels
+
+    keys, told, held = [], [], []
+    for name in NOTES:
+        if key_of(name) < TOP:
+            continue
+        whole = {strength: tidy(load("%sv%d" % (name, layer_of[strength]))) for strength in strengths}
+        measured = {
+            strength: {partial["n"]: partial for partial in whole[strength]["partials"]} for strength in strengths
+        }
+        # How much of the note the measured tones hold once the blow is
+        # past, against the recording.
+        lacking = []
+        for strength in strengths:
+            if strength < 40 or not whole[strength]["partials"]:
+                continue
+            left, _, rate = recording("%sv%d" % (name, layer_of[strength]))
+            onset = whole[strength]["onset"]
+            heard = left[onset + int(PAST_THE_BLOW[0] * rate) : onset + int(PAST_THE_BLOW[1] * rate)]
+            tones = sum(
+                10 ** (heard_over(partial["tones"], [PAST_THE_BLOW])[0] / 10) / 2
+                for partial in whole[strength]["partials"]
+            )
+            lacking.append(10 * math.log10(tones + 1e-30) - 10 * math.log10(float(np.mean(heard**2)) + 1e-30))
+        keys.append(key_of(name))
+        held.append(float(np.median(lacking)))
+        told.append([])
+        for n in range(1, FIRST + 1):
+            if held[-1] <= HELD:
+                told[-1].append(None)
+                continue
+            heard, found, slowest = [], [], float("inf")
+            for strength in strengths:
+                partial = measured[strength].get(n)
+                if partial is None:
+                    continue
+                # The slowest of its tones, of those within 40 dB of the
+                # loudest, in dB/s.
+                loudest = max(tone["level"] for tone in partial["tones"])
+                dying = [tone["dying"] for tone in partial["tones"] if tone["level"] > 0.01 * loudest]
+                slowest = min(slowest, min(dying) * 20 / math.log(10))
+                level = heard_over(partial["tones"], STRETCHES)
+                # A stretch counts while the measure was following the
+                # partial and it could still be heard; the first always.
+                counted = (level > SILENCE) & (starts < partial["lasting"])
+                counted[0] = True
+                counted = np.cumsum(~counted) == 0
+                heard.append((level, counted))
+                found.append(strength)
+            if len(found) < 2 or max(int(counted.sum()) for _, counted in heard) < 3:
+                told[-1].append(None)
+                continue
+            left_one, levels_one = nearest(one, heard)
+            left_two, levels_two = nearest(two, heard)
+            left_two = np.where(slow >= slowest, left_two, np.inf)
+            single, pair = int(np.argmin(left_one)), int(np.argmin(left_two))
+            # One tone unless two tell the fall twice as well, as for the
+            # partials played from the laws.
+            if left_two[pair] < 0.5 * left_one[single] and under[pair] <= 40.0:
+                shape = {"pace": float(fast[pair]), "under": float(under[pair]), "lingers": float(slow[pair])}
+                levels, left = levels_two, float(left_two[pair])
+                at = pair
+            else:
+                shape = {"pace": float(ALONE_PACE[single])}
+                levels, left = levels_one, float(left_one[single])
+                at = single
+            known = dict(zip(found, (float(level[at]) for level in levels)))
+            shape["level"] = [known.get(strength) for strength in strengths]
+            # How far the telling sits from the stretches that count.
+            shapes = two if "under" in shape else one
+            apart = [
+                COUNTS[counted] * (level[counted] - shapes[at, counted] - known[strength]) ** 2
+                for (level, counted), strength in zip(heard, found)
+            ]
+            shape["left"] = math.sqrt(
+                float(np.concatenate(apart).sum()) / sum(float(COUNTS[counted].sum()) for _, counted in heard)
+            )
+            told[-1].append(shape)
+    return {"from": TOP, "keys": keys, "strengths": strengths, "held": held, "partials": told}
+
+
 # The partials above the first few are told to a string half an octave
 # of them at a time: from one of these partials to the next.
 HALVES = [FIRST, 6, 8, 11, 16, 23, 32, 45, 64, 90, MOST]
@@ -917,7 +1104,57 @@ def fit_blow():
     return law
 
 
+def fit_blows(blow):
+    """What each recorded string keeps of its blow. The law of the blow
+    is one line along the keyboard for each band, and a blow is not
+    that: it is the hammer, the key and the wood under one string, and
+    it sits where it sits. From one strength to another of the same
+    string it stays within a decibel of itself once the strength is
+    taken off; from one string to the next it is four decibels from the
+    line in a band, and nine to fifteen for one band in ten.
+
+    High on the keyboard that is most of a note. The last string hardly
+    gets to ring: its recording is a thud more than a tone, loudest
+    under 300 Hz, and the line gives it ten decibels too little there.
+
+    So for each recorded string and each band of the blow: how much
+    louder it is than the line says, the middle of that across the
+    strengths, and how fast it falls there, the middle again. A band
+    that fewer than two strengths tell is left on the line. `blow` is
+    the law of `fit_blow`. Strings tell their blow from the same key up
+    as they tell their first partials: see `TOP`.
+    """
+    with open(os.path.join(WORK, "knocks.json")) as source:
+        knocks = json.load(source)
+    keys, louder, paces = [], [], []
+    for name in NOTES:
+        key = key_of(name)
+        keys.append(key)
+        louder.append([])
+        paces.append([])
+        for band in blow:
+            at = EDGES.index(band["from"])
+            over, falls = [], []
+            for layer in LAYERS:
+                heard = knocks["%sv%d" % (name, layer)][at]
+                if not heard:
+                    continue
+                reach = (STRENGTH[layer] - 48) / 24
+                line = band["level"] + band["octave"] * (key - 60) / 12 + band["strength"] * reach + band["bend"] * reach**2
+                over.append(heard["level"] - line)
+                falls.append(heard["falls"])
+            told = len(over) >= 2
+            louder[-1].append(float(np.median(over)) if told else 0.0)
+            paces[-1].append(float(np.median(falls)) if told else None)
+    return {"from": TOP, "keys": keys, "level": louder, "falls": paces}
+
+
 if __name__ == "__main__":
+    if not os.path.exists(SOURCE):
+        raise SystemExit(
+            "the piano of the bank is not here: %s\n"
+            "fetch it with crates/ambient/bank/fetch.sh and detailed.txt, or name it with AMBIENT_PIANO_SOURCE" % SOURCE
+        )
     laws = fit_all()
     with open(os.path.join(WORK, "laws.json"), "w") as out:
         json.dump(laws, out, indent=1)
@@ -985,6 +1222,32 @@ if __name__ == "__main__":
             len(told),
             float(np.median(np.abs(told))),
         )
+    )
+    top = [partial for string in laws["top"]["partials"] for partial in string if partial]
+    print(
+        "top          from key %d up, %d first partials told one by one, %d of them as two tones;"
+        " their telling sits %.1f dB from what was measured, in the middle; %d strings are left"
+        " to the laws, their tones holding too little of the note"
+        % (
+            laws["top"]["from"],
+            len(top),
+            sum("under" in partial for partial in top),
+            float(np.median([partial["left"] for partial in top])),
+            sum(lacking <= HELD for lacking in laws["top"]["held"]),
+        )
+    )
+    blows = laws["blows"]
+    told = [
+        level
+        for key, levels, falls in zip(blows["keys"], blows["level"], blows["falls"])
+        if key >= blows["from"]
+        for level, pace in zip(levels, falls)
+        if pace is not None
+    ]
+    print(
+        "blows        from key %d up, %d bands of the blow told string by string: %.1f dB from the line"
+        " in the middle, %.1f for one in ten"
+        % (blows["from"], len(told), float(np.median(np.abs(told))), float(np.percentile(np.abs(told), 90)))
     )
     blow = laws["hammer"]["blow"]
     print(

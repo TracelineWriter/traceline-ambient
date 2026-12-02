@@ -3172,6 +3172,100 @@ mod tests {
     }
 
     #[test]
+    fn a_slow_oscillator_counted_in_steps_follows_the_tempo_and_the_sections() {
+        // A bass under a tremolo that goes round once a beat: all of the
+        // note a quarter of the way through each beat, none of it three
+        // quarters through. The second section is half as fast again,
+        // and three bars long, which the tremolo does not divide evenly
+        // at its other pace: a turn in three steps.
+        const KEPT: &str = "
+            tempo 120
+            [sound bass]
+            wave sine
+            cutoff 4000
+            opening 0
+            sub 0
+            release 0.02
+            lfo level
+            turn 4
+            depth 1
+            length 1
+            [even]
+            bars 2
+            bass: a2:32
+            [odd]
+            bars 1
+            tempo 180
+            bass: a2:16
+            bass.turn: 3 > 3
+        ";
+        let config = AmbientConfig {
+            seed: 3,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let play = |text: &str, block_frames: usize| {
+            let mut engine = AmbientEngine::with_piece(config, Piece::parse(text).unwrap());
+            let mut out = vec![0.0; 16 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let kept = play(KEPT, 4096);
+        // Exact whatever the block size.
+        assert_eq!(kept, play(KEPT, 97));
+        // How loud the piece is around a time, a hundredth of a second
+        // either side.
+        let loud = |samples: &[f32], seconds: f64| {
+            let at = (seconds * f64::from(RATE)) as usize * 2;
+            let near = (0.01 * f64::from(RATE)) as usize * 2;
+            let around = &samples[at - near..at + near];
+            (around.iter().map(|s| f64::from(s * s)).sum::<f64>() / around.len() as f64).sqrt()
+        };
+        // The two sections last four seconds and one and a third. On the
+        // third time round, well past the fade-in: every beat of the
+        // first, at half a second a beat.
+        let round = 2.0 * (4.0 + 4.0 / 3.0);
+        for beat in 0..8 {
+            let start = round + 0.5 * f64::from(beat);
+            let (top, bottom) = (loud(&kept, start + 0.125), loud(&kept, start + 0.375));
+            assert!(bottom < 0.1 * top, "beat {beat}: {bottom} against {top}");
+        }
+        // And the second, where a step is a twelfth of a second and a
+        // turn three of them: it starts its turn with the section, though
+        // the first section left it elsewhere, and keeps that tempo's
+        // time.
+        let step = 1.0 / 12.0;
+        for turn in 0..5 {
+            let start = round + 4.0 + 3.0 * step * f64::from(turn);
+            let (top, bottom) = (
+                loud(&kept, start + 0.75 * step),
+                loud(&kept, start + 2.25 * step),
+            );
+            assert!(bottom < 0.15 * top, "turn {turn}: {bottom} against {top}");
+        }
+
+        // A piece whose oscillator keeps to its rate, and is counted in
+        // steps for one section only, is in time from that section's
+        // first step: the oscillator was anywhere when it began.
+        let borrowed = KEPT.replace("turn 4\n", "rate 1.7\n").replace(
+            "bass: a2:32\n",
+            "bass: a2:32\n            bass.turn: 4 > 4\n",
+        );
+        assert_ne!(borrowed, KEPT);
+        let borrowed = play(&borrowed, 4096);
+        for beat in 0..8 {
+            let start = round + 0.5 * f64::from(beat);
+            let (top, bottom) = (
+                loud(&borrowed, start + 0.125),
+                loud(&borrowed, start + 0.375),
+            );
+            assert!(bottom < 0.1 * top, "beat {beat}: {bottom} against {top}");
+        }
+    }
+
+    #[test]
     fn a_curve_moves_a_setting_through_its_section_and_lets_go_after_it() {
         // Two sections of two bars: the lead's filter opens during the
         // first, and the second says nothing about it.

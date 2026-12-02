@@ -138,8 +138,11 @@ struct Seat {
     level: f32,
 }
 
-fn seat(drum: Drum) -> Seat {
-    match drum {
+/// Where the recordings of a drum are, and how it is played: `None` for a
+/// drum the kit has no recording of, the clap, the open hat and the
+/// cymbal, which are a rhythm box's own.
+fn seat(drum: Drum) -> Option<Seat> {
+    Some(match drum {
         Drum::Kick => Seat {
             first: 0,
             harder: [0.62, 0.76],
@@ -166,7 +169,8 @@ fn seat(drum: Drum) -> Seat {
             pan: -0.3,
             level: 1.9,
         },
-    }
+        Drum::Clap | Drum::Open | Drum::Crash => return None,
+    })
 }
 
 /// The kit's recordings, in the order the seats count them.
@@ -366,7 +370,9 @@ impl Kit {
     /// Plays one hit. `velocity` picks the recording as well as the
     /// loudness: a drum hit harder is another sound, not the same louder.
     pub(crate) fn play(&mut self, drum: Drum, velocity: f32, late: f64, level: f32) {
-        let seat = seat(drum);
+        let Some(seat) = seat(drum) else {
+            return;
+        };
         let strength = seat.harder.iter().filter(|at| velocity >= **at).count();
         // Never the same take twice running.
         let take = &mut self.last_take[drum as usize];
@@ -748,7 +754,7 @@ mod tests {
             velocity,
             late: 0.0,
         });
-        let seat = seat(drum);
+        let seat = seat(drum).expect("a drum the kit has a recording of");
         let strength = seat.harder.iter().filter(|at| velocity >= **at).count();
         seat.first + 2 * strength + band.kit.last_take[drum as usize]
     }
@@ -757,7 +763,7 @@ mod tests {
     fn a_harder_hit_uses_a_harder_recording_and_no_take_is_played_twice_running() {
         let mut band = Band::new(Rng::new(1), RATE, AS_BEFORE);
         for drum in [Drum::Kick, Drum::Snare, Drum::Hat] {
-            let seat = seat(drum);
+            let seat = seat(drum).expect("a drum the kit has a recording of");
             let soft = recording(&mut band, drum, seat.harder[0] * 0.5);
             let firm = recording(&mut band, drum, seat.harder[1] * 1.2);
             assert!(soft < seat.first + 2 && firm >= seat.first + 4, "{drum:?}");

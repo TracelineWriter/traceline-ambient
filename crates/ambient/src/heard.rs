@@ -39,10 +39,13 @@ const PARTS_FROM: u32 = 16;
 
 /// Other words for a sound: what a track is called where its machine has
 /// another name.
-const ALSO: [(&str, u32); 4] = [
+const ALSO: [(&str, u32); 7] = [
     ("kick", DRUMS),
     ("snare", DRUMS),
     ("hat", DRUMS),
+    ("clap", DRUMS),
+    ("open", DRUMS),
+    ("crash", DRUMS),
     ("arp", SEQUENCE),
 ];
 
@@ -158,6 +161,66 @@ impl Heard {
             }
         }
         names
+    }
+
+    /// The names of [`Heard::names`] this piece gives something to play:
+    /// the machines a section writes for, the parts and the drone where
+    /// they sound, the band where a section asks for one of its players,
+    /// and the place, which the atmosphere decides and not the piece.
+    /// These are the sounds worth a switch; the others stay names
+    /// [`Heard::only`] takes, and leaving one out changes nothing.
+    pub fn used(piece: &Piece) -> Vec<String> {
+        let written = !piece.is_generated();
+        let mut playing = Self(1 << PLACE);
+        for track in piece.written() {
+            let machines = MACHINES
+                .iter()
+                .zip(0u32..)
+                .map(|(name, place)| (*name, place));
+            for (name, place) in machines.chain(ALSO) {
+                if name == track {
+                    playing = playing.with(Self(1 << place));
+                }
+            }
+        }
+        // A band plays alone, or where a section asks for a player.
+        let asked = |section: &crate::piece::Section| section.band.iter().any(|level| *level > 0.0);
+        if piece.is_groove() && (!written || piece.sections.iter().any(asked)) {
+            playing = playing.with(Self(1 << BAND));
+        }
+        // The loops and the drone play in a generated piece that is not a
+        // groove, and beside written sections that let them in.
+        let score = piece.score.as_ref();
+        let parts = Self::parts(Some(piece)).len();
+        for (index, place) in (PARTS_FROM..u64::BITS).enumerate().take(parts) {
+            let let_in = |section: &crate::piece::Section| {
+                section.parts.get(index).is_none_or(|level| *level > 0.0)
+            };
+            let sounds = if written {
+                score.is_some() && piece.sections.iter().any(let_in)
+            } else {
+                !piece.is_groove()
+            };
+            if sounds {
+                playing = playing.with(Self(1 << place));
+            }
+        }
+        let drone = if written {
+            score.is_some_and(|score| !score.drone.is_empty())
+                && piece.sections.iter().any(|section| section.drone > 0.0)
+        } else {
+            !piece.is_groove()
+        };
+        if drone {
+            playing = playing.with(Self(1 << DRONE));
+        }
+        Self::names(Some(piece))
+            .into_iter()
+            .filter(|name| {
+                Self::only(Some(piece), &[name.as_str()])
+                    .is_ok_and(|sound| sound.0 & playing.0 != 0)
+            })
+            .collect()
     }
 
     /// The sounds named, and no other. A name is a machine (`strings`,
@@ -285,6 +348,38 @@ mod tests {
                 "place"
             ]
         );
+    }
+
+    #[test]
+    fn only_the_sounds_a_piece_gives_something_to_play_are_used() {
+        // A lead, a kick and two parts beside them: no drone is written.
+        let piece = Piece::parse(MIXED).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(
+            Heard::used(&piece),
+            ["pad", "lead", "drums", "glint", "place"]
+        );
+
+        // An arpeggiator is the sequence, a wind that only moves blows,
+        // and a part no section lets in is not heard.
+        let text = MIXED.replace(
+            "lead: a4:16",
+            "strings: [a2 c3 e3]:16\n arp: 1 2 3 4\n wind: 0 > 0.4\n parts Pad",
+        );
+        let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(
+            Heard::used(&piece),
+            ["strings", "pad", "sequence", "drums", "wind", "place"]
+        );
+
+        // A generated piece: its parts and its drone, and no machine.
+        let generated = MIXED.split("[a]").next().unwrap();
+        let piece = Piece::parse(generated).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(Heard::used(&piece), ["glint", "Pad", "drone", "place"]);
+
+        // Every name used is one the piece can be asked for.
+        for name in Heard::used(&piece) {
+            assert!(Heard::names(Some(&piece)).contains(&name), "{name}");
+        }
     }
 
     #[test]
