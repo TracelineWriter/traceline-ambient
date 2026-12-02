@@ -60,6 +60,8 @@ struct PlayerWindow {
     display: Display,
     focus: FocusHandle,
     control: usize,
+    /// Whether a sound asked for is heard alone.
+    solo: bool,
     opening: bool,
     picker_error: Option<String>,
     font: SharedString,
@@ -216,6 +218,7 @@ impl PlayerWindow {
             },
             focus,
             control: 0,
+            solo: false,
             opening: false,
             picker_error: None,
             font,
@@ -290,8 +293,14 @@ impl PlayerWindow {
             .map_or(&[], |context| &context.sections)
     }
 
+    /// The Solo switch, which stands before the sounds when there are any.
+    fn solo_at(&self) -> Option<usize> {
+        (!self.display.sounds.is_empty()).then(|| FIXED + self.sections().len())
+    }
+
     fn first_sound(&self) -> usize {
-        FIXED + self.sections().len()
+        self.solo_at()
+            .map_or(FIXED + self.sections().len(), |solo| solo + 1)
     }
 
     fn first_marker(&self) -> usize {
@@ -307,6 +316,7 @@ impl PlayerWindow {
     /// Takes a sound out of what is heard or brings it back. With `alone`
     /// it is left alone, and asked again brings everything back.
     fn toggle_sound(&mut self, index: usize, alone: bool, cx: &mut Context<Self>) {
+        let alone = alone || self.solo;
         let Some((_, sound)) = self.display.sounds.get(index) else {
             return;
         };
@@ -319,6 +329,16 @@ impl PlayerWindow {
             heard.with(*sound)
         };
         self.send(Command::Heard(self.display.heard), cx);
+    }
+
+    /// Turns Solo on or off. While it is on, a sound asked for is heard
+    /// alone; turned off, everything is heard again.
+    fn toggle_solo(&mut self, cx: &mut Context<Self>) {
+        self.solo = !self.solo;
+        if !self.solo && !self.display.heard.is_all() {
+            self.display.heard = Heard::ALL;
+            self.send(Command::Heard(Heard::ALL), cx);
+        }
     }
 
     fn footer_end(&self) -> usize {
@@ -513,9 +533,10 @@ impl PlayerWindow {
                 self.send(Command::Stop, cx);
             }
             3 => self.mark(false, window, cx),
-            index if (FIXED..self.first_sound()).contains(&index) => {
+            index if (FIXED..FIXED + self.sections().len()).contains(&index) => {
                 self.toggle_loop(index - FIXED, cx)
             }
+            index if self.solo_at() == Some(index) => self.toggle_solo(cx),
             index if (self.first_sound()..self.first_marker()).contains(&index) => {
                 self.toggle_sound(index - self.first_sound(), false, cx)
             }
@@ -840,7 +861,7 @@ impl Render for PlayerWindow {
         messages.extend(self.picker_error.clone());
         messages.extend(self.display.error.clone());
         if messages.is_empty() {
-            messages.push("Tab: focus · Enter: activate · Volume: ← → · Ctrl/Cmd+O: open · Shift+click or Shift+Enter on a sound: alone".into());
+            messages.push("Tab: focus · Enter: activate · Volume: ← → · Ctrl/Cmd+O: open · Solo, then a sound: alone".into());
         }
         div()
             .id("player")
@@ -1043,6 +1064,10 @@ impl Render for PlayerWindow {
                         .gap_1()
                         .text_size(px(13.))
                         .child(div().w(px(56.)).child("Heard"))
+                        .children(
+                            self.solo_at()
+                                .map(|at| self.chip("Solo", at, self.solo, window, cx)),
+                        )
                         .children(self.display.sounds.iter().enumerate().map(
                             |(place, (name, sound))| {
                                 self.chip(
