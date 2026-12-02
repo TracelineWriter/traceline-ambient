@@ -1140,7 +1140,11 @@ Built since, on 2026-12-01, and heard once:
   chords of the anthem: as they were, with the fall alone, and with the
   fall and the mix made around it, which is the one kept: the bass and
   the drums turned down, `pump` from 0.6 to 0.25, the whole turned up.
-  Heard on the pad of that sketch and nowhere else.
+  Heard on the pad of that sketch and nowhere else. **The theme of
+  the anthem was heard in that mix on 2026-12-02: it stands over the
+  chords.** Measured before that, the lead is 2 dB under the rest as
+  a whole and 5 to 6 dB over it between 400 Hz and 3 kHz, where it
+  sings. Not said of the choir, 13 dB under the lead.
 
 - **Toms made from their modes**, as the other struck instruments are:
   `tom`, a plain skin; `tom-taut`, the same skin stretched by the blow,

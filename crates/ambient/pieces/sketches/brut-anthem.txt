@@ -15,7 +15,7 @@
 # - The struck chords are the pad, each written two steps long with a
 #   rest after it. They have all a level can give, 2.
 # - The theme is one lead of seven sawtooths, driven. Is it wide and
-#   hard enough to stand over the chords?
+#   hard enough to stand over the chords? Heard on 2026-12-02: it is.
 # - The choir is the string machine on « a ». It has no drive of its own.
 # - The snare is in the room, and so are the kick and the hat: the three
 #   share what they send there.
