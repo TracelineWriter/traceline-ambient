@@ -23,6 +23,14 @@
 # afterwards, which the author heard in a sketch of that ending and not
 # in the piece played through.
 #
+# Its choir was the string machine then. Since 2026-12-02 the bank's
+# choir sings it: the author heard that in two sketches, under the
+# chorale of the third part and under the end of the fourth, and kept
+# it, saying it has not yet the power of a real choir. In the piece
+# itself the author heard it open the first part and pass from the first
+# to the second, the same day, and said it holds. The rest of the first
+# two parts, and the piece played through, have not been heard with it.
+#
 #   I    blazing-rides-1.txt   the oath: a march, come from far off
 #   II   blazing-rides-2.txt   the riders: a gallop, quicker and higher
 #   III  blazing-rides-3.txt   the return: a chorale, slow, with no figure
@@ -187,8 +195,12 @@ drive 0.15
 reverb 1.2
 level 0.6
 
-# The string machine as a choir, on « a ».
+# The choir: the bank's, struck a little under the usual strength, at
+# the level the string machine had. Without a bank the string machine
+# sings it, on « a »: the piece's own choir, which it was written on.
 [sound strings]
+instrument sampled choir
+strike 0.8
 tone 2200
 vowel a
 level 1.1

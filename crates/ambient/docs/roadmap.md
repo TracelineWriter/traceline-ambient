@@ -839,12 +839,23 @@ heard only where a line says so:
   yet the power of a real choir. The piece itself is not changed.
   Measured: the bank's choir alone stands 0.1 dB under the string
   machine alone through the two pairs of themes, and 0.7 dB under it on
-  the last chord.
+  the last chord. **Put into the piece on 2026-12-02, at the author's
+  word**: the file its parts share names the bank's choir for the
+  strings, with no stand-in, so that without a bank the string machine
+  sings as it did and the piece renders as it was, to the bit, part by
+  part and whole. With the bank, the choir alone stands within a decibel
+  of the string machine alone in each of the four parts, and no part of
+  the piece moves by more than 0.3 dB. **The author heard it open the
+  first part and pass from the first to the second, beside the same
+  passages as they were, and said it holds.**
 
 What is left, in the order proposed:
 
 - **Of the piece in four parts**: the author may rework it, and has not
-  heard it through since its ending was lifted. Its brass is tongued,
+  heard it through since its ending was lifted, nor since its choir is
+  the bank's: of its first two parts with that choir, only the opening
+  of the first and the passage to the second were heard. Its brass is
+  tongued,
   each note let go at nine tenths, because a note said again on a
   recorded line was silenced by the end of the one before; and `check`
   still marks four held notes in it, since it reads a held note with the
