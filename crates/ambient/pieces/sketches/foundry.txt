@@ -11,8 +11,9 @@
 #   riff     the sequence doubles the riff, the snare and the hat come in
 #   open     a pad under it, and the sequence's filter opens
 #   hold     the riff stops: long notes, a roll that doubles, the toms
-#   theme    the theme, over the riff
-#   again    the theme and its answer, an octave up, with open hats
+#   theme    the theme, then a second idea in short notes that stops
+#            where the riff stops
+#   again    the answer, and a close made of both, with open hats
 #   back     the riff alone again, as « open »
 #   out      the fourth bar three times, and one note left to ring
 #            through two bars of silence
@@ -53,6 +54,11 @@
 # Heard through once more: the theme was a little too loud. It is 2 dB
 # lower, 4 dB over the rest where it sings and no longer 5.5: the
 # author chose that by ear, beside what it was.
+#
+# The theme then said one thing, the same phrase three times in four.
+# Its sixteen bars were written again three ways, and the author chose
+# by ear « foundry-theme-second.txt »: the phrase, a second idea, the
+# answer, and a close.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
@@ -201,14 +207,15 @@ sequence.cutoff: 300 > 300
 sequence.opening: 2 > 2
 sequence.resonance: 0.7 > 0.7
 lead: b4:6 e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6 e5:6 a5:4 | a5:4 f5:4 g5:8 |
+lead: g5:2 a5:2 d6:4 -:4 a5:2 g5:2 | a5:2 c6:2 a5:4 -:4 a5:4 | g5:2 a5:2 d6:4 -:4 a5:2 d6:2 | c6:2 a5:2 -:4 d6:2 b5:2 -:4 |
 crash: o...............................................................................................................................
 kick: x...x...x...x...
 hat: x.x.x.x.x.x.x.xx
 
 [again]
 like theme
-lead: b4:6 e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6 e5:6 a5:4 | a5:4 f5:4 g5:8 |
 lead: d6:6 b5:6 a5:4 | c6:8 a5:4 c6:4 | a5:8 b5:4 d6:4 | f5:4 a5:4 b5:8 |
+lead: b5:6 a5:6 g5:4 | a5:8 g5:4 a5:4 | g5:8 a5:4 b5:4 | a5:2 f5:2 -:4 g5:2 e5:2 -:4 |
 lead2: -:124 f3! c3 g2 e2! |
 open: ......x.......x.
 

@@ -1473,6 +1473,15 @@ What is left, by what the sketches ran into:
   a quarter of a second of the piece starting over. Nothing else was
   said of the form, of the « open » section, where the pad holds E
   under the riff's F, or of the end.
+  The theme then said one thing, the same phrase of four bars three
+  times in four. Its sixteen bars were written again three ways:
+  `foundry-theme-varied.txt`, the phrase turned upward the second
+  time; `foundry-theme-second.txt`, a second idea in short notes that
+  stops where the riff stops; `foundry-theme-grown.txt`, the phrase a
+  third higher. No note of them is held a semitone from the riff,
+  read in the notes before they were heard. **The author chose the
+  second by ear**, the three one after the other, and the piece takes
+  it. Not heard: the piece through with it.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
