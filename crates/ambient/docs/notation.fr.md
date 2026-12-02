@@ -2134,9 +2134,10 @@ pendant son `attack`, dure son `hold`, et s'efface pendant son `release`.
 `hold` est le temps pendant lequel la touche reste enfoncée. Il en va de
 même pour `piano` : sa note s'éteint comme une corde, et elle est étouffée
 quand la touche est relâchée. Une partie plus forte le frappe plus fort, ce
-qui est plus brillant et pas seulement plus fort, jusqu'à un coup ferme :
-il n'a pas été mesuré au-delà, et un coup plus dur est ce coup-là rendu
-plus fort.
+qui est plus brillant et pas seulement plus fort, jusqu'au coup le plus dur
+qu'une touche puisse recevoir : au-dessus d'un coup ferme une note gagne
+bien plus dans ses partiels aigus que dans les premiers, comme sur le piano
+où il a été mesuré.
 
 `marimba`, `vibes`, `kalimba` et `bowl` sont frappés eux aussi, et faits
 autrement : chacun est les quelques fréquences auxquelles sa lame ou son

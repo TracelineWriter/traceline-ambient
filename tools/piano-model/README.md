@@ -12,10 +12,10 @@ in `crates/ambient/assets/piano`, where it is the engine's own piano;
 `play` and `render` are given another with `--piano`, and then play a
 piano from it in place of the bank's.
 
-**Where it stands.** Eleven things have been heard: four on the phrase,
+**Where it stands.** Twelve things have been heard: four on the phrase,
 three in a piece, one from files of both, one on a run of high notes and in
-the piece, one on the three highest notes of that run, and the last on
-three pieces written for a piano. The first
+the piece, one on the three highest notes of that run, one on three pieces
+written for a piano, and the last on notes struck hard. The first
 version crackled in its short notes, and
 `c-tables-blow` no longer does since the blow is measured between the
 partials (see `knock.py`). And `d-laws`, the piano played from
@@ -222,6 +222,39 @@ Measured on those three pieces, it is 1.6 to 2.3 dB under the bank's
 piano, and each octave of the sound is within 4 dB of it but for 5 dB more
 between 4 and 8 kHz in the song.
 
+The laws are told from the ten layers the bank keeps, up to a firm blow,
+and `m` played a harder one as that blow made louder. The recording has
+six layers more. Measured at the hardest, a string's first partials start
+some 7 dB louder than at the firm blow, and its high ones 15 to 28: a
+brighter note, and not only a louder one. `grid.py` now measures three of
+those layers, 12, 14 and 16, apart from the others, and nothing that was
+told before reads them (see `fit_hard` in `laws.py`). The gain of a
+partial grows nearly as the strength does, so each recorded string says
+one thing: how many dB a step of strength above the firm blow adds, as a
+curve along its partials, some 3 dB for the first and 11 for the
+sixteenth; and the blow grows by one number a band. That is 249 numbers
+more. `n-laws-forte` is `m` up to a firm blow and that above it.
+
+Heard on fifteen notes struck hard, ten along the keyboard at the hardest
+layer and middle C from a medium blow up through the hard ones, each as
+the recording, then `m`, then `n`, at the levels they have, `n` is the one
+kept (2026-12-02): the twelfth thing heard. Measured on those notes, `n`
+sits 5.8 dB from the recording and 1.0 dB over it, where `m` sits 8.6 dB
+from it and 4.2 under; at the medium strengths `m` sits 5.7 to 5.9 dB
+from the recording by the same measure. The table says it in one number
+more a partial and a line a band of the blow, and the engine plays it. Up
+to a firm blow the table of `n` is that of `m`, number for number.
+
+Two things are left as they are. A partial too faint to be kept at the
+firm blow is not brought into the table for a hard one. And a hard note
+falls as the firm one does: whether it falls faster was not looked at.
+
+Run again that day, `laws.py` gave every law of before within
+2e-9 of what it gave the day before, and not the same to the last
+digit, with the same code and the same measures: the reason was not
+found. Every file heard before and the table came out the same, to the
+byte.
+
 One thing the measure says of `m` is left as it is, since an ear chose it
 so: on F#7, whose first partial is played from the laws, that partial is
 10 dB too loud in its band over the first 0.15 s. Told by its string again,
@@ -273,11 +306,11 @@ says what it does and why.
 
 | Script | Makes | Takes |
 | --- | --- | --- |
-| `grid.py` | `measures/`: the partials of 30 keys at 6 strengths, each as tones that die away | two minutes |
+| `grid.py` | `measures/`: the partials of 30 keys at 6 strengths, and at 3 harder ones the bank does not keep, each as tones that die away | three minutes |
 | `knock.py` | `knocks.json`: the hammer's blow, which the partials do not tell | seconds |
 | `sides.py` | `sides.json`: the right side against the left, tone by tone | ten seconds |
 | `laws.py` | `laws.json`: stiffness, levels, how partials fall, the blow, as curves along the keyboard, and what each string keeps to itself | two minutes |
-| `piano.py` | `listen/`: the recording and twelve sketches, as notes alone and as a phrase, and the recording and four of them on two sides | three minutes |
+| `piano.py` | `listen/`: the recording and twelve sketches, as notes alone and as a phrase; the recording and four of them on two sides; and the recording, `m` and `n` struck harder than a firm blow | ten minutes |
 | `table.py` | `piano.txt`: the piano as the table the engine plays from, key by key; with `l`, `k` or `i`, a sketch kept before as `piano-l.txt`, `piano-k.txt` or `piano-i.txt` | ten seconds |
 
 `measure.py` measures the notes it is given, and holds what the others
@@ -297,7 +330,7 @@ the hammer's blow, and under a high key that key's own blow. It is some ten
 times as long as the laws it is read
 out of, so that the engine has nothing to work out when a key is struck.
 It carries the credit of the piano it was measured on, which goes where
-the table goes. The piano it writes down is `m-laws-blow`, the sketch
+the table goes. The piano it writes down is `n-laws-forte`, the sketch
 kept by ear.
 
 The engine's own piano is a copy of that file,
@@ -321,8 +354,9 @@ cargo run -p traceline-ambient --release --features playback,soundfont --example
 
 As it starts, `play` says that a piano is played from the measured one.
 The table holds the piano's two sides, as the files named `two-sides` play
-them: the tones of the left side, and for each its place on the right. It was
-measured up to a firm blow, and a harder one is that blow made louder.
+them: the tones of the left side, and for each its place on the right. Its
+laws are told up to a firm blow, and what a harder one adds is told beside
+them, from three harder layers of the recording.
 
 Measured on four minutes of that piece against the bank's piano, the table
 is 0.6 dB under it in the middle of its moments: the engine's level was set
