@@ -2262,6 +2262,24 @@ set by measure. What has been heard in a piece and approved: the vowel,
 the choir, the wall of voices, the vibraphone, the kalimba, the bowl and
 the hand drum.
 
+**A crack where a sung note began over the one before** (2026-12-02).
+Heard by the author as cracks in a sketch whose lead has a vowel. A
+synthesiser's mouth is given a level for each note, and that level was
+laid over what came out of its three bands: the note before, still
+ringing there, moved with it in one sample. Measured on a lead of three
+sawtooths on « o », notes joined, at 16 bits: steps of up to 14743
+from one sample to the next where a note began, and none above 1218
+anywhere else. The level is now given to the sound as it goes into the
+bands: the same line has no step above 714, and a held note is what it
+was. Only a synthesiser's mouth is tuned to its notes; the strings'
+keeps one level, and had no such step. Of the pieces shipped, rendered
+whole before and after: `nebula-2`, whose lead sings « a », differs by
+38 dB under itself, its lead alone going from five steps above a tenth
+of full scale to none; the three of `solstice`, the four of
+`blazing-rides` and `nebula-7`, whose strings have a vowel, differ by
+the last bit of the arithmetic, 124 dB under or more; every other piece
+is the same to the bit. None of this has been heard since the change.
+
 What is left, by what each would open:
 
 | Source | What it gives | What it opens |

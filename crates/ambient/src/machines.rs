@@ -689,17 +689,27 @@ impl Mouth {
     }
 
     /// The sound through the mouth; as it is when there is no vowel.
+    ///
+    /// The level is given to the sound as it goes in, not as it comes
+    /// out. A note is tuned while the one before still rings in the
+    /// bands, and a level laid over what comes out moved that ringing
+    /// with it, at once: a step of a third of full scale in one sample,
+    /// heard as a crack in a line sung without a breath. Going in, the
+    /// new level is the new note's alone; what is left of the note before
+    /// dies away at the level it had, and the bands, which cannot jump,
+    /// carry the one into the other. A held note is the same either way.
     fn tick(&mut self, input: f32) -> f32 {
         if self.vowel == Vowel::Off {
             return input;
         }
+        let input = self.level * input;
         let mut sum = 0.0;
         for (band, gain) in self.bands.iter_mut().zip(self.gains) {
             // Each band at its own strength at its centre, whatever its
             // sharpness.
             sum += gain * band.tick(input).band / VOWEL_SHARPNESS;
         }
-        self.level * sum
+        sum
     }
 }
 
@@ -3878,6 +3888,52 @@ mod tests {
         let one = held(1.0);
         assert!(steadiness(&one) > 0.97, "{}", steadiness(&one));
         assert_eq!(Sounds::default().lead.voices, 2.0);
+    }
+
+    #[test]
+    fn a_note_sung_over_the_one_before_does_not_click() {
+        // A line sung without a breath: each note starts while the one
+        // before still rings in the mouth. The mouth is tuned to each
+        // note, and the level of the new one must not be laid at once
+        // over what is left of the old.
+        let rate = 48_000.0;
+        let patch = Patch {
+            wave: Wave::Saw,
+            voices: 3.0,
+            detune: 5.0,
+            vowel: Vowel::O,
+            attack: 0.06,
+            release: 0.5,
+            ..Sounds::default().lead
+        };
+        let mut lead = Mono::new(patch, rate);
+        // Sixteenths at 88 beats a minute.
+        let step = 60.0 / 88.0 / 4.0;
+        let mut sound: Vec<f32> = Vec::new();
+        let mut starts = Vec::new();
+        for (note, steps) in [(76, 6), (73, 2), (78, 3), (76, 3), (73, 2), (73, 6)] {
+            let seconds = step * f64::from(steps);
+            lead.play(note, 0.8, seconds, 0.0, false);
+            starts.push(sound.len());
+            sound.extend((0..(seconds * f64::from(rate)) as usize).map(|_| lead.tick(1.0)));
+        }
+        // The largest step from one sample to the next in a stretch.
+        let largest = |from: usize, to: usize| {
+            sound[from..to]
+                .windows(2)
+                .map(|pair| (pair[1] - pair[0]).abs())
+                .fold(0.0f32, f32::max)
+        };
+        for start in starts.into_iter().skip(1) {
+            // Where the note begins, against the hundredth of a second
+            // on either side of it: the sound as it is, note held.
+            let jump = largest(start - 2, start + 3);
+            let around = largest(start - 480, start - 2).max(largest(start + 3, start + 480));
+            assert!(
+                jump <= 1.5 * around,
+                "a step of {jump} at {start}, among steps of {around}"
+            );
+        }
     }
 
     #[test]
