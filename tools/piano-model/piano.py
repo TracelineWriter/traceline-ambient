@@ -42,6 +42,15 @@ added, so that what differs is the piano and nothing else:
                      with them. It is not in the files of notes alone
                      and of the phrase, where nothing is struck harder
                      than a firm blow and it is `m`
+    o-laws-low       `n` but for the strings under A2: above their
+                     first partials each is told as the strings from A2
+                     up are since `k`, half an octave of partials at a
+                     time. It is not in the files of notes alone and of
+                     the phrase either
+    p-laws-deep      `o` with each of those groups moved by what the
+                     recording holds in the span it lies in, where the
+                     measure finds few of a low string's high partials:
+                     see `deep.py`. Not in those files either
 
 `d-laws` was heard to hold beside the recording, with some notes dying
 away sooner than they do there. It is kept as it was heard; `f` and `g`
@@ -68,6 +77,14 @@ Above a firm blow the bank keeps nothing, and `m` plays that blow made
 louder. The recording has six layers more: measured at the hardest, it is
 louder than `m` and brighter with it; `n` is the answer to that, and
 heard after `m` on notes struck hard it is the one kept.
+Measured against the recording, the strings under A2 start their eighth
+to twenty-third partials 4 to 10 dB too loud, which `k` had put right
+from A2 up and no lower; `o` is the answer to that. Heard on eight low
+notes after `n`, it is the one kept, and its lowest note, A0, was heard
+to stay different from the recording: measured, it holds too little
+between 1250 and 2500 Hz. `p` is the answer to that. Heard after `o` on
+eight of the lowest notes it is the one kept, and not yet right: a
+vibration that does not belong was heard as a note ends.
 
     python3 tools/piano-model/piano.py
 
@@ -279,7 +296,22 @@ def top_level(told, strength, law):
     return float(np.interp(strength, [at for at, _ in known], [level for _, level in known]))
 
 
-def fall_partials(key, strength, own, faint=False, hammer=False, struck=False, top=False):
+def deep():
+    """What `deep.py` wrote, read when a sketch first asks for it."""
+    global DEEP
+    if DEEP is None:
+        path = os.path.join(WORK, "deep.json")
+        if not os.path.exists(path):
+            raise SystemExit("the low strings were not asked again: run tools/piano-model/deep.py first")
+        with open(path) as source:
+            DEEP = json.load(source)
+    return DEEP
+
+
+DEEP = None
+
+
+def fall_partials(key, strength, own, faint=False, hammer=False, struck=False, top=False, low=False, deeper=False):
     """The partials of a key from the laws, each falling as the law of
     falls says: where it sits, how loud it starts in dB, and the one tone
     or the two that come nearest to where the law puts it at each moment.
@@ -301,8 +333,12 @@ def fall_partials(key, strength, own, faint=False, hammer=False, struck=False, t
     recorded string says whether its partials show the place the hammer
     meets it at: see `fit_struck`. With `top` they are those of `struck`,
     but for the first partials of the high strings, which each of those
-    strings tells for itself: see `fit_top`.
+    strings tells for itself: see `fit_top`. With `low` what `struck`
+    does above the low strings is done on them too, down to the lowest.
+    With `deeper` it is that, and each group of partials of a low string
+    is then moved by what the recording holds in its span: see `deep.py`.
     """
+    low = low or deeper
     struck = struck or top
     hammer = hammer or struck
     faint = faint or hammer
@@ -326,7 +362,7 @@ def fall_partials(key, strength, own, faint=False, hammer=False, struck=False, t
         for one in range(1, FIRST + 1):
             level[n == one] += louder[one - 1]
             fallen[n == one] += np.array(kept["falls"][string][one - 1])
-    if struck and recorded_key(key) >= LAWS["struck"]["from"]:
+    if struck and recorded_key(key) >= (21 if low else LAWS["struck"]["from"]):
         # The low strings all show the hammer's place, and are left as
         # they were; so are the first partials of every string, which
         # each string already tells for itself.
@@ -338,6 +374,9 @@ def fall_partials(key, strength, own, faint=False, hammer=False, struck=False, t
         mine = np.array(told["level"][told["keys"].index(recorded_key(key))])
         group = np.clip(np.searchsorted(told["partials"], n, side="left") - 1, 0, len(mine) - 1)
         level[above] = (again + mine[group])[above]
+        if deeper and recorded_key(key) < deep()["under"]:
+            moved = np.array(deep()["level"][deep()["keys"].index(recorded_key(key))])
+            level[above] += moved[group][above]
     # A partial does not come back: at each moment it has fallen at
     # least as far as at the one before.
     fallen = np.minimum(np.maximum.accumulate(np.maximum(fallen, 0.0), axis=1), GONE)
@@ -579,7 +618,7 @@ def reference(key, strength, seconds, right=False):
     return out
 
 
-def forte_partials(key, strength):
+def forte_partials(key, strength, low=False, deeper=False):
     """The partials of `m` at a firm blow, each as much louder as a
     blow that hard makes it: so many dB a step of strength above the
     firm one, by the curve of the recorded string the key is played
@@ -588,7 +627,7 @@ def forte_partials(key, strength):
     over = (strength - FIRMEST) / STEP
     at = np.log2(hard["partials"])
     curve = np.array(hard["louder"][hard["keys"].index(recorded_key(key))])
-    partials = fall_partials(key, FIRMEST, True, hammer=True, struck=True, top=True)
+    partials = fall_partials(key, FIRMEST, True, hammer=True, struck=True, top=True, low=low, deeper=deeper)
     for partial in partials:
         place = np.clip(np.array([math.log2(partial["n"])]), at[0], at[-1])
         partial["level"] += over * float((hats(place, at) @ curve)[0])
@@ -681,8 +720,14 @@ def both_sides(sketch, key, strength, seconds):
     of `n`, which is `m` up to a firm blow."""
     if sketch == "reference":
         return reference(key, strength, seconds), reference(key, strength, seconds, right=True)
-    if sketch == "n" and strength > FIRMEST:
-        partials = with_sides(key, forte_partials(key, strength))
+    if sketch in ("o", "p") and strength <= FIRMEST:
+        partials = with_sides(key, fall_partials(key, strength, True, top=True, low=True, deeper=sketch == "p"))
+        return (
+            play(tones_of(partials), seconds) + blow(key, strength, seconds, own=True),
+            play(tones_of(partials, right=True), seconds) + blow(key, strength, seconds, right=True, own=True),
+        )
+    if sketch in ("n", "o", "p") and strength > FIRMEST:
+        partials = with_sides(key, forte_partials(key, strength, low=sketch != "n", deeper=sketch == "p"))
         harder = (strength - FIRMEST) / STEP
         return (
             play(tones_of(partials), seconds) + blow(key, FIRMEST, seconds, own=True, harder=harder),
