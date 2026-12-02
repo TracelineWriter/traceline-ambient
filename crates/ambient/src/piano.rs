@@ -9,10 +9,12 @@
 //! the whole keyboard, and may tell a key's own beside that: the hammer,
 //! the key and the wood under one string do not sit on a line.
 //!
-//! The table is not the engine's. `tools/piano-model` measures a recorded
-//! piano and writes one, and it is handed to the engine in a bank
-//! ([`crate::SoundBank::measured_piano`]): a part that asks for a sampled
-//! piano is then played from it. Nothing here is used without one.
+//! `tools/piano-model` measures a recorded piano and writes such a table.
+//! The engine ships one, in `assets/piano`, which is its own piano: the
+//! instrument a piece names `piano`, and what stands in for a sampled
+//! piano where no bank has one. Another table may be handed to the engine
+//! in a bank ([`crate::SoundBank::measured_piano`]): a part that asks for
+//! a sampled piano is then played from that one.
 //!
 //! The piano has two sides, as the recording it was measured on has. A
 //! microphone does not change how a string rings: the right side is the
@@ -28,7 +30,21 @@
 use crate::dsp::{Filter, Noise};
 use crate::rng::Rng;
 use std::f64::consts::TAU;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+
+/// The table the engine ships: see the README beside it for what it was
+/// measured on and the credit that goes with it.
+pub(crate) const SHIPPED: &str = include_str!("../assets/piano/piano.txt");
+
+/// The engine's own piano, read once, the first time a piece asks for
+/// it: never while rendering, since a player is made before it plays. A
+/// test says the table is read; were it not, there would be no piano
+/// and whoever asked for one would fall back on something else.
+pub(crate) fn shipped() -> Option<Arc<Table>> {
+    static READ: OnceLock<Option<Arc<Table>>> = OnceLock::new();
+    READ.get_or_init(|| Table::read(SHIPPED).ok().map(Arc::new))
+        .clone()
+}
 
 /// The first line of a table this engine reads.
 const HEADING: &str = "measured-piano 1";
@@ -1291,5 +1307,29 @@ mod tests {
         );
         piano.play(60, 60.0, 1.0);
         assert!(piano.notes.iter().any(|note| note.live && note.tones == 3));
+    }
+    #[test]
+    fn the_table_the_engine_ships_is_read_and_its_keys_sound() {
+        // It is the engine's own piano: were it not read, there would be
+        // none, and what asks for one would fall back on something else.
+        assert_eq!(Table::read(SHIPPED).err(), None);
+        assert!(shipped().is_some());
+        // It says what it was measured on, which the licence of that
+        // recording asks of whoever ships something drawn from it.
+        assert!(SHIPPED.contains("Salamander Grand Piano by Alexander Holm"));
+        assert!(SHIPPED.contains("CC BY 3.0"));
+        // From the lowest key to the highest, a note sounds, stays
+        // bounded, and is softer a second on than as it is struck.
+        for note in [LOWEST, 60, LOWEST + KEYS as i32 - 1] {
+            let heard = played(SHIPPED, note, 60.0, 0.3, 1.5);
+            assert!(heard.iter().all(|sample| sample.is_finite()), "{note}");
+            let loud = |from: f64, to: f64| {
+                let cut = &heard[(from * RATE) as usize..(to * RATE) as usize];
+                (cut.iter().map(|sample| sample * sample).sum::<f32>() / cut.len() as f32).sqrt()
+            };
+            let (struck, later) = (loud(0.0, 0.2), loud(1.2, 1.5));
+            assert!(struck > 1e-4 && struck < 1.0, "{note}: {struck}");
+            assert!(later < 0.5 * struck, "{note}: {struck} then {later}");
+        }
     }
 }

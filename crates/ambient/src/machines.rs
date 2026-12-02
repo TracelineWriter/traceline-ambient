@@ -2777,6 +2777,7 @@ impl Machines {
                 }
                 self.poly.play(&notes[..count], velocity, seconds, late);
             }
+            // A synthesiser has no pedal: its note is as long as written.
             Event::Note {
                 layer,
                 note,
@@ -2784,6 +2785,7 @@ impl Machines {
                 seconds,
                 late,
                 slide,
+                pedal: _,
             } => match layer {
                 Layer::Sequence => self.sequence.play(note, velocity, seconds, late, slide),
                 Layer::Bass => self.bass.play(note, velocity, seconds, late, slide),
@@ -3649,6 +3651,7 @@ mod tests {
                 seconds: 3.0,
                 late: 0.0,
                 slide: false,
+                pedal: 0.0,
             });
             let rms = |machines: &mut Machines, seconds: f64| {
                 let frames = (seconds * RATE) as usize;
@@ -3695,6 +3698,7 @@ mod tests {
                 seconds: 3.0,
                 late: 0.0,
                 slide: false,
+                pedal: 0.0,
             });
             let rms = |machines: &mut Machines, seconds: f64| {
                 let frames = (seconds * RATE) as usize;
@@ -4019,6 +4023,7 @@ mod tests {
                 seconds: 0.2,
                 late: 0.0,
                 slide: false,
+                pedal: 0.0,
             },
             Event::Note {
                 layer: Layer::Bass,
@@ -4027,6 +4032,7 @@ mod tests {
                 seconds: 0.4,
                 late: 0.01,
                 slide: false,
+                pedal: 0.0,
             },
             Event::Note {
                 layer: Layer::Lead,
@@ -4035,6 +4041,7 @@ mod tests {
                 seconds: 0.8,
                 late: 0.0,
                 slide: false,
+                pedal: 0.0,
             },
             Event::Drum {
                 drum: Drum::Kick,
@@ -4145,6 +4152,7 @@ mod tests {
             seconds: 0.3,
             late: 0.0,
             slide: false,
+            pedal: 0.0,
         };
         let drum = |drum| Event::Drum {
             drum,
@@ -4461,6 +4469,7 @@ mod tests {
                 seconds: 1.0,
                 late: 0.0,
                 slide: false,
+                pedal: 0.0,
             });
             let mut energy = 0.0f32;
             for frame in 0..480_000 {
@@ -4555,6 +4564,7 @@ mod tests {
                 seconds: 0.1,
                 late: 0.0,
                 slide: false,
+                pedal: 0.0,
             });
             let frames: Vec<MachinesFrame> = (0..96_000)
                 .map(|frame| {
@@ -4632,6 +4642,7 @@ mod tests {
                 seconds: 0.2,
                 late: 0.0,
                 slide: false,
+                pedal: 0.0,
             });
             (0..24_000)
                 .map(|frame| {
@@ -4696,6 +4707,7 @@ mod tests {
             seconds: 0.05,
             late: 0.0,
             slide: false,
+            pedal: 0.0,
         };
         let short = Patch {
             release: 0.02,
@@ -4744,6 +4756,7 @@ mod tests {
                     seconds: 1.5,
                     late: 0.0,
                     slide: false,
+                    pedal: 0.0,
                 },
             )
         };
@@ -4954,6 +4967,7 @@ mod tests {
             seconds: 0.4,
             late: 0.0,
             slide: false,
+            pedal: 0.0,
         };
         let whole = run(with(dry), note);
         let crushed = Patch { crush: 1.0, ..dry };
@@ -5253,6 +5267,7 @@ mod tests {
                 seconds: 1.0,
                 late: 0.0,
                 slide: false,
+                pedal: 0.0,
             });
             let (mut left, mut right) = (0.0f32, 0.0f32);
             for frame in 0..24_000 {
@@ -6282,6 +6297,7 @@ mod tests {
             seconds: 4.0,
             late: 0.0,
             slide: false,
+            pedal: 0.0,
         };
         let mut muted = Sounds::default();
         muted.lead.level = 0.0;

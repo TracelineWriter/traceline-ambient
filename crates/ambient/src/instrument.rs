@@ -72,6 +72,9 @@ pub(crate) enum Instrument {
     Pluck,
     /// The electric piano of the lofi style, a recording.
     Keys,
+    /// A grand piano, played from the table of its partials the engine
+    /// ships: see the `piano` module.
+    Piano,
     /// The string machine of the written pieces: sawtooths through an
     /// ensemble effect, wide and a little grainy.
     Ensemble,
@@ -96,6 +99,8 @@ pub(crate) enum Instrument {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Outboard {
     Keys,
+    /// The engine's own piano.
+    Piano,
     Ensemble,
     Synth(Layer),
     /// The pad synthesiser.
@@ -181,7 +186,7 @@ const PLUCK: Voicing = Voicing {
 };
 
 impl Instrument {
-    pub(crate) const NAMED: [(&'static str, Self); 23] = [
+    pub(crate) const NAMED: [(&'static str, Self); 24] = [
         ("pad", Self::Pad),
         ("flute", Self::Flute),
         ("strings", Self::Strings),
@@ -189,6 +194,7 @@ impl Instrument {
         ("glass", Self::Glass),
         ("pluck", Self::Pluck),
         ("keys", Self::Keys),
+        ("piano", Self::Piano),
         ("ensemble", Self::Ensemble),
         ("sequence", Self::Sequence),
         ("bass", Self::Bass),
@@ -241,6 +247,7 @@ impl Instrument {
             Self::Pluck => &PLUCK,
             // Not made by a voice: the pad's stands in, and is not heard.
             Self::Keys
+            | Self::Piano
             | Self::Ensemble
             | Self::Sequence
             | Self::Bass
@@ -255,6 +262,7 @@ impl Instrument {
     pub(crate) fn outboard(self) -> Option<Outboard> {
         match self {
             Self::Keys => Some(Outboard::Keys),
+            Self::Piano => Some(Outboard::Piano),
             Self::Ensemble => Some(Outboard::Ensemble),
             Self::Sequence => Some(Outboard::Synth(Layer::Sequence)),
             Self::Bass => Some(Outboard::Synth(Layer::Bass)),

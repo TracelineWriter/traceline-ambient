@@ -56,8 +56,9 @@
 //! asks for (with the `soundfont` feature; given again, the second bank is
 //! laid over the first and its instruments are played in its place),
 //! `--piano FILE` for a piano measured and written down as a table by
-//! `tools/piano-model`, which then plays the piano in place of the bank's
-//! (it needs no feature), `--lofi` for the lofi style, `--piece FILE` to play a
+//! `tools/piano-model`, which then plays a sampled piano in place of the
+//! bank's, or of the engine's own where there is no bank (it needs no
+//! feature), `--lofi` for the lofi style, `--piece FILE` to play a
 //! written piece (see `pieces/nebula-1.txt`), `--binaural` for headphones, `--volume V`, and
 //! `--seconds S` to stop by itself instead of listening to the keyboard.
 //!

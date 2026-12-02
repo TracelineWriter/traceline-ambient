@@ -7,12 +7,15 @@ also holds the test cards a piano is recorded from, and the tool that reads
 such a recording.
 
 Nothing here is part of the crate. What the engine takes from it is one
-file, the table `table.py` writes: `play` and `render` are given it with
-`--piano`, and then play a piano from it in place of the bank's.
+file, the table `table.py` writes. A copy of the one kept by ear is shipped
+in `crates/ambient/assets/piano`, where it is the engine's own piano;
+`play` and `render` are given another with `--piano`, and then play a
+piano from it in place of the bank's.
 
-**Where it stands.** Ten things have been heard: four on the phrase, three
-in a piece, one from files of both, one on a run of high notes and in the
-piece, and the last on the three highest notes of that run. The first
+**Where it stands.** Eleven things have been heard: four on the phrase,
+three in a piece, one from files of both, one on a run of high notes and in
+the piece, one on the three highest notes of that run, and the last on
+three pieces written for a piano. The first
 version crackled in its short notes, and
 `c-tables-blow` no longer does since the blow is measured between the
 partials (see `knock.py`). And `d-laws`, the piano played from
@@ -206,6 +209,19 @@ the engine plays it: within 0.4 dB of what this workbench works out from
 the table while the blow lasts, and within 0.1 dB once it is past. A table that
 says nothing of it plays as it did, to the bit.
 
+The eleventh thing was heard in music written for a piano (2026-12-02):
+three short pieces in `crates/ambient/pieces/sketches`, a song in the
+middle of the keyboard, a chorale low down and a tune at the top
+(`piano-song.txt`, `piano-chorale.txt`, `piano-high.txt`). Each was
+rendered on the table, and the first bars of the song on the recorded
+electric piano, on the table and on the bank's piano at one loudness. The
+author said that the piano holds on them; which of those files were heard
+was not said. The table is since shipped with the engine as its own
+piano, the one that stands in for a sampled piano where no bank has one.
+Measured on those three pieces, it is 1.6 to 2.3 dB under the bank's
+piano, and each octave of the sound is within 4 dB of it but for 5 dB more
+between 4 and 8 kHz in the song.
+
 One thing the measure says of `m` is left as it is, since an ear chose it
 so: on F#7, whose first partial is played from the laws, that partial is
 10 dB too loud in its band over the first 0.15 s. Told by its string again,
@@ -269,8 +285,9 @@ share. `sf2.py` reads the recordings out of the SoundFont, and `reduce.py`
 brings a partial down to a few numbers.
 
 The piano is the Salamander Grand Piano by Alexander Holm (CC BY 3.0). Only
-one side of it is measured, the left, and nothing made from it is kept in
-the repository.
+one side of it is measured, the left, and of what is made from it one file
+is kept in the repository: the table of the sketch kept by ear, in
+`crates/ambient/assets/piano`, with the credit that licence asks for.
 
 ## Hearing it in a piece
 
@@ -282,6 +299,14 @@ out of, so that the engine has nothing to work out when a key is struck.
 It carries the credit of the piano it was measured on, which goes where
 the table goes. The piano it writes down is `m-laws-blow`, the sketch
 kept by ear.
+
+The engine's own piano is a copy of that file,
+`crates/ambient/assets/piano/piano.txt`. It is not built with the crate,
+since building it needs the recording: when another sketch is kept by ear,
+the table is written again, copied there by hand, and the engine built
+again. A piece that asks for a sampled piano is played from that copy
+where no bank has a piano, and a piece may ask for it by its name,
+`instrument piano`.
 
 The same piece on the bank's piano and on the table, from the root of the
 repository:

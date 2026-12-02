@@ -343,6 +343,31 @@ What is left:
   seconds longer; at 11:40, a harp note, by nothing that can be heard;
   and at 17:32, the viola's D. Measured, not heard: Solstice was heard
   and settled with those notes missing, and so was the march.
+- **A piano written as a piano: chords on a line, and a pedal.** Built
+  on 2026-12-02, after three sketches for a piano alone had to spread it
+  over the five lines of single notes and hold every note by hand. A
+  line that an instrument plays writes chords as the strings do,
+  `[f4 a4]:8`, its notes struck together. A chord is refused, with what
+  to write, on a line that a synthesiser plays or would play without a
+  bank. And a section writes a pedal, a track of spans: `pedal: ped:16`
+  alone is the pedal changed on every bar. Under it a note rings on once
+  its key is let go, until the pedal comes up: on the engine's piano, on
+  a bank's pianos and on the recorded electric piano. A synthesiser does
+  not hear it. How the pedal is spelled was chosen by eye among three,
+  from `sketches/notation-piano.md`. `sketches/piano-song-pedal.txt` is
+  the song of those sketches written so: the same notes on two lines and
+  a pedal, where the first takes five. Measured: a piece that writes
+  neither renders as it did, to the bit, on the first minute of the
+  twenty-nine shipped pieces, the first three of the five albums, two
+  seeds and fourteen renders of sketches and of pieces with a bank; and
+  the song as first written is still the file the author heard, to the
+  byte. Against it the song with a pedal is as loud, within 0.2 dB.
+  Given the two in one file, the song as first written and then with the
+  pedal, the author kept the one with the pedal (2026-12-02).
+  Left: the pedal lets notes ring and nothing more, and the strings that
+  answer when the dampers are off are not there; a chord has one
+  strength, and nothing spreads one from the bottom; one pedal for both
+  hands, which comes up where its section ends; no chord in a motif.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there. Measured on 2026-11-30 in the three
@@ -2259,13 +2284,18 @@ What is left, by what each would open:
   set.
 
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
-  trial, and heard in a piece. `tools/piano-model` measures the
-  piano of the detailed bank note by note, finds the laws under what it
+  trial, heard in a piece, and since 2026-12-02 the engine's own piano.
+  `tools/piano-model` measures the piano of the detailed bank note by
+  note, finds the laws under what it
   measured, some three thousand numbers, and writes them out as a
   table; `--piano` hands that table to `play` or `render`, and a part that
   asks for a sampled piano is then played from it by the engine itself,
   in place of the bank's: no feature, any sample rate, and none of the
-  recording. A piece given no table plays as it did, to the bit.
+  recording. The table of the sketch kept is shipped in `assets/piano`,
+  with the credit of the piano it was measured on, and is the instrument
+  a piece names `piano`: it stands in for a sampled piano where no bank
+  has one, as the recorded electric piano did until then. No shipped
+  piece asks for a piano, and every one renders as it did, to the bit.
   By ear, the sketch the table writes down is the one kept of those
   played from the laws, each heard after the one before it. On the
   workbench and on one phrase, the first of them were heard to hold
@@ -2299,9 +2329,19 @@ What is left, by what each would open:
   there; some of its notes fall and come back, as often as those of the
   recording do and not always the same ones; from G#5 to G6, measured,
   a note is still 3 to 5 dB under the recording between one second and
-  two; the table is built, not shipped, and carries the credit of the
-  piano it was measured on. Whether it should stand in for a piano
-  without a bank, where the keys do now, is not decided.
+  two. Given three short pieces written for a piano alone and rendered
+  on this one, a song in the middle of the keyboard, a chorale low down
+  and a tune at the top (`sketches/piano-song.txt`, `piano-chorale.txt`,
+  `piano-high.txt`), and the first bars of the song on the electric
+  piano, on this one and on the bank's at one loudness, the author said
+  that it holds (2026-12-02): which of those files were heard was not
+  said. That is what made it the stand-in. Measured on those three, it
+  is 1.6 to 2.3 dB under the bank's piano, and each octave of the sound
+  is within 4 dB of it but for 5 dB more between 4 and 8 kHz in the
+  song. As the stand-in it was not heard: by measure it is, to the bit,
+  what the same table gives when it is handed over. A written line that
+  asks for a sampled piano and names no stand-in still falls on its own
+  synthesiser, as every line does: it says `or piano` to have this one.
 
 - **A held note that comes back.** Heard (2026-11-29) on the line of
   Veranda and on those of the widow and the lion in Solstice: a long
