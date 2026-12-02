@@ -8,6 +8,7 @@
 
 use crate::atmosphere::Atmosphere;
 use crate::band::Band;
+use crate::cloud::{self, Cloud};
 use crate::conductor::{nearest_to_hold, rubbing, Conductor, Notes};
 use crate::dsp::{Filter, Pink};
 use crate::events::Events;
@@ -271,6 +272,13 @@ struct LinePlayer {
     reverb: f32,
     /// How much of that share goes to the room that holds still.
     still: f32,
+    /// The cloud of grains laid beside it, as a synthesiser has one: how
+    /// much of it is asked for, how much there is on its way there, and
+    /// how it is set.
+    cloud: Cloud,
+    clouded: f32,
+    clouding: f32,
+    shape: cloud::Shape,
     attack: f64,
     release: f64,
     /// Its place among the sounds that can be left out, and how much of
@@ -285,6 +293,8 @@ impl LinePlayer {
         self.strike = patch.strike;
         self.reverb = patch.reverb;
         self.still = patch.still;
+        self.clouded = patch.cloud;
+        self.shape = cloud::Shape::of(patch);
         self.attack = f64::from(patch.attack);
         self.release = f64::from(patch.release);
     }
@@ -681,6 +691,11 @@ impl AmbientEngine {
                         gain: 1.0,
                         reverb: 1.0,
                         still: 0.0,
+                        // Apart from the six a piece's synthesisers have.
+                        cloud: Cloud::new(sample_rate as f32, 16 + heard_place(layer) as u64),
+                        clouded: 0.0,
+                        clouding: 0.0,
+                        shape: cloud::Shape::of(patch),
                         attack: 0.0,
                         release: 0.0,
                         place: heard_place(layer),
@@ -689,6 +704,7 @@ impl AmbientEngine {
                     line.set(patch);
                     // It starts where it is asked to be: nothing fades in.
                     line.gain = line.asked();
+                    line.clouding = line.clouded;
                     line.player.set_tuning(Played::tuning(patch.played, tuning));
                     Some(line)
                 }),
@@ -1093,6 +1109,9 @@ impl AmbientEngine {
                     let value = curve.at(progress);
                     match curve.aim {
                         Aim::Wind => written.machines.set_wind(value),
+                        // The playhead counts its steps by it; no
+                        // machine has a tempo to set.
+                        Aim::Tempo => {}
                         Aim::Sound(machine, setting) => {
                             if let Some(slot) = sounds.slot(machine, setting) {
                                 *slot = value;
@@ -1309,7 +1328,7 @@ impl AmbientEngine {
                 if let Some(lofi) = self.lofi.as_mut().filter(|lofi| lofi.driven) {
                     if step.is_multiple_of(fine) {
                         lofi.groove.follow(
-                            playing.tempo,
+                            playing.tempo_at(step),
                             swing,
                             step / fine,
                             playing.band,
@@ -1396,6 +1415,16 @@ impl AmbientEngine {
                     still_send = (still_send.0 + held * l, still_send.1 + held * r);
                 } else {
                     band_send = (band_send.0 + line.reverb * l, band_send.1 + line.reverb * r);
+                }
+                // Its cloud, if it asks for one: its own last seconds as
+                // grains, beside it and into the room, as a synthesiser's
+                // are. One that asks for none is not run.
+                line.clouding += (line.clouded - line.clouding) * line_glide;
+                if line.clouding > 1e-4 {
+                    let grains = line.cloud.tick(0.5 * (l + r), &line.shape);
+                    let grains = (line.clouding * grains.0, line.clouding * grains.1);
+                    band = (band.0 + grains.0, band.1 + grains.1);
+                    band_send = (band_send.0 + grains.0, band_send.1 + grains.1);
                 }
             }
         }
@@ -3172,6 +3201,69 @@ mod tests {
     }
 
     #[test]
+    fn a_tempo_that_moves_is_kept_by_what_counts_in_steps() {
+        // A bass under a tremolo that goes round once a beat, in two
+        // bars that slow from 120 to the minute to 60: all of the note a
+        // quarter of the way through each beat, none of it three
+        // quarters through, wherever the beats have got to.
+        const SLOWING: &str = "
+            tempo 120
+            [sound bass]
+            wave sine
+            cutoff 4000
+            opening 0
+            sub 0
+            release 0.02
+            lfo level
+            turn 4
+            depth 1
+            length 1
+            [slowing]
+            bars 2
+            tempo: 120 > 60
+            bass: a2:32
+        ";
+        let config = AmbientConfig {
+            seed: 3,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let play = |block_frames: usize| {
+            let mut engine = AmbientEngine::with_piece(config, Piece::parse(SLOWING).unwrap());
+            let mut out = vec![0.0; 20 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let slowing = play(4096);
+        // Exact whatever the block size.
+        assert_eq!(slowing, play(97));
+        let loud = |seconds: f64| {
+            let at = (seconds * f64::from(RATE)) as usize * 2;
+            let near = (0.01 * f64::from(RATE)) as usize * 2;
+            let around = &slowing[at - near..at + near];
+            (around.iter().map(|s| f64::from(s * s)).sum::<f64>() / around.len() as f64).sqrt()
+        };
+        // When each step starts: after the steps before it, each a
+        // sixteenth at the tempo the curve has reached by then.
+        let mut starts = vec![0.0];
+        for step in 0..32 {
+            let tempo = 120.0 - 60.0 * f64::from(step) / 32.0;
+            starts.push(starts[step as usize] + 15.0 / tempo);
+        }
+        // Slower than two bars at 120, quicker than two at 60.
+        let round = starts[32];
+        assert!(4.0 < round && round < 8.0, "{round}");
+        // On the third time round, well past the fade-in: every beat.
+        for beat in 0..8 {
+            let (full, none) = (starts[4 * beat + 1], starts[4 * beat + 3]);
+            let (top, bottom) = (loud(2.0 * round + full), loud(2.0 * round + none));
+            assert!(bottom < 0.1 * top, "beat {beat}: {bottom} against {top}");
+        }
+    }
+
+    #[test]
     fn a_slow_oscillator_counted_in_steps_follows_the_tempo_and_the_sections() {
         // A bass under a tremolo that goes round once a beat: all of the
         // note a quarter of the way through each beat, none of it three
@@ -3639,6 +3731,45 @@ mod tests {
                 .iter()
                 .all(|sample| sample.is_finite() && sample.abs() <= 1.0));
         }
+    }
+
+    #[test]
+    fn a_line_on_an_instrument_has_a_cloud_as_a_synthesiser_has() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let render = |blocks: &str, block_frames: usize| {
+            let mut engine = AmbientEngine::with_piece(config, lines(blocks));
+            let mut out = vec![0.0; 12 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let vibes = "[sound lead]\ninstrument vibes";
+        let bare = render(vibes, 512);
+        // A cloud it does not ask for is not there, whatever else of a
+        // cloud is set.
+        assert_eq!(
+            render(&format!("{vibes}\ngrain 0.4\nscatter 2\nglitter 0.5"), 512),
+            bare
+        );
+        // Asked for, it is heard, and it is the same whatever the size
+        // of the blocks.
+        let clouded = format!("{vibes}\ncloud 1\ngrain 0.3\nscatter 1.5");
+        let whole = render(&clouded, 512);
+        assert_ne!(whole, bare);
+        assert_eq!(whole, render(&clouded, 64));
+        assert_eq!(whole, render(&clouded, 477));
+        assert!(whole
+            .iter()
+            .all(|sample| sample.is_finite() && sample.abs() <= 1.0));
+        let energy = |sound: &[f32]| sound.iter().map(|sample| sample * sample).sum::<f32>();
+        // The vibes are one sound among several: the whole is a little
+        // more than it was, by what the cloud adds.
+        assert!(energy(&whole) > 1.01 * energy(&bare));
     }
 
     #[test]

@@ -330,6 +330,7 @@ commencer par le mot `sound`, `motif`, `part` ou `lofi`, ni être `drone`. Ses r
 | --- | --- | --- | --- |
 | `bars 8` | La longueur de la section. Obligatoire | 1 à 4096 | refus |
 | `tempo 110` | Battements par minute pour cette section | 20 à 300 | le `tempo` du morceau, ou 100 |
+| `tempo: 104 > 80` | Le tempo bouge pendant la section, en ralentissant ou en pressant : voir [Un tempo qui bouge](#un-tempo-qui-bouge) | 20 à 300 | le tempo reste fixe |
 | `wind 0.6` | Niveau du vent. `wind: 0.9 > 0.2` le fait bouger : voir [Les courbes](#les-courbes) | 0 à 1 | 0 |
 | `echo 3` | Durée de l'écho à bande, en pas | 0,25 à 16 | 3 |
 | `higher 2` | La section sonne autant de demi-tons au-dessus de là où elle est écrite, et avec `lower 7` autant en dessous : voir [Une autre tonalité pour un passage](#une-autre-tonalité-pour-un-passage) | 1 à 24 | là où elle est écrite |
@@ -1491,7 +1492,9 @@ nappe est usée en accord, toutes ses notes ensemble. Ce sont des nombres,
 et des courbes les déplacent : `sequence.downsample: 0 > 0.7` use une
 figure au fil d'une section.
 
-Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`.
+Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`,
+et une ligne dont le son nomme un `instrument` également : le nuage est
+alors celui de l'alto ou de la harpe qui la joue.
 Le nuage se souvient des quatre dernières secondes de ce que le son a
 joué, et les rejoue en grains : de courts passages, chacun long de `grain`
 secondes et fondu à ses deux bouts, environ huit à la fois, chacun pris
@@ -1613,17 +1616,24 @@ batterie dans son ensemble. `kit` choisit ce qui joue les grilles : `box`,
 par défaut, est la boîte à rythmes synthétique ; `deep` est cette boîte
 longue et grave, une grosse caisse qui bourdonne sous la mesure et une
 caisse claire plus sourde que claquante ; `dry` est la boîte coupée court,
-chaque son fini presque aussitôt commencé ; `recorded` est une vraie
-batterie, enregistrée doucement, celle du style lofi ; `hand` est un
-tambour à main, dont `kick` est la frappe grave au milieu de la peau,
-`snare` la frappe aiguë sur le bord, et `hat` la frappe légère de l'autre
-main. Sur la batterie
-enregistrée, un coup doux (`o`) et un accent (`X`) ne sont pas le même coup
-plus faible ou plus fort mais un autre enregistrement, comme un batteur les
-jouerait. `kit` n'est pas un nombre : aucune courbe ne le déplace.
-Le `clap`, le charleston `open` et le `crash` sont ceux de la boîte :
-`box`, `deep` et `dry` ont chacune les leurs, et sous `recorded` ou `hand`
-ce sont ceux de la boîte habituelle.
+chaque son fini presque aussitôt commencé ; `hard` est la boîte frappée
+fort, une grosse caisse qui part d'un clic et tombe de haut et une caisse
+claire qui claque ; `gated` est la même frappe en grand, une grosse caisse
+qui tient et une caisse claire dont le bruit est tenu un sixième de
+seconde puis coupé net, comme une salle qu'une porte de bruit referme ;
+`recorded` est une vraie batterie, enregistrée doucement, celle du style
+lofi ; `hand` est un tambour à main, dont `kick` est la frappe grave au
+milieu de la peau, `snare` la frappe aiguë sur le bord, et `hat` la frappe
+légère de l'autre main. Sur la batterie enregistrée, un coup doux (`o`) et
+un accent (`X`) ne sont pas le même coup plus faible ou plus fort mais un
+autre enregistrement, comme un batteur les jouerait. `kit` n'est pas un
+nombre : aucune courbe ne le déplace. Ce qui frappe dans `hard` et dans
+`gated`, c'est la grosse caisse et la caisse claire, par ce dont elles
+sont faites : aucune n'est saturée d'elle-même, ce que `drive` leur fait
+comme aux autres, et leur charleston est celui de la boîte habituelle. Le
+`clap`, le charleston `open` et le `crash` sont ceux de la boîte : `box`,
+`deep` et `dry` ont chacune les leurs, et sous tout autre kit ce sont ceux
+de la boîte habituelle.
 
 **Un tambour réglé à part.** Chaque tambour a un bloc à lui, au nom de sa
 piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
@@ -1638,8 +1648,8 @@ piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
   grosse caisse de la boîte longue et grave sous une caisse claire de la
   boîte habituelle, un charleston de la batterie enregistrée par-dessus.
   Sans lui, un tambour est du kit de la batterie. Le clap, le charleston
-  ouvert et la cymbale sont ceux d'une boîte : leur kit est `box`, `deep`
-  ou `dry`.
+  ouvert et la cymbale sont ceux d'une boîte : leur kit n'est ni
+  `recorded` ni `hand`.
 
 ```text
 [sound drums]
@@ -1823,7 +1833,8 @@ wind: 0.9 > 0.2
 - **Ce qu'elle déplace** est une machine et un de ses réglages, reliés par
   un point : n'importe quel réglage d'un bloc `[sound …]`, comme
   `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`. `wind`
-  seul déplace le vent de la section.
+  seul déplace le vent de la section, et `tempo` son
+  [tempo](#un-tempo-qui-bouge).
 - **Où elle va** : deux valeurs ou plus, séparées par `>`. La première est
   celle du début de la section, la dernière celle de la fin, et le réglage
   va de l'une à l'autre en ligne droite.
@@ -1870,6 +1881,37 @@ quand le morceau recommence.
 
 Un niveau fixé par une courbe remplace celui du bloc de son pour la
 section : il ne le multiplie pas.
+
+### Un tempo qui bouge
+
+`tempo` est une courbe comme les autres. C'est ainsi qu'un morceau
+s'élargit avant son dernier accord, ou presse vers ce qui suit :
+
+```text
+[close]
+bars 4
+tempo: 104 > 104 > 80
+```
+
+La section commence à 104 battements par minute, y reste pendant sa
+première moitié et a ralenti jusqu'à 80 à sa fin. Chaque valeur est un
+tempo, de 20 à 300.
+
+Le tempo se lit pas à pas : chaque pas dure ce que dure une double croche
+au tempo que la courbe a atteint. Une mesure qui ralentit est plus longue
+que la précédente, et une note tenue à travers elle dure autant que les
+pas pour lesquels elle est écrite. Ce qui se compte en pas ralentit ou
+presse avec lui : la batterie, un swing, la durée de l'écho et un
+oscillateur lent dont l'allure est un `turn`. L'écho à bande suit comme
+le fait une bande : ses répétitions changent un peu de hauteur pendant
+que sa durée change.
+
+Une section dont le tempo bouge commence à la première valeur de sa
+courbe, et ne dit son tempo que de cette façon : une ligne `tempo` écrite
+après la courbe est refusée. Reprise par `like`, la courbe vient avec la
+section, et une ligne `tempo` ou une autre courbe prend sa place. La
+section suivante commence à son propre tempo : pour continuer là où une
+courbe s'est arrêtée, donnez-lui ce tempo.
 
 ## Les morceaux générés
 
@@ -2696,8 +2738,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   fait un musicien. Les cordes ne peuvent être ni déplacées ni rendues
   inégales, ni le groupe d'un groove, dont le retard est celui du
   moteur.
-- Pas de changement progressif de tempo, ni de changement de tempo à
-  l'intérieur d'une section.
+- Un tempo ne bouge que comme le fait une courbe, en ligne droite à
+  travers sa section et pas à pas. Rien ne tient une note au-delà de sa
+  durée, comme le fait un point d'orgue, et un tempo ne continue pas de
+  bouger dans la section suivante. Un tempo qui bouge n'a pas été essayé
+  sous le groupe d'un groove.
 
 **Mouvement dans le temps**
 
@@ -2715,7 +2760,7 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   Une partie générée jouée par un synthétiseur ne connaît pas les pas :
   son oscillateur s'en tient à son `rate`. Les cordes et la batterie n'en
   ont pas.
-- Le tempo et l'écho ne peuvent pas suivre une courbe.
+- La durée de l'écho ne peut pas suivre une courbe.
 
 **Écriture**
 
@@ -2803,9 +2848,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   niveaux.
 - Un nuage de grains est fait des quatre dernières secondes de son
   propre son, et de rien d'autre : ni d'un enregistrement, ni d'un autre
-  son du morceau. Seuls les six synthétiseurs en ont un ; les cordes, la
-  batterie, une partie générée et une ligne sur un instrument enregistré
-  n'en ont pas. Ses grains sont joués tels quels ou une octave au-dessus,
+  son du morceau. Les six synthétiseurs en ont un, et une ligne à qui
+  l'on donne un instrument aussi, enregistré ou non : son nuage est
+  alors fait de ce que joue cet instrument ; les cordes, la batterie et
+  une partie générée n'en ont pas. Ses grains sont joués tels quels ou
+  une octave au-dessus,
   jamais plus lentement ni à l'envers, et environ huit à la fois, ce
   qui ne se règle pas. Les grains d'une note tenue sont cette note
   plusieurs fois, et leur somme monte et retombe un peu quand l'un cède
@@ -2832,9 +2879,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul
   filtre, qui s'ouvre et se referme mais ne peut pas rester ouvert le temps
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.
-- Les sons de la boîte à rythmes existent en trois factures, `box`,
-  `deep` et `dry`. Un tambour se prend à l'une ou à l'autre tel qu'il
-  est : aucun ne s'accorde, ne s'allonge ni ne se raccourcit.
+- Les sons de la boîte à rythmes existent en cinq factures, `box`,
+  `deep`, `dry`, `hard` et `gated`. Un tambour se prend à l'une ou à
+  l'autre tel qu'il est : aucun ne s'accorde, ne s'allonge ni ne se
+  raccourcit, et le temps qu'une porte tient une caisse claire ne se
+  règle pas.
 - `length` est pour une ligne de notes seules. La nappe tient un accord
   pendant toute sa durée écrite, et les cordes jusqu'au suivant : ni l'une
   ni les autres ne se détachent, et la batterie ne se coupe pas.

@@ -129,6 +129,10 @@ const MOST_TIMES: usize = 64;
 /// semitones: two octaves.
 const MOST_MOVED: i32 = 24;
 
+/// The slowest and the fastest a piece or a section may be, in beats per
+/// minute, whether its tempo is said once or moves.
+const TEMPOS: (f32, f32) = (20.0, 300.0);
+
 /// A note name as a MIDI note: `a4` is 69.
 fn note(name: &str) -> Read<i32> {
     let wrong = || {
@@ -2455,9 +2459,11 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             "hand" => DrumKit::Hand,
             "deep" => DrumKit::Deep,
             "dry" => DrumKit::Dry,
+            "hard" => DrumKit::Hard,
+            "gated" => DrumKit::Gated,
             _ => {
                 return Err(format!(
-                    "« {value} » is not a kit: the drums are « box », the synthesised rhythm box, « deep », the box long and low, « dry », the box cut short, « recorded », a real kit, or « hand », a hand drum"
+                    "« {value} » is not a kit: the drums are « box », the synthesised rhythm box, « deep », the box long and low, « dry », the box cut short, « hard », the box struck hard, « gated », the box big and shut, « recorded », a real kit, or « hand », a hand drum"
                 ))
             }
         };
@@ -2467,7 +2473,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
                 let boxed = matches!(drum, Drum::Clap | Drum::Open | Drum::Crash);
                 if boxed && matches!(kit, DrumKit::Recorded | DrumKit::Hand) {
                     return Err(format!(
-                        "the « {value} » kit has no {track}: a clap, an open hat and a cymbal are a rhythm box's, « box », « deep » or « dry »"
+                        "the « {value} » kit has no {track}: a clap, an open hat and a cymbal are a rhythm box's, « box », « deep », « dry », « hard » or « gated »"
                     ));
                 }
                 sounds.drum_kits[place] = Some(kit);
@@ -2492,8 +2498,8 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     Ok(())
 }
 
-/// Reads a curve: what it moves, written `wind` or `machine.setting`, and
-/// the values it travels through, separated by `>`.
+/// Reads a curve: what it moves, written `wind`, `tempo` or
+/// `machine.setting`, and the values it travels through, separated by `>`.
 /// One value of `arp.fill`: how much of the arpeggiator's motif sounds.
 fn arp_fill(written: &str) -> Read<f32> {
     let fill: f32 = number(written.trim(), "a share")?;
@@ -2506,6 +2512,8 @@ fn arp_fill(written: &str) -> Read<f32> {
 fn curve(name: &str, written: &str) -> Read<Curve> {
     let (aim, range, label) = if name == "wind" {
         (Aim::Wind, (0.0, 1.0), "the wind".to_string())
+    } else if name == "tempo" {
+        (Aim::Tempo, TEMPOS, "the tempo".to_string())
     } else {
         let (machine_name, setting_name) = name.split_once('.').unwrap_or((name, ""));
         let machine = Machine::named(machine_name).ok_or_else(|| {
@@ -2957,10 +2965,13 @@ impl Piece {
 
         let tempo_of = |value: &str| -> Read<f64> {
             let tempo: f64 = number(value, "a tempo")?;
-            if (20.0..=300.0).contains(&tempo) {
+            if (f64::from(TEMPOS.0)..=f64::from(TEMPOS.1)).contains(&tempo) {
                 Ok(tempo)
             } else {
-                Err("a tempo must be between 20 and 300 beats per minute".into())
+                Err(format!(
+                    "a tempo must be between {} and {} beats per minute",
+                    TEMPOS.0, TEMPOS.1
+                ))
             }
         };
 
@@ -3195,8 +3206,9 @@ impl Piece {
                     draft.arp_fill = points;
                     continue;
                 }
-                // A name with a dot, or the wind, is a curve and not a track.
-                if name == "wind" || name.contains('.') {
+                // A name with a dot, the wind or the tempo, is a curve and
+                // not a track.
+                if name == "wind" || name == "tempo" || name.contains('.') {
                     let curve = curve(name, written).map_err(fail)?;
                     if let Some(at) = draft.taken_curves.iter().position(|aim| *aim == curve.aim) {
                         // The one taken with a « like » line gives way.
@@ -3208,6 +3220,11 @@ impl Piece {
                     }
                     if curve.aim == Aim::Wind {
                         draft.wind = curve.points[0];
+                    }
+                    // What asks for the section's tempo without a step
+                    // is given the one it starts at.
+                    if curve.aim == Aim::Tempo {
+                        draft.tempo = Some(f64::from(curve.points[0]));
                     }
                     draft.curves.push(curve);
                     continue;
@@ -3464,7 +3481,24 @@ impl Piece {
                             }
                             draft.bars = Some(bars);
                         }
-                        "tempo" => draft.tempo = Some(tempo_of(value).map_err(fail)?),
+                        "tempo" => {
+                            // A tempo said plainly takes the place of one
+                            // that moves, if that came with a « like »
+                            // line; beside one the section wrote itself,
+                            // it would say nothing.
+                            if let Some(at) =
+                                draft.taken_curves.iter().position(|aim| *aim == Aim::Tempo)
+                            {
+                                draft.taken_curves.remove(at);
+                                draft.curves.retain(|curve| curve.aim != Aim::Tempo);
+                            }
+                            if draft.curves.iter().any(|curve| curve.aim == Aim::Tempo) {
+                                return Err(fail(
+                                    "the tempo of this section moves already, by its « tempo: » line, which starts where it says: take one of the two lines out".into(),
+                                ));
+                            }
+                            draft.tempo = Some(tempo_of(value).map_err(fail)?);
+                        }
                         "wind" => {
                             let wind: f32 = number(value, "a level").map_err(fail)?;
                             if !(0.0..=1.0).contains(&wind) {
@@ -4175,6 +4209,48 @@ kick: x... x... x... x...
     }
 
     #[test]
+    fn a_tempo_moves_through_a_section_as_a_wind_does() {
+        let text = "tempo 100\n[a]\nbars 2\ntempo: 104 > 104 > 80\nlead: a4:32\n\
+                    [b]\nlike a\n[c]\nlike a\ntempo 90\n[d]\nlike a\ntempo: 80 > 120\n\
+                    [e]\nbars 1\ntempo 70\ntempo: 60 > 50\nlead: a4:16\n[f]\nbars 1\nlead: a4:16\n";
+        let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+        // The curve a section's tempo follows, and the tempo it starts at.
+        let tempo = |name: &str| {
+            let section = section(&piece, name);
+            let curve = section.curves.iter().find(|curve| curve.aim == Aim::Tempo);
+            (curve.map(|curve| curve.points.clone()), section.tempo)
+        };
+        assert_eq!(tempo("a"), (Some(vec![104.0, 104.0, 80.0]), 104.0));
+        // Taken with the section, replaced by a tempo said plainly, or
+        // by another that moves.
+        assert_eq!(tempo("b"), tempo("a"));
+        assert_eq!(tempo("c"), (None, 90.0));
+        assert_eq!(tempo("d"), (Some(vec![80.0, 120.0]), 80.0));
+        // Written after a plain tempo, the curve is the one followed.
+        assert_eq!(tempo("e"), (Some(vec![60.0, 50.0]), 60.0));
+        assert_eq!(tempo("f"), (None, 100.0));
+        let cases = [
+            (
+                "[a]\nbars 1\ntempo: 10 > 80",
+                3,
+                "the tempo must be between 20 and 300",
+            ),
+            ("[a]\nbars 1\ntempo: 100", 3, "at least two values"),
+            (
+                "[a]\nbars 1\ntempo: 100 > 80\ntempo: 80 > 60",
+                4,
+                "already has a curve",
+            ),
+            ("[a]\nbars 1\ntempo: 100 > 80\ntempo 90", 4, "moves already"),
+        ];
+        for (text, line, expected) in cases {
+            let error = Piece::parse(text).unwrap_err();
+            assert_eq!(error.line, line, "{error}");
+            assert!(error.message.contains(expected), "{error}");
+        }
+    }
+
+    #[test]
     fn a_track_plays_as_another_section_wrote_it() {
         let text = format!("{TAKING}[day]\nbars 4\nbass: as dawn\nlead: a4:64\n");
         let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
@@ -4339,7 +4415,7 @@ kick: as floor
             ("[sound open]\nkit hand", "kit has no open"),
             (
                 "[sound crash]\nkit recorded",
-                "« box », « deep » or « dry »",
+                "« box », « deep », « dry », « hard » or « gated »",
             ),
             ("[sound kick]\nkit loud", "is not a kit"),
             (
@@ -6618,6 +6694,8 @@ kick: as floor
             ("kit hand", DrumKit::Hand),
             ("kit deep", DrumKit::Deep),
             ("kit dry", DrumKit::Dry),
+            ("kit hard", DrumKit::Hard),
+            ("kit gated", DrumKit::Gated),
         ] {
             assert_eq!(
                 Piece::parse(&piece(kit)).unwrap().sounds.drums_kit,
@@ -7157,7 +7235,6 @@ kick: as floor
             ("Tide", 3, include_str!("../pieces/tide.txt")),
             ("Shore", 4, include_str!("../pieces/shore.txt")),
             ("Attic", 4, include_str!("../pieces/attic.txt")),
-            ("Landing", 7, include_str!("../pieces/landing.txt")),
             ("Nebula II", 4, include_str!("../pieces/nebula-2.txt")),
             ("Nebula III", 3, include_str!("../pieces/nebula-3.txt")),
             ("Nebula IV", 5, include_str!("../pieces/nebula-4.txt")),

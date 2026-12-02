@@ -1,5 +1,6 @@
 # Landing — a lofi piece written on a grid: a sketch, judged by ear. The
-# shipped piece is pieces/landing.txt, which came of another of the three.
+# piece landing.txt, kept as a sketch beside this file, came of another of
+# the three.
 #
 # This is « lydian », one of three. The author kept another, by ear, on
 # 2026-11-30: landing-major. The third is landing-minor. What they share

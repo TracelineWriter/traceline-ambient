@@ -313,6 +313,7 @@ start with the word `sound`, `motif`, `part` or `lofi`, nor be `drone`. Its sett
 | --- | --- | --- | --- |
 | `bars 8` | The section's length. Required | 1 to 4096 | refused |
 | `tempo 110` | Beats per minute for this section | 20 to 300 | the piece's `tempo`, or 100 |
+| `tempo: 104 > 80` | The tempo moves through the section, slowing or quickening: see [A tempo that moves](#a-tempo-that-moves) | 20 to 300 | the tempo holds still |
 | `wind 0.6` | Level of the wind. `wind: 0.9 > 0.2` makes it move: see [Curves](#curves) | 0 to 1 | 0 |
 | `echo 3` | Time of the tape echo, in steps | 0.25 to 16 | 3 |
 | `higher 2` | The section sounds that many semitones above where it is written, and with `lower 7` that many below: see [Another key for a passage](#another-key-for-a-passage) | 1 to 24 | where it is written |
@@ -1413,7 +1414,9 @@ as a chord, all its notes together. Both are numbers, and curves move
 them: `sequence.downsample: 0 > 0.7` wears a figure down through a
 section.
 
-A synthesiser may also be given a **cloud of grains**, with `cloud`. The
+A synthesiser may also be given a **cloud of grains**, with `cloud`, and
+so may a line whose sound names an `instrument`: the cloud is then of the
+viola or the harp that plays it. The
 cloud remembers the last four seconds of what the sound played, and plays
 them back as grains: short stretches, each `grain` seconds long and faded
 in and out, about eight of them at any moment, each taken from up to
@@ -1527,16 +1530,22 @@ moves it. One note alone hardly changes.
 drums as a whole. `kit` chooses what plays the grids: `box`, the default, is
 the synthesised rhythm box; `deep` is that box long and low, a kick that
 hums on under the bar and a snare that is more thud than crack; `dry` is
-the box cut short, every drum over almost as it starts; `recorded` is a
-real kit, recorded soft, and
-the sound of the lofi style; `hand` is a hand drum, whose `kick` is the low
+the box cut short, every drum over almost as it starts; `hard` is the box
+struck hard, a kick that starts on a click and falls from high and a snare
+that cracks; `gated` is the same strokes made big, a kick that holds and a
+snare whose noise is held up for a sixth of a second and then shut, as a
+room that a gate closes; `recorded` is a real kit, recorded soft, and the
+sound of the lofi style; `hand` is a hand drum, whose `kick` is the low
 stroke in the middle of the skin, whose `snare` is the high one on the rim,
-and whose `hat` is the light one of the other hand. On the recorded kit a soft hit (`o`) and an
-accent (`X`) are not the same hit quieter or louder but another recording,
-as a drummer would play them. `kit` is not a number, so no curve moves it.
-The `clap`, the `open` hat and the `crash` are the box's: `box`, `deep`
-and `dry` each have their own, and under `recorded` or `hand` they are
-the usual box's.
+and whose `hat` is the light one of the other hand. On the recorded kit a
+soft hit (`o`) and an accent (`X`) are not the same hit quieter or louder
+but another recording, as a drummer would play them. `kit` is not a number,
+so no curve moves it. What hits in `hard` and in `gated` is the kick and the
+snare, by what they are made of: neither is driven by itself, which `drive`
+does to them as to the others, and their hat is the usual box's. The
+`clap`, the `open` hat and the `crash` are the box's: `box`, `deep` and
+`dry` each have their own, and under any other kit they are the usual
+box's.
 
 **A drum set apart.** Each drum has a block of its own, by the name of
 its track: `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
@@ -1550,8 +1559,8 @@ its track: `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
 - `kit` takes that drum from another kit than the drums': a kick from the
   long low box under a snare of the usual one, a hat from the recorded
   kit over both. Without it a drum is of the drums' kit. The clap, the
-  open hat and the cymbal are a box's, so theirs is `box`, `deep` or
-  `dry`.
+  open hat and the cymbal are a box's, so theirs is neither `recorded`
+  nor `hand`.
 
 ```text
 [sound drums]
@@ -1723,7 +1732,7 @@ wind: 0.9 > 0.2
 - **What it moves** is a machine and one of its settings, joined by a dot:
   any setting of any `[sound …]` block, such as `lead.cutoff`,
   `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
-  section's wind.
+  section's wind, and `tempo` its [tempo](#a-tempo-that-moves).
 - **Where it goes** is two or more values separated by `>`. The first is
   where the setting stands when the section starts, the last where it
   stands when the section ends, and it moves between them in straight
@@ -1771,6 +1780,34 @@ the piece comes round again.
 
 A level set by a curve replaces the level of the sound block for that
 section: it does not multiply it.
+
+### A tempo that moves
+
+`tempo` is a curve like the others. It is how a piece broadens before its
+last chord, or presses on toward what follows:
+
+```text
+[close]
+bars 4
+tempo: 104 > 104 > 80
+```
+
+The section starts at 104 beats a minute, holds there for its first half
+and has slowed to 80 by its end. Each value is a tempo, from 20 to 300.
+
+The tempo is read a step at a time: each step is as long as a sixteenth
+note is at the tempo the curve has reached. A bar that slows is longer
+than the bar before it, and a note held through it lasts as long as the
+steps it is written for. What is counted in steps slows or quickens with
+it: the drums, a swing, the echo's time and a slow oscillator whose pace
+is a `turn`. The tape echo follows as a tape does, its repeats bending in
+pitch a little while its time changes.
+
+A section whose tempo moves starts at the first value of its curve, and
+says its tempo that way only: a `tempo` line written after the curve is
+refused. Taken with `like`, the curve comes with the section, and a
+`tempo` line or another curve takes its place. The next section starts at
+its own tempo: to go on from where a curve ended, give it that tempo.
 
 ## Generated pieces
 
@@ -2559,7 +2596,11 @@ are not forgotten and so that a writer does not look for what is not there.
   others, as a player does. The strings cannot be moved or made uneven,
   and neither can the band of a groove, whose own lateness is the
   engine's.
-- No gradual change of tempo, and no change of tempo inside a section.
+- A tempo moves only as a curve does, in straight lines through its
+  section and a step at a time. Nothing holds one note beyond its time,
+  as a pause does, and a tempo does not go on moving into the next
+  section. A tempo that moves has not been tried under the band of a
+  groove.
 
 **Movement over time**
 
@@ -2574,7 +2615,7 @@ are not forgotten and so that a writer does not look for what is not there.
   with the notes. A generated part that plays a synthesiser is not told
   the steps: its oscillator keeps to its `rate`. The strings and the
   drums have none.
-- The tempo and the echo cannot follow a curve.
+- The echo's time cannot follow a curve.
 
 **Writing**
 
@@ -2654,8 +2695,10 @@ are not forgotten and so that a writer does not look for what is not there.
   its levels set again.
 - A cloud of grains is made of its own sound's last four seconds, and
   of nothing else: not of a recording, nor of another sound of the
-  piece. Only the six synthesisers have one; the strings, the drums, a
-  generated part and a line on a recorded instrument do not. Its grains
+  piece. The six synthesisers have one, and so has a line given an
+  instrument, recorded or not, whose cloud is then of what that
+  instrument plays; the strings, the drums and a generated part do
+  not. Its grains
   are played as they were or an octave up, never slower nor backwards,
   and about eight at once, which cannot be set. Grains of a held note
   are that note many times over, and what they add up to rises and
@@ -2681,9 +2724,10 @@ are not forgotten and so that a writer does not look for what is not there.
 - A synthesiser has one shape for both its oscillators and one filter,
   which opens and closes but cannot be held open for as long as a note
   lasts. The sway of a pulse's width has one pace.
-- The rhythm box's drums come in three makes, `box`, `deep` and `dry`.
-  A drum is taken from one or another as it is: none can be tuned, made
-  longer or made shorter.
+- The rhythm box's drums come in five makes, `box`, `deep`, `dry`,
+  `hard` and `gated`. A drum is taken from one or another as it is: none
+  can be tuned, made longer or made shorter, and how long a gate holds a
+  snare up cannot be set.
 - `length` is for a line of single notes. The pad holds a chord for all
   its written length, and the strings until the next: neither can be
   detached, nor the drums cut short.

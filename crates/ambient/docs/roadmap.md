@@ -12,7 +12,7 @@ Last gone through on 2026-11-28, against the commits of that day.
 ## Where things stand
 
 - **Three kinds of piece in one notation**, written, generated and groove,
-  and pieces that mix them. Thirty shipped pieces, an album of eight, a
+  and pieces that mix them. Twenty-nine shipped pieces, an album of eight, a
   smaller one of three and a piece in four parts among them, and five
   playlists.
 - **A player** that plays a piece or a playlist, reloads a file as it is
@@ -242,12 +242,34 @@ What is left:
   degree written on each bar looked at, and `check` marks none. By
   reading, each wanted one of the things left above: *minor* a chord
   outside the key, *lydian* a bass on another note than the root, *major*
-  a chord shorter than a bar. *Major* ships since that day as
+  a chord shorter than a bar. *Major* shipped that day as
   `pieces/landing.txt`, on the author's word and under the title the
   sketches had: the same music, to the bit, as the 1:48 that was heard.
+  It is kept as a sketch since 2026-12-02, on the author's word again,
+  as `pieces/sketches/landing.txt`: the same file but for its header.
   `check` does not mark it: 5.2 dB. Not heard: Landing past its first
   chorus, at another seed, or at another tempo than the three sketches
   shared. No playlist plays it.
+- **A theme for Landing.** Proposed on 2026-12-01, as three sketches to
+  choose from by ear: `landing-theme-call`, `landing-theme-line` and
+  `landing-theme-riff`, eight bars of melody on a `lead` over the head,
+  on the band's own electric piano, opening one way and closing two, as
+  the chords do. Nothing was built for them: a section's tracks play over
+  the band, which no shipped piece had asked of it. Heard: the author
+  listened that day to a minute of each, the theme closing open and then
+  at home, and kept *line*, one long phrase of few notes. It stays a
+  sketch, on the author's word of 2026-12-02: Landing does not write it,
+  and is itself kept as a sketch since that day.
+  Measured: every note is in the key, and every held one on its chord
+  but an eleventh; the theme stands three decibels under the band;
+  `check` does not mark the sketch. It leaves Landing at 0:12, where the
+  theme comes in, and with the theme muted it is Landing, to the bit,
+  over six minutes at two seeds. Found on the way, by `check`: at its
+  usual level the theme stood four decibels above the band, and its long
+  notes came back by up to 8.6 dB in the room that moves; `still 1` and
+  a harder strike hold them under a decibel. Not heard: the sketch as it
+  plays, where the theme comes once a chorus and its two closes by
+  chance.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
@@ -682,6 +704,26 @@ heard only where a line says so:
   playlist renders as it did, to the sample, up to the second pair, at
   5:49, and differs from there to its end; the pair before it is what it
   was, and over the last chord E and B stand out where D and A did.
+- **A tempo that broadens or presses.** Asked for on 2026-12-02. A tempo
+  was said once for a section and jumped at the next: a piece could not
+  broaden into its last chord. `tempo` is now a curve like the wind's,
+  `tempo: 104 > 104 > 80`, which the playhead reads a step at a time:
+  each step lasts a sixteenth note at the tempo the curve has reached, a
+  note held through it lasts as long as the steps it is written for, and
+  the echo and a slow oscillator counted in steps are told of each new
+  length. It was not put to the author as a choice of wordings: a curve
+  is how the notation already says that something moves through a
+  section. Every piece and sketch there was renders as it did, to the
+  bit, on a hundred and seventy-seven renders: where no tempo moves,
+  each line that turns a tempo into time is the one it was.
+  `pieces/sketches/epic-broaden.txt` plays the end of « Blazing
+  Rides » as it is, and then with the last two bars of its second pair
+  slowing from 104 to 80 and its close at 80: **the author heard it on
+  2026-12-02 and said the broadening holds**. The piece itself is not
+  changed by it. Measured: the fifty-one strokes of the kick found there
+  fall within a millisecond of the steps the curve gives; the two bars
+  that slow last 2.44 s and 2.78 s, where the six before them last
+  2.31 s each.
 
 What is left, in the order proposed:
 
@@ -713,11 +755,14 @@ What is left, in the order proposed:
   and is refused otherwise; its mode cannot change; a passage shorter
   than a section is not moved; and nothing prepares a lift but what the
   piece writes before it.
+- **Of a tempo that moves**: it moves in straight lines through one
+  section, a step at a time, and the next section starts at its own;
+  nothing holds one note beyond its time, as a pause does; the tape
+  echo's repeats bend in pitch while its time changes, which nothing
+  turns off; and it has not been tried under a band.
 - Beyond these: chords on a recorded instrument, more than five lines,
-  drums other than the three of one kit, a room shorter than the one
-  there is, and a tempo that broadens or presses, which jumps from one
-  section to the next and cannot glide. The first two are the entry on
-  the desk.
+  drums other than the three of one kit, and a room shorter than the one
+  there is. The first two are the entry on the desk.
 
 ## Electronic music with a beat
 
@@ -952,6 +997,64 @@ so:
   own; on the recorded kit its level is taken as it is struck; and no
   drum can be tuned, made longer or made shorter.
 
+- **Two kits that hit.** Built on 2026-12-02, the fourth piece of the
+  drums, as two candidates to choose from and not one answer: `kit
+  hard` and `kit gated`, two more makes of the rhythm box. What
+  hits in them is the kick and the snare, by what they are made of.
+  The kick starts far above its fall and is down in a few thousandths
+  of a second, which is its click; it falls from higher and faster
+  than the usual one, and holds before it dies. The snare has the
+  stroke itself, a burst of noise no filter rounds, a crack above its
+  band that dies with the stroke, and a tone that falls onto its
+  pitch. `hard` is those and nothing more, as short as the usual box.
+  `gated` is the same strokes made big: its kick holds three times as
+  long and is then gone sooner than the usual one, and the noise of
+  its snare is held up for a sixth of a second and shut, the whole
+  drum with it, as a room that a gate closes. Their hat, clap, open
+  hat and cymbal are the usual box's, to the sample. A third candidate
+  was thought of and not made, each drum cut flat by itself: the
+  `drive` of the drums does that already, pushed as far as it goes. A
+  piece that names neither renders as it did, to the bit, checked on a
+  hundred and thirty-six renders of ten minutes.
+
+  Measured, a stroke alone at its usual strength. The kicks are within
+  half a decibel of the usual box's at their loudest; over its first
+  tenth of a second `hard` is as loud as it and `gated` 2 dB louder;
+  and between 1 and 4 kHz, in their first fiftieth of a second, both
+  stand some 50 dB over the usual kick, which has next to nothing
+  there. The snares are 4 dB louder than the usual one at their
+  loudest, still under the kick, and 3 to 4 dB louder over their
+  first tenth of a second, with 8 dB more above 4 kHz as they start.
+  A fifth of a second after its stroke the gated snare is 15 dB under
+  the usual one, which is still dying: it is shut.
+
+  Two sketches differ only in the kit, `pieces/sketches/kit-hard.txt`
+  and `kit-gated.txt`: four bars of the drums alone, not driven, then
+  the same four under a driven bass and a wall of fifths. With the
+  band in, the whole is as loud on `hard` as on the usual box and
+  0.6 dB louder on `gated`, and both sketches stay under the limiter
+  over three seeds. Every number of the two kits is a guess, set by
+  measure.
+
+  **Heard by the author on 2026-12-02**, in one file: four bars on the
+  usual box, then on `hard`, then on `gated`, each the last two bars
+  of the drums alone, with their roll, and the first two with the band
+  in, at the levels the measure gave them. Asked which to keep, and
+  told that neither would be kept if neither hit: both may be useful,
+  and both stay. Nothing was said of what the ear was asked to listen
+  for, whether the click is a beater or a tick in the ear, whether the
+  snare cracks or hisses, and whether what the gate holds up is a room
+  or a burst of hiss; nor of one against the other. No piece uses
+  either yet.
+
+  Left: the hat and the cymbals of these kits are the usual box's; how
+  long the gate holds cannot be set, and `gated` is a drum made that
+  way, not a gate: nothing shuts the room of another drum, which is
+  what *A guide to the effects of electronic music* means by the drums
+  shut by a gate; and the drums made from their modes, a snare the
+  author chose by ear among them, are still instruments a line of
+  notes is given, and no kit of the grid.
+
 Built elsewhere the same day, under *Music that is dark and hard*
 below, and met as `main` was brought in: what a drive does, `bite`,
 which is the hard saturation this entry lacked; a share of the pump
@@ -973,9 +1076,8 @@ sung line is written for a lead, and neither a vowel that moves nor a
 recording is waited for to write one. Not sketched: words said in
 time on few pitches, and a shout.
 
-What is left, in the order proposed: of the drums, a kit that hits; a
-recording played by a piece; the cuts; and the cast, which is the
-entry on the desk.
+What is left, in the order proposed: a recording played by a piece;
+the cuts; and the cast, which is the entry on the desk.
 
 ## Music that is dark and hard
 
@@ -1478,6 +1580,22 @@ two notes a phrase begins with fall on the half bar where the sequence,
 still on the chord before, runs towards the bar line, and where the
 melody on the bar holds a long note.
 
+The cradle song of the last part is a fourth higher, note for note. The
+part sings the four phrases of the sixth part moved up three degrees,
+into D minor. Two of them, `rise` and `settle`, have a B, which is not a
+note of D minor: moved by degrees it came out as an F where the song a
+fourth higher has an E, a short note in the one and a held note in the
+other, over a chord of C. That was found on 2026-12-02 by a count of the
+figures written in notes that a piece moves, and not by ear. The author
+chose the E by ear the same day, on an excerpt of the section with seed
+1, as it was and then a fourth higher, and the part writes those two
+phrases out. Measured with seed 1: over five and a half minutes of VIII
+without its lead, the part renders as it did, to the bit; the whole is
+the same to the bit up to the first of the two notes. `check` marks
+nothing it did not mark. The eight other times a piece moves a figure
+written in notes, all of them in this album, the figure has no note
+outside the scale it is moved in.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -1813,7 +1931,7 @@ What is left, by what each would open:
 
 | Source | What it gives | What it opens |
 | --- | --- | --- |
-| Grains of something other than a sound's own last seconds: a recording, an instrument of the bank, a render | textures whose matter is not a synthesiser | what the cloud below cannot be made of |
+| Grains of something other than a sound's own last seconds: a recording, a render | textures whose matter is not played by the piece | what the cloud below cannot be made of |
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the
@@ -1862,7 +1980,9 @@ What is left, by what each would open:
   variants of the box were built, `kit deep`, long and low, and `kit
   dry`. Heard under the same groove (2026-11-29), the plain box was
   preferred to both: it stays the default, and the two others stay as
-  they are, set by measure, until a piece wants one.
+  they are, set by measure, until a piece wants one. Two more, `kit
+  hard` and `kit gated`, were built and heard on 2026-12-02, and both
+  stay: see *Electronic music with a beat*.
 - Gamelan and the other tuned percussion are tables to add to the module
   of the struck instruments.
 - A written piece with no band has no tape to be heard through, and the
@@ -2059,10 +2179,28 @@ What is left, by what each would open:
   decibel under the pad it replaces; a quarter of the bass is above
   90 Hz. Heard whole since (2026-12-02), the line over the ground that
   was chosen, the held chord and the close, and found good. It is
-  kept as a sketch until it has a title of its own. Left: a cloud is made of its
-  own sound and of nothing else; only the six synthesisers have one;
-  grains are not played slower nor backwards, and how many sound at
-  once cannot be set.
+  kept as a sketch until it has a title of its own.
+
+  Built since, and heard once on its sketches (2026-12-02): a line
+  given an instrument,
+  recorded or not, has a cloud of its own, made of what that
+  instrument plays, set by the same five settings of its sound and
+  following the same curves. Pieces that ask for none render as they
+  did, to the bit, checked on twenty-six renders, two of them with
+  the bank. Two sketches, `pieces/sketches/cloud-viola.txt` and
+  `cloud-harp.txt`: a viola with a haze, then its last notes held
+  alone; and a harp whose last chord is held as grains under a viola.
+  Measured with the bank: the viola's cloud alone, brought up, is
+  under a decibel from the viola it was taken from; the harp's holds
+  level for half a minute. Met on the way and left: `sampled piano`
+  on a line is all but silent with the general bank, thirty decibels
+  under a harp or a celesta, cloud or no cloud. The two sketches were
+  heard with the bank and found good. Not heard in a piece.
+
+  Left: a cloud is made of its own sound and of nothing else; the
+  strings, the drums and a generated part have none; grains are not
+  played slower nor backwards, and how many sound at once cannot be
+  set.
 
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
   trial, and heard in a piece. `tools/piano-model` measures the
@@ -2202,6 +2340,52 @@ What is left, by what each would open:
 
 What is left of granular is in the table above: other matter than a
 sound's own.
+
+## A guide to the effects of electronic music
+
+Asked for on 2026-12-02. Nothing of it is written.
+
+[`theory.md`](theory.md) gives the ideas the engine rests on. It does not
+say what an effect is to the ear: whoever writes a piece knows that a
+synthesiser has a `drive`, an echo and a share of the pump, and not which
+of them makes the sound of a record they have in mind. The names are the
+way in. One says « the pump of French house » or « a dub echo » long
+before one says a setting.
+
+Wanted, a document beside the theory, with an entry for each effect:
+
+- **What it is and how it is known by ear**, in a few lines: what is done
+  to the sound, and what one hears that tells it from its neighbours.
+- **An example to play.** A short piece or a passage that has the effect
+  and little else, heard without it and then with it in one file at one
+  level, and the exact command that plays it. Where the engine cannot
+  make the effect, the entry says so and names the entry of this roadmap
+  that would open it: the guide is then also a list of what is missing,
+  read from the side of the ear.
+- **Who made it theirs.** The artists who made the effect a signature, or
+  who brought it to everyone's ears, each with a record and, where it
+  helps, the moment in it: the echo of dub, the drums shut by a gate in
+  the 1980s, the pump of a compressor that follows the kick, the filter
+  that opens over a loop, the voice tuned until it steps, the slice said
+  again, the tape that wavers.
+- **When to use it, and when not.** What the effect is good for and on
+  which part, how much of it is enough, what it costs the rest of the
+  piece, and what it does not go with: an echo that fills the gaps a
+  melody needs, a pump under music that has no beat. Where the engine
+  has the effect, the settings to start from, in the words of the
+  notation.
+
+Two things it must keep true. An example is a sound made by this engine,
+and what it shows is only measured until the author has heard it: the
+guide says which, as this file does. And a name, a record and a date are
+checked against a source before they are written, never set down from
+memory: an effect credited to the wrong record is worse than no credit.
+
+Open questions: which effects come first, those the engine already has
+or those the sketches under *Electronic music with a beat* ran into;
+whether the examples are pieces of their own or passages of shipped
+ones; and whether the guide is written in both languages, as the
+notation is.
 
 ## Marking a moment while listening, to say what is wrong with it
 
