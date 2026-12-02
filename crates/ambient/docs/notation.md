@@ -1647,7 +1647,8 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument marimba`, `vibes`, `kalimba`, `bowl` | one of the engine's struck instruments |
 | `instrument tom`, `tom-taut`, `tom-deep` | a tom, made the same way: each note of the line is a drum, low or high |
 | `instrument snare`, `snare-deep` | a snare drum, a skin over wires |
-| `instrument cymbal`, `cymbal-wash` | a cymbal: a short note is a hat, a long one a crash |
+| `instrument cymbal`, `cymbal-wash` | a cymbal: a long note is a crash |
+| `instrument hat` | a closed hat, on a line of notes |
 | `instrument keys` | the recorded electric piano of the lofi style |
 | `instrument piano` | the engine's own piano: a grand measured note by note on a recording, and played from the table of its partials |
 | `instrument ensemble` | a string machine of the line's own |
@@ -2016,8 +2017,9 @@ notes:
 | `tom-deep` | a deep skin that falls a long way, as the drum machines of the 1980s made theirs | a fill that is meant to be heard |
 | `snare` | a snare drum: a small skin over wires that rattle after the blow | a backbeat with a room of its own; a roll |
 | `snare-deep` | the same drum deeper: it rings longer, its wires looser and darker | a backbeat that fills the bar |
-| `cymbal` | a cymbal: metal as the drum machines of the 1980s made it, set against recorded cymbals, bright when struck and darker as it dies. Written short it is a hat, long a crash | a crash on the first beat; a hat finer than a grid's |
+| `cymbal` | a cymbal: metal as the drum machines of the 1980s made it, set against recorded cymbals, bright when struck and darker as it dies. Written long it is a crash | a crash on the first beat, with a room of its own |
 | `cymbal-wash` | a dark wash of noise: a cymbal heard from far off | a wash behind the rest |
+| `hat` | a closed hat: the cymbal's metal from higher up, short, set against a recorded one | a hat finer than a grid's, with accents and a level of its own |
 
 `glass` and `pluck` are **struck**: the note starts at once and dies away on
 its own. For them `hold` is how long the note rings, and `attack` is not
@@ -2048,19 +2050,24 @@ of the reverberation.
 
 `snare`, `snare-deep` and `cymbal-wash` add to the modes a noise that
 goes on after the blow: the wires under a snare drum, which rattle for
-longer than its skin rings, and a wash. `cymbal` has no mode and next to
-no noise: the modes of a plate are too many and too close to be made one
-by one, and noise alone is heard as hiss. It is six square waves at
-ratios nothing tuned would choose, multiplied two by two, kept above
-2.5 kHz, with a top that comes down as it dies. Its colour and how fast
-it falls are set against recorded cymbals, for a note of two bars. The note written still
-sets the pitch, of the skin or of the metal, and `f#3` is a snare drum of
-the usual size, `a3` a cymbal of the usual size. How long a note is written is
-how long it rings, as for every struck instrument, and for a cymbal that
-is the whole of it: an eighth note cut short is a closed hat, a note of
-two bars a crash. For a cymbal that only opens a section, the `crash` of
-the grids takes no line; it is a wash of noise, not this metal. The
-instrument is for what a grid cannot write. A snare on a line of its own can be far in the room
+longer than its skin rings, and a wash. `cymbal` and `hat` have no mode
+and next to no noise: the modes of a plate are too many and too close to
+be made one by one, and noise alone is heard as hiss. They are six square
+waves at ratios nothing tuned would choose, multiplied two by two, with a
+top that comes down as the sound dies. A cymbal keeps what is above
+2.5 kHz, a hat what is above 6 kHz: a hat is not a cymbal written short,
+which is darker than a hat and gone too soon. The colour of each and how
+fast it falls are set against recordings, a cymbal for a note of two
+bars.
+
+The note written still sets the pitch, of the skin or of the metal: `f#3`
+is a snare drum of the usual size, `a3` a cymbal and `c4` a hat. How long
+a note is written is how long it rings, as for every struck instrument,
+and for a cymbal that is the whole of it. A hat is as short as it can be
+for any note under a fifth of a second, and rings on when written longer.
+For a cymbal that only opens a section, the `crash` of the grids takes no
+line; it is a wash of noise, not this metal. The instruments are for what
+a grid cannot write. A snare on a line of its own can be far in the room
 while the kick of the grid stays dry, and it can roll, in notes shorter
 than a step, where a grid has one stroke a step.
 

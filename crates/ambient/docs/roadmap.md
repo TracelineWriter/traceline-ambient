@@ -1284,9 +1284,22 @@ What is left, by what the sketches ran into:
   fourth was made of the same metal with those numbers, kept from
   2.5 kHz up and falling four times as fast. **The author chose the
   fourth by ear**, heard after a recorded crash and the third, alone
-  and on two bars of the riff. Not heard: the hat of
-  `brut-cymbal.txt`, whose notes are now very short, and whether the
-  cymbal is still heard as saturated in the room. `cymbal-wash` is as it was, and no ear takes it for a
+  and on two bars of the riff. Not heard: whether the cymbal is still
+  heard as saturated in the room.
+- **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
+  written in eighth notes, in the room. Heard beside a recorded closed
+  hat: **ours rings more and is higher.** Measured on what was heard:
+  it does ring more, held by the room 16 dB under its stroke where
+  the recorded one has lost 40 dB in a quarter of a second; and it is
+  not higher but lower, around 3.8 kHz against 8.5, with lines
+  between 0.5 and 3.6 kHz where the recorded one has no note. A
+  recorded hat lies level from 4 to 16 kHz and has lost 17 dB a tenth
+  of a second after the stroke. `hat` was made, the cymbal's metal
+  kept above 6 kHz, short and dry. Three were proposed after the
+  recorded one, each alone and on two bars of the sketch: the metal
+  nearly alone, half metal and half noise, and nearly all noise.
+  **The author chose the first by ear.** The notation said a cymbal
+  written short is a hat; it no longer does. `cymbal-wash` is as it was, and no ear takes it for a
   cymbal; the riff keeps the drums' `crash`, chosen before. Measured on
   the way and not heard as a fault: the reverberation returns nothing
   of a stroke for 0.1 s, and holds the modes of a struck instrument

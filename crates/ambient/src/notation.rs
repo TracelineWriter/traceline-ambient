@@ -2319,7 +2319,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
     };
     let instrument = Instrument::named(asked).filter(takes_a_line).ok_or_else(|| {
         format!(
-            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys, piano or ensemble, or « synthesiser » to keep its own"
+            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, a tom, a snare, a cymbal or a hat, keys, piano or ensemble, or « synthesiser » to keep its own"
         )
     })?;
     let stand_in = match stand_in {
@@ -2331,7 +2331,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
                 .filter(|_| matches!(instrument, Instrument::Sampled(_)))
                 .ok_or_else(|| {
                     format!(
-                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys, piano or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
+                        "« or {name} »: after a sampled instrument, « or » names what plays the {machine} when there is no bank, marimba, vibes, kalimba, bowl, a tom, a snare, a cymbal or a hat, keys, piano or ensemble, as in « sampled cello or vibes »; without it the {machine} plays on its own synthesiser"
                     )
                 })?,
         ),
@@ -7819,6 +7819,7 @@ kick: as floor
             "snare-deep",
             "cymbal",
             "cymbal-wash",
+            "hat",
             "keys",
             "piano",
             "ensemble",

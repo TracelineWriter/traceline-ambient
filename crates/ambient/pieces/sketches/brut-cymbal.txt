@@ -17,8 +17,13 @@
 # longer from modes over noise. The author chose one by ear among
 # three, then a fourth over it, set against a recorded crash and heard
 # beside it, alone and on two bars of the riff. It falls four times as
-# fast as the one before. This sketch, with its hat on every eighth
-# note, has not been heard since.
+# fast as the one before.
+#
+# The hat was that cymbal written short, in the room. Heard beside a
+# recorded closed hat, it rang more and was heard as higher. `hat` was
+# made for it, the same metal from higher up, short and dry: the author
+# chose it by ear among three, each alone and on two bars of this
+# sketch.
 #
 # The levels are set by measure, not by ear.
 #
@@ -51,9 +56,9 @@ reverb 1
 level 1
 
 [sound sequence2]
-instrument cymbal
+instrument hat
 strike 0.2
-reverb 0.3
+reverb 0
 length 0.3
 level 0.9
 
