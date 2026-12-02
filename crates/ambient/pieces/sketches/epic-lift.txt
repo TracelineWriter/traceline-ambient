@@ -1,12 +1,12 @@
 # A sketch, to hear a section in another key: the end of « Blazing
-# Rides », as the piece has it and then with its last pair of themes a
+# Rides », as the piece had it and then with its last pair of themes a
 # tone higher.
 #
-# The piece ends on two pairs of themes over one ground in D minor, and
+# The piece ended on two pairs of themes over one ground in D minor, and
 # on a chord. That ending is played here twice over, each time from the
 # four bars on the dominant that lead to it:
 #
-#   0:00   as the piece has it: the two pairs and the close, in D minor
+#   0:00   as the piece had it: the two pairs and the close, in D minor
 #   1:00   the same, with the second pair lifted a tone, to E minor, and
 #          the piece closing there: the lift is at 1:28
 #
@@ -14,11 +14,12 @@
 # one it lifts and says `higher 2`. Nothing prepares the lift: the first
 # pair ends on D minor and the second begins on E minor.
 #
-# The first four sections are those of blazing-rides-4.txt, to the
-# letter, and the levels are the piece's.
+# The first four sections are those « ../blazing-rides-4.txt » had when
+# this was heard, to the letter, and the levels are the piece's.
 #
-# Heard by the author on 2026-12-01: the lift holds. The piece itself is
-# not changed by it.
+# Heard by the author on 2026-12-01: the lift holds. The piece took it
+# that day: its last part says `higher 2` in its second pair and in its
+# close, and this sketch keeps the ending it had before.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
@@ -27,10 +28,10 @@
 #       --soundfont target/ambient/traceline-ambient.sf2
 
 format 1
-title Blazing Rides, the end: as it is, then lifted a tone
+title Blazing Rides, the end: as it was, then lifted a tone
 tempo 104
 key d minor
-album blazing-rides-album.txt
+album ../blazing-rides-album.txt
 # Recorded instruments leave the top of the sound empty: the bed of air
 # would be heard alone there, as hiss.
 air 0.1

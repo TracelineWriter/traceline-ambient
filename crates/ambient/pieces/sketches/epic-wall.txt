@@ -23,7 +23,7 @@
 # - The noise that climbs is the second lead with its tone filtered out,
 #   so there is no second lead to double the theme.
 # - The drum is three sounds of one box. There is no low drum beside a
-#   high one, nothing of metal, and no stroke shorter than a sixteenth.
+#   high one, and nothing of metal.
 #
 # The levels are set by measure, not by ear. From « dark » to « host » the
 # piece rises by 7 dB, and over three seeds no peak reaches the engine's

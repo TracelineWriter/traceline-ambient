@@ -58,8 +58,8 @@ pub(crate) struct Sits {
 
 impl Sits {
     /// How many tracks sit on their own: the five lines, the pad and the
-    /// three drums. The strings change chord on the step, always.
-    pub(crate) const TRACKS: usize = 9;
+    /// six drums. The strings change chord on the step, always.
+    pub(crate) const TRACKS: usize = 12;
 
     /// The place of a line of notes among the tracks.
     pub(crate) fn of_layer(layer: Layer) -> usize {
@@ -71,11 +71,7 @@ impl Sits {
 
     /// The place of a drum. The hat closed with the foot is the hat.
     pub(crate) fn of_drum(drum: Drum) -> usize {
-        match drum {
-            Drum::Kick => 6,
-            Drum::Snare => 7,
-            Drum::Hat | Drum::HatPedal => 8,
-        }
+        6 + drum.place()
     }
 
     /// The furthest a note is ever moved from its step, swing and all,
@@ -147,9 +143,11 @@ pub(crate) enum Event {
     Wind { level: f32 },
     /// The tape echo's time.
     Echo { seconds: f64 },
-    /// How long a step lasts, in seconds: what a machine's own echo
-    /// counts its time in.
-    Step { seconds: f64 },
+    /// How long a step lasts, in seconds, and how many have gone by in
+    /// this pass of the section, `0` as it begins: what a machine's own
+    /// echo counts its time in, and what a slow oscillator counted in
+    /// steps keeps time by.
+    Step { seconds: f64, into: f64 },
 }
 
 /// The shape of a synthesiser's oscillators, which is most of what it
@@ -277,6 +275,29 @@ impl Pass {
     ];
 }
 
+/// What a synthesiser's drive does to the sound it is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bite {
+    /// Rounds its peaks, after the filter: it thickens, then growls.
+    #[default]
+    Soft,
+    /// Cuts its peaks flat before the filter: the oscillators of a note
+    /// are crushed into one another, and the filter then shapes what
+    /// came of it, as a loudspeaker does an amplifier's.
+    Fuzz,
+    /// Turns its peaks back on themselves, after the filter: metallic,
+    /// with harmonics that come and go as the filter moves.
+    Fold,
+}
+
+impl Bite {
+    pub(crate) const NAMED: [(&'static str, Self); 3] = [
+        ("soft", Self::Soft),
+        ("fuzz", Self::Fuzz),
+        ("fold", Self::Fold),
+    ];
+}
+
 /// What a synthesiser's slow oscillator moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Lfo {
@@ -306,6 +327,34 @@ impl Lfo {
     ];
 }
 
+/// The path a synthesiser's slow oscillator takes as it goes round, from
+/// the top of its swing to the bottom and back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LfoShape {
+    /// Round, with no corner: it rises and falls as a pendulum does.
+    #[default]
+    Sine,
+    /// At the top for half a turn, then at the bottom: one or the other,
+    /// and nothing between.
+    Square,
+    /// It jumps to the top and falls from there to the bottom.
+    Fall,
+    /// It drops to the bottom and climbs from there to the top.
+    Rise,
+    /// A new place each turn, held for the turn: steps, at random.
+    Random,
+}
+
+impl LfoShape {
+    pub(crate) const NAMED: [(&'static str, Self); 5] = [
+        ("sine", Self::Sine),
+        ("square", Self::Square),
+        ("fall", Self::Fall),
+        ("rise", Self::Rise),
+        ("random", Self::Random),
+    ];
+}
+
 /// How one of the monophonic synthesisers is set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Patch {
@@ -326,6 +375,8 @@ pub struct Patch {
     pub track: f32,
     /// Which part of the sound the filter lets through.
     pub filter: Pass,
+    /// What its drive does to the sound: see [`Bite`].
+    pub bite: Bite,
     /// How sharply the filter rings at its cutoff; `0.7` is flat.
     pub resonance: f32,
     /// Seconds for a note to rise.
@@ -334,6 +385,10 @@ pub struct Patch {
     pub release: f32,
     /// Seconds to slide from one note to the next; `0` jumps.
     pub glide: f32,
+    /// How far its pitch stands from the notes written, in semitones:
+    /// `12` plays everything an octave higher. It is for a curve, which
+    /// carries a held note up or down through a section.
+    pub bend: f32,
     /// How far the pitch wavers once a note is held, as a ratio; `0.006`
     /// is about ten cents.
     pub vibrato: f32,
@@ -349,6 +404,17 @@ pub struct Patch {
     /// and half an octave duller, at its fullest past its middle. Only a
     /// note that lasts swells; a short one is played as it was.
     pub swell: f32,
+    /// Seconds the level of a held note takes to fall from where it was
+    /// struck to what `sustain` holds it at, counted from its start.
+    pub decay: f32,
+    /// The share of its level a note is held at once it has fallen: `1`,
+    /// all of it, and the note does not fall while it is held; `0`, and
+    /// it dies away under the hand, a note struck rather than held.
+    pub sustain: f32,
+    /// How much it gives way under the kick, as a share of what the
+    /// drums' `pump` asks: `1`, all of it, as the bass and the pad do
+    /// unless told; `0`, and it plays through, as the lines do.
+    pub pump: f32,
     /// How far apart its two oscillators are tuned, in cents. Two
     /// sawtooths a few cents apart beat slowly against each other, which
     /// is what gives a synthesiser its body; `0` is one oscillator alone.
@@ -411,6 +477,14 @@ pub struct Patch {
     /// How hard the sound is driven after its filter, from `0`, clean, to
     /// `1`: it thickens, then growls.
     pub drive: f32,
+    /// How far the sound is crushed onto fewer levels than it has, as an
+    /// early digital machine kept it, from `0`, whole, to `1`: a grain on
+    /// the sound, then steps, and tails that break off.
+    pub crush: f32,
+    /// How far the sound is read fewer times a second than it moves, from
+    /// `0`, whole, to `1`: what it has above that pace folds back under
+    /// it, as tones that belong to no note.
+    pub downsample: f32,
     /// How much of a chorus it is given, from `0` to `1`: copies of the
     /// sound that drift a little, either side of it.
     pub chorus: f32,
@@ -454,10 +528,18 @@ pub struct Patch {
     pub chorus_rate: f32,
     pub chorus_depth: f32,
     /// What its slow oscillator moves, if anything. It turns on its own,
-    /// whatever the notes and the sections do.
+    /// whatever the notes do, and whatever the sections do unless `turn`
+    /// has it keep time with them.
     pub lfo: Lfo,
+    /// The path it takes as it goes round.
+    pub lfo_shape: LfoShape,
     /// How many times a second the slow oscillator goes round.
     pub rate: f32,
+    /// How many steps it takes to go round once, in place of `rate`: it
+    /// then keeps time with the piece, whatever the tempo, and starts
+    /// its turn with each pass of a section. `0` leaves its pace to
+    /// `rate`.
+    pub turn: f32,
     /// How far it moves what it moves, from `0` to `1`: at `1` the filter
     /// two octaves either side, the pitch a semitone either side, the
     /// level down to silence, the width as far as it can go.
@@ -579,12 +661,28 @@ pub struct Sounds {
     pub drums_echo: f32,
     pub drums_reverb: f32,
     pub drums_drive: f32,
+    /// How far each drum is crushed onto fewer levels, and read fewer
+    /// times a second, as a synthesiser's sound is.
+    pub drums_crush: f32,
+    pub drums_downsample: f32,
     /// How far the bass and the pads give way under each kick, from `0`
     /// to `1`.
     pub drums_pump: f32,
+    /// How hard a chord of the pad is driven as one sound, its notes
+    /// together, from `0`, not at all, to `1`: the notes then grind
+    /// against one another, as the strings of a guitar do in an
+    /// amplifier, which no drive of each note by itself does.
+    pub pad_grind: f32,
     pub drums_level: f32,
     /// What plays the drum grids.
     pub drums_kit: DrumKit,
+    /// How loud each drum is beside the others, `1` being its usual: the
+    /// kick, the snare, the hat, the clap, the open hat and the cymbal.
+    /// The level of the drums is over all of them.
+    pub drum_levels: [f32; Drum::COUNT],
+    /// The kit each drum is taken from, where a piece takes one from
+    /// another kit than the drums': `None` is the drums' own.
+    pub drum_kits: [Option<DrumKit>; Drum::COUNT],
 }
 
 /// What plays the drum grids of a written piece.
@@ -616,6 +714,9 @@ pub(crate) enum Machine {
     Pad,
     Strings,
     Drums,
+    /// One of the drums, by its place among them: it has a level and a
+    /// kit of its own, and the rest is the drums'.
+    Drum(usize),
 }
 
 impl Machine {
@@ -630,11 +731,18 @@ impl Machine {
         ("drums", Self::Drums),
     ];
 
+    /// The machine a `[sound …]` block or a curve names: one of the
+    /// eight, or a drum by the name of its track.
     pub(crate) fn named(name: &str) -> Option<Self> {
+        let drum = Drum::NAMED
+            .iter()
+            .find(|(known, _)| *known == name)
+            .map(|(_, drum)| Self::Drum(drum.place()));
         Self::NAMED
             .iter()
             .find(|(known, _)| *known == name)
             .map(|(_, machine)| *machine)
+            .or(drum)
     }
 }
 
@@ -650,10 +758,13 @@ pub(crate) enum Setting {
     Attack,
     Release,
     Glide,
+    Bend,
     Vibrato,
     VibratoRate,
     VibratoDelay,
     Swell,
+    Decay,
+    Sustain,
     Detune,
     Voices,
     Width,
@@ -667,6 +778,8 @@ pub(crate) enum Setting {
     Interval,
     Noise,
     Drive,
+    Crush,
+    Downsample,
     Chorus,
     Echo,
     Reverb,
@@ -680,6 +793,7 @@ pub(crate) enum Setting {
     ChorusRate,
     ChorusDepth,
     Rate,
+    Turn,
     Depth,
     Sub,
     Level,
@@ -688,10 +802,11 @@ pub(crate) enum Setting {
     Tone,
     Phaser,
     Pump,
+    Grind,
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 47] = [
+    pub(crate) const NAMED: [(&'static str, Self); 54] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -701,10 +816,13 @@ impl Setting {
         ("attack", Self::Attack),
         ("release", Self::Release),
         ("glide", Self::Glide),
+        ("bend", Self::Bend),
         ("vibrato", Self::Vibrato),
         ("vibrato_rate", Self::VibratoRate),
         ("vibrato_delay", Self::VibratoDelay),
         ("swell", Self::Swell),
+        ("decay", Self::Decay),
+        ("sustain", Self::Sustain),
         ("detune", Self::Detune),
         ("voices", Self::Voices),
         ("ratio", Self::Ratio),
@@ -718,6 +836,8 @@ impl Setting {
         ("interval", Self::Interval),
         ("noise", Self::Noise),
         ("drive", Self::Drive),
+        ("crush", Self::Crush),
+        ("downsample", Self::Downsample),
         ("chorus", Self::Chorus),
         ("echo", Self::Echo),
         ("reverb", Self::Reverb),
@@ -731,6 +851,7 @@ impl Setting {
         ("chorus_rate", Self::ChorusRate),
         ("chorus_depth", Self::ChorusDepth),
         ("rate", Self::Rate),
+        ("turn", Self::Turn),
         ("depth", Self::Depth),
         ("sub", Self::Sub),
         ("level", Self::Level),
@@ -739,6 +860,7 @@ impl Setting {
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
         ("pump", Self::Pump),
+        ("grind", Self::Grind),
     ];
 
     pub(crate) fn named(name: &str) -> Option<Self> {
@@ -760,10 +882,12 @@ impl Setting {
             Self::Attack => (0.001, 5.0),
             Self::Release => (0.01, 10.0),
             Self::Glide => (0.0, 2.0),
+            Self::Bend => (-24.0, 24.0),
             Self::Vibrato => (0.0, 0.05),
             Self::VibratoRate => (0.5, 12.0),
             Self::VibratoDelay => (0.0, 8.0),
-            Self::Swell => (0.0, 1.0),
+            Self::Swell | Self::Sustain => (0.0, 1.0),
+            Self::Decay => (0.005, 10.0),
             Self::Detune => (0.0, 50.0),
             Self::Voices => (1.0, 7.0),
             Self::Width => (0.05, 0.95),
@@ -774,7 +898,8 @@ impl Setting {
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
-            Self::Drive | Self::Chorus | Self::Pump => (0.0, 1.0),
+            Self::Drive | Self::Chorus | Self::Pump | Self::Grind => (0.0, 1.0),
+            Self::Crush | Self::Downsample => (0.0, 1.0),
             Self::Echo | Self::Reverb | Self::Cloud => (0.0, 2.0),
             Self::Grain => (0.02, 1.0),
             Self::Scatter => (0.0, 3.0),
@@ -783,6 +908,7 @@ impl Setting {
             Self::ChorusRate => (0.05, 8.0),
             Self::ChorusDepth => (0.0, 3.0),
             Self::Rate => (0.005, 20.0),
+            Self::Turn => (0.0, 64.0),
             Self::Depth => (0.0, 1.0),
             Self::Sub => (0.0, 1.0),
             Self::Level | Self::Strike => (0.0, 2.0),
@@ -793,6 +919,21 @@ impl Setting {
 }
 
 impl Sounds {
+    /// The kit a drum is taken from: its own where the piece gives it
+    /// one, the drums' otherwise. A clap, an open hat and a cymbal are a
+    /// rhythm box's: under a kit that has none of them, the recorded one
+    /// or the hand drum, they are the usual box's.
+    pub(crate) fn kit_of(&self, drum: Drum) -> DrumKit {
+        let place = drum.place();
+        let kit = self.drum_kits[place].unwrap_or(self.drums_kit);
+        let boxed = matches!(drum, Drum::Clap | Drum::Open | Drum::Crash);
+        if boxed && matches!(kit, DrumKit::Recorded | DrumKit::Hand) {
+            DrumKit::Box
+        } else {
+            kit
+        }
+    }
+
     /// How the synthesiser of a line is set.
     pub(crate) fn patch(&self, layer: Layer) -> &Patch {
         match layer {
@@ -813,6 +954,10 @@ impl Sounds {
         // one to the next.
         if machine == Machine::Pad && matches!(setting, Setting::Strike | Setting::Length) {
             return None;
+        }
+        // And only the pad has a chord to drive as one sound.
+        if setting == Setting::Grind {
+            return (machine == Machine::Pad).then_some(&mut self.pad_grind);
         }
         let patch = match machine {
             Machine::Sequence => &mut self.sequence,
@@ -837,7 +982,17 @@ impl Sounds {
                     Setting::Echo => Some(&mut self.drums_echo),
                     Setting::Reverb => Some(&mut self.drums_reverb),
                     Setting::Drive => Some(&mut self.drums_drive),
+                    Setting::Crush => Some(&mut self.drums_crush),
+                    Setting::Downsample => Some(&mut self.drums_downsample),
                     Setting::Pump => Some(&mut self.drums_pump),
+                    _ => None,
+                }
+            }
+            // A drum has its level. What it is driven by, worn to and
+            // sent into is the drums', all of them together.
+            Machine::Drum(place) => {
+                return match setting {
+                    Setting::Level => self.drum_levels.get_mut(place),
                     _ => None,
                 }
             }
@@ -852,10 +1007,13 @@ impl Sounds {
             Setting::Attack => &mut patch.attack,
             Setting::Release => &mut patch.release,
             Setting::Glide => &mut patch.glide,
+            Setting::Bend => &mut patch.bend,
             Setting::Vibrato => &mut patch.vibrato,
             Setting::VibratoRate => &mut patch.vibrato_rate,
             Setting::VibratoDelay => &mut patch.vibrato_delay,
             Setting::Swell => &mut patch.swell,
+            Setting::Decay => &mut patch.decay,
+            Setting::Sustain => &mut patch.sustain,
             Setting::Detune => &mut patch.detune,
             Setting::Voices => &mut patch.voices,
             Setting::Width => &mut patch.width,
@@ -869,6 +1027,8 @@ impl Sounds {
             Setting::Interval => &mut patch.interval,
             Setting::Noise => &mut patch.noise,
             Setting::Drive => &mut patch.drive,
+            Setting::Crush => &mut patch.crush,
+            Setting::Downsample => &mut patch.downsample,
             Setting::Chorus => &mut patch.chorus,
             Setting::Echo => &mut patch.echo,
             Setting::Reverb => &mut patch.reverb,
@@ -882,12 +1042,14 @@ impl Sounds {
             Setting::ChorusRate => &mut patch.chorus_rate,
             Setting::ChorusDepth => &mut patch.chorus_depth,
             Setting::Rate => &mut patch.rate,
+            Setting::Turn => &mut patch.turn,
             Setting::Depth => &mut patch.depth,
             Setting::Sub => &mut patch.sub,
             Setting::Level => &mut patch.level,
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
-            Setting::Tone | Setting::Phaser | Setting::Pump => return None,
+            Setting::Pump => &mut patch.pump,
+            Setting::Tone | Setting::Phaser | Setting::Grind => return None,
         })
     }
 }
@@ -932,6 +1094,7 @@ impl Default for Sounds {
             rising: 0.0,
             track: 0.0,
             filter: Pass::Low,
+            bite: Bite::Soft,
             resonance: 1.7,
             attack: 0.002,
             release: 0.07,
@@ -940,6 +1103,10 @@ impl Default for Sounds {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
+            pump: 0.0,
+            bend: 0.0,
             detune: 0.0,
             voices: 2.0,
             vowel: Vowel::Off,
@@ -956,6 +1123,8 @@ impl Default for Sounds {
             interval: 0.0,
             noise: 0.0,
             drive: 0.0,
+            crush: 0.0,
+            downsample: 0.0,
             chorus: 0.0,
             echo: 1.0,
             reverb: 1.0,
@@ -969,7 +1138,9 @@ impl Default for Sounds {
             chorus_rate: 0.4,
             chorus_depth: 1.0,
             lfo: Lfo::Off,
+            lfo_shape: LfoShape::Sine,
             rate: 0.25,
+            turn: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -985,6 +1156,7 @@ impl Default for Sounds {
             rising: 0.0,
             track: 0.0,
             filter: Pass::Low,
+            bite: Bite::Soft,
             resonance: 1.3,
             attack: 0.03,
             release: 0.3,
@@ -993,6 +1165,10 @@ impl Default for Sounds {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            decay: 0.3,
+            sustain: 1.0,
+            pump: 0.0,
+            bend: 0.0,
             // The lead is the voice of a piece: it is given a body.
             detune: 8.0,
             voices: 2.0,
@@ -1010,6 +1186,8 @@ impl Default for Sounds {
             interval: 0.0,
             noise: 0.0,
             drive: 0.0,
+            crush: 0.0,
+            downsample: 0.0,
             chorus: 0.0,
             echo: 1.0,
             reverb: 1.0,
@@ -1023,7 +1201,9 @@ impl Default for Sounds {
             chorus_rate: 0.4,
             chorus_depth: 1.0,
             lfo: Lfo::Off,
+            lfo_shape: LfoShape::Sine,
             rate: 0.25,
+            turn: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1044,6 +1224,7 @@ impl Default for Sounds {
                 rising: 0.0,
                 track: 0.0,
                 filter: Pass::Low,
+                bite: Bite::Soft,
                 resonance: 1.0,
                 attack: 0.004,
                 release: 0.12,
@@ -1052,6 +1233,10 @@ impl Default for Sounds {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
+                pump: 1.0,
+                bend: 0.0,
                 detune: 0.0,
                 voices: 2.0,
                 vowel: Vowel::Off,
@@ -1068,6 +1253,8 @@ impl Default for Sounds {
                 interval: 0.0,
                 noise: 0.0,
                 drive: 0.0,
+                crush: 0.0,
+                downsample: 0.0,
                 chorus: 0.0,
                 echo: 0.0,
                 reverb: 0.0,
@@ -1081,7 +1268,9 @@ impl Default for Sounds {
                 chorus_rate: 0.4,
                 chorus_depth: 1.0,
                 lfo: Lfo::Off,
+                lfo_shape: LfoShape::Sine,
                 rate: 0.25,
+                turn: 0.0,
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
@@ -1099,6 +1288,7 @@ impl Default for Sounds {
                 rising: 0.5,
                 track: 0.0,
                 filter: Pass::Low,
+                bite: Bite::Soft,
                 resonance: 0.9,
                 attack: 0.35,
                 release: 1.6,
@@ -1107,6 +1297,10 @@ impl Default for Sounds {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                decay: 0.3,
+                sustain: 1.0,
+                pump: 1.0,
+                bend: 0.0,
                 detune: 14.0,
                 voices: 3.0,
                 vowel: Vowel::Off,
@@ -1123,6 +1317,8 @@ impl Default for Sounds {
                 interval: 0.0,
                 noise: 0.0,
                 drive: 0.0,
+                crush: 0.0,
+                downsample: 0.0,
                 chorus: 0.0,
                 echo: 0.0,
                 reverb: 1.0,
@@ -1136,7 +1332,9 @@ impl Default for Sounds {
                 chorus_rate: 0.4,
                 chorus_depth: 1.0,
                 lfo: Lfo::Off,
+                lfo_shape: LfoShape::Sine,
                 rate: 0.25,
+                turn: 0.0,
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
@@ -1154,8 +1352,13 @@ impl Default for Sounds {
             drums_echo: 0.0,
             drums_reverb: 0.0,
             drums_drive: 0.0,
+            drums_crush: 0.0,
+            drums_downsample: 0.0,
             drums_pump: 0.0,
+            pad_grind: 0.0,
             drums_kit: DrumKit::Box,
+            drum_levels: [1.0; Drum::COUNT],
+            drum_kits: [None; Drum::COUNT],
         }
     }
 }
@@ -1380,10 +1583,10 @@ pub(crate) struct Slot {
 }
 
 /// The most tracks a section may hold, the arpeggiator not counted: the
-/// strings, the pad, the five lines of single notes and the three drums.
+/// strings, the pad, the five lines of single notes and the six drums.
 /// A playhead keeps a place for each, and a track without one would not
 /// be played.
-pub(crate) const LINES: usize = 10;
+pub(crate) const LINES: usize = 13;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Section {
@@ -1688,6 +1891,9 @@ fn drum_name(drum: Drum) -> &'static str {
         Drum::Kick => "kick",
         Drum::Snare => "snare",
         Drum::Hat | Drum::HatPedal => "hat",
+        Drum::Clap => "clap",
+        Drum::Open => "open",
+        Drum::Crash => "crash",
     }
 }
 
@@ -2604,7 +2810,10 @@ impl Playhead {
             out.push(Event::Echo {
                 seconds: section.echo * length,
             });
-            out.push(Event::Step { seconds: length });
+            out.push(Event::Step {
+                seconds: length,
+                into: self.step as f64 / fine as f64,
+            });
         }
         for (line, picked) in section.tracks.iter().zip(self.picked) {
             let track = line.version(picked);
@@ -2634,11 +2843,17 @@ impl Playhead {
                         seconds: written,
                         late: piece.sits[Sits::PAD].place(late, length, &mut self.loose),
                     },
+                    // A drum holds one stroke that waits, as a line does a
+                    // note: a stroke of a roll is never as late as it is
+                    // long, or the next would take its place.
                     What::Drum { drum } => Event::Drum {
                         drum,
                         velocity: piece.sits[Sits::of_drum(drum)]
                             .strike(mark.velocity, &mut self.touch),
-                        late: piece.sits[Sits::of_drum(drum)].place(late, length, &mut self.loose),
+                        late: within(
+                            piece.sits[Sits::of_drum(drum)].place(late, length, &mut self.loose),
+                            mark,
+                        ),
                     },
                     // A rank only means something to an arpeggiator.
                     What::Rank { .. } => continue,
@@ -3028,14 +3243,77 @@ mod tests {
     }
 
     #[test]
+    fn the_strokes_of_a_group_fall_evenly_through_their_beat() {
+        // At 120 a beat is half a second. A hat three to a beat, then
+        // eight to a beat, then sixteen, over a kick on the beat.
+        let played = |top: &str| {
+            let hat = format!("{{xxx}}{{{}}}{{{}}}....", "x".repeat(8), "x".repeat(16));
+            let text = format!("tempo 120\n{top}\n[a]\nbars 1\nhat: {hat}\nkick: x...");
+            let piece = Piece::parse(&text).unwrap();
+            let mut playhead = Playhead::new();
+            playhead.set_feel(piece.swing.unwrap_or(0.0), 0.0);
+            let fine = piece.sections[0].fine;
+            let part = playhead.step_seconds(&piece);
+            assert_eq!((fine, part), (12, 0.125 / 12.0));
+            let mut events = Events::new();
+            let (mut hats, mut kicks) = (Vec::new(), Vec::new());
+            for step in 0..piece.sections[0].steps {
+                playhead.advance(&piece, &mut events);
+                for event in events.iter() {
+                    // When each stroke is heard, in seconds: the part of
+                    // a step it is written on, and how late it is.
+                    match *event {
+                        Event::Drum {
+                            drum: Drum::Hat,
+                            late,
+                            ..
+                        } => hats.push((step as f64 * part, late)),
+                        Event::Drum { late, .. } => kicks.push((step as f64 * part, late)),
+                        _ => {}
+                    }
+                }
+            }
+            (hats, kicks)
+        };
+        let near = |heard: f64, wanted: f64| (heard - wanted).abs() < 1e-9;
+        let (hats, kicks) = played("");
+        // Three in the first beat, a third of it apart; eight in the
+        // second, a sixteenth of a second apart; sixteen in the third,
+        // half of that apart. None of them late.
+        assert_eq!(hats.len(), 27);
+        for (stroke, (at, late)) in hats.iter().enumerate() {
+            let wanted = match stroke {
+                0..=2 => stroke as f64 * 0.5 / 3.0,
+                3..=10 => 0.5 + (stroke - 3) as f64 * 0.0625,
+                _ => 1.0 + (stroke - 11) as f64 * 0.03125,
+            };
+            assert!(near(*at, wanted) && *late == 0.0, "stroke {stroke}: {at}");
+        }
+        // The kick is where it was, on the beats.
+        let on: Vec<f64> = kicks.iter().map(|kick| kick.0).collect();
+        assert_eq!(on, [0.0, 0.5, 1.0, 1.5]);
+
+        // A hat that drags by four tenths of a step, fifty thousandths
+        // of a second. The strokes of a third of a beat and of half a
+        // step drag as they are told. A stroke of a quarter of a step is
+        // shorter than that: it is never as late as it is long, or the
+        // next would take its place.
+        let (hats, kicks) = played("late hat 0.4\nlate kick 0.4");
+        let lates: Vec<f64> = hats.iter().map(|hat| hat.1).collect();
+        assert!(lates[..11].iter().all(|late| near(*late, 0.4 * 0.125)));
+        assert!(lates[11..].iter().all(|late| near(*late, 0.9 * 0.03125)));
+        assert!(kicks.iter().all(|kick| near(kick.1, 0.4 * 0.125)));
+    }
+
+    #[test]
     fn every_track_a_section_can_hold_is_played() {
-        // All ten at once, the drums written last: with a place for
-        // eight only, the two leads' second and the snare went unplayed
-        // without a word.
+        // All thirteen at once, the drums written last: with a place
+        // for eight only, the two leads' second and the snare went
+        // unplayed without a word.
         let piece = Piece::parse(
             "tempo 120\n[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
              sequence: a3:16\nsequence2: e3:16\nbass: a1:16\nlead: a4:16\nlead2: e4:16\n\
-             kick: x\nhat: x\nsnare: x",
+             kick: x\nhat: x\nsnare: x\nclap: x\nopen: x\ncrash: x",
         )
         .unwrap();
         assert_eq!(piece.sections[0].tracks.len(), LINES);
@@ -3063,7 +3341,17 @@ mod tests {
         ] {
             assert!(layers.contains(&layer), "{layer:?}");
         }
-        assert_eq!(drums.len(), 3, "{drums:?}");
+        assert_eq!(drums.len(), 6, "{drums:?}");
+        for drum in [
+            Drum::Kick,
+            Drum::Snare,
+            Drum::Hat,
+            Drum::Clap,
+            Drum::Open,
+            Drum::Crash,
+        ] {
+            assert!(drums.contains(&drum), "{drum:?}");
+        }
     }
 
     #[test]
@@ -3089,7 +3377,7 @@ mod tests {
                     match *event {
                         Event::Note { late, seconds, .. } => notes.push((step, late, seconds)),
                         Event::Drum { late, .. } => hits.push((step, late)),
-                        Event::Echo { seconds } | Event::Step { seconds } => echo.push(seconds),
+                        Event::Echo { seconds } | Event::Step { seconds, .. } => echo.push(seconds),
                         _ => {}
                     }
                 }
@@ -3307,7 +3595,7 @@ mod tests {
         let mut sounds = Sounds::default();
         let has = |sounds: &mut Sounds, machine, setting| sounds.slot(machine, setting).is_some();
         for (_, setting) in Setting::NAMED {
-            let synth = !matches!(setting, Setting::Tone | Setting::Phaser | Setting::Pump);
+            let synth = !matches!(setting, Setting::Tone | Setting::Phaser | Setting::Grind);
             for machine in [Machine::Sequence, Machine::Bass, Machine::Lead] {
                 assert_eq!(has(&mut sounds, machine, setting), synth, "{setting:?}");
             }
@@ -3318,10 +3606,32 @@ mod tests {
             assert_eq!(has(&mut sounds, Machine::Strings, setting), strings);
             let drums = matches!(
                 setting,
-                Setting::Level | Setting::Echo | Setting::Reverb | Setting::Drive | Setting::Pump
+                Setting::Level
+                    | Setting::Echo
+                    | Setting::Reverb
+                    | Setting::Drive
+                    | Setting::Crush
+                    | Setting::Downsample
+                    | Setting::Pump
             );
             assert_eq!(has(&mut sounds, Machine::Drums, setting), drums);
+            // A drum has its level, and nothing else that is a number.
+            for place in 0..Drum::COUNT {
+                assert_eq!(
+                    has(&mut sounds, Machine::Drum(place), setting),
+                    setting == Setting::Level,
+                    "{setting:?}"
+                );
+            }
         }
+        // A drum is named as its track is, and is no other machine.
+        for (place, (name, drum)) in Drum::NAMED.into_iter().enumerate() {
+            assert_eq!(drum.place(), place);
+            assert_eq!(Machine::named(name), Some(Machine::Drum(place)));
+            assert_eq!(Sits::of_drum(drum), 6 + place);
+        }
+        assert_eq!(Machine::named("drums"), Some(Machine::Drums));
+        assert_eq!(Machine::named("tom"), None);
     }
 
     #[test]

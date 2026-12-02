@@ -181,7 +181,7 @@ const PLUCK: Voicing = Voicing {
 };
 
 impl Instrument {
-    pub(crate) const NAMED: [(&'static str, Self); 16] = [
+    pub(crate) const NAMED: [(&'static str, Self); 23] = [
         ("pad", Self::Pad),
         ("flute", Self::Flute),
         ("strings", Self::Strings),
@@ -198,6 +198,13 @@ impl Instrument {
         ("vibes", Self::Struck(Struck::ALL[1])),
         ("kalimba", Self::Struck(Struck::ALL[2])),
         ("bowl", Self::Struck(Struck::ALL[3])),
+        ("tom", Self::Struck(Struck::ALL[4])),
+        ("tom-taut", Self::Struck(Struck::ALL[5])),
+        ("tom-deep", Self::Struck(Struck::ALL[6])),
+        ("snare", Self::Struck(Struck::ALL[7])),
+        ("snare-deep", Self::Struck(Struck::ALL[8])),
+        ("cymbal", Self::Struck(Struck::ALL[9])),
+        ("cymbal-wash", Self::Struck(Struck::ALL[10])),
     ];
 
     /// The instrument a part names: one of the engine's own by its name,

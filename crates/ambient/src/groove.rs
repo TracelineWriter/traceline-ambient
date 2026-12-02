@@ -174,6 +174,40 @@ pub(crate) enum Drum {
     Hat,
     /// The hi-hat closed with the foot: softer and longer.
     HatPedal,
+    /// Hands clapped, as a rhythm box has them.
+    Clap,
+    /// The hi-hat struck open: it rings until it is closed.
+    Open,
+    /// A cymbal struck once, left to ring.
+    Crash,
+}
+
+impl Drum {
+    /// How many drums a written piece has a track for.
+    pub(crate) const COUNT: usize = 6;
+
+    /// Its place among them: the kick, the snare, the hat, the clap, the
+    /// open hat and the cymbal. The hat closed with the foot is the hat.
+    pub(crate) fn place(self) -> usize {
+        match self {
+            Self::Kick => 0,
+            Self::Snare => 1,
+            Self::Hat | Self::HatPedal => 2,
+            Self::Clap => 3,
+            Self::Open => 4,
+            Self::Crash => 5,
+        }
+    }
+
+    /// The drum at a place, by the name of its track.
+    pub(crate) const NAMED: [(&'static str, Self); Self::COUNT] = [
+        ("kick", Self::Kick),
+        ("snare", Self::Snare),
+        ("hat", Self::Hat),
+        ("clap", Self::Clap),
+        ("open", Self::Open),
+        ("crash", Self::Crash),
+    ];
 }
 
 /// Something for the band to play.
