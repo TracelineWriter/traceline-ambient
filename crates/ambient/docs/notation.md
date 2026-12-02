@@ -1980,9 +1980,9 @@ wind: 0.9 > 0.2
 - **What it moves** is a machine and one of its settings, joined by a dot:
   any setting of any `[sound …]` block, such as `lead.cutoff`,
   `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
-  section's wind, `tempo` its [tempo](#a-tempo-that-moves), and `dull`
-  and `thin` what the whole piece is heard through:
-  [see below](#the-whole-piece-dulled-or-thinned).
+  section's wind, `tempo` its [tempo](#a-tempo-that-moves), `dull` and
+  `thin` what the whole piece is heard through, and `room` and `echoes`
+  what comes back to it: [see below](#the-whole-piece-dulled-or-thinned).
 - **Where it goes** is two or more values separated by `>`. The first is
   where the setting stands when the section starts, the last where it
   stands when the section ends, and it moves between them in straight
@@ -2055,6 +2055,31 @@ whatever the section before it did: the filter lets go over a few
 hundredths of a second, so the change is a quick sweep and not a click.
 To hold one still through a section, write its value twice:
 `dull: 800 > 800`.
+
+### The room and the echoes, shut
+
+Two more curves have no machine before them. They say how much comes
+back to the piece from its reverberation and from its echoes, the
+tape's and each synthesiser's own, from 1, all of it and the default, to
+0, none:
+
+```text
+[stop]
+bars 1
+room: 0 > 0
+echoes: 0 > 0
+```
+
+What each sound sends there is not changed: these shut what comes back,
+tails and all, for the whole piece at once. A bar with both at 0 is the
+band close by and dry, where the bar before it rang; a curve from 0 to 1
+lets the room back in. The change takes a few thousandths of a second,
+so it does not click.
+
+Shut, the room goes on unheard: let back, it is what it would have
+been. So do the echoes, but what they would have sent to the room while
+they were shut was not sent. A section that has no such curve hears all
+of both.
 
 ### What was just heard, said again
 

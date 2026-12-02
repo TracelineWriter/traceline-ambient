@@ -1392,11 +1392,45 @@ not tried, and no ear asked for it.
   the fill is one that would be played or a record that skips, and
   whether the climb climbs, the author said no more than that.
 
-  Left, of the cuts: nothing shuts the echo and the room. Of this one:
-  a slice is of the whole piece, not of one sound; it is said as it
-  was, never backwards, slower or higher; and it is counted in steps
-  from where it is said, so it cannot reach further back than the
-  steps just before it.
+  Left, of this one: a slice is of the whole piece, not of one sound;
+  it is said as it was, never backwards, slower or higher; and it is
+  counted in steps from where it is said, so it cannot reach further
+  back than the steps just before it.
+
+- **The room and the echoes, shut.** Built on 2026-12-02, the third
+  and last of the cuts. Two curves of a section, with no machine
+  before them: `room` is how much comes back from the reverberation,
+  its first walls with it, and `echoes` how much from the echoes, the
+  tape's and each synthesiser's own, from 1 to 0. What each sound
+  sends there is not changed: they shut what comes back, tails and
+  all, over a few thousandths of a second. A piece with neither
+  renders as it did, to the bit, checked on a hundred and ninety-one
+  renders of ten minutes.
+
+  Measured, in tests: with both shut, a second after a note far in
+  both, nothing is left but the air of the piece, and each alone
+  leaves the other's share; the room shut goes on unheard, and the
+  section after it is what the piece would have been, to the sample;
+  the echoes go on too, but what they would have sent to the room was
+  not sent, and the room after them is not what it was. A sketch,
+  `pieces/sketches/cut-room.txt`: a groove with its drums and its
+  line far in the room, as it is, then with both shut, then with both
+  let back through four bars. Measured on it: shut, the passage is
+  0.2 dB quieter in all, the room and the echoes being a small part
+  of so full a groove; and no step where a passage gives way to the
+  next is larger than those of the music itself.
+
+  **Heard by the author on 2026-12-02**, the three passages one after
+  the other in one file, ten seconds each: it holds. Told beforehand
+  that the passage shut is only 0.2 dB quieter, and offered a barer
+  sketch should the difference hardly be heard, the author asked for
+  none.
+
+  Left, of the cuts: a tape that stops, which is a pace and a pitch
+  that fall together, is none of the three. Of this one: the room and
+  the echoes are shut for the whole piece, not for one sound, which a
+  sound's own `reverb` and `echo` already do; and a curve moves in
+  straight lines, so shut at once is another section.
 
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and
