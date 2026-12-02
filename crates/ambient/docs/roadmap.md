@@ -1169,16 +1169,47 @@ so:
   slices not hold together as a rhythm, the author named no place.
   Nothing was said of one way apart from the others.
 
-  Left, of a recording: it is read forwards only, and at one pace a
-  note, so there is no sound played backwards and no scratch; a slice
-  is a place in seconds, not a number, and the engine does not know a
-  recording's tempo, so nothing fits one to the bars of a piece or
-  makes it longer without lowering it; it is one channel, of 16 bits;
-  a drum grid cannot strike one, nor a generated part play one;
-  `check` and the desktop player are given none; and there is no
-  recipe that fetches recordings with their licences, as the banks
-  have. The sound it was tried on is the engine's own: a beat from a
-  record and a word are still to be given to it.
+  Left then: reading backwards and slices by number, which the next
+  entry is; and what that entry leaves.
+
+- **Slices of a recording, and a note read backwards.** Built on
+  2026-12-02, the second step. Asked how a note should name a slice
+  and how a piece should say backwards, the author chose that day:
+  the pitch of the note, and a mark on the note. `slices` cuts a
+  recording into so many equal parts, from where its notes start to
+  its end, and the note is then the slice and no longer the pace:
+  middle C the first, each semitone up the next, each read as it was
+  made. A `~` before a note, a slide on a synthesiser, reads the
+  stretch that note would have read, its last moment first. A piece
+  with neither renders as it did, to the bit, checked on a hundred
+  and eighty-five renders of ten minutes.
+
+  Measured, in tests: a slice is the part of the recording it names,
+  frame for frame, and a note that names none is silent; read
+  backwards, a note starts where it would have been let go and comes
+  back, at whatever pace. A sketch, `pieces/sketches/recording-slices.txt`,
+  on the two bars of the first step cut into sixteen: the slices in
+  order, another beat made of them, that beat with every second slice
+  turned round, and the two bars backwards on one note. Measured on
+  it: in order, the slices are the two bars as made, within a frame,
+  the file being a frame short of two bars; and the loudness of each
+  backwards note, hundredth by hundredth, is that of its slice turned
+  round.
+
+  **Heard by the author on 2026-12-02**, the four one after the other
+  in one file, some five seconds each: it holds well. Asked to say in
+  which of the four, should something be wrong, the author named none.
+
+  Left, of a recording: slices are equal parts, and nothing finds the
+  strokes in one; the pace does not move inside a note, so there is no
+  scratch; the engine does not know a recording's tempo, so nothing
+  fits one to the bars of a piece or makes it longer without lowering
+  it; it is one channel, of 16 bits; a drum grid cannot strike one,
+  nor a generated part play one; `check` and the desktop player are
+  given none; and there is no recipe that fetches recordings with
+  their licences, as the banks have. The sound it was tried on is the
+  engine's own: a beat from a record and a word are still to be given
+  to it.
 
 Built elsewhere the same day, under *Music that is dark and hard*
 below, and met as `main` was brought in: what a drive does, `bite`,

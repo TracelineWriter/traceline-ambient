@@ -2410,6 +2410,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         "strike" => Some("is struck apart from its level"),
         "length" => Some("says how much of a note sounds"),
         "from" => Some("starts its notes inside a recording"),
+        "slices" => Some("cuts a recording into slices"),
         _ => None,
     };
     // The strings are struck too, where an instrument plays their chords.
@@ -8232,9 +8233,19 @@ kick: as floor
             curved.sections[0].curves[0].aim,
             Aim::Sound(Machine::Sequence2, Setting::From)
         );
+        // Cut into slices, the note is the slice: a number of them, and
+        // none unless told.
+        assert_eq!(plain.sequence2.slices, 0.0);
+        let cut = sounds("[sound sequence2]\ninstrument recording break\nslices 16");
+        assert_eq!(cut.sequence2.slices, 16.0);
         // Out of its range, or asked of what is given no recording, it
         // is refused with who has it.
         for (block, said) in [
+            (
+                "[sound sequence2]\nslices 65",
+                "slices must be between 0 and 64",
+            ),
+            ("[sound pad]\nslices 4", "only a line of single notes"),
             (
                 "[sound sequence2]\nfrom 4000",
                 "from must be between 0 and 3600",

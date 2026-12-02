@@ -581,6 +581,10 @@ pub struct Patch {
     /// from, for a line that is given one: `0`, the default, is where
     /// the recording starts. Nothing else has a use for it.
     pub from: f32,
+    /// How many equal slices its recording is cut into, from where its
+    /// notes start to its end, for a line that is given one: the note is
+    /// then the slice, and not the pace. `0`, the default, cuts nothing.
+    pub slices: f32,
     /// What plays the line in place of the synthesiser, if the piece
     /// names an instrument for it; see [`Played`].
     pub(crate) played: Option<Played>,
@@ -834,6 +838,7 @@ pub(crate) enum Setting {
     Strike,
     Length,
     From,
+    Slices,
     Tone,
     Phaser,
     Pump,
@@ -841,7 +846,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 55] = [
+    pub(crate) const NAMED: [(&'static str, Self); 56] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -892,6 +897,7 @@ impl Setting {
         ("level", Self::Level),
         ("strike", Self::Strike),
         ("from", Self::From),
+        ("slices", Self::Slices),
         ("length", Self::Length),
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
@@ -950,6 +956,7 @@ impl Setting {
             Self::Level | Self::Strike => (0.0, 2.0),
             Self::Length => (0.05, 1.0),
             Self::From => (0.0, 3600.0),
+            Self::Slices => (0.0, 64.0),
             Self::Phaser => (0.01, 5.0),
         }
     }
@@ -1001,7 +1008,10 @@ impl Sounds {
         // And it holds a chord for all its length, its release joining
         // one to the next.
         if machine == Machine::Pad
-            && matches!(setting, Setting::Strike | Setting::Length | Setting::From)
+            && matches!(
+                setting,
+                Setting::Strike | Setting::Length | Setting::From | Setting::Slices
+            )
         {
             return None;
         }
@@ -1100,6 +1110,7 @@ impl Sounds {
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
             Setting::From => &mut patch.from,
+            Setting::Slices => &mut patch.slices,
             Setting::Pump => &mut patch.pump,
             Setting::Tone | Setting::Phaser | Setting::Grind => return None,
         })
@@ -1197,6 +1208,7 @@ impl Default for Sounds {
             rate: 0.25,
             turn: 0.0,
             from: 0.0,
+            slices: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1261,6 +1273,7 @@ impl Default for Sounds {
             rate: 0.25,
             turn: 0.0,
             from: 0.0,
+            slices: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1329,6 +1342,7 @@ impl Default for Sounds {
                 rate: 0.25,
                 turn: 0.0,
                 from: 0.0,
+                slices: 0.0,
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
@@ -1394,6 +1408,7 @@ impl Default for Sounds {
                 rate: 0.25,
                 turn: 0.0,
                 from: 0.0,
+                slices: 0.0,
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,

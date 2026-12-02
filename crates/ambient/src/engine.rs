@@ -318,6 +318,7 @@ impl LinePlayer {
         self.shape = cloud::Shape::of(patch);
         self.attack = f64::from(patch.attack);
         self.release = f64::from(patch.release);
+        self.player.cut_into(patch.slices);
     }
 
     /// What the strings' sound block says that an instrument can take,
@@ -1408,7 +1409,7 @@ impl AmbientEngine {
                         seconds,
                         late,
                         pedal,
-                        ..
+                        slide,
                     } = *event
                     {
                         if let Some(line) = &mut written.lines[layer as usize] {
@@ -1427,6 +1428,9 @@ impl AmbientEngine {
                             let (section, step) = written.playhead.sounding();
                             let from = written.piece.starts_from(section, step, layer);
                             line.player.start_from(f64::from(from));
+                            // And a note marked as a slide is one read
+                            // backwards, on a recording.
+                            line.player.read_backwards(slide);
                             continue;
                         }
                     }
