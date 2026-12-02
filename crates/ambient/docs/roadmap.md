@@ -2277,6 +2277,31 @@ those five. Heard: the author listened the same day to the 22 seconds of
 Nebula VI it touches most, as they are and without the curve, at the
 same level, and kept the curve.
 
+Built on 2026-12-02: a second answer to a peak, for music with drums. A
+piece turned up past the limiter dipped on every kick: the limiter turns
+the whole mix down for a peak and lets go over half a second. Measured on
+a piece with a kick on every beat, at `level 1.25`, by comparing it with
+the same piece played too quietly for any limiter: the mix moved by
+3.2 dB from one sixteenth to the next. `clip`, in a piece's header, has so
+many decibels of a peak flattened instead, and the limiter answer only
+what passes that; with `clip 3` the same passage moved by 0.5 dB and came
+out 1 dB louder, 4.5% of its samples above the knee where the flattening
+starts. `render --finish --clip 3` does the same for a loud master, on a
+curve rebuilt four times finer than the samples so that the ceiling holds
+between them: finished at -9 LUFS, that passage moved by 1.1 dB where it
+moved by 2.9, and the fourth part of Blazing Rides finished at -11 LUFS
+asked nothing of the limiter where it asked 3 dB. A piece without `clip`
+and a render without `--clip` are identical to the bit to what they were:
+checked on seven renders, pieces, a seed, the lofi style, a playlist and a
+finished one. All of this is measured. Heard once, and kept by the
+author on 2026-12-02: one piece with a kick on every beat, at `level 1.25` with
+`clip 3`, finished at -9.5 LUFS with `--clip 3`. From how many decibels
+a flattened kick sounds crushed has not been heard: the « 3 or 4 » of
+the notation is an estimate.
+The engine's own flattening is done on the samples, with no finer curve:
+what it adds above half the sample rate folds back, which the soft stage
+of a piece without `clip` does too.
+
 What is left:
 
 - **The surges it found.** Built: the `check` example renders each piece

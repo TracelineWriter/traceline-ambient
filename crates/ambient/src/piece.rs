@@ -2174,6 +2174,9 @@ pub struct Piece {
     pub(crate) tuning: Tuning,
     /// How loud the piece is as a whole, beside others: `1` as it is.
     pub(crate) level: f32,
+    /// How many decibels of a peak are flattened rather than answered by
+    /// turning the whole mix down: `0`, none, unless the piece says so.
+    pub(crate) clip: f32,
     /// How much of the reverberation's tail climbs an octave and goes
     /// round again, from `0` to `1`: the shimmer.
     pub(crate) shimmer: f32,
