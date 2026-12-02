@@ -549,6 +549,64 @@ What is left:
   settled; a piece alone has no way to end but to be cut, so its number
   is seldom one; and the loops, the band and the drone are not read, so
   a section where they play on is read as if they did not.
+- **Each line alone, section by section, measured and not heard.**
+  Built on 2026-12-02, after a sketch where the author heard three
+  things `check` had said nothing of: cracks, a verse that fell away
+  after its refrain, and a piano that could not be heard. Each was then
+  found by hand, rendering every line alone and measuring it section
+  by section. `check` now does that. It plays each written piece
+  through once, whole and then once for each of its sounds alone, cuts
+  each render into the sections played, and gives a table of the
+  loudness of the whole and of each line in each. Under the table it
+  marks the melody, `lead` or the line `--melody` names, where it is
+  more than 4 dB under what it was in the section before; a line that
+  starts a note in a section and is more than 20 dB under the loudest
+  line there; and a click, a step from one sample to the next of a
+  hundredth of full scale or more that is two and a half times the
+  largest step within four hundredths of a second of it. `--fall`,
+  `--under` and `--no-clicks` make each fail the command; without
+  them they are places to listen. The drums and the band are left out
+  of the last two: a stroke is a jump by design, and too short for its
+  loudness to say how well it is heard.
+
+  Where a section starts is read from the piece as the default seed
+  plays it, by the walk that already found a piece's last note: each
+  step as long as the tempo makes it there, the order followed where
+  it offers a choice, and a piece that loops played to the end of its
+  order, once.
+
+  The click is set on the one that was heard. On a lead of three
+  sawtooths sung on « o », notes joined, the engine as it was before
+  the crack was cured has nine such steps in eleven seconds, between
+  2.6 and 7.3 times the largest step near them; as it is now, no step
+  of that line stands above its neighbours at all. A test holds the
+  line to that.
+
+  Run on the 28 shipped pieces written in sections, with no bank: no
+  click, no line more than 20 dB under the loudest of a section it
+  plays in, and one melody that falls, the lead of Nebula into its
+  last section, `drift`, 5.6 dB under what it was in `theme`, where
+  the whole falls 6.7. That piece was approved by ear as it is: the
+  mark is a place to listen and nothing more.
+
+  Run again with both banks: still no click and no line far under
+  another, and five melodies that fall. Nebula's is the same. The lead
+  of Blazing Rides I falls 4.2 dB into `echo` and 11.6 into `leave`,
+  on the bank's horn; on the synthesiser that stands in for it, it
+  rises by 0.8 there. Solstice's falls 4.5 dB into `prayer`, and the
+  lion's 5.3 into `dusk`. So what a bank's instrument does to a line's
+  level is only seen with the bank, and under each table `check` names
+  the lines it heard as a stand-in.
+
+  None of this is heard, and the thresholds are set on one sketch.
+
+  Left: a line alone is that line with its share of the echo and the
+  room, not what is left of it under the others, so nothing here says
+  what another line hides; what is cast and not written has its level
+  said and is never marked, since nothing says where it plays; a
+  melody is compared with the section just before and no further
+  back; and it is one render for each line, a quarter of an hour for
+  the shipped pieces on the machine it was written on.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without
@@ -781,12 +839,23 @@ heard only where a line says so:
   yet the power of a real choir. The piece itself is not changed.
   Measured: the bank's choir alone stands 0.1 dB under the string
   machine alone through the two pairs of themes, and 0.7 dB under it on
-  the last chord.
+  the last chord. **Put into the piece on 2026-12-02, at the author's
+  word**: the file its parts share names the bank's choir for the
+  strings, with no stand-in, so that without a bank the string machine
+  sings as it did and the piece renders as it was, to the bit, part by
+  part and whole. With the bank, the choir alone stands within a decibel
+  of the string machine alone in each of the four parts, and no part of
+  the piece moves by more than 0.3 dB. **The author heard it open the
+  first part and pass from the first to the second, beside the same
+  passages as they were, and said it holds.**
 
 What is left, in the order proposed:
 
 - **Of the piece in four parts**: the author may rework it, and has not
-  heard it through since its ending was lifted. Its brass is tongued,
+  heard it through since its ending was lifted, nor since its choir is
+  the bank's: of its first two parts with that choir, only the opening
+  of the first and the passage to the second were heard. Its brass is
+  tongued,
   each note let go at nine tenths, because a note said again on a
   recorded line was silenced by the end of the one before; and `check`
   still marks four held notes in it, since it reads a held note with the
@@ -2097,6 +2166,13 @@ What is left:
   it. Heard beside the figure written for that chord, on one excerpt of
   the second road, the figure was kept; the first road has it too and
   was not heard apart.
+  Its harmony turned on four chords, E, F, E and D minor, in every
+  section that had any. The same day two passages that leave them were
+  sketched, `pieces/sketches/mirage-away-a.txt` and `-b.txt`, and heard
+  between two turns of the road as it was before that figure: eight bars
+  held on F were taken over eight in A minor, and put after the solo,
+  before the road comes back. Heard as a sketch only: the piece as a
+  whole, with the passage where it now is, is to be heard.
 
 ## A loudness that does not depend on chance
 
@@ -2735,6 +2811,20 @@ line plays are still what this row asks for.
   beside the piece, which keeps its electric piano. No shipped piece has
   a band on the piano. The tape's wobble does not reach the piano, and
   it stays in equal temperament.
+  The strings under A2 were then told above their first partials as
+  those above them are: measured, their eighth to twenty-third partials
+  started 4 to 10 dB too loud. Heard on eight low notes after the
+  recording and after the piano as it was, the author found them better
+  so and kept it (2026-12-02), and heard the lowest note, A0, stay
+  different from the recording: measured, it holds 7 to 9 dB too little
+  between 1250 and 2500 Hz. Each of those strings was then asked again
+  what the recording holds, span by span, where the measure finds few
+  of its high partials: that brings A0 to within 3 dB there. Heard after
+  it on eight of the lowest notes, the author found it better and kept
+  it (2026-12-02), and heard a vibration that does not belong as a note
+  ends: measured, once a low note is let go the piano stops falling
+  where the recording goes on, and what that is was not found. Only the
+  keys up to G2 change.
   Left: a partial too faint to be kept at the firm blow is
   not brought in for a hard one, and a hard note falls as the firm one
   does; the pedal's

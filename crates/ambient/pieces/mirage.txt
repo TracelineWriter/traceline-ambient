@@ -7,9 +7,10 @@
 # on E, on F and on D without being written three times.
 #
 # A hand drum plays under it, and the pipe ornaments its call each time it
-# comes back, as a player of this music does. Three passages take it
-# elsewhere: a note held an octave up, a melody made of quick turns, and
-# a solo.
+# comes back, as a player of this music does. Four passages take it
+# elsewhere: a note held an octave up, a melody made of quick turns, a
+# solo, and eight bars held on the chord of F, the only ones that leave
+# the four chords the piece turns on.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
@@ -32,7 +33,7 @@ tuning just
 loose kick 0.06
 loose snare 0.1
 loose hat 0.12
-play dawn call road heights crossing melisma solo road night
+play dawn call road heights crossing melisma solo pedal road night
 loop call
 
 # The call: down the scale from the fifth to the tonic, through the flat
@@ -285,6 +286,28 @@ or:    ....o..o..o...o.
 lead.level: 1.2 > 1.2
 lead: call up 7 varied 0.7 -:32 answer up 7 varied 0.7 -:32
 lead: call up 9 varied 0.7 -:32 call up 7 slower varied 0.6
+
+# The pedal: the piece turns on E, F, E and D minor, two bars each, in
+# every section before this one. Here the chord of F is held for eight
+# bars and does not fall back on E: the drum stops, the bass stays on F,
+# and the pipe sings freely over it, through the B and the G sharp that
+# the scale puts a tritone and a semitone from that chord. The drone of E
+# steps out, or it would sit a semitone under the bass the whole way. The
+# pipe ends on F and leaves it there: the step from F to E, which the
+# call makes in two beats, is kept waiting until the road comes back.
+# Chosen by ear on 2026-12-02 over a passage in A minor, which is kept in
+# « sketches/mirage-away-b.txt ».
+[pedal]
+bars 8
+wind 0.25
+parts bed:0.6 ney
+drone 0
+chords: [f2 a2 c3]:128
+sequence: ostinato-f
+bass: f2:32
+hat:   ....o.......o...
+lead: c6:12 b5:4 | a5:8 -:8 | a5:2 b5:2 c6:4 e6:8 | d6:4 c6:4 b5:8 |
+lead: c6:6 a5:2 g#5:8 | a5:12 -:4 | f5:4 a5:4 c6:4 b5:4 | a5:4 g#5:4 ~f5:8 |
 
 # Night: the loops and the drone again, and a bass note now and then. The
 # loops are held back: at full level, when chance has several of them

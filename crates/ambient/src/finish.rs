@@ -197,10 +197,25 @@ impl Meter {
     /// The loudness of everything heard so far, silences left out. Less
     /// than `-70` when there was nothing to hear.
     pub fn loudness(&self) -> f64 {
+        Self::gated(&self.hops)
+    }
+
+    /// The loudness of what was heard between two moments, in seconds
+    /// from the first sample, silences left out as [`Meter::loudness`]
+    /// leaves them: how loud one section of a piece is, in a render of
+    /// the whole. Less than `-70` when there was nothing to hear there,
+    /// or less than four tenths of a second.
+    pub fn between(&self, from: f64, to: f64) -> f64 {
+        let hop = |seconds: f64| ((seconds * 10.0).round().max(0.0) as usize).min(self.hops.len());
+        let (from, to) = (hop(from), hop(to));
+        Self::gated(&self.hops[from.min(to)..to])
+    }
+
+    /// The loudness of a run of tenths of a second, silences left out.
+    fn gated(hops: &[f64]) -> f64 {
         let lufs = |energy: f64| -0.691 + 10.0 * energy.max(1e-30).log10();
         // Blocks of four tenths of a second, a tenth apart.
-        let blocks: Vec<f64> = self
-            .hops
+        let blocks: Vec<f64> = hops
             .windows(4)
             .map(|four| four.iter().sum::<f64>() / 4.0)
             .filter(|energy| lufs(*energy) > -70.0)

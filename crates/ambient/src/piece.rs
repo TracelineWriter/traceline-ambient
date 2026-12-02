@@ -1927,6 +1927,35 @@ pub struct Ending {
     pub track: &'static str,
 }
 
+/// A section as it is played, when a piece is played through; see
+/// [`Piece::played`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Passage {
+    /// The section's name.
+    pub section: String,
+    /// When it starts, in seconds from the start of the piece.
+    pub starts: f64,
+    /// How long it lasts, in seconds.
+    pub seconds: f64,
+    /// The sounds that start something written in it, by the names a
+    /// listener asks for them with: `strings`, `pad`, `sequence`,
+    /// `bass`, `lead`, `drums`…
+    pub plays: Vec<&'static str>,
+}
+
+/// The track that starts something on an event, as a piece names it: a
+/// note of a line or of the arpeggiator, a chord of the strings or of
+/// the pad, a drum stroke. `None` for what starts nothing.
+fn started(event: &Event) -> Option<&'static str> {
+    match *event {
+        Event::Note { layer, .. } => Some(layer.name()),
+        Event::Stack { count, .. } if count > 0 => Some("pad"),
+        Event::Chord { count, .. } if count > 0 => Some("strings"),
+        Event::Drum { drum, .. } => Some(drum_name(drum)),
+        _ => None,
+    }
+}
+
 /// The names of the twelve notes, each black key with the sharp or the
 /// flat the shipped pieces write it with.
 const NOTE_NAMES: [&str; 12] = [
@@ -2534,40 +2563,92 @@ impl Piece {
     /// that drags, makes it later by less than a step. What is cast and
     /// not written, the loops, the band and the drone, is not read.
     pub fn ending(&self, passes: u32, seed: u64) -> Option<Ending> {
+        let mut found = None;
+        let lasts = self.through(passes, seed, |at, _, playhead, events| {
+            let track = events.iter().filter_map(started).last();
+            if let Some(track) = track {
+                let (section, step) = playhead.sounding();
+                let section = &self.sections[section];
+                found = Some((at, section.name.clone(), step, section.fine, track));
+            }
+        })?;
+        let (starts, section, step, fine, track) = found?;
+        Some(Ending {
+            starts,
+            lasts,
+            section,
+            bar: step / (BAR * fine) + 1,
+            track,
+        })
+    }
+
+    /// The sections an engine cast from `seed` plays, in the order it
+    /// plays them, when the piece is played through `passes` times: when
+    /// each starts, how long it lasts, and which sounds start something
+    /// written in it. It is how a tool cuts a render into the sections
+    /// of the piece, to say how loud each line is in each. Empty for a
+    /// piece with no sections.
+    ///
+    /// The seed picks the sections as it does when the piece is played,
+    /// and each step is as long as the tempo makes it there, so a section
+    /// whose tempo moves starts and ends where it is heard to. What is
+    /// cast and not written, the loops, the band and the drone, is not
+    /// read: such a sound may play in a section that does not name it
+    /// here.
+    pub fn played(&self, passes: u32, seed: u64) -> Vec<Passage> {
+        let mut found: Vec<Passage> = Vec::new();
+        self.through(passes, seed, |at, step, playhead, events| {
+            let (section, place) = playhead.sounding();
+            if place == 0 || found.is_empty() {
+                found.push(Passage {
+                    section: self.sections[section].name.clone(),
+                    starts: at,
+                    seconds: 0.0,
+                    plays: Vec::new(),
+                });
+            }
+            let playing = found.last_mut().expect("a section");
+            playing.seconds += step;
+            // The drums are one sound, whatever is struck.
+            let sounds = events.iter().filter_map(|event| match event {
+                Event::Drum { .. } => Some("drums"),
+                event => started(event),
+            });
+            for sound in sounds {
+                if !playing.plays.contains(&sound) {
+                    playing.plays.push(sound);
+                }
+            }
+        });
+        found
+    }
+
+    /// Plays the piece through `passes` times as an engine cast from
+    /// `seed` does, without a sound: `each` is given, for every step, the
+    /// second it starts on, how long it lasts, the playhead that has
+    /// just played it and what is written on it. Says how long the piece
+    /// lasts, or `None` for a piece with no sections, which is not
+    /// played.
+    fn through(
+        &self,
+        passes: u32,
+        seed: u64,
+        mut each: impl FnMut(f64, f64, &Playhead, &Events<Event>),
+    ) -> Option<f64> {
         let lasts = self.pass_seconds(passes)?;
         let mut playhead = Playhead::cast_from(seed);
         playhead.begin(self);
         let mut events = Events::new();
-        let (mut at, mut found) = (0.0, None);
+        let mut at = 0.0;
         // Half a step short of the end, so that a sum of steps a hair
         // under it does not play the first step of the next pass.
         while at + 0.5 * playhead.step_seconds(self) < lasts {
             let step = playhead.step_seconds(self);
             playhead.advance(self, &mut events);
-            let track = events
-                .iter()
-                .filter_map(|event| match *event {
-                    Event::Note { layer, .. } => Some(layer.name()),
-                    Event::Stack { count, .. } if count > 0 => Some("pad"),
-                    Event::Chord { count, .. } if count > 0 => Some("strings"),
-                    Event::Drum { drum, .. } => Some(drum_name(drum)),
-                    _ => None,
-                })
-                .last();
-            if let Some(track) = track {
-                let (section, step) = playhead.sounding();
-                let section = &self.sections[section];
-                found = Some(Ending {
-                    starts: at,
-                    lasts,
-                    section: section.name.clone(),
-                    bar: step / (BAR * section.fine) + 1,
-                    track,
-                });
-            }
+            each(at, step, &playhead, &events);
             at += step;
         }
-        found
+        Some(lasts)
     }
 
     /// Whether the piece is generated: made of parts whose loops are cast
@@ -4827,5 +4908,78 @@ mod tests {
             met[usize::from(played == "c")] = true;
         }
         assert_eq!(met, [true, true]);
+    }
+
+    #[test]
+    fn the_sections_a_piece_plays_are_found_where_its_seed_plays_them() {
+        // Two bars at 120, a bar at 60, and the first again: four
+        // seconds each. A stroke of any drum is the drums.
+        let piece = Piece::parse(
+            "tempo 120
+             play a b a
+             [a]
+             bars 2
+             lead: d4:16 e4:16
+             kick: x...............
+             hat: ..x.............
+             [b]
+             tempo 60
+             bars 1
+             strings: [a2 c3 e3]:16
+             bass: -:16",
+        )
+        .unwrap();
+        let played = piece.played(1, 1);
+        let said: Vec<(&str, f64, f64)> = played
+            .iter()
+            .map(|passage| (passage.section.as_str(), passage.starts, passage.seconds))
+            .collect();
+        assert_eq!(said, [("a", 0.0, 4.0), ("b", 4.0, 4.0), ("a", 8.0, 4.0)]);
+        assert_eq!(played[0].plays, ["lead", "drums"]);
+        // A track of silence plays nothing.
+        assert_eq!(played[1].plays, ["strings"]);
+        assert_eq!(played[2].plays, played[0].plays);
+        // Twice through, the piece comes round from its loop point.
+        assert_eq!(piece.played(2, 1).len(), 6);
+        // A section played twice running is two sections played.
+        let twice = Piece::parse("tempo 120\nplay a a\n[a]\nbars 1\nlead: d4:16").unwrap();
+        let starts: Vec<f64> = twice.played(1, 1).iter().map(|p| p.starts).collect();
+        assert_eq!(starts, [0.0, 2.0]);
+        // Where the tempo moves, each step is as long as it is there:
+        // the section that follows starts where the piece says the
+        // first one ends.
+        let moves = Piece::parse(
+            "tempo 120\nplay a b\n[a]\nbars 2\ntempo: 120 > 60\nlead: d4:16 e4:16\n[b]\nbars 1\nlead: d4:16",
+        )
+        .unwrap();
+        let played = moves.played(1, 1);
+        assert!(played[0].seconds > 4.5, "{played:?}");
+        assert!((played[1].starts - played[0].seconds).abs() < 1e-9);
+        assert!(
+            (played[1].starts + played[1].seconds - moves.pass_seconds(1).unwrap()).abs() < 0.01
+        );
+        // Where the order offers a choice, the seed picks as it does
+        // when the piece is played.
+        let choice = Piece::parse(
+            "tempo 120\nplay a b|c\n[a]\nbars 1\nlead: d4:16\n[b]\nbars 1\nbass: d2:16\n[c]\nbars 1\nkick: x...............",
+        )
+        .unwrap();
+        let mut met = [false; 2];
+        for seed in 0..16 {
+            let played = choice.played(1, seed);
+            let ending = choice.ending(1, seed).unwrap();
+            assert_eq!(played[1].section, ending.section, "seed {seed}");
+            let plays = if ending.section == "b" {
+                "bass"
+            } else {
+                "drums"
+            };
+            assert_eq!(played[1].plays, [plays], "seed {seed}");
+            met[usize::from(ending.section == "c")] = true;
+        }
+        assert_eq!(met, [true, true]);
+        // What is cast and not written has no sections to play.
+        let cast = "[part body]\nloops 4\nregister c3 c6\nlevel 0.14\nloop 22 41\nhold 2.5 6\nattack 0.6 1.3\nrelease 1.5 2.6";
+        assert!(Piece::parse(cast).unwrap().played(1, 1).is_empty());
     }
 }

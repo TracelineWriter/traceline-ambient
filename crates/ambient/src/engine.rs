@@ -4667,4 +4667,123 @@ mod tests {
         // keyboard: the line as it is with no instrument and no tuning.
         assert_eq!(lead(CELLO, "just"), lead("", "equal"));
     }
+
+    /// How loud one sound of a piece is in each section it plays, played
+    /// through once at `rate`, and when it clicks: what the `check`
+    /// example measures of a line.
+    fn alone(piece: &Piece, sound: &str, rate: u32) -> (Vec<f64>, Vec<f64>) {
+        let config = AmbientConfig {
+            sample_rate: rate,
+            ..AmbientConfig::default()
+        };
+        let passages = piece.played(1, config.seed);
+        let lasts = passages
+            .last()
+            .map_or(0.0, |last| last.starts + last.seconds);
+        let mut engine = AmbientEngine::with_piece(config, piece.clone());
+        engine.set_heard(Heard::only(Some(piece), &[sound]).expect("a sound of the piece"));
+        let mut meter = crate::finish::Meter::new(f64::from(rate));
+        let mut clicks = crate::levels::Clicks::new(f64::from(rate));
+        let mut block = [0.0f32; 1024];
+        for _ in 0..(lasts * f64::from(rate)) as usize / 512 {
+            engine.render(&mut block);
+            meter.hear(&block);
+            clicks.hear(&block);
+        }
+        let levels = passages
+            .iter()
+            .map(|passage| meter.between(passage.starts, passage.starts + passage.seconds))
+            .collect();
+        (levels, clicks.found().to_vec())
+    }
+
+    #[test]
+    fn a_melody_that_falls_and_a_line_that_is_not_heard_are_found_section_by_section() {
+        use crate::levels::{falls, under};
+        // A refrain and a verse of eight seconds each, the same notes in
+        // both. The verse turns the lead down, and the second lead is
+        // written far under the rest all along.
+        let piece = Piece::parse(
+            "format 1
+             tempo 120
+             [sound lead2]
+             level 0.02
+             [refrain]
+             bars 4
+             lead: a4:8 c5:8 e5:8 d5:8 c5:8 a4:8 e5:8 a4:8
+             lead2: e4:16 d4:16 c4:16 e4:16
+             bass: a2:16 f2:16 c2:16 e2:16
+             [verse]
+             bars 4
+             lead.level: 0.4 > 0.4
+             lead: a4:8 c5:8 e5:8 d5:8 c5:8 a4:8 e5:8 a4:8
+             bass: a2:16 f2:16 c2:16 e2:16",
+        )
+        .unwrap();
+        let played = piece.played(1, 1);
+        assert_eq!(played.len(), 2);
+        let lines = ["lead", "lead2", "bass"];
+        let heard: Vec<Vec<f64>> = lines
+            .iter()
+            .map(|line| alone(&piece, line, RATE).0)
+            .collect();
+        // A line plays in a section when it starts something there.
+        let levels = |line: usize| -> Vec<Option<f64>> {
+            (0..played.len())
+                .map(|at| {
+                    played[at]
+                        .plays
+                        .contains(&lines[line])
+                        .then_some(heard[line][at])
+                })
+                .collect()
+        };
+        // The lead falls by some eight decibels into the verse, which
+        // is what turning it down to 0.4 does; the bass stays, but for
+        // the piece fading in under the refrain.
+        let lead = falls(&levels(0))[0].expect("the lead plays in both");
+        assert!((6.0..10.0).contains(&lead), "{lead}");
+        let bass = falls(&levels(2))[0].expect("the bass plays in both");
+        assert!(bass.abs() < 2.0, "{bass}");
+        // The second lead rests in the verse: it does not fall into it.
+        assert_eq!(falls(&levels(1)), [None]);
+        // And in the refrain it is far under the loudest line, where
+        // the lead and the bass are within reach of each other.
+        let refrain: Vec<Option<f64>> = (0..lines.len()).map(|line| levels(line)[0]).collect();
+        let found = under(&refrain);
+        let (by, loudest) = found[1].expect("the second lead plays");
+        assert!(by > 25.0 && loudest != 1, "{found:?}");
+        assert!(
+            found[0].unwrap().0 < 12.0 && found[2].unwrap().0 < 12.0,
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn a_line_sung_over_its_own_notes_is_heard_alone_without_a_click() {
+        // A lead of three sawtooths on a vowel, its notes joined: each
+        // starts while the one before still rings in the mouth. A level
+        // laid at once over what rings there is a click at every note,
+        // which is what the tool that listens for them would say.
+        let piece = Piece::parse(
+            "format 1
+             tempo 88
+             [sound lead]
+             wave saw
+             voices 3
+             detune 5
+             vowel o
+             attack 0.06
+             release 0.5
+             [a]
+             bars 4
+             lead: e5:6 c#5:2 f#5:3 e5:3 c#5:2 c#5:6 e5:6 c#5:2 f#5:3 e5:3 c#5:2 c#5:6 e5:10 c#5:10",
+        )
+        .unwrap();
+        // At the rate a piece is rendered at: a step from one sample to
+        // the next is what it is at that rate.
+        let (levels, clicks) = alone(&piece, "lead", 48_000);
+        assert!(levels[0] > -40.0, "{levels:?}");
+        assert!(clicks.is_empty(), "{clicks:?}");
+    }
 }

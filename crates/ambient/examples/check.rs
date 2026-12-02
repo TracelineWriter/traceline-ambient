@@ -1,8 +1,9 @@
 //! Checks how even pieces are in level: renders each one for several
 //! seeds and says whether some stretch of it stands far above the rest.
 //! Then it says where to listen in each: a held note that comes back,
-//! the harmony of what is written, a track that comes round again, and
-//! how long the piece rings after its last note.
+//! the harmony of what is written, a track that comes round again, how
+//! long the piece rings after its last note, and how loud each of its
+//! lines is in each of its sections, with the clicks of each.
 //!
 //! ```text
 //! cargo run -p traceline-ambient --release --example check -- \
@@ -92,6 +93,62 @@
 //! ear to say, of one piece at a time. Like the rest, it is heard on the
 //! stand-ins of the sampled instruments.
 //!
+//! Last of all it hears each line of a written piece alone, section by
+//! section. The piece is played through once by the default seed, as it
+//! is for its ending: once whole, and once for each of its sounds with
+//! the others silenced, as `--solo` on the `render` example plays one.
+//! Each render is cut into the sections played. Where one starts is
+//! read from the piece as that seed plays it, each step as long as the
+//! tempo makes it there, so a tempo that moves and an order that offers
+//! a choice are followed; a piece that loops is played to the end of
+//! its order, once. A table gives the loudness of the whole and of each
+//! line in each section, in LUFS, in the order they are played. It is
+//! one render for each line, which is what makes this the slow part of
+//! the tool. Three things are marked under the table.
+//!
+//! The melody that falls. The line that carries the melody is `lead`,
+//! or the one `--melody NAME` names. It is marked where it is more than
+//! four decibels quieter than in the section before, both writing notes
+//! for it. The whole is not marked: a verse may be quieter than its
+//! refrain. What was heard was a verse that fell away after the refrain,
+//! and what was wrong was the melody, five and a half decibels lower
+//! there, with the bass left above it. `--fall 3` says how many
+//! decibels are too many, and then a melody that falls makes the
+//! command fail.
+//!
+//! The line that is written and not heard. A line that starts a note in
+//! a section and is more than twenty decibels under the loudest line
+//! there is marked, with that line: a piano sat so for a whole refrain.
+//! `--under 15` says how many decibels are too many, and then makes the
+//! command fail. The drums and the band are not marked this way: a
+//! stroke is over before the four tenths of a second loudness is
+//! measured on, and its number says little of how well it is heard.
+//!
+//! The click: a step from one sample to the next of a hundredth of full
+//! scale or more, and two and a half times the largest step within four
+//! hundredths of a second either side of it. A level laid at once over
+//! a note still ringing does that, and is heard as a crack. A wave made
+//! of jumps, a square or a sawtooth, has its own jumps beside each, and
+//! is not one. Each line says how many it has and when the first are;
+//! the drums and the band are not looked at, a stroke being such a jump
+//! by design. `--no-clicks` makes a click fail the command.
+//!
+//! The first two are places to listen and no faults: a line may be
+//! written as a colour behind the rest, and a melody may be meant to
+//! step back. A click is seldom meant, but a recording cut into pieces
+//! and played by a line may have them where it is cut. What is cast and
+//! not written, the loops, the band and the drone, has its level said
+//! and nothing more, since nothing says in which section it plays. And
+//! a line alone is that line and its share of the echo and the room,
+//! not what is left of it under the others.
+//!
+//! This is where a bank matters most. A bank's instrument is not as
+//! loud as what stands in for it, a piano least of all, so that a line
+//! lost in the mix with the bank may sit well without it. Under each
+//! table the lines heard as a stand-in are named, with what they ask
+//! for: what is said of them is said of the stand-in. To know what a
+//! listener with the bank hears, name the bank.
+//!
 //! A piece with loops is cast again for every seed, which is why one
 //! render says little: the stretch that swells may be in the next one.
 //! Each row gives the piece at its worst seed, and where to listen:
@@ -106,10 +163,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use traceline_ambient::finish::Meter;
 use traceline_ambient::levels::Levels;
-use traceline_ambient::levels::{comes_back, rings, RUNG_OUT};
+use traceline_ambient::levels::{comes_back, falls, rings, under, Clicks, RUNG_OUT};
 use traceline_ambient::{
-    AmbientConfig, AmbientEngine, Ending, Held, Piece, Playlist, PlaylistRun, Round, SoundBank,
-    Spatial, Style,
+    AmbientConfig, AmbientEngine, Ending, Heard, Held, Passage, Piece, Playlist, PlaylistRun,
+    Round, SoundBank, Spatial, Style,
 };
 
 /// An engine for a piece, or for a style left to it, with the bank of
@@ -227,6 +284,61 @@ fn ringing(
     Some((ending, seconds))
 }
 
+/// What one sound of a piece measures, played through once: how loud it
+/// is in each section played, in LUFS, and when it clicks, in seconds.
+#[derive(Clone, Default)]
+struct Alone {
+    levels: Vec<f64>,
+    clicks: Vec<f64>,
+}
+
+/// Plays a piece through once with only the sounds `heard` names, and
+/// measures it over each of `passages`, the sections as that render
+/// plays them. The render is the one the renderer writes when it is told
+/// nothing but which sounds to keep: the default seed, for loudspeakers.
+fn alone(piece: &Piece, passages: &[Passage], heard: Heard, bank: Option<&SoundBank>) -> Alone {
+    let config = AmbientConfig::default();
+    let mut engine = engine(config, Some(piece.clone()), bank);
+    engine.set_heard(heard);
+    let rate = f64::from(engine.sample_rate());
+    let lasts = passages
+        .last()
+        .map_or(0.0, |last| last.starts + last.seconds);
+    let (mut meter, mut clicks) = (Meter::new(rate), Clicks::new(rate));
+    let mut left = (lasts * rate) as usize;
+    let mut block = vec![0.0f32; 2 * 4096];
+    while left > 0 {
+        let frames = left.min(4096);
+        let out = &mut block[..2 * frames];
+        engine.render(out);
+        meter.hear(out);
+        clicks.hear(out);
+        left -= frames;
+    }
+    Alone {
+        levels: passages
+            .iter()
+            .map(|passage| meter.between(passage.starts, passage.starts + passage.seconds))
+            .collect(),
+        clicks: clicks.found().to_vec(),
+    }
+}
+
+/// A moment of a piece as it is said: `1:04`.
+fn clock(seconds: f64) -> String {
+    format!("{}:{:02}", seconds as u64 / 60, seconds as u64 % 60)
+}
+
+/// The sounds made of strokes. A stroke is a jump by design, so a click
+/// is not looked for in them; and it is over in a moment, so that its
+/// loudness, measured over four tenths of a second, says little of how
+/// well it is heard: they are not marked as far under another line.
+const STRUCK: [&str; 2] = ["drums", "band"];
+
+/// A section shorter than this, in seconds, is too short for the level
+/// of a line in it to be said.
+const TOO_SHORT: f64 = 1.0;
+
 /// A length in bars as it is said: `4`, or `1.5`.
 fn bars(bars: f64) -> String {
     let said = format!("{bars:.2}");
@@ -244,6 +356,15 @@ fn main() -> ExitCode {
     let (mut added, mut on_chord) = (4usize, false);
     // How far under the whole a sound is taken to have died.
     let mut died = RUNG_OUT;
+    // The line that carries the melody, how far it may fall from one
+    // section to the next, and how far a line may stand under the
+    // loudest of its section, in decibels. Neither fails the command
+    // unless the caller says how much is too much; nor does a click,
+    // unless the caller wants none.
+    let mut melody = String::from("lead");
+    let (mut fall, mut fall_guarded) = (4.0f64, false);
+    let (mut below, mut below_guarded) = (20.0f64, false);
+    let mut no_clicks = false;
     let mut files = Vec::new();
     let mut lists = Vec::new();
     // The recorded instruments the pieces ask for, if a bank is named:
@@ -278,6 +399,14 @@ fn main() -> ExitCode {
             }
             continue;
         }
+        if arg == "--melody" {
+            let Some(name) = args.next() else {
+                eprintln!("--melody wants the name of a line, as in --melody lead2");
+                return ExitCode::from(2);
+            };
+            melody = name.to_lowercase();
+            continue;
+        }
         if arg == "--playlist" {
             let Some(file) = args.next() else {
                 eprintln!("--playlist wants a playlist file");
@@ -310,13 +439,25 @@ fn main() -> ExitCode {
             }),
             "--added" => number("steps").map(|n| added = n.max(1.0) as usize),
             "--died" => number("decibels").map(|n| died = n),
+            "--fall" => number("decibels").map(|n| {
+                fall = n;
+                fall_guarded = true;
+            }),
+            "--under" => number("decibels").map(|n| {
+                below = n;
+                below_guarded = true;
+            }),
             "--on-chord" => {
                 on_chord = true;
                 Some(())
             }
+            "--no-clicks" => {
+                no_clicks = true;
+                Some(())
+            }
             flag if flag.starts_with("--") => {
                 eprintln!(
-                    "usage: check [--seeds N] [--minutes M] [--surge DB] [--held S] [--back DB] [--added STEPS] [--on-chord] [--died DB] [--soundfont FILE.sf2]... [--piano FILE] [--playlist FILE]... [PIECE ...]"
+                    "usage: check [--seeds N] [--minutes M] [--surge DB] [--held S] [--back DB] [--added STEPS] [--on-chord] [--died DB] [--melody LINE] [--fall DB] [--under DB] [--no-clicks] [--soundfont FILE.sf2]... [--piano FILE] [--playlist FILE]... [PIECE ...]"
                 );
                 None
             }
@@ -330,17 +471,31 @@ fn main() -> ExitCode {
         }
     }
 
+    // What the pieces named here share, each named by an « album »
+    // line: such a file holds motifs, sounds and backings and is no
+    // piece, and `pieces/*.txt` names it with the rest.
+    let shared: Vec<std::path::PathBuf> = files
+        .iter()
+        .flat_map(|file| Piece::sources(file).into_iter().skip(1))
+        .collect();
     let mut subjects = Vec::new();
     for file in &files {
+        if shared
+            .iter()
+            .any(|album| album == std::path::Path::new(file))
+        {
+            eprintln!("{file}: not a piece, passed over");
+            continue;
+        }
         match Piece::open(file) {
             Ok(piece) => subjects.push(Subject {
                 name: piece.title().to_string(),
                 piece: Some(piece),
                 style: Style::Ambient,
             }),
-            // What an album's parts share has motifs and sounds and no
-            // section: it is not a piece, and `pieces/*.txt` names it
-            // with the rest. It is passed over; any other fault stops.
+            // The same file named without its parts has motifs and
+            // sounds and no section. It is passed over; any other fault
+            // stops.
             Err(error) if error.line == 0 && error.message.contains("has no section") => {
                 eprintln!("{file}: not a piece, passed over");
             }
@@ -654,7 +809,221 @@ fn main() -> ExitCode {
             "\nA « - » is a sound still above that at its end: a piece alone is cut there, where a playlist that ends takes its last piece down to silence. These are numbers and no marks: how long an ending should ring is for an ear to say."
         );
     }
-    if marked > 0 || (guarded && returned > 0) || (on_chord && !off.is_empty()) {
+
+    // Each line alone, section by section: one render of the piece
+    // played through for the whole of it, and one for each of its sounds.
+    let written: Vec<(&str, &Piece, Vec<Passage>, Vec<String>)> = subjects
+        .iter()
+        .filter_map(|subject| {
+            let piece = subject.piece.as_ref()?;
+            let passages = piece.played(1, AmbientConfig::default().seed);
+            // The place is the atmosphere's, and no line of the piece.
+            let lines: Vec<String> = Heard::used(piece)
+                .into_iter()
+                .filter(|name| name != "place")
+                .collect();
+            (!passages.is_empty()).then_some((subject.name.as_str(), piece, passages, lines))
+        })
+        .collect();
+    // The whole comes first, then the lines in the order a listener
+    // finds them.
+    let jobs: Vec<(usize, Option<usize>)> = written
+        .iter()
+        .enumerate()
+        .flat_map(|(piece, (.., lines))| {
+            std::iter::once((piece, None))
+                .chain((0..lines.len()).map(move |line| (piece, Some(line))))
+        })
+        .collect();
+    let next = AtomicUsize::new(0);
+    let heard = Mutex::new(vec![Alone::default(); jobs.len()]);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(jobs.len()) {
+            scope.spawn(|| loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                let Some((piece, line)) = jobs.get(at) else {
+                    break;
+                };
+                let (_, piece, passages, lines) = &written[*piece];
+                let sounds = match line {
+                    Some(line) => Heard::only(Some(piece), &[lines[*line].as_str()])
+                        .expect("a sound of the piece"),
+                    None => Heard::ALL,
+                };
+                let found = alone(piece, passages, sounds, bank.as_ref());
+                heard.lock().unwrap()[at] = found;
+            });
+        }
+    });
+    let mut heard = heard.into_inner().unwrap().into_iter();
+    let (mut fallen, mut unheard, mut clicked) = (0, 0, 0);
+    if !written.is_empty() {
+        println!(
+            "\nEach line alone, section by section, as the piece is played through once. Loudness in LUFS; a « . » is a line that gives no sound there. Marked: `{melody}` more than {fall} dB under what it was in the section before; a line more than {below} dB under the loudest of a section it plays in; a click on a line that is not struck."
+        );
+    }
+    for (name, piece, passages, lines) in &written {
+        let whole = heard.next().expect("the whole");
+        let alone: Vec<Alone> = lines
+            .iter()
+            .map(|_| heard.next().expect("a line"))
+            .collect();
+        let wide: Vec<usize> = lines.iter().map(|line| line.len().max(6) + 2).collect();
+        let longest = passages.iter().map(|passage| passage.section.len());
+        let named = longest.max().unwrap_or(0).max(12);
+        println!("\n{name}\n");
+        print!("{:<named$} {:>5} {:>7}", "section", "at", "whole");
+        for (line, wide) in lines.iter().zip(&wide) {
+            print!("{line:>wide$}");
+        }
+        println!();
+        let said = |level: f64| {
+            if level.is_finite() {
+                format!("{level:.1}")
+            } else {
+                ".".to_string()
+            }
+        };
+        for (at, passage) in passages.iter().enumerate() {
+            print!(
+                "{:<named$} {:>5} {:>7}",
+                passage.section,
+                clock(passage.starts),
+                said(whole.levels[at])
+            );
+            for (alone, wide) in alone.iter().zip(&wide) {
+                print!("{:>wide$}", said(alone.levels[at]));
+            }
+            println!();
+        }
+        // Whether a line plays in a section: it starts something written
+        // there, and the section is long enough to be measured. What is
+        // cast and not written, the loops, the band and the drone, is
+        // never known to: its level is said and nothing more.
+        let plays = |line: usize, at: usize| {
+            passages[at].seconds >= TOO_SHORT
+                && passages[at].plays.iter().any(|sound| *sound == lines[line])
+        };
+        let mut marks = Vec::new();
+        // The melody, from each section to the next.
+        if let Some(line) = lines.iter().position(|line| *line == melody) {
+            let levels: Vec<Option<f64>> = (0..passages.len())
+                .map(|at| plays(line, at).then_some(alone[line].levels[at]))
+                .collect();
+            for (before, fell) in falls(&levels).into_iter().enumerate() {
+                let Some(fell) = fell.filter(|fell| *fell > fall) else {
+                    continue;
+                };
+                fallen += 1;
+                let passage = &passages[before + 1];
+                marks.push(format!(
+                    "{} at {}: {melody} falls {fell:.1} dB from {}",
+                    passage.section,
+                    clock(passage.starts),
+                    passages[before].section
+                ));
+            }
+        }
+        // The lines of each section, against the loudest there.
+        for (at, passage) in passages.iter().enumerate() {
+            let levels: Vec<Option<f64>> = (0..lines.len())
+                .map(|line| {
+                    let level = alone[line].levels[at];
+                    (plays(line, at) || level.is_finite()).then_some(level)
+                })
+                .collect();
+            for (line, found) in under(&levels).into_iter().enumerate() {
+                let judged = plays(line, at) && !STRUCK.contains(&lines[line].as_str());
+                let Some((by, loudest)) = found.filter(|(by, _)| judged && *by > below) else {
+                    continue;
+                };
+                unheard += 1;
+                marks.push(if by.is_finite() {
+                    format!(
+                        "{} at {}: {} is {by:.1} dB under {}",
+                        passage.section,
+                        clock(passage.starts),
+                        lines[line],
+                        lines[loudest]
+                    )
+                } else {
+                    format!(
+                        "{} at {}: {} plays and gives no sound",
+                        passage.section,
+                        clock(passage.starts),
+                        lines[line]
+                    )
+                });
+            }
+        }
+        // The clicks, by line.
+        for (line, alone) in lines.iter().zip(&alone) {
+            if alone.clicks.is_empty() || STRUCK.contains(&line.as_str()) {
+                continue;
+            }
+            clicked += alone.clicks.len();
+            let first: Vec<String> = alone
+                .clicks
+                .iter()
+                .take(5)
+                .map(|at| format!("{}:{:05.2}", *at as u64 / 60, at % 60.0))
+                .collect();
+            marks.push(format!(
+                "{line} clicks {} time{}, {}at {}",
+                alone.clicks.len(),
+                if alone.clicks.len() == 1 { "" } else { "s" },
+                if alone.clicks.len() > first.len() {
+                    "first "
+                } else {
+                    ""
+                },
+                first.join(", ")
+            ));
+        }
+        if !marks.is_empty() {
+            println!();
+        }
+        for mark in marks {
+            println!("  {mark}  <<");
+        }
+        // A line that asks for a recorded instrument and is heard as
+        // something else was measured as that.
+        let rate = AmbientConfig::default().sample_rate;
+        let stood: Vec<String> = piece
+            .players(bank.as_ref(), rate)
+            .into_iter()
+            .filter(|(_, asks, heard)| asks != heard)
+            .map(|(line, asks, heard)| format!("{line} ({asks}, as {heard})"))
+            .collect();
+        if !stood.is_empty() {
+            println!(
+                "\n  Heard as what stands in for them, and measured as that: {}.",
+                stood.join(", ")
+            );
+        }
+    }
+    if fallen > 0 {
+        println!(
+            "\n{fallen} marked: the melody is quieter than it was in the section before. A verse may be quieter than its refrain; a melody that falls further than the rest is heard to fall away. Listen across that change of section."
+        );
+    }
+    if unheard > 0 {
+        println!(
+            "\n{unheard} marked: a line is far under the loudest of its section. It may be meant, as a colour behind the rest: listen for it there, with `--solo` on the `play` example to know what to listen for."
+        );
+    }
+    if clicked > 0 {
+        println!(
+            "\n{clicked} marked: a line jumps in one sample by far more than it moves anywhere near, which is heard as a click. Listen to the line alone at that moment, with `--from` and `--solo` on the `render` example."
+        );
+    }
+    if marked > 0
+        || (guarded && returned > 0)
+        || (on_chord && !off.is_empty())
+        || (fall_guarded && fallen > 0)
+        || (below_guarded && unheard > 0)
+        || (no_clicks && clicked > 0)
+    {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
