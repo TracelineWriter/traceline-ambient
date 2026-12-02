@@ -2278,7 +2278,9 @@ whole before and after: `nebula-2`, whose lead sings « a », differs by
 of full scale to none; the three of `solstice`, the four of
 `blazing-rides` and `nebula-7`, whose strings have a vowel, differ by
 the last bit of the arithmetic, 124 dB under or more; every other piece
-is the same to the bit. None of this has been heard since the change.
+is the same to the bit. Heard by the author the same day, the measured
+line before and then after in one file, and found good. `nebula-2` has
+not been heard on its own since the change.
 
 What is left, by what each would open:
 
