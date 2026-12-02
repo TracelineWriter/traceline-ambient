@@ -23,6 +23,9 @@ what an instrument says of itself. Both are under
 `notation-solstice-forms.txt` is that sketch again with the writing brought
 to one form, as a rule: see
 [one form](#one-form-as-a-rule-tried-on-solstice).
+`notation-mirage-degrees.txt` is Mirage in that form, with a word of its
+own for a block of degrees: see
+[the word of a block](#the-word-of-a-block-says-its-alphabet-tried-on-mirage).
 
 What a piece is made of, whatever the writing, is in two notes beside this
 one. `notation-kinds.md` has the kinds of thing a piece holds, what each
@@ -35,6 +38,8 @@ The sketches of Shore, Mirage and Tide, and what was measured of them
 below, are of commit `b0e91b6`. The main branch has moved since: Tide now
 has a `wind-profile gusts` line and Mirage a `tuning just` line that the
 sketches do not have, and the two were not measured again.
+`notation-mirage-degrees.txt`, written after, is of the main branch at
+`860d885` and has that line.
 
 The two sketches of Solstice were written of the main branch at `2c593ea`,
 and brought to it as it is at `c14d1ca`, after the piece had changed: its
@@ -480,11 +485,97 @@ It costs a key held down for every note, and a second meaning for the
 case of a letter: a capital is a hard hit in a drum grid, and says nothing
 in a note.
 
-**Not tried.** A word of its own for a block of degrees, `degrees pulse {
-… }` beside `notes theme { … }`, as ranks have theirs in the sketch of
-Tide, `ranks { … }`: the word of a block would then say which alphabet it
-holds, whatever the alphabet. The sketches of Solstice have no figure in
-degrees left. The sketch of Mirage has several, under `notes`.
+**Tried after.** A word of its own for a block of degrees, `degrees pulse
+{ … }` beside `notes theme { … }`: the sketches of Solstice have no figure
+in degrees left, and it is tried on Mirage, below.
+
+## The word of a block says its alphabet, tried on Mirage
+
+`notation-mirage-degrees.txt` is Mirage in the one form, its notes in
+capitals, with a word for a block of degrees. Ranks have had theirs since
+the sketch of Tide, `ranks { … }`. With `degrees` beside `notes`, the word
+of a block of music says which alphabet it holds, whatever the alphabet.
+
+The rule it tries:
+
+- `degrees` holds degrees of the scale, and `notes` holds notes of the
+  keyboard.
+- The line a part plays in a section is in notes.
+- Either may hold the name of a figure. A figure in degrees may stand
+  among notes, where the key makes notes of it. A figure in notes may not
+  stand among degrees.
+- What a block of degrees waits for, between parentheses, is in degrees.
+
+So `degrees` is a promise: the block belongs to no key, and the reader can
+hold it to that.
+
+```text
+degrees ground { 1,,:6 1,,:2 -:2 5,,,:2 1,,:4 | }
+
+degrees stride {
+    ground ground
+    ground up 1 ground up 1
+    ground ground
+    ground down 1 ground down 1
+}
+
+section night {
+    bars 8
+    wind 0.3 > 0.5
+    parts bed:0.6 ney:0.7 glass:0.7
+    bass E2:12? -:4 | -:16 | -:16 | -:16 |
+}
+```
+
+**Measured, on 2026-12-01.** Unfolded into format 1 by a script, the
+sketch gives the 199 written lines of `pieces/mirage.txt` as it is at
+`860d885`, in the same order, the case of a note's letter apart. Ten
+minutes of each, in which the piece is played through and round again,
+rendered with seed 1 at 48 kHz and 16 bits, are identical to the bit.
+Nothing was heard.
+
+The script holds every line of music to its alphabet. It finds no fault in
+the sketch. In three copies made wrong on purpose it names the note among
+degrees, the degree on a part's line, and the figure in notes among
+degrees. It is a check and is not kept.
+
+**What held.**
+
+- *The word names what the pieces already do.* Of the 80 motifs of the
+  shipped pieces, 34 are in degrees and 46 in notes, and none has both.
+  The reader of today takes a motif that mixes them, and refuses a degree
+  written on a track.
+- *In Mirage the two never meet.* Its seven named figures are in degrees
+  and hold 33 of them; the 67 pitches its sections write out are notes.
+  What comes back is in degrees, and what is said once is in notes.
+- *A number is a pitch under one word only.* In a section `first 3` and
+  `up 2` cannot be read as degrees, and `5:6` cannot be written there.
+- *`ground up 1` reads as it plays* under `degrees stride`: a degree up.
+
+**Where it strains.**
+
+- *A block of names has no alphabet to show.* `stride` and `run(second)`
+  hold figures and words, and not one degree. They are under `degrees`
+  because what they are made of is: the rule decides it, and the eye does
+  not see it.
+- *Among degrees a bare number is a degree or what a word is given.*
+  `ground up 1 ground up 1`: there are seven such numbers in the sketch,
+  and only the table of words tells which they are. Among notes there is
+  no doubt. Format 1 does not meet it, since a motif holds no name and no
+  word.
+- *`up` counts degrees wherever it is written.* `lead call up 7` is on a
+  line of notes, and its 7 is seven degrees. The count belongs to the
+  word, not to the block.
+- *Two words where format 1 has one.* A figure that changes alphabet, as
+  the theme of Solstice did, changes word. And a motif that mixes notes
+  and degrees, which the reader takes today, has no word here; no shipped
+  piece has one.
+
+**Not tried.** A block of `notes` in this piece, which names nothing in
+notes: that half of the rule is in the sketches of Solstice. A figure in
+degrees that waits for a pitch, as `step(root)` waits for a note there.
+The figures of an album, where the promise would matter most: Nebula's
+pieces are in five keys and share the motifs of one file.
 
 ## The trials, counted
 
@@ -495,6 +586,7 @@ nothing of which reads best.
 | --- | --- | --- | --- |
 | Shore | 77 | 96 | the two bass lines |
 | Mirage | 198 | 205 | three sections on one backing, 66 lines to 33 |
+| Mirage, in one form | 199 | 206 | the same; 177 characters fewer than the line above |
 | Tide | 63 | 81 | the versions of the voice, in their section |
 | Solstice | 219 | 248 | the far voice, eight curves to four lines |
 | Solstice, in one form | 219 | 250 | the same; 61 characters fewer than the line above |
