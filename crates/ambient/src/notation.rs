@@ -2445,9 +2445,11 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             })?;
         return Ok(());
     }
-    // The other setting that is a choice rather than a number.
-    if (machine, name) == ("drums", "kit") {
-        sounds.drums_kit = match value {
+    // The other setting that is a choice rather than a number: the kit
+    // of the drums, or of one drum taken from another kit than theirs.
+    let drummed = Machine::named(machine);
+    if let (Some(Machine::Drums | Machine::Drum(_)), "kit") = (drummed, name) {
+        let kit = match value {
             "box" => DrumKit::Box,
             "recorded" => DrumKit::Recorded,
             "hand" => DrumKit::Hand,
@@ -2459,9 +2461,30 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
                 ))
             }
         };
+        match drummed {
+            Some(Machine::Drum(place)) => {
+                let (track, drum) = Drum::NAMED[place];
+                let boxed = matches!(drum, Drum::Clap | Drum::Open | Drum::Crash);
+                if boxed && matches!(kit, DrumKit::Recorded | DrumKit::Hand) {
+                    return Err(format!(
+                        "the « {value} » kit has no {track}: a clap, an open hat and a cymbal are a rhythm box's, « box », « deep » or « dry »"
+                    ));
+                }
+                sounds.drum_kits[place] = Some(kit);
+            }
+            _ => sounds.drums_kit = kit,
+        }
         return Ok(());
     }
-    let unknown = || format!("the {machine} has no setting called « {name} »");
+    // A drum has two settings of its own, and the rest is the drums'.
+    let unknown = || {
+        match drummed {
+        Some(Machine::Drum(_)) => format!(
+            "the {machine} has no setting called « {name} »: a drum has a level and a kit of its own, and the rest is set for all the drums, in [sound drums]"
+        ),
+        _ => format!("the {machine} has no setting called « {name} »"),
+    }
+    };
     let setting = Setting::named(name).ok_or_else(unknown)?;
     let machine_id = Machine::named(machine).ok_or_else(unknown)?;
     let slot = sounds.slot(machine_id, setting).ok_or_else(unknown)?;
@@ -2487,10 +2510,17 @@ fn curve(name: &str, written: &str) -> Read<Curve> {
         let (machine_name, setting_name) = name.split_once('.').unwrap_or((name, ""));
         let machine = Machine::named(machine_name).ok_or_else(|| {
             format!(
-                "there is no machine called « {machine_name} »: a curve is written machine.setting, with sequence, bass, lead, sequence2, lead2, pad, strings or drums"
+                "there is no machine called « {machine_name} »: a curve is written machine.setting, with sequence, bass, lead, sequence2, lead2, pad, strings or drums, or a drum, kick, snare, hat, clap, open or crash"
             )
         })?;
-        let unknown = || format!("the {machine_name} has no setting called « {setting_name} »");
+        let unknown = || {
+            match machine {
+            Machine::Drum(_) => format!(
+                "the {machine_name} has no setting called « {setting_name} »: a curve moves a drum's level, as in {machine_name}.level: 1 > 0.5, and the rest is the drums'"
+            ),
+            _ => format!("the {machine_name} has no setting called « {setting_name} »"),
+        }
+        };
         let setting = Setting::named(setting_name).ok_or_else(unknown)?;
         // Asked of a scratch copy: only whether the machine has it.
         Sounds::default()
@@ -3011,19 +3041,9 @@ impl Piece {
                 }
                 if let Some(machine) = name.strip_prefix("sound ") {
                     let machine = machine.trim();
-                    if !matches!(
-                        machine,
-                        "sequence"
-                            | "bass"
-                            | "lead"
-                            | "sequence2"
-                            | "lead2"
-                            | "pad"
-                            | "strings"
-                            | "drums"
-                    ) {
+                    if Machine::named(machine).is_none() {
                         return Err(fail(format!(
-                            "there is no machine called « {machine} »: the sounds are sequence, bass, lead, sequence2, lead2, pad, strings and drums"
+                            "there is no machine called « {machine} »: the sounds are sequence, bass, lead, sequence2, lead2, pad, strings and drums, and a drum has its own, kick, snare, hat, clap, open or crash"
                         )));
                     }
                     block = Block::Sound(machine.to_string());
@@ -4250,6 +4270,107 @@ kick: as floor
                 crate::heard::Heard::only(Some(&piece), &[name]),
                 crate::heard::Heard::only(Some(&piece), &["drums"])
             );
+        }
+    }
+
+    #[test]
+    fn a_drum_has_a_level_and_a_kit_of_its_own() {
+        // Left unsaid, every drum is at its usual level, on the drums'
+        // kit.
+        let plain = Piece::parse("[a]\nbars 1\nkick: x...").unwrap().sounds;
+        assert_eq!(plain.drum_levels, [1.0; Drum::COUNT]);
+        assert_eq!(plain.drum_kits, [None; Drum::COUNT]);
+        assert!(Drum::NAMED
+            .iter()
+            .all(|(_, drum)| plain.kit_of(*drum) == DrumKit::Box));
+
+        let sounds = Piece::parse(
+            "[sound drums]\nkit dry\nlevel 0.9\n[sound kick]\nkit deep\nlevel 1.2\n\
+             [sound hat]\nkit recorded\n[sound crash]\nlevel 0.5\n\
+             [a]\nbars 1\nkick: x...\nsnare.level: 1 > 0.5",
+        )
+        .unwrap()
+        .sounds;
+        // The drums' own settings are theirs still, over all of them.
+        assert_eq!((sounds.drums_kit, sounds.drums_level), (DrumKit::Dry, 0.9));
+        assert_eq!(sounds.drum_levels, [1.2, 1.0, 1.0, 1.0, 1.0, 0.5]);
+        assert_eq!(
+            sounds.drum_kits,
+            [
+                Some(DrumKit::Deep),
+                None,
+                Some(DrumKit::Recorded),
+                None,
+                None,
+                None
+            ]
+        );
+        // A drum given a kit is taken from it; the others from the drums'.
+        let kits: Vec<DrumKit> = Drum::NAMED
+            .iter()
+            .map(|(_, drum)| sounds.kit_of(*drum))
+            .collect();
+        assert_eq!(
+            kits,
+            [
+                DrumKit::Deep,
+                DrumKit::Dry,
+                DrumKit::Recorded,
+                DrumKit::Dry,
+                DrumKit::Dry,
+                DrumKit::Dry
+            ]
+        );
+        // Under drums that are recorded, or a hand drum, the three the
+        // box alone has are the usual box's, unless given a box.
+        let recorded = Piece::parse(
+            "[sound drums]\nkit recorded\n[sound crash]\nkit deep\n[a]\nbars 1\nkick: x...",
+        )
+        .unwrap()
+        .sounds;
+        assert_eq!(recorded.kit_of(Drum::Snare), DrumKit::Recorded);
+        assert_eq!(recorded.kit_of(Drum::Clap), DrumKit::Box);
+        assert_eq!(recorded.kit_of(Drum::Open), DrumKit::Box);
+        assert_eq!(recorded.kit_of(Drum::Crash), DrumKit::Deep);
+
+        // What is refused, and what the message says to write.
+        for (text, said) in [
+            ("[sound clap]\nkit recorded", "kit has no clap"),
+            ("[sound open]\nkit hand", "kit has no open"),
+            (
+                "[sound crash]\nkit recorded",
+                "« box », « deep » or « dry »",
+            ),
+            ("[sound kick]\nkit loud", "is not a kit"),
+            (
+                "[sound kick]\ndrive 0.3",
+                "a drum has a level and a kit of its own",
+            ),
+            ("[sound snare]\nreverb 1", "in [sound drums]"),
+            ("[sound hat]\nlevel 3", "level must be between"),
+            ("[sound tom]\nlevel 1", "no machine called « tom »"),
+            (
+                "[sound lead]\nkit box",
+                "the lead has no setting called « kit »",
+            ),
+        ] {
+            let error = error(&format!("{text}\n[a]\nbars 1\nkick: x..."));
+            assert!(error.message.contains(said), "{text}: {error}");
+        }
+        // A curve moves a drum's level, and nothing else of a drum.
+        assert!(Piece::parse("[a]\nbars 1\nkick: x...\nkick.level: 1 > 0").is_ok());
+        assert!(Piece::parse("[a]\nbars 1\nkick: x...\ncrash.level: 0 > 2").is_ok());
+        for (curve, said) in [
+            ("kick.drive: 0 > 1", "a curve moves a drum's level"),
+            ("kick.kit: 0 > 1", "a curve moves a drum's level"),
+            ("hat.level: 0 > 3", "level must be between"),
+            (
+                "tom.level: 0 > 1",
+                "or a drum, kick, snare, hat, clap, open or crash",
+            ),
+        ] {
+            let error = error(&format!("[a]\nbars 1\nkick: x...\n{curve}"));
+            assert!(error.message.contains(said), "{curve}: {error}");
         }
     }
 

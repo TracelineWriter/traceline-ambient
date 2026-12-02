@@ -918,9 +918,50 @@ so:
   Left: no tom, no ride and no second cymbal; the three are the box's
   alone; and the six drums still share one kit and one level.
 
-What is left, in the order proposed: of the drums, a level and a kit
-for each drum, then a kit that hits; a recording played by a piece;
-the cuts; and the cast, which is the entry on the desk.
+- **A level and a kit for each drum.** Built on 2026-12-01, the third
+  piece of the drums. Each drum has a block of its own, by the name of
+  its track, `[sound kick]` and the five others, with two settings.
+  `level` is how loud it is beside the others, under the level of the
+  drums: a curve moves it, and it comes after what drives the drum and
+  wears it, so that a drum turned down is the same drum, quieter. `kit`
+  takes the drum from another kit than the drums': a kick from the
+  long low box under a snare of the usual one, a hat from the recorded
+  kit over both. The clap, the open hat and the cymbal are a box's,
+  and a kit that has none of them is refused for them. The rest stays
+  the drums', all six together: one drive, one wear, one share of the
+  echo and of the room. A piece that sets no drum apart renders as it
+  did, to the bit, checked on a hundred and twenty-one renders of ten
+  minutes.
+
+  Measured, in tests: a drum at half its level is the same drum at
+  half the loudness, on a box and on the recorded kit, and the others
+  are what they were, to the sample; a drum given a kit is that kit's
+  drum, to the sample. A sketch, `drums-apart`, has the six drums of
+  `drums-three-more` each set apart: the kick of the long low box, the
+  hat of the recorded kit, the open hat of the dry box, the clap and
+  the cymbal turned down. Which is taken where is a guess, not a
+  choice. The same four bars on one kit, and then each apart, are
+  within 0.3 dB of one another. In `electro-hook` the clap and the
+  cymbal are turned down beside the others, and in `electro-wobble`
+  the open hat of the half beats under the kick it answers. The drums
+  of `electro-hook` are also back at the level they were meant to keep:
+  a line meant for the piece's level had lowered theirs with it, by
+  half a decibel, and was merged so. None of it has been heard.
+
+  Left: a drum's drive, its wear, its echo and its room are not its
+  own; on the recorded kit its level is taken as it is struck; and no
+  drum can be tuned, made longer or made shorter.
+
+Built elsewhere the same day, under *Music that is dark and hard*
+below, and met as `main` was brought in: what a drive does, `bite`,
+which is the hard saturation this entry lacked; a share of the pump
+for each synthesiser, so that a sequence or a lead may give way; and
+toms, snares and cymbals made from their modes, which a line of notes
+is given. They are instruments, not drums of a grid: a kit has none.
+
+What is left, in the order proposed: of the drums, a kit that hits; a
+recording played by a piece; the cuts; and the cast, which is the
+entry on the desk.
 
 ## Music that is dark and hard
 

@@ -24,12 +24,13 @@
 #   beat, that of the arpeggio takes a new place at random on every
 #   step, and the line of « peak » is brought down on every beat and
 #   climbs back. But a synthesiser has one of them and no more: the
-#   arpeggio cannot both step at random and give way, and it does not
-#   give way.
+#   one that steps the arpeggio at random cannot also bring it down on
+#   the beat, as the line's does.
 # - The line gives way on every beat, not under the kick: it does where
 #   the kick is silent, and would where the kick fell elsewhere.
-# - The six drums are one box at one level: the open hat of the half
-#   beats cannot be turned down under the kick it answers.
+# - The six drums are driven and sent to the room as one: the open hat
+#   of the half beats is turned down beside the kick it answers, but
+#   cannot be given a room the kick is kept out of.
 #
 # The levels are set by measure, not by ear.
 #
@@ -153,6 +154,10 @@ drive 0.35
 reverb 0.1
 pump 0.8
 level 0.75
+
+# The open hat of the half beats, under the kick it answers.
+[sound open]
+level 0.6
 
 # The chords, the arpeggio over them and the kick they give way under.
 [backing ground]
