@@ -1180,8 +1180,12 @@ qu'elle s'éteint.
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 | `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
-| `from` | Pour une ligne à qui l'on donne un enregistrement : à combien de secondes de son début une note le prend. Voir [Un enregistrement venu de l'extérieur](#un-enregistrement-venu-de-lextérieur) | 0 à 3600 | 0 | 0 | 0 |
+| `from` | Pour une ligne à qui l'on donne un enregistrement : à combien de secondes de son début une note le prend. Voir [Un enregistrement venu de l'extérieur](#un-enregistrement-venu-de-lextérieur). Pour une ligne entendue à travers une voix enregistrée : à combien de secondes de son début une section la prend | 0 à 3600 | 0 | 0 | 0 |
 | `slices` | Pour une ligne à qui l'on donne un enregistrement : en combien de tranches égales il est coupé, de l'endroit où ses notes le prennent jusqu'à sa fin. La note est alors la tranche. 0 ne coupe rien | 0 à 64 | 0 | 0 | 0 |
+| `vocoder` | Part de la ligne entendue à travers une voix enregistrée, que nomme `spoken recording` : les notes sont celles de la ligne, et la voix les dit. 0 est la ligne telle qu'elle est écrite, 1 seulement ce que la voix laisse passer. Voir [Une ligne à travers une voix enregistrée](#une-ligne-à-travers-une-voix-enregistrée) | 0 à 1 | 0 | 0 | 0 |
+| `bands` | Pour cette voix : en combien de bandes elle et la ligne sont coupées, un nombre entier. Six sont une machine qui parle ; seize séparent les voyelles ; trente-deux sont plus fines, et plus près de la ligne elle-même | 4 à 32 | 16 | 16 | 16 |
+| `follow` | Pour cette voix : secondes que met le niveau d'une bande à la suivre. Un centième est net et peut grésiller sur une voix grave ; un dixième et plus fond les syllabes les unes dans les autres | 0.002 à 0.5 | 0.02 | 0.02 | 0.02 |
+| `consonants` | Pour cette voix : part de son propre aigu qu'on laisse passer à côté de la ligne, le sifflement d'un « s » et le souffle d'un « t », qu'aucune note ne peut dire. 0 n'en laisse rien passer | 0 à 2 | 0 | 0 | 0 |
 
 `length` est l'articulation d'une ligne. Sauf indication contraire, une
 séquence est détachée, chaque note lâchée aux trois quarts de sa durée, une
@@ -2075,6 +2079,80 @@ tempo du morceau, il tombe sur ses mesures, et sinon non.
 `pieces/sketches/recording-break.txt` joue deux mesures de la batterie du
 moteur, rendues dans un fichier, de chacune de ces façons, et
 `recording-slices.txt` les coupe en tranches et en retourne certaines.
+
+### Une ligne à travers une voix enregistrée
+
+Une ligne de synthétiseur peut être entendue à travers une voix qu'on a
+enregistrée : la ligne donne la hauteur et la voix l'articulation, si
+bien que les notes de la ligne disent ce que la voix a dit. C'est un
+vocodeur. La voix n'a pas besoin de chanter, ni d'être juste : rien de sa
+hauteur n'est gardé, seulement où était sa bouche, et quand elle se
+taisait.
+
+Le bloc de son de la ligne nomme l'enregistrement, comme le fait une
+ligne qui en joue un, par un nom propre au morceau :
+
+```text
+[sound lead]
+wave saw
+voices 7
+detune 22
+spoken recording lala
+from 2
+
+[break]
+bars 8
+lead: e4:4 g4:4 a4:8 | a4:2 g4:2 e4:4 d4:8 | …
+lead.vocoder: 1 > 1
+```
+
+Son fichier se donne de la même façon : `--recording lala=FICHIER.wav`
+à `play` et à `render`, un WAV en PCM 16 bits. `spoken off` retire la
+voix à une seconde ligne, qui a celle de sa première sauf indication
+contraire.
+
+**Un morceau se joue quand même sans lui.** Une ligne dont la voix n'a
+pas été donnée sonne comme elle est écrite, quoi que dise son `vocoder`,
+et l'exemple `play` le dit au départ, avec ce qu'il faut lui passer.
+
+- **`vocoder` est la part de la ligne que prend la voix**, 0 sauf
+  indication contraire : un morceau nomme sa voix une fois, et une
+  section qui la veut écrit une courbe, `lead.vocoder: 1 > 1` pour l'y
+  tenir, `0 > 1` pour la faire entrer. À 1 la ligne se tait partout où
+  la voix se tait ; entre les deux, ce qui reste de la ligne écrite
+  tient dessous.
+- **La voix part avec la section**, à `from` secondes dans son fichier,
+  et repart de là chaque fois qu'une section commence : une section qui
+  revient la redit. Une prise dite sur un décompte et les mesures d'un
+  passage est un seul trait de son, fait contre ces mesures, et c'est
+  la section qui a des mesures : écrivez les notes du passage dans une
+  section aussi longue que la prise, et réglez `from` sur l'endroit du
+  fichier où commence sa première mesure. Une courbe donne à une section
+  un autre endroit du même fichier, `lead.from: 18 > 18` : écrivez deux
+  fois la même valeur, car un endroit qui bouge lit la voix à une autre
+  allure que celle où elle a été faite. Une voix qui finit avant sa
+  section laisse la ligne muette.
+- **La ligne doit être brillante et tenue.** La voix ne peut que garder
+  ou retirer ce que la ligne a : une dent de scie, ou un mur de dents de
+  scie avec `voices 7`, a tous les harmoniques à donner, là où une
+  sinusoïde en a un et ne dit rien. Ouvrez son `cutoff`, et liez ses
+  notes, avec `length 1` : les silences sont alors ceux de la voix.
+- **Le niveau auquel la prise a été faite ne compte pas.** Elle est
+  ramenée à un même niveau là où elle parle avant d'être suivie, et la
+  ligne à travers une voyelle ouverte est à peu près aussi forte que la
+  ligne écrite.
+
+`bands`, `follow` et `consonants` sont dans le [tableau](#les-sons) plus
+haut. La voix vient avant le reste du son : ce qui use la ligne, son
+`level`, sa place, son chorus, son écho et sa part de réverbération sont
+ceux de la ligne que la voix a façonnée.
+
+Le moteur ne lit aucun tempo dans un enregistrement : une voix dite au
+tempo du morceau tombe sur ses mesures, et sinon non.
+`pieces/sketches/vocoder.txt` joue une phrase telle qu'écrite, à travers
+une voix, à moitié à travers elle, puis en peu de bandes, en beaucoup,
+et suivie lentement. Sa voix est celle du moteur, un synthétiseur à
+travers une bouche, rendue dans un fichier par `vocoder-voice.txt`.
 
 ## Les courbes
 
@@ -3272,6 +3350,22 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   ni les grilles de batterie ne peuvent en recevoir un ; `check` et le
   lecteur de bureau ne reçoivent pas d'enregistrements, et lisent une
   telle ligne comme un silence.
+- Une voix façonne le synthétiseur d'une ligne de notes seules : la
+  nappe, les cordes, la batterie et une partie générée n'en ont pas, ni
+  une ligne à qui l'on donne un instrument, que son synthétiseur ne joue
+  plus. C'est un seul enregistrement par ligne, le même dans toutes les
+  sections, lu à partir de `from` secondes chaque fois qu'une section
+  commence, à l'allure où il a été fait : rien ne le place plus tard
+  dans une section que son début, ne le coupe en syllabes ni ne les dit
+  dans un autre ordre. Les bandes sont celles du moteur, réparties
+  également d'une voix grave à l'endroit où finissent les consonnes, et
+  aussi larges qu'elles sont écartées : aucune ne s'accorde ni ne se
+  monte seule. Le moteur ne distingue pas une consonne d'une voyelle :
+  `consonants` laisse passer l'aigu de la voix tout le temps qu'elle
+  parle. Un nombre de bandes déplacé par une courbe fait repartir toutes
+  les bandes du repos, ce qui s'entend. `check` et le lecteur de bureau
+  ne reçoivent pas d'enregistrements, et entendent une telle ligne comme
+  elle est écrite.
 - Au casque, chaque machine d'un morceau écrit a sa place autour de la
   tête : la séquence à gauche, le solo à droite, leurs échos loin de l'autre
   côté, les cordes larges, la batterie comme un kit vu de face, et un vent

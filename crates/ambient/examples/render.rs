@@ -24,7 +24,9 @@
 //! there is no bank. `--recording NAME=FILE.wav` gives a recording
 //! from outside that a piece calls by that name, 16-bit PCM, as many
 //! times as there are recordings; a line whose recording is not given is
-//! silent.
+//! silent. A recorded voice that shapes a line, which a piece names with
+//! `spoken recording NAME`, is given the same way; without it the line
+//! sounds as written.
 //!
 //! `--playlist FILE` renders a playlist instead. One that ends, its last
 //! entry counted in passes and `repeat no`, is rendered whole and to its

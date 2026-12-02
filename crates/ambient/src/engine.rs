@@ -842,7 +842,8 @@ impl AmbientEngine {
                 }),
                 machines: {
                     let mut machines =
-                        Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds);
+                        Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds)
+                            .spoken_by(&piece.sounds, bank);
                     machines.start_wind_profile(piece.wind_profile);
                     machines.set_tuning(tuning, &piece.sounds);
                     if binaural {
@@ -4520,6 +4521,116 @@ mod tests {
         assert_eq!(blocks, render(curved(), Some(&late), 64));
         assert_eq!(blocks, render(curved(), Some(&late), 477));
         assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_line_is_heard_through_a_recorded_voice_when_one_is_given() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A voice that says four syllables in a bar of two seconds, and
+        // a recording of nothing at all.
+        let take = |frames: &[f32]| {
+            let samples: Vec<i16> = frames.iter().map(|s| (32_767.0 * s) as i16).collect();
+            SoundBank::recording("lala", &crate::sample::wav_bytes(RATE, 1, &samples))
+                .expect("a recording")
+        };
+        let voice = take(&crate::vocoder::said(RATE, 4.0, 130.0, 2.0));
+        // Two sections of one bar, the lead holding a note through each.
+        let piece = |settings: &str, curves: &str| {
+            let text = format!(
+                "format 1\ntempo 120\n[sound lead]\nreverb 0\necho 0\nvibrato 0\n{settings}\n\
+                 [a]\nbars 1\nlead: a3:16\n{curves}\n[b]\nbars 1\nlead: a3:16"
+            );
+            Piece::parse(&text).unwrap_or_else(|error| panic!("{settings} {curves}: {error}"))
+        };
+        // The left side of eight seconds of it.
+        let render = |piece: Piece, bank: Option<&SoundBank>, block_frames: usize| {
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(piece), bank),
+                None => AmbientEngine::with_piece(config, piece),
+            };
+            let mut out = vec![0.0; 8 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames =
+            |from: f64, to: f64| (from * f64::from(RATE)) as usize..(to * f64::from(RATE)) as usize;
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        let written = render(piece("", ""), None, 512);
+
+        // Without its file the line sounds as it is written, to the
+        // sample, and so it does with a bank that holds another, or
+        // with its file and no amount asked for: the piece is read and
+        // played all the same.
+        let asked = piece("spoken recording lala\nvocoder 1", "");
+        // A second lead takes after the first in this too.
+        assert_eq!(
+            asked.voices(),
+            [("lead", "lala".to_string()), ("lead2", "lala".to_string())]
+        );
+        let other = SoundBank::recording("word", &crate::sample::wav_bytes(RATE, 1, &[9_000; 64]))
+            .expect("a recording");
+        for bank in [None, Some(&other)] {
+            let heard = render(piece("spoken recording lala\nvocoder 1", ""), bank, 512);
+            assert_eq!(heard, written);
+        }
+        let none = render(piece("spoken recording lala", ""), Some(&voice), 512);
+        assert_eq!(none, written);
+        let bare = render(piece("vocoder 1\nbands 8", ""), Some(&voice), 512);
+        assert_eq!(bare, written);
+
+        // With it the line speaks: there where the voice does, and all
+        // but gone between two syllables, where the written line holds.
+        let spoken = render(asked, Some(&voice), 512);
+        let (said, between) = (frames(2.6, 2.75), frames(2.93, 2.99));
+        assert!(loud(&written[between.clone()]) > 0.5 * loud(&written[said.clone()]));
+        assert!(loud(&spoken[said.clone()]) > 0.25 * loud(&written[said.clone()]));
+        assert!(loud(&spoken[between.clone()]) < 0.15 * loud(&spoken[said.clone()]));
+        assert!(spoken.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+
+        // The voice starts again with each section. The recording lasts
+        // two bars: left to run on, it would be over by the third, and
+        // the line with it. And `from` is where a section starts in it:
+        // a voice a quarter of a second in falls silent sooner.
+        let (third, rest) = (frames(4.6, 4.75), frames(4.93, 4.99));
+        assert!(loud(&spoken[third.clone()]) > 0.25 * loud(&written[third.clone()]));
+        assert!(loud(&spoken[rest]) < 0.15 * loud(&spoken[third]));
+        let later = render(
+            piece("spoken recording lala\nvocoder 1\nfrom 0.25", ""),
+            Some(&voice),
+            512,
+        );
+        assert!(loud(&later[frames(2.12, 2.2)]) < 0.15 * loud(&spoken[frames(2.12, 2.2)]));
+
+        // A curve brings the voice in for one section: the other is the
+        // line as written, once the amount has glided back.
+        let one = render(
+            piece("spoken recording lala", "lead.vocoder: 1 > 1"),
+            Some(&voice),
+            512,
+        );
+        assert!(loud(&one[between.clone()]) > 0.5 * loud(&written[between]));
+        assert!(loud(&one[frames(0.93, 0.99)]) < 0.15 * loud(&one[frames(0.6, 0.75)]));
+
+        // Whatever the size of the blocks it is asked for.
+        let curved = || {
+            piece(
+                "spoken recording lala\nconsonants 0.5\nbands 12",
+                "lead.vocoder: 0 > 1\nlead.follow: 0.01 > 0.1",
+            )
+        };
+        let blocks = render(curved(), Some(&voice), 512);
+        assert_eq!(blocks, render(curved(), Some(&voice), 64));
+        assert_eq!(blocks, render(curved(), Some(&voice), 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+        assert_ne!(blocks, written);
     }
 
     #[test]
