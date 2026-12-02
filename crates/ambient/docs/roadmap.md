@@ -1661,6 +1661,32 @@ two notes a phrase begins with fall on the half bar where the sequence,
 still on the chord before, runs towards the bar line, and where the
 melody on the bar holds a long note.
 
+Under the theme of the first part the sequence answers the melody. It
+was the album's pulse, eight eighth notes to a bar, in every bar of the
+sixteen. Now, in a bar where the melody moves, with a note shorter than
+half a bar, it keeps to the beats: four notes of the pulse where it had
+eight, the album's `pace`. In a bar where the melody holds, it plays the
+pulse whole. Chosen by ear on 2026-12-02 among three sketches of the
+sequence and over the pulse in every bar:
+`pieces/sketches/nebula-pulse-answer.txt`, with `-rests` and `-led`
+beside it and `nebula-eight-plain.txt` as the reference. In the sketches
+nothing is `varied`. In the part the whole bars of the pulse are, as
+they were, and the bars on the beats are as written: heard by the author
+the same day on an excerpt of the part with seed 1, from the two bars
+before the theme into the section after it, as it was and then as it
+is, and kept. That is one take of the eight; the others were not heard.
+Read from the notes of the sketch: 92 notes under the theme where 128
+were, 32 of them struck under a note of the melody shorter than half a
+bar where 64 were, and none above the note the melody is playing where
+two were. Measured over 4.4 minutes: with seeds 1, 2 and 3 the part
+without its sequence renders as it did, to the bit; with seed 1 the
+theme is a tenth of a decibel quieter on both passes, and on both the
+thirty-six notes of the bars on the beats are the written ones. From its
+second pass on, the sequence of the section before the theme plays the
+notes it played and not the same samples: its oscillators are where the
+theme left them. The twenty-nine other files that read the album render
+as they did, to the bit, over two minutes with seed 1.
+
 The cradle song of the last part is a fourth higher, note for note. The
 part sings the four phrases of the sixth part moved up three degrees,
 into D minor. Two of them, `rise` and `settle`, have a B, which is not a
@@ -1733,6 +1759,14 @@ What is left:
   the theme a bar longer, its last phrase begun twice, or a bar shorter,
   its second phrase not left to rest. Neither was chosen when the upbeat
   was.
+- **The return of the last part still plays the pulse in every bar.**
+  It says it is the first theme as the first part played it, and under
+  that theme the first part's sequence now answers the melody. Whether
+  the return takes that is for an ear: there the lead is five
+  oscillators wide, and the pulse of the fourth chord is the part's own.
+  The sketches `nebula-pulse-rests.txt` and `-led` are kept: the
+  sequence silent for the second half of every other bar, or its figure
+  left in place while only the notes that must change do.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
