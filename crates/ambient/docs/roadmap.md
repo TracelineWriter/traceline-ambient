@@ -2709,6 +2709,52 @@ or while staying in one, has no time that would find it again.
 The desktop player keeps its own local notes and offers the same excerpt
 workflow. It does not edit scores or automatically export audio.
 
+## Asking a piece what it plays, in place of a debugger
+
+Found on 2026-12-02, by going over from memory what other tools for
+writing music as text give their users to find a fault. Nothing below is
+built, and none of it was checked against those tools as they are today.
+
+Almost none of them has a debugger that stops on a line: sound cannot be
+paused and looked at. What they give instead is of four kinds. The notes
+a piece will play between two times, listed without playing it, which is
+possible wherever the music is a pure function of time. A trace of each
+note as it starts, written while the music plays. The text itself shown
+with what is sounding marked in it. And the sound drawn: a wave, a
+spectrum, the notes as bars along time.
+
+Some of it is here already, under other names. `check` reads a piece and
+says where to listen. `play` says as it starts what plays each part, and
+`--from`, `--solo` and `--mute` reach one passage or one sound. A marker
+holds the time, the section and the bar. And the output is a pure
+function of the seed, so any moment of a piece can be asked for again and
+found the same.
+
+Wanted, if finding a fault by these means proves too slow:
+
+- **The notes between two times, as text.** A command that lists what a
+  piece starts from one time to another, track by track, with the bar,
+  the pitch, the length and the level, for a given seed, without
+  rendering. It is what a verdict such as « a note comes in too early »
+  is read against, by a person or by an AI model.
+- **The same for what is not written.** The loops and the band decide
+  their notes as they go, and nothing says which: the entry on marking a
+  moment already asks them for what `Playhead::sounding` gives written
+  tracks. A list of their notes is the same question asked ahead of
+  time.
+- **A trace while playing**, as an option of the player: each note
+  written as it starts, so that what was heard is found on a line.
+
+Left aside: stopping on a line and stepping through, which has no
+meaning for sound, and the drawings, which belong to the editor if they
+belong anywhere.
+
+Open questions: whether the list is a word of `check` or a tool of its
+own; whether it can be had without rendering for the generated parts, or
+only by running the composing side with no sound; and whether a trace can
+be written from the player without breaking the rule that rendering never
+allocates, locks or blocks.
+
 ## A tool that is installed, and a crate that can leave
 
 Found on 2026-11-29, by reading the crate against what a tool for making
