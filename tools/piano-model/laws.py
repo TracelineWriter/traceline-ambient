@@ -14,13 +14,19 @@ import os
 
 import numpy as np
 
-from grid import LAYERS, NOTES
+from grid import HARD, LAYERS, NOTES
 from knock import EDGES
 from measure import SOURCE, WORK, key_of, recording, split, stiff
 from reduce import heard_at, heard_over, level_at, load, tidy
 
 # The middle of the strengths each layer answers to, as the bank has them.
 STRENGTH = {1: 13, 2: 30, 4: 40, 6: 48, 8: 60, 10: 76}
+# The same for the layers measured above the firmest the bank keeps.
+HARD_STRENGTH = {12: 92, 14: 108, 16: 124}
+# The firmest blow of the bank, and a step of strength: what a harder
+# blow adds is counted in steps above the one.
+FIRMEST = STRENGTH[10]
+STEP = 24
 # A partial's fall is told by how far under its start it sits at each of
 # these moments after the blow.
 MOMENTS = [0.25, 0.5, 1.0, 2.0, 4.0]
@@ -396,7 +402,92 @@ def fit_all():
     out["sides"] = fit_sides()
     out["knock"] = fit_blow()
     out["blows"] = fit_blows(out["knock"])
+    out["hard"] = fit_hard()
     return out
+
+
+# The partials a string's curve above the firm blow is told at: between
+# them it runs straight, along the octaves of the partials.
+HARD_AT = [1, 2, 4, 8, 16, 32, 64, 128]
+
+
+def fit_hard():
+    """What a blow harder than the firmest of the bank adds.
+
+    The laws above are told from the layers the bank keeps, up to the
+    tenth, and a harder blow was that one made louder. The recording has
+    six layers more, and they are not that: at the hardest, a string's
+    first partials start some 7 dB louder than at the tenth and its high
+    ones 15 to 28, which is a brighter note and not only a louder one.
+    Measured on three of those layers, the gain of a partial grows nearly
+    as the strength does, so one number tells it: how many dB a step of
+    strength above the firm blow adds. Each recorded string says it for
+    itself, as a curve along its partials, told at a few of them; a
+    partial that the tenth layer does not show is not counted, and the
+    curve runs on past the last that is.
+
+    The blow grows too, band by band: one number a band for the whole
+    keyboard, the one in the middle of what the strings say.
+
+    Nothing here reads or changes what the layers of the bank told: a
+    note no harder than the firm blow is what it was.
+    """
+    def starts(note):
+        return {partial["n"]: 20 * math.log10(partial["peak"]) for partial in tidy(load(note))["partials"]}
+
+    at = np.log2(HARD_AT)
+    second = np.diff(np.eye(len(at)), 2, axis=0)
+    first = np.diff(np.eye(len(at)), 1, axis=0)
+    keys, louder, left = [], [], []
+    for name in NOTES:
+        firm = starts("%sv10" % name)
+        x, over, gain = [], [], []
+        for layer in HARD:
+            hard = starts("%sv%d" % (name, layer))
+            for n in firm:
+                if n in hard:
+                    x.append(math.log2(n))
+                    over.append((HARD_STRENGTH[layer] - FIRMEST) / STEP)
+                    gain.append(hard[n] - firm[n])
+        x, over, gain = np.array(x), np.array(over), np.array(gain)
+        design = hats(np.clip(x, at[0], at[-1]), at) * over[:, None]
+        # Smooth along the partials, a place that nothing tells taking
+        # after its neighbours; and a partial far from the rest, a node
+        # of the hammer's place or a slip of the measure, counts less.
+        weights = np.ones(len(gain))
+        for _ in range(6):
+            law = np.linalg.lstsq(
+                np.concatenate([design * weights[:, None], second, 0.3 * first]),
+                np.concatenate([gain * weights, np.zeros(len(second) + len(first))]),
+                rcond=None,
+            )[0]
+            weights = 1 / np.maximum(1.0, np.abs(design @ law - gain) / 3.0)
+        keys.append(key_of(name))
+        louder.append(law.tolist())
+        left.append(float(np.sqrt(np.mean((design @ law - gain) ** 2))))
+    with open(os.path.join(WORK, "knocks.json")) as source:
+        knocks = json.load(source)
+    rise = [[] for _ in EDGES[:-1]]
+    for name in NOTES:
+        firm = knocks["%sv10" % name]
+        for layer in HARD:
+            hard = knocks.get("%sv%d" % (name, layer))
+            if hard is None:
+                raise SystemExit("the blow was not measured at the hard layers: run tools/piano-model/knock.py again")
+            for band, (a, b) in enumerate(zip(firm, hard)):
+                if a and b:
+                    rise[band].append((b["level"] - a["level"]) / ((HARD_STRENGTH[layer] - FIRMEST) / STEP))
+    return {
+        "from": FIRMEST,
+        "step": STEP,
+        "keys": keys,
+        "partials": HARD_AT,
+        "louder": louder,
+        "left": left,
+        # A band too few notes tell of grows as the others do not: not at all.
+        "blow": [float(np.median(told)) if len(told) >= 6 else 0.0 for told in rise],
+        "blow_told": [len(told) for told in rise],
+    }
 
 
 def fit_faint(d, first):
@@ -1073,6 +1164,10 @@ def fit_blow():
     rows = []
     for note, bands in knocks.items():
         name, layer = split(note)
+        # The layers above the bank's tell the hard blow, apart: see
+        # `fit_hard`.
+        if layer not in STRENGTH:
+            continue
         for at, band in enumerate(bands):
             if band:
                 rows.append((at, key_of(name), STRENGTH[layer], band["level"], band["falls"]))
@@ -1248,6 +1343,21 @@ if __name__ == "__main__":
         "blows        from key %d up, %d bands of the blow told string by string: %.1f dB from the line"
         " in the middle, %.1f for one in ten"
         % (blows["from"], len(told), float(np.median(np.abs(told))), float(np.percentile(np.abs(told), 90)))
+    )
+    hard = laws["hard"]
+    curves = np.array(hard["louder"])
+    print(
+        "hard         above a blow of %d, a step of strength adds %.1f dB to a string's first partial and %.1f"
+        " to its sixteenth, in the middle of the %d strings; their curves sit %.1f dB from what was measured;"
+        " the blow grows by %s dB, band by band"
+        % (
+            hard["from"],
+            float(np.median(curves[:, 0])),
+            float(np.median(curves[:, hard["partials"].index(16)])),
+            len(hard["keys"]),
+            float(np.median(hard["left"])),
+            " ".join("%.1f" % value for value in hard["blow"]),
+        )
     )
     blow = laws["hammer"]["blow"]
     print(

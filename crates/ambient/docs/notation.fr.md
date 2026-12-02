@@ -1739,7 +1739,8 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument marimba`, `vibes`, `kalimba`, `bowl` | l'un des instruments frappés du moteur |
 | `instrument tom`, `tom-taut`, `tom-deep` | un tom, fait de la même façon : chaque note de la ligne est un fût, grave ou aigu |
 | `instrument snare`, `snare-deep` | une caisse claire, une peau sur des fils |
-| `instrument cymbal`, `cymbal-wash` | une cymbale : une note courte est une charleston, une longue un crash |
+| `instrument cymbal`, `cymbal-wash` | une cymbale : une note longue est un crash |
+| `instrument hat` | une charleston fermée, sur une ligne de notes |
 | `instrument keys` | le piano électrique enregistré du style lofi |
 | `instrument piano` | le piano du moteur : un piano à queue mesuré note par note sur un enregistrement, et joué depuis la table de ses partiels |
 | `instrument ensemble` | une machine à cordes propre à la ligne |
@@ -2211,8 +2212,9 @@ partie confie ses notes :
 | `tom-deep` | une peau grave qui tombe de loin, comme les boîtes à rythmes des années 1980 faisaient les leurs | un roulement fait pour être entendu |
 | `snare` | une caisse claire : une petite peau sur des fils qui grésillent après le coup | un contretemps avec sa propre salle ; un roulement |
 | `snare-deep` | la même caisse plus profonde : elle résonne plus longtemps, ses fils plus lâches et plus sombres | un contretemps qui remplit la mesure |
-| `cymbal` | une cymbale : du métal comme le faisaient les boîtes à rythmes des années 1980, réglé sur des cymbales enregistrées, brillant à la frappe et plus sombre à mesure qu'il s'éteint. Écrite courte c'est une charleston, longue un crash | un crash sur le premier temps ; une charleston plus fine que celle d'une grille |
+| `cymbal` | une cymbale : du métal comme le faisaient les boîtes à rythmes des années 1980, réglé sur des cymbales enregistrées, brillant à la frappe et plus sombre à mesure qu'il s'éteint. Écrite longue c'est un crash | un crash sur le premier temps, avec sa propre salle |
 | `cymbal-wash` | un souffle de bruit sombre : une cymbale entendue de loin | un souffle derrière le reste |
+| `hat` | une charleston fermée : le métal de la cymbale pris plus haut, court, réglé sur une charleston enregistrée | une charleston plus fine que celle d'une grille, avec ses accents et son propre niveau |
 
 `glass` et `pluck` sont **frappés** : la note part d'un coup et s'éteint
 d'elle-même. Pour eux, `hold` est la durée pendant laquelle la note
@@ -2222,9 +2224,10 @@ pendant son `attack`, dure son `hold`, et s'efface pendant son `release`.
 `hold` est le temps pendant lequel la touche reste enfoncée. Il en va de
 même pour `piano` : sa note s'éteint comme une corde, et elle est étouffée
 quand la touche est relâchée. Une partie plus forte le frappe plus fort, ce
-qui est plus brillant et pas seulement plus fort, jusqu'à un coup ferme :
-il n'a pas été mesuré au-delà, et un coup plus dur est ce coup-là rendu
-plus fort.
+qui est plus brillant et pas seulement plus fort, jusqu'au coup le plus dur
+qu'une touche puisse recevoir : au-dessus d'un coup ferme une note gagne
+bien plus dans ses partiels aigus que dans les premiers, comme sur le piano
+où il a été mesuré.
 
 `marimba`, `vibes`, `kalimba` et `bowl` sont frappés eux aussi, et faits
 autrement : chacun est les quelques fréquences auxquelles sa lame ou son
@@ -2246,25 +2249,30 @@ grilles : il a son propre niveau et sa propre part de réverbération.
 
 `snare`, `snare-deep` et `cymbal-wash` ajoutent aux modes un bruit qui
 dure après le coup : les fils sous une caisse claire, qui grésillent plus
-longtemps que sa peau ne résonne, et un souffle. `cymbal` n'a aucun mode
-et presque pas de bruit : les modes d'une plaque sont trop nombreux et
-trop serrés pour être faits un à un, et le bruit seul s'entend comme un
-souffle. Ce sont six ondes carrées à des rapports qu'aucun accord ne
-choisirait, multipliées deux à deux, gardées au-dessus de 2,5 kHz, avec
-un aigu qui retombe à mesure qu'elle s'éteint. Sa couleur et la vitesse
-de sa chute sont réglées sur des cymbales enregistrées, pour une note de
-deux mesures. La note écrite règle
-toujours la hauteur, de la peau ou du métal, et `f#3` est une caisse
-claire de taille courante, `a3` une cymbale de taille courante. La durée écrite d'une note est le temps qu'elle résonne, comme
-pour tout instrument frappé, et pour une cymbale c'est l'essentiel : une
-croche coupée court est une charleston fermée, une note de deux mesures
-un crash. Pour une cymbale qui ne fait qu'ouvrir une section, le `crash`
-des grilles ne prend aucune ligne ; c'est un souffle de bruit, pas ce
-métal. L'instrument sert à ce qu'une grille ne peut pas écrire. Une caisse claire
-sur sa propre ligne peut être loin dans la
-salle pendant que la grosse caisse de la grille reste sèche, et elle peut
-rouler, en notes plus courtes qu'un pas, là où une grille a un coup par
-pas.
+longtemps que sa peau ne résonne, et un souffle. `cymbal` et `hat` n'ont
+aucun mode et presque pas de bruit : les modes d'une plaque sont trop
+nombreux et trop serrés pour être faits un à un, et le bruit seul
+s'entend comme un souffle. Ce sont six ondes carrées à des rapports
+qu'aucun accord ne choisirait, multipliées deux à deux, avec un aigu qui
+retombe à mesure que le son s'éteint. Une cymbale garde ce qui est
+au-dessus de 2,5 kHz, une charleston ce qui est au-dessus de 6 kHz : une
+charleston n'est pas une cymbale écrite courte, qui est plus sombre
+qu'elle et trop vite éteinte. La couleur de chacune et la vitesse de sa
+chute sont réglées sur des enregistrements, la cymbale pour une note de
+deux mesures.
+
+La note écrite règle toujours la hauteur, de la peau ou du métal : `f#3`
+est une caisse claire de taille courante, `a3` une cymbale et `c4` une
+charleston. La durée écrite d'une note est le temps qu'elle résonne,
+comme pour tout instrument frappé, et pour une cymbale c'est l'essentiel.
+Une charleston est aussi courte qu'elle peut l'être pour toute note de
+moins d'un cinquième de seconde, et résonne davantage écrite plus longue.
+Pour une cymbale qui ne fait qu'ouvrir une section, le `crash` des
+grilles ne prend aucune ligne ; c'est un souffle de bruit, pas ce métal.
+Ces instruments servent à ce qu'une grille ne peut pas écrire. Une caisse
+claire sur sa propre ligne peut être loin dans la salle pendant que la
+grosse caisse de la grille reste sèche, et elle peut rouler, en notes
+plus courtes qu'un pas, là où une grille a un coup par pas.
 
 Une partie peut régler son instrument, par trois lignes à elle :
 

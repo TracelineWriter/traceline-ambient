@@ -130,11 +130,12 @@ pub(crate) enum Struck {
     /// The same drum deeper: longer, its wires looser and darker.
     SnareDeep,
     /// A cymbal: the metal of the drum machines of the 1980s, bright
-    /// when struck and darker as it dies. Written short it is a hat,
-    /// long a crash.
+    /// when struck and darker as it dies. Written long it is a crash.
     Cymbal,
     /// A dark wash of noise, as a cymbal heard from far off.
     CymbalWash,
+    /// A closed hat: the same metal from higher up, and short.
+    Hat,
     /// Wooden bars under a soft mallet: a round note that is soon gone.
     Marimba,
     /// Metal bars: the same tuning as the marimba, ringing on.
@@ -352,10 +353,32 @@ const CYMBAL_WASH: Body = Body {
     metal: NO_METAL,
 };
 
+// A closed hat: the cymbal's metal from higher up, short, and dry of
+// any body under it. Set against a recorded closed hat, whose sound
+// lies level from 4 to 16 kHz and has lost 17 dB a tenth of a second
+// after the stroke; a cymbal written short is darker than that, and
+// dies twice as fast.
+const HAT: Body = Body {
+    modes: [NO_MODE; MODES],
+    blow: 0.1,
+    rough: 0.6,
+    slap: 0.1,
+    ring: 0.6,
+    level: 0.5,
+    bend: 0.0,
+    hiss: NO_HISS,
+    metal: Metal {
+        amount: 10.0,
+        noise: 0.15,
+        from: 6000.0,
+        top: (18_000.0, 14_000.0),
+    },
+};
+
 impl Struck {
     /// All of them, in the order a piece's reference lists them. Their
     /// names are with the other instruments', in `instrument`.
-    pub(crate) const ALL: [Self; 11] = [
+    pub(crate) const ALL: [Self; 12] = [
         Self::Marimba,
         Self::Vibes,
         Self::Kalimba,
@@ -367,6 +390,7 @@ impl Struck {
         Self::SnareDeep,
         Self::Cymbal,
         Self::CymbalWash,
+        Self::Hat,
     ];
 
     fn body(self) -> &'static Body {
@@ -382,6 +406,7 @@ impl Struck {
             Self::SnareDeep => &SNARE_DEEP,
             Self::Cymbal => &CYMBAL,
             Self::CymbalWash => &CYMBAL_WASH,
+            Self::Hat => &HAT,
         }
     }
 }
@@ -889,6 +914,7 @@ mod tests {
                     | Struck::SnareDeep
                     | Struck::Cymbal
                     | Struck::CymbalWash
+                    | Struck::Hat
             ) {
                 continue;
             }
@@ -993,6 +1019,29 @@ mod tests {
         let sound = played(Struck::Cymbal, 57, 0.2, 4.0, 1.5);
         let (struck, dying) = (bright(&sound[4800..9600]), bright(&sound[48_000..52_800]));
         assert!(struck > 1.05 * dying, "{struck} {dying}");
+    }
+
+    #[test]
+    fn a_hat_is_brighter_than_a_cymbal_written_short_and_does_not_ring_on() {
+        // How far a sound moves from one sample to the next, against
+        // how large it is: a high sound moves far.
+        let bright = |sound: &[f32]| {
+            let moves: Vec<f32> = sound.windows(2).map(|pair| pair[1] - pair[0]).collect();
+            loudness(&moves) / loudness(sound)
+        };
+        // An eighth note, a tenth of a second long: its first twentieth
+        // of a second.
+        let short = |struck: Struck| played(struck, 60, 0.2, 0.1, 0.5);
+        let (hat, cymbal) = (short(Struck::Hat), short(Struck::Cymbal));
+        assert!(
+            bright(&hat[..2400]) > 1.3 * bright(&cymbal[..2400]),
+            "{} {}",
+            bright(&hat[..2400]),
+            bright(&cymbal[..2400])
+        );
+        // A fifth of a second on, a hat is thirty decibels down.
+        let (struck, later) = (loudness(&hat[..960]), loudness(&hat[9600..10_560]));
+        assert!(later < 0.03 * struck, "{later} {struck}");
     }
 
     #[test]

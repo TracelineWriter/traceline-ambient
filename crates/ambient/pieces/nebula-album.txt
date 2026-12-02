@@ -12,6 +12,19 @@ format 1
 [motif pulse]
 1:2! 5:2 1':2 5:2 3:2 5:2 1':2 5:2 |
 
+# The pace: the pulse kept to the beats, for a bar where a melody moves
+# over the sequence. Its root, its fifth, its third and its fifth again,
+# a note to a beat, each as short as the pulse's. It is moved as the
+# pulse is: « pace down 2 » goes with « pulse down 2 ».
+#
+# Chosen by ear on 2026-12-02, under the theme of the first part, among
+# three sketches of the sequence and over the pulse in every bar:
+# « nebula-pulse-answer.txt » under « sketches/ », with « -rests » and
+# « -led » beside it. Two places take it: the first part, and the return
+# of the last.
+[motif pace]
+1:2! -:2 5:2 -:2 3:2 -:2 5:2 -:2 |
+
 # The theme: a call that falls back to the tonic, and its three answers.
 # Each note is at one of the three strengths a note has. A phrase leans
 # on its highest note, lets its short note pass softly, and comes to rest

@@ -1157,8 +1157,12 @@ the two bars cut into syllables that two synthesisers say in turn, one
 on « a » and one on « o ». The three lines alone are at one level by
 measure. Asked which sings best, the author answered the lead. So a
 sung line is written for a lead, and neither a vowel that moves nor a
-recording is waited for to write one. Not sketched: words said in
-time on few pitches, and a shout.
+recording is waited for to write one. The refrain of `electro-hook`
+was then written again that way, its mouth taken away: four phrases of
+two bars, each with its breath, in place of eight bars of notes set
+down. Heard against the refrain as it was, in one file with the lead
+at one level, and kept. Not sketched: words said in time on few
+pitches, and a shout.
 
 What is left, in the order proposed: of a recording played by a
 piece, what the entry above leaves; the cuts; and the cast, which is
@@ -1200,7 +1204,11 @@ Built since, on 2026-12-01, and heard once:
   chords of the anthem: as they were, with the fall alone, and with the
   fall and the mix made around it, which is the one kept: the bass and
   the drums turned down, `pump` from 0.6 to 0.25, the whole turned up.
-  Heard on the pad of that sketch and nowhere else.
+  Heard on the pad of that sketch and nowhere else. **The theme of
+  the anthem was heard in that mix on 2026-12-02: it stands over the
+  chords.** Measured before that, the lead is 2 dB under the rest as
+  a whole and 5 to 6 dB over it between 400 Hz and 3 kHz, where it
+  sings. Not said of the choir, 13 dB under the lead.
 
 - **Toms made from their modes**, as the other struck instruments are:
   `tom`, a plain skin; `tom-taut`, the same skin stretched by the blow,
@@ -1215,6 +1223,13 @@ Built since, on 2026-12-01, and heard once:
   one after the other: all three stay, and the deep one is the choice
   for this music, not a verdict on the others. Their levels are set by
   measure: alone, their peaks stand at two thirds of the rhythm box's.
+  **Heard in `brut-build.txt` on 2026-12-02**, its last bar and the
+  riff after it: the toms are heard well enough. Measured before
+  that, they are 5 to 8 dB under the rest in each of their three
+  fills, and close to the recorded toms of a rhythm box, nearly all
+  in their lowest mode; recorded toms under a stick have 12 to 18 dB
+  more between 600 Hz and 5 kHz, which ours do not have and were not
+  asked to.
 
 - **Snare drums and cymbals made the same way**, with one thing more: a
   body may say that a noise goes on after its blow, how much, for how
@@ -1344,9 +1359,22 @@ What is left, by what the sketches ran into:
   fourth was made of the same metal with those numbers, kept from
   2.5 kHz up and falling four times as fast. **The author chose the
   fourth by ear**, heard after a recorded crash and the third, alone
-  and on two bars of the riff. Not heard: the hat of
-  `brut-cymbal.txt`, whose notes are now very short, and whether the
-  cymbal is still heard as saturated in the room. `cymbal-wash` is as it was, and no ear takes it for a
+  and on two bars of the riff. Not heard: whether the cymbal is still
+  heard as saturated in the room.
+- **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
+  written in eighth notes, in the room. Heard beside a recorded closed
+  hat: **ours rings more and is higher.** Measured on what was heard:
+  it does ring more, held by the room 16 dB under its stroke where
+  the recorded one has lost 40 dB in a quarter of a second; and it is
+  not higher but lower, around 3.8 kHz against 8.5, with lines
+  between 0.5 and 3.6 kHz where the recorded one has no note. A
+  recorded hat lies level from 4 to 16 kHz and has lost 17 dB a tenth
+  of a second after the stroke. `hat` was made, the cymbal's metal
+  kept above 6 kHz, short and dry. Three were proposed after the
+  recorded one, each alone and on two bars of the sketch: the metal
+  nearly alone, half metal and half noise, and nearly all noise.
+  **The author chose the first by ear.** The notation said a cymbal
+  written short is a hat; it no longer does. `cymbal-wash` is as it was, and no ear takes it for a
   cymbal; the riff keeps the drums' `crash`, chosen before. Measured on
   the way and not heard as a fault: the reverberation returns nothing
   of a stroke for 0.1 s, and holds the modes of a struck instrument
@@ -1721,6 +1749,46 @@ two notes a phrase begins with fall on the half bar where the sequence,
 still on the chord before, runs towards the bar line, and where the
 melody on the bar holds a long note.
 
+Under the theme of the first part the sequence answers the melody. It
+was the album's pulse, eight eighth notes to a bar, in every bar of the
+sixteen. Now, in a bar where the melody moves, with a note shorter than
+half a bar, it keeps to the beats: four notes of the pulse where it had
+eight, the album's `pace`. In a bar where the melody holds, it plays the
+pulse whole. Chosen by ear on 2026-12-02 among three sketches of the
+sequence and over the pulse in every bar:
+`pieces/sketches/nebula-pulse-answer.txt`, with `-rests` and `-led`
+beside it and `nebula-eight-plain.txt` as the reference. In the sketches
+nothing is `varied`. In the part the whole bars of the pulse are, as
+they were, and the bars on the beats are as written: heard by the author
+the same day on an excerpt of the part with seed 1, from the two bars
+before the theme into the section after it, as it was and then as it
+is, and kept. That is one take of the eight; the others were not heard.
+Read from the notes of the sketch: 92 notes under the theme where 128
+were, 32 of them struck under a note of the melody shorter than half a
+bar where 64 were, and none above the note the melody is playing where
+two were. Measured over 4.4 minutes: with seeds 1, 2 and 3 the part
+without its sequence renders as it did, to the bit; with seed 1 the
+theme is a tenth of a decibel quieter on both passes, and on both the
+thirty-six notes of the bars on the beats are the written ones. From its
+second pass on, the sequence of the section before the theme plays the
+notes it played and not the same samples: its oscillators are where the
+theme left them. The twenty-nine other files that read the album render
+as they did, to the bit, over two minutes with seed 1.
+
+The return of the last part, which says it is the first theme as the
+first part played it, takes the same sequence: asked for by the author
+on 2026-12-02, heard the same day on an excerpt with seed 1, from the
+long note before the return to two bars into the fade, as it was and
+then as it is, and kept. There the theme is as written and the lead is
+five oscillators wide, as they were. The part is in the natural minor,
+so the pace on its chord of A is written out, `pace-a`, as its pulse
+there already was. Measured over five and a half minutes: with seeds 1,
+2 and 3 the part without its sequence renders as it did, to the bit;
+with seed 1 the first sample that differs is the second eighth note of
+the return, and the return is 0.14 dB quieter. `check` marks nothing it
+did not mark. The notes of the bars on the beats were not read from the
+render, as they were for the first part.
+
 The cradle song of the last part is a fourth higher, note for note. The
 part sings the four phrases of the sixth part moved up three degrees,
 into D minor. Two of them, `rise` and `settle`, have a B, which is not a
@@ -1793,6 +1861,14 @@ What is left:
   the theme a bar longer, its last phrase begun twice, or a bar shorter,
   its second phrase not left to rest. Neither was chosen when the upbeat
   was.
+- **Everywhere else the sequence runs under the melody.** Under the
+  theme, in the first part and in the return of the last, it answers.
+  The other parts, and the last before its return, play their figure in
+  every bar whatever is sung over it. Whether any of them takes an
+  answer of its own is for an ear. The sketches `nebula-pulse-rests.txt`
+  and `-led` are kept: the sequence silent for the second half of every
+  other bar, or its figure left in place while only the notes that must
+  change do.
 - **The strings of a passage depend on what was played before it.**
   Found on 2026-11-30, by measure: after a section of the run was given
   other chords, the strings of the sections that follow, whose notes did
@@ -2395,8 +2471,24 @@ line plays are still what this row asks for.
   the middle of the moments of that piece. Against that piano each octave of the
   sound is within 5 dB: 4 to 5 over under 125 Hz, within 3 from there
   up. Its two sides share as little as the bank's, 1.5 dB under what
-  they share for 0.9 there. Left: nothing above a firm blow was
-  measured, and a harder one is that blow made louder; the pedal, the
+  they share for 0.9 there. Above a firm blow the bank keeps nothing,
+  and the piano played that blow made louder: the recording has six
+  layers more, and at the hardest a string's first partials start 7 dB
+  louder than at the firm blow and its high ones 15 to 28. Three of
+  those layers were measured, and each string now says, as a curve along
+  its partials, what a step of strength above the firm blow adds, the
+  blow with it. Heard on fifteen notes struck hard, after the recording
+  and after the firm blow made louder, it is the one the author kept
+  (2026-12-02). Measured on those notes it sits 5.8 dB from the
+  recording, as the piano does at the medium strengths, where the firm
+  blow sat 8.6 and 4.2 dB under it. Up to a firm blow the table is what
+  it was, number for number, and the four pieces for a piano that were
+  heard render the same files, to the byte; the first piano sketch,
+  which strikes a little above it, is 0.2 dB louder. The bank's piano
+  has no such forte: a piece struck hard now differs more with a bank
+  and without. Left: a partial too faint to be kept at the firm blow is
+  not brought in for a hard one, and a hard note falls as the firm one
+  does; the pedal's
   strings that answer one another and the sound of a key let go are not
   there; some of its notes fall and come back, as often as those of the
   recording do and not always the same ones; from G#5 to G6, measured,

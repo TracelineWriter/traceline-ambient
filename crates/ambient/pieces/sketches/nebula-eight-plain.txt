@@ -25,6 +25,12 @@
 # it. The four are kept. « long » and « short » change how many bars the
 # second time takes, which is another thing.
 #
+# It is the reference too for three sketches of what the sequence does
+# under the theme: « nebula-pulse-rests.txt », « -answer » and
+# « -led ». « answer » was chosen among them by ear on 2026-12-02: the
+# first part sings the theme as this file has it, over that sequence
+# and no longer over this one.
+#
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
 #       --example play -- \

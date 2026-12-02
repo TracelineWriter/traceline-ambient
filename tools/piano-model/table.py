@@ -2,7 +2,7 @@
 
     python3 tools/piano-model/table.py
 
-After `laws.py`. The piano written down is `m-laws-blow`, the sketch
+After `laws.py`. The piano written down is `n-laws-forte`, the sketch
 kept by ear over the others played from the laws. For each of the 88
 keys the table holds each partial as that sketch plays it at a medium
 strength, as one tone or two, and how its level answers to the strength:
@@ -16,9 +16,9 @@ one that is not kept yet.
 
     python3 tools/piano-model/table.py l
 
-writes `l-laws-top` to `piano-l.txt` beside it, `k` writes
-`k-laws-struck` to `piano-k.txt` and `i` writes `i-laws-hammer` to
-`piano-i.txt`.
+writes `l-laws-top` to `piano-l.txt` beside it, `m` writes
+`m-laws-blow` to `piano-m.txt`, `k` writes `k-laws-struck` to
+`piano-k.txt` and `i` writes `i-laws-hammer` to `piano-i.txt`.
 
 A table holds the level of a partial as a slope and a bend in the
 strength, which is what the hammer's law comes to between a soft blow
@@ -51,6 +51,13 @@ From `m` on, a high string's blow is its own: under such a key the table
 has a line for each band of the blow the string tells, saying how much
 louder it is there than the blow of the whole keyboard and how fast it
 falls. See `fit_blows` in `laws.py`.
+
+From `n` on, the table says what a blow harder than the firmest adds:
+after each partial, how many dB louder a step of strength above it makes
+that partial, and in a line of its own for each band of the blow, the
+same. Up to the firm blow it is the table of `m`, number for number. A
+partial too faint to be kept at the firm blow is not brought in for the
+hard ones. See `fit_hard` in `laws.py`.
 """
 
 import math
@@ -63,14 +70,21 @@ import numpy as np
 from card import PHRASE
 from knock import EDGES
 from measure import SOURCE, WORK, key_of
+from laws import hats
 from piano import LAWS, RATE, fall_partials, play, recorded_key, tones_of, with_sides
 from sf2 import SoundFont
 
 # The sketches a table can be written from: the one kept by ear, which
 # is written when none is named, the one kept before it, and those
 # proposed since.
-SKETCHES = {"i": "i-laws-hammer", "k": "k-laws-struck", "l": "l-laws-top", "m": "m-laws-blow"}
-KEPT = "m"
+SKETCHES = {
+    "i": "i-laws-hammer",
+    "k": "k-laws-struck",
+    "l": "l-laws-top",
+    "m": "m-laws-blow",
+    "n": "n-laws-forte",
+}
+KEPT = "n"
 SKETCH = sys.argv[1] if len(sys.argv) > 1 else KEPT
 OUT = os.path.join(WORK, "piano.txt" if SKETCH == KEPT else "piano-%s.txt" % SKETCH)
 # The strength the tones are told at, a step of strength as the laws
@@ -117,7 +131,20 @@ def firmer():
 
 def sketched(key, strength):
     """The partials of a key as the sketch being written plays them."""
-    return fall_partials(key, strength, True, hammer=True, struck=SKETCH in ("k", "l", "m"), top=SKETCH in ("l", "m"))
+    return fall_partials(
+        key, strength, True, hammer=True, struck=SKETCH in ("k", "l", "m", "n"), top=SKETCH in ("l", "m", "n")
+    )
+
+
+def harder(key, n):
+    """How many dB a step of strength above the firm blow adds to a
+    partial of a key, in the sketch being written: nothing before `n`."""
+    if SKETCH != "n":
+        return 0.0
+    hard = LAWS["hard"]
+    at = np.log2(hard["partials"])
+    curve = np.array(hard["louder"][hard["keys"].index(recorded_key(key))])
+    return float((hats(np.clip(np.array([math.log2(n)]), at[0], at[-1]), at) @ curve)[0])
 
 
 def own_blow(key):
@@ -127,7 +154,7 @@ def own_blow(key):
     dB/s. None before `m`, and none for a key under those that tell
     theirs."""
     told = LAWS["blows"]
-    if SKETCH != "m" or recorded_key(key) < told["from"]:
+    if SKETCH not in ("m", "n") or recorded_key(key) < told["from"]:
         return []
     string = told["keys"].index(recorded_key(key))
     return [
@@ -166,6 +193,7 @@ def one_key(key):
             over = np.array([stepped[strength][at]["level"] for strength in NEAREST]) - partial["level"]
             (rise, bend), *_ = np.linalg.lstsq(np.stack([reach, reach**2], 1), over, rcond=None)
             told["rise"], told["bend"] = float(rise), float(bend)
+        told["harder"] = harder(key, partial["n"])
         kept.append(told)
     return key, kept
 
@@ -240,6 +268,15 @@ if __name__ == "__main__":
         at = EDGES.index(band["from"])
         told = [band[name] for name in ("from", "to", "level", "octave", "strength", "bend", "falls")]
         lines.append("blow " + " ".join(number(value) for value in told + [sides["louder"][at], sides["shared"][at]]))
+    if SKETCH == "n":
+        lines += [
+            "# harder: a band of the blow, by where it starts in hertz, and how",
+            "# many dB a step of strength above the firmest blow adds to it. The",
+            "# laws are told up to a blow of %d; the recording has harder ones." % FIRMEST,
+        ]
+        for band, more in zip(LAWS["knock"], LAWS["hard"]["blow"]):
+            if more:
+                lines.append("harder %s %s" % (number(band["from"]), number(more)))
     lines += [
         "# key: its number, 60 being middle C, and how fast a note let go",
         "# falls, in dB/s. Then a line a partial, as the left side has it:",
@@ -251,7 +288,12 @@ if __name__ == "__main__":
         "# quarter turn after it (1) or before (-1); and its own place on the",
         "# right, as for the first.",
     ]
-    if SKETCH == "m":
+    if SKETCH == "n":
+        lines += [
+            "# One number more ends the line: how many dB a step of strength above",
+            "# the firmest blow adds to the partial.",
+        ]
+    if SKETCH in ("m", "n"):
         lines += [
             "# own: under a key, a band of the blow as that key has it: where the",
             "# band starts in hertz, how much louder the key is there than the blow",
@@ -278,6 +320,8 @@ if __name__ == "__main__":
                 told += [partial["under"], partial["lingers"], partial["apart"], partial["turn"]]
                 told += [round(partial["right_lingers"], 2), round(partial["ahead_lingers"], 3)]
                 pairs += 1
+            if SKETCH == "n":
+                told.append(round(partial["harder"], 2))
             lines.append(" ".join(number(value) for value in told))
             count += 1
     with open(OUT, "w") as out:
