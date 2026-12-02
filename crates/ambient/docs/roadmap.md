@@ -749,6 +749,17 @@ heard only where a line says so:
   fall within a millisecond of the steps the curve gives; the two bars
   that slow last 2.44 s and 2.78 s, where the six before them last
   2.31 s each.
+- **A recorded choir under the chorale.** A line that an instrument
+  plays writes chords since 2026-12-02, as a piano's hand does, so what
+  holds the chords of a piece need not be the string machine. Three
+  sketches of the chorale of « Blazing Rides »,
+  `pieces/sketches/epic-bed-*.txt`, hold its chords on the string
+  machine set as a choir, as the piece does, on the bank's choir, and on
+  its string section, each on the line the chorale leaves free and at
+  the level the first measures alone. **The author heard the three on
+  2026-12-02 and kept the recorded choir.** The piece itself is not
+  changed. `check` marks the chords the recorded line holds, which come
+  back by 4.3 dB: read, and not heard as a fault.
 
 What is left, in the order proposed:
 
