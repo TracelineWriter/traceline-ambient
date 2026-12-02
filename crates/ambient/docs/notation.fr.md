@@ -2171,6 +2171,36 @@ filtre lâche en quelques centièmes de seconde, et le changement est un
 balayage rapide, pas un clic. Pour en tenir une immobile pendant une
 section, écrivez sa valeur deux fois : `dull: 800 > 800`.
 
+### Ce qui vient d'être entendu, redit
+
+Une section peut redire une tranche de ce qui vient d'être entendu : tout
+le morceau tel qu'il a sonné, et non l'une de ses pistes. Elle l'écrit
+comme une piste à elle, `again`, en tenues : `x` et une durée redit autant
+de pas, et un silence, c'est le morceau qui continue.
+
+```text
+[fill]
+bars 1
+kick:  x...x...x...x...
+again: -:8 x:4 x:2 x:2
+```
+
+- La première tenue d'une suite redit les pas qui la précèdent : `x:4` sur
+  le troisième temps, c'est le deuxième temps redit.
+- Une tenue qui en suit une autre sans intervalle redit le début de cette
+  même tranche, pour sa propre durée : `x:2 x:2` ensuite, c'est la première
+  moitié de ce temps, deux fois. De plus en plus court, une tranche
+  bégaie.
+- Une tenue plus longue que sa tranche la redit en boucle.
+- Le morceau continue dessous, sans s'entendre, et quand la redite est
+  finie il est là où il aurait été : rien n'est en retard.
+
+Ce qui est redit est ce qui a été entendu, salle et écho compris, et le
+passage dans une tranche et hors d'elle est adouci sur un millième de
+seconde environ, pour qu'il ne claque pas. Une tranche dure quatre
+secondes au plus. La piste se répète comme toute piste, n'a qu'une
+version, et ne prend ni `!` ni `?`.
+
 ### Un tempo qui bouge
 
 `tempo` est une courbe comme les autres. C'est ainsi qu'un morceau

@@ -1357,11 +1357,46 @@ not tried, and no ear asked for it.
   that the telephone is 11 dB quieter than the rest, and asked to say
   in which passage should something be wrong, the author named none.
 
-  Left, of the cuts: nothing says a slice of what was just played
-  again, and nothing shuts the echo and the room. Of this one: a
-  passage is filtered as a whole or not at all, not one sound of it;
-  the filter has no peak, so it does not sing as a synthesiser's does;
-  and what it takes away is not made up for.
+  Left, of this one: a passage is filtered as a whole or not at all,
+  not one sound of it; the filter has no peak, so it does not sing as
+  a synthesiser's does; and what it takes away is not made up for.
+
+- **A slice of what was just heard, said again.** Built on 2026-12-02,
+  the second of the cuts. A section writes it as a track of its own,
+  `again`, in spans, as a pedal is written: `x` and a length says that
+  many steps again, and a rest is the piece playing on. The first span
+  of a run says the steps just before it, and one that follows another
+  without a gap says the start of that same slice for its own length,
+  so that shorter and shorter a slice stutters. What is said is the
+  whole piece as it was heard, its room and its echo with it, and the
+  piece plays on underneath, unheard: where the saying is over it is
+  where it would have been. The engine keeps the last eight seconds
+  heard, for a piece that has such a track and for no other. A piece
+  without one renders as it did, to the bit, checked on a hundred
+  and ninety renders of ten minutes.
+
+  Measured, in tests: a beat said again is the beat before it, to the
+  sample, once the change has been eased over sixty-four frames; a
+  slice that follows says the first half of the same beat; the bar
+  after is the piece as it is, to the sample; and no frame of a change
+  jumps further than half as much again as the music does. A sketch,
+  `pieces/sketches/cut-again.txt`: a groove as it is, then with a fill
+  made of its second beat said again and halved, then climbing, a
+  beat said four times, half of it eight and a quarter of it sixteen.
+  Measured on it: each slice is the stretch it should be, within the
+  last bit of a file of 16, and the largest step is that of the
+  groove left alone, within a tenth.
+
+  **Heard by the author on 2026-12-02**, the three passages one after
+  the other in one file, ten seconds each: it holds. Asked whether
+  the fill is one that would be played or a record that skips, and
+  whether the climb climbs, the author said no more than that.
+
+  Left, of the cuts: nothing shuts the echo and the room. Of this one:
+  a slice is of the whole piece, not of one sound; it is said as it
+  was, never backwards, slower or higher; and it is counted in steps
+  from where it is said, so it cannot reach further back than the
+  steps just before it.
 
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and
