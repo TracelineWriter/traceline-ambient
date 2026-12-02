@@ -3152,6 +3152,7 @@ impl Piece {
         let mut motifs = Motifs::default();
         let mut swing: Option<f64> = None;
         let mut level = 1.0f32;
+        let mut clip = 0.0f32;
         let mut shimmer = 0.0f32;
         let mut walls = 0.0f32;
         let mut tuning: Option<(usize, String)> = None;
@@ -3623,6 +3624,9 @@ impl Piece {
                 (Block::Top, "level") => {
                     level = range(value, "a level", 0.25, 4.0).map_err(fail)?.0 as f32;
                 }
+                (Block::Top, "clip") => {
+                    clip = range(value, "a clip", 0.0, 9.0).map_err(fail)?.0 as f32;
+                }
                 (Block::Top, "shimmer") => {
                     shimmer = range(value, "a shimmer", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
@@ -3790,7 +3794,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, walls, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -4212,6 +4216,7 @@ impl Piece {
             sits,
             tuning,
             level,
+            clip,
             shimmer,
             walls,
             air,

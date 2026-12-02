@@ -174,6 +174,23 @@ impl Filter {
     }
 }
 
+/// Flattens what passes `knee` so that nothing passes `ceiling`, and
+/// leaves the rest exactly as it is.
+///
+/// Under the knee the sound is untouched. Above it the curve bends, with
+/// no corner where it starts, towards the ceiling, which it nears and
+/// never reaches. A peak a few milliseconds long that is flattened this
+/// way is not heard as distortion; turning the whole mix down for it is
+/// heard, as a dip after every drum.
+pub fn flatten(sample: f32, knee: f32, ceiling: f32) -> f32 {
+    let size = sample.abs();
+    if size <= knee {
+        return sample;
+    }
+    let room = ceiling - knee;
+    (knee + room * ((size - knee) / room).tanh()).copysign(sample)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,5 +288,26 @@ mod tests {
         // Three octaves either side it is all but untouched.
         assert!(through_a_dip(56.0) > 0.97);
         assert!(through_a_dip(3_600.0) > 0.97);
+    }
+
+    #[test]
+    fn a_flattened_peak_stays_under_the_ceiling_and_the_rest_is_untouched() {
+        // Under the knee, to the bit.
+        for sample in [0.0f32, 0.1, -0.3, 0.5] {
+            assert_eq!(flatten(sample, 0.5, 0.7), sample);
+        }
+        // Above it: under the ceiling however large, the same either
+        // side of zero, and never out of order.
+        let mut last = 0.5f32;
+        for step in 1..400 {
+            let sample = 0.5 + step as f32 * 0.01;
+            let out = flatten(sample, 0.5, 0.7);
+            assert!(out < 0.7 + 1e-6 && out >= last, "{sample} {out}");
+            assert_eq!(flatten(-sample, 0.5, 0.7), -out);
+            last = out;
+        }
+        // No corner at the knee: just above it the slope is still one.
+        let just = flatten(0.501, 0.5, 0.7);
+        assert!((just - 0.501).abs() < 1e-5, "{just}");
     }
 }
