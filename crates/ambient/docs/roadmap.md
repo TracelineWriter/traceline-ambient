@@ -1729,6 +1729,14 @@ the return, and the return is 0.14 dB quieter. `check` marks nothing it
 did not mark. The notes of the bars on the beats were not read from the
 render, as they were for the first part.
 
+The album was rendered again on 2026-12-02 with the first part and the
+return of the last as they now are: chords walked, drums that turn at
+the end of a phrase, a sequence that answers the theme. The six parts
+between have none of the three. The author listened to that render the
+same day and found it rather better, and asked for nothing more: the
+parts between stay as they are. Which of the two renders was heard, for
+loudspeakers or for headphones, and whether to its end, was not said.
+
 The cradle song of the last part is a fourth higher, note for note. The
 part sings the four phrases of the sixth part moved up three degrees,
 into D minor. Two of them, `rise` and `settle`, have a B, which is not a
