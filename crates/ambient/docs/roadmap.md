@@ -1140,7 +1140,11 @@ Built since, on 2026-12-01, and heard once:
   chords of the anthem: as they were, with the fall alone, and with the
   fall and the mix made around it, which is the one kept: the bass and
   the drums turned down, `pump` from 0.6 to 0.25, the whole turned up.
-  Heard on the pad of that sketch and nowhere else.
+  Heard on the pad of that sketch and nowhere else. **The theme of
+  the anthem was heard in that mix on 2026-12-02: it stands over the
+  chords.** Measured before that, the lead is 2 dB under the rest as
+  a whole and 5 to 6 dB over it between 400 Hz and 3 kHz, where it
+  sings. Not said of the choir, 13 dB under the lead.
 
 - **Toms made from their modes**, as the other struck instruments are:
   `tom`, a plain skin; `tom-taut`, the same skin stretched by the blow,
@@ -1155,6 +1159,13 @@ Built since, on 2026-12-01, and heard once:
   one after the other: all three stay, and the deep one is the choice
   for this music, not a verdict on the others. Their levels are set by
   measure: alone, their peaks stand at two thirds of the rhythm box's.
+  **Heard in `brut-build.txt` on 2026-12-02**, its last bar and the
+  riff after it: the toms are heard well enough. Measured before
+  that, they are 5 to 8 dB under the rest in each of their three
+  fills, and close to the recorded toms of a rhythm box, nearly all
+  in their lowest mode; recorded toms under a stick have 12 to 18 dB
+  more between 600 Hz and 5 kHz, which ours do not have and were not
+  asked to.
 
 - **Snare drums and cymbals made the same way**, with one thing more: a
   body may say that a noise goes on after its blow, how much, for how
@@ -1284,9 +1295,22 @@ What is left, by what the sketches ran into:
   fourth was made of the same metal with those numbers, kept from
   2.5 kHz up and falling four times as fast. **The author chose the
   fourth by ear**, heard after a recorded crash and the third, alone
-  and on two bars of the riff. Not heard: the hat of
-  `brut-cymbal.txt`, whose notes are now very short, and whether the
-  cymbal is still heard as saturated in the room. `cymbal-wash` is as it was, and no ear takes it for a
+  and on two bars of the riff. Not heard: whether the cymbal is still
+  heard as saturated in the room.
+- **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
+  written in eighth notes, in the room. Heard beside a recorded closed
+  hat: **ours rings more and is higher.** Measured on what was heard:
+  it does ring more, held by the room 16 dB under its stroke where
+  the recorded one has lost 40 dB in a quarter of a second; and it is
+  not higher but lower, around 3.8 kHz against 8.5, with lines
+  between 0.5 and 3.6 kHz where the recorded one has no note. A
+  recorded hat lies level from 4 to 16 kHz and has lost 17 dB a tenth
+  of a second after the stroke. `hat` was made, the cymbal's metal
+  kept above 6 kHz, short and dry. Three were proposed after the
+  recorded one, each alone and on two bars of the sketch: the metal
+  nearly alone, half metal and half noise, and nearly all noise.
+  **The author chose the first by ear.** The notation said a cymbal
+  written short is a hat; it no longer does. `cymbal-wash` is as it was, and no ear takes it for a
   cymbal; the riff keeps the drums' `crash`, chosen before. Measured on
   the way and not heard as a fault: the reverberation returns nothing
   of a stroke for 0.1 s, and holds the modes of a struck instrument

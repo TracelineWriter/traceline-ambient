@@ -28,7 +28,8 @@
 # - The toms are the first lead, given `tom-deep`: four strokes down in
 #   the last beat of the build, and two fills in the riff. They were
 #   made after this sketch was first heard, and are the one thing in it
-#   that is not a stand-in.
+#   that is not a stand-in. Heard here on 2026-12-02: they are heard
+#   well enough, at this level.
 #
 # The levels are set by measure, not by ear.
 #
