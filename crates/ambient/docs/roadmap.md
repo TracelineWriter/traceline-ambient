@@ -1573,6 +1573,21 @@ says nothing must sound exactly as it does now.
   where its machines stand, under enveloping sound, and each sound in a
   file of its own, under a way in and a way out.
 
+Built on 2026-12-02, of what a room is: `walls`, a setting of the piece,
+gives the room its first echoes. The reverberation answers a sound 97 ms
+after it and gives nothing before, a tail behind an instrument that
+stands nowhere; twelve echoes between 11 and 74 ms now come in between,
+of what each sound sends to the reverberation. Heard: the author
+listened on 2026-12-02 to one passage of Lantern without them and with
+them at `1`, three bars of the arpeggio alone and seven with the bass
+and the strings, and kept them. Measured on that passage: what they add
+stands 17 dB under the whole, which is 0.15 dB louder for it. With none
+asked, six renders, of four pieces and the two styles, are the same to
+the bit before and after. No shipped piece asks for them, Lantern
+included: which do is not said. Left: it is one amount for the whole
+piece, every sound has the same walls at the same distance, and nothing
+was heard on headphones, on sampled instruments or under a band.
+
 ## A live side: the music follows events
 
 Today a piece changes with time alone, section after section, and from

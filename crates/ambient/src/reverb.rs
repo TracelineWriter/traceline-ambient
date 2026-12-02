@@ -162,6 +162,93 @@ impl Shimmer {
     }
 }
 
+/// The first echoes of a room: when each arrives, in seconds, how strong
+/// it is, and whether it comes from the other side. Twelve between 11 and
+/// 74 ms, six for each ear, none at a whole multiple of another, weaker as
+/// they come later and turned over now and then so that a held tone does
+/// not find them all in step.
+///
+/// The network above gives nothing back before its shortest line, 97 ms:
+/// a tail with nothing in front of it, which is a hall heard from nowhere
+/// in particular. These are the walls nearest the sound, what tells the
+/// ear how far away it stands.
+const EARLY: [[(f64, f32, bool); 6]; 2] = [
+    [
+        (0.0113, 0.80, false),
+        (0.0197, -0.62, true),
+        (0.0271, 0.55, false),
+        (0.0379, 0.45, true),
+        (0.0523, -0.36, false),
+        (0.0689, 0.28, true),
+    ],
+    [
+        (0.0131, 0.80, false),
+        (0.0179, -0.64, true),
+        (0.0293, 0.53, false),
+        (0.0411, 0.44, true),
+        (0.0557, -0.35, false),
+        (0.0743, 0.27, true),
+    ],
+];
+
+/// Above this frequency, in hertz, a wall gives back less and less.
+const EARLY_TOP_HERTZ: f64 = 5_000.0;
+
+/// The first echoes of a room, for what is sent to the reverberation:
+/// heard only in a piece that asks for its `walls`.
+pub(crate) struct Early {
+    memory: [Box<[f32]>; 2],
+    position: usize,
+    /// Each echo of each side: how many frames back, and how strong.
+    taps: [[(usize, f32, usize); 6]; 2],
+    top: [f32; 2],
+    top_share: f32,
+}
+
+impl Early {
+    pub(crate) fn new(sample_rate: f64) -> Self {
+        let frames = |seconds: f64| ((seconds * sample_rate) as usize).max(1);
+        let longest = EARLY
+            .iter()
+            .flatten()
+            .map(|tap| frames(tap.0))
+            .max()
+            .unwrap_or(1);
+        Self {
+            memory: [0, 1].map(|_| vec![0.0; longest + 1].into_boxed_slice()),
+            position: 0,
+            taps: [0, 1].map(|side| {
+                EARLY[side].map(|(seconds, gain, across)| {
+                    (frames(seconds), gain, if across { 1 - side } else { side })
+                })
+            }),
+            top: [0.0; 2],
+            top_share: (1.0 - (-std::f64::consts::TAU * EARLY_TOP_HERTZ / sample_rate).exp())
+                .min(1.0) as f32,
+        }
+    }
+
+    /// One frame in, its first echoes out.
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let size = self.memory[0].len();
+        self.memory[0][self.position] = left;
+        self.memory[1][self.position] = right;
+        let mut out = [0.0f32; 2];
+        for (side, sample) in out.iter_mut().enumerate() {
+            let mut sum = 0.0;
+            for (back, gain, from) in self.taps[side] {
+                let at = self.position + size - back;
+                sum += gain * self.memory[from][if at >= size { at - size } else { at }];
+            }
+            let top = self.top[side] + self.top_share * (sum - self.top[side]);
+            self.top[side] = if top.abs() < 1e-20 { 0.0 } else { top };
+            *sample = self.top[side];
+        }
+        self.position = (self.position + 1) % size;
+        (out[0], out[1])
+    }
+}
+
 fn next_prime(mut n: usize) -> usize {
     loop {
         if n >= 2
@@ -309,6 +396,29 @@ fn hadamard(values: &mut [f32; LINES]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_echoes_come_before_the_network_answers_and_are_over_by_then() {
+        let rate = 48_000.0;
+        let mut early = Early::new(rate);
+        let shortest = (LENGTHS[0] * rate) as usize;
+        let (mut first, mut last, mut energy) = (None, 0, 0.0f64);
+        for frame in 0..shortest * 2 {
+            let click = if frame == 0 { 1.0 } else { 0.0 };
+            let (left, right) = early.tick(click, click);
+            if left.abs() + right.abs() > 1e-4 {
+                first.get_or_insert(frame);
+                last = frame;
+            }
+            energy += f64::from(left * left + right * right);
+        }
+        // Nothing for the first hundredth of a second: a wall is not
+        // the instrument.
+        assert!(first.unwrap() > (0.010 * rate) as usize, "{first:?}");
+        assert!(last < shortest, "{last} {shortest}");
+        // About as much as went in, a little less for the top it loses.
+        assert!((1.0..4.0).contains(&energy), "{energy}");
+    }
 
     /// How much louder than it went in a held sine comes back, in
     /// decibels, once the network has settled on it.
