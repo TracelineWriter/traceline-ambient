@@ -73,7 +73,7 @@ use crate::groove::{
 use crate::instrument::{Instrument, Label};
 use crate::piece::{
     note_name, Aim, Arp, Bite, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass,
-    Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What,
+    Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What,
     WindProfile, BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
@@ -2410,6 +2410,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         "strike" => Some("is struck apart from its level"),
         "length" => Some("says how much of a note sounds"),
         "from" => Some("starts its notes inside a recording"),
+        "slices" => Some("cuts a recording into slices"),
         _ => None,
     };
     // The strings are struck too, where an instrument plays their chords.
@@ -2615,6 +2616,11 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     };
     let setting = Setting::named(name).ok_or_else(unknown)?;
     let machine_id = Machine::named(machine).ok_or_else(unknown)?;
+    if setting == Setting::Pan && matches!(machine_id, Machine::Bass | Machine::Pad) {
+        return Err(format!(
+            "the {machine} has no « pan »: the bass is in the middle and the pad on both sides. Write it under a sequence or a lead, as in [sound lead]"
+        ));
+    }
     let slot = sounds.slot(machine_id, setting).ok_or_else(unknown)?;
     *slot = setting_value(setting, name, value)?;
     Ok(())
@@ -4079,8 +4085,16 @@ impl Piece {
                     })?
             }
         };
-        sounds.sequence2 = sounds.sequence;
-        sounds.lead2 = sounds.lead;
+        // A second line takes after the first in everything but where it
+        // stands, which is across from it.
+        sounds.sequence2 = Patch {
+            pan: sounds.sequence2.pan,
+            ..sounds.sequence
+        };
+        sounds.lead2 = Patch {
+            pan: sounds.lead2.pan,
+            ..sounds.lead
+        };
         for (machine, key, value, line) in &seconds {
             set_sound(&mut sounds, machine, key, value).map_err(|message| PieceError {
                 line: *line,
@@ -6533,11 +6547,35 @@ kick: as floor
             (Wave::Triangle, 0.5)
         );
         assert_eq!((sounds.lead.wave, sounds.lead.level), (Wave::Saw, 1.0));
-        assert_eq!(sounds.sequence2, sounds.sequence);
+        // In everything but where it stands, which is across from the
+        // first.
+        let moved = |second: Patch, first: Patch| Patch {
+            pan: first.pan,
+            ..second
+        };
+        assert_eq!(moved(sounds.sequence2, sounds.sequence), sounds.sequence);
         assert_eq!(sounds.sequence2.resonance, 3.0);
-        // Left alone, each second is the first.
+        assert!(sounds.sequence2.pan > 0.0 && sounds.sequence.pan < 0.0);
+        // Left alone, each second is the first, across from it.
         let plain = Sounds::default();
-        assert_eq!((plain.lead2, plain.sequence2), (plain.lead, plain.sequence));
+        assert_eq!(moved(plain.lead2, plain.lead), plain.lead);
+        assert_eq!(moved(plain.sequence2, plain.sequence), plain.sequence);
+        // A first that is moved does not take its second with it, and a
+        // second is moved by its own block. The bass has no place to be
+        // moved from.
+        let panned = Piece::parse(
+            "[sound lead]\npan -0.6\n[sound sequence2]\npan 1\n[a]\nbars 1\nlead: a4:16",
+        )
+        .unwrap()
+        .sounds;
+        assert_eq!((panned.lead.pan, panned.lead2.pan), (-0.6, plain.lead2.pan));
+        assert_eq!(panned.sequence2.pan, 1.0);
+        let refused = Piece::parse("[sound bass]\npan 0.5\n[a]\nbars 1\nbass: a1:16");
+        let message = refused.unwrap_err().to_string();
+        assert!(
+            message.contains("line 2") && message.contains("in the middle"),
+            "{message}"
+        );
         // Each track is a track of its own, with its notes, slides and
         // motifs.
         let layers: Vec<Layer> = piece.sections[0]
@@ -8232,9 +8270,19 @@ kick: as floor
             curved.sections[0].curves[0].aim,
             Aim::Sound(Machine::Sequence2, Setting::From)
         );
+        // Cut into slices, the note is the slice: a number of them, and
+        // none unless told.
+        assert_eq!(plain.sequence2.slices, 0.0);
+        let cut = sounds("[sound sequence2]\ninstrument recording break\nslices 16");
+        assert_eq!(cut.sequence2.slices, 16.0);
         // Out of its range, or asked of what is given no recording, it
         // is refused with who has it.
         for (block, said) in [
+            (
+                "[sound sequence2]\nslices 65",
+                "slices must be between 0 and 64",
+            ),
+            ("[sound pad]\nslices 4", "only a line of single notes"),
             (
                 "[sound sequence2]\nfrom 4000",
                 "from must be between 0 and 3600",

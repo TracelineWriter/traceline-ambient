@@ -370,6 +370,16 @@ impl LfoShape {
     ];
 }
 
+/// Where each line stands between left and right unless a piece says
+/// otherwise, as a `pan`: the lead all but in the middle, a shade to the
+/// right, the sequence leaning left without being left there, and a
+/// second line of a kind across from the first. They are what an ear
+/// settled; the mix has them as levels of its own, in `machines`.
+pub(crate) const PAN_SEQUENCE: f32 = -0.22;
+pub(crate) const PAN_LEAD: f32 = 0.05;
+pub(crate) const PAN_SEQUENCE2: f32 = 0.22;
+pub(crate) const PAN_LEAD2: f32 = -0.22;
+
 /// How one of the monophonic synthesisers is set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Patch {
@@ -515,6 +525,13 @@ pub struct Patch {
     /// a long dark note that dies in such a room falls and comes back
     /// with it, and is heard to be played again.
     pub still: f32,
+    /// Where it stands between left and right in the stereo mix, from
+    /// `-1`, all to the left, to `1`, all to the right, and around the
+    /// listener for headphones. Each line has a place of its own unless
+    /// a piece says otherwise: see [`PAN_SEQUENCE`] and those beside it.
+    /// The bass is in the middle and the pad on both sides, whatever
+    /// this says.
+    pub pan: f32,
     /// How much of a cloud of grains is laid beside it, `1` being about
     /// as loud as a full chorus: its last few seconds played back as
     /// many short pieces of it at once, either side of it. The sound
@@ -581,6 +598,10 @@ pub struct Patch {
     /// from, for a line that is given one: `0`, the default, is where
     /// the recording starts. Nothing else has a use for it.
     pub from: f32,
+    /// How many equal slices its recording is cut into, from where its
+    /// notes start to its end, for a line that is given one: the note is
+    /// then the slice, and not the pace. `0`, the default, cuts nothing.
+    pub slices: f32,
     /// What plays the line in place of the synthesiser, if the piece
     /// names an instrument for it; see [`Played`].
     pub(crate) played: Option<Played>,
@@ -818,6 +839,7 @@ pub(crate) enum Setting {
     Echo,
     Reverb,
     Still,
+    Pan,
     Cloud,
     Grain,
     Scatter,
@@ -834,6 +856,7 @@ pub(crate) enum Setting {
     Strike,
     Length,
     From,
+    Slices,
     Tone,
     Phaser,
     Pump,
@@ -841,7 +864,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 55] = [
+    pub(crate) const NAMED: [(&'static str, Self); 57] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -877,6 +900,7 @@ impl Setting {
         ("echo", Self::Echo),
         ("reverb", Self::Reverb),
         ("still", Self::Still),
+        ("pan", Self::Pan),
         ("cloud", Self::Cloud),
         ("grain", Self::Grain),
         ("scatter", Self::Scatter),
@@ -892,6 +916,7 @@ impl Setting {
         ("level", Self::Level),
         ("strike", Self::Strike),
         ("from", Self::From),
+        ("slices", Self::Slices),
         ("length", Self::Length),
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
@@ -930,7 +955,7 @@ impl Setting {
             Self::Ratio => (0.25, 16.0),
             Self::Index => (0.0, 12.0),
             Self::Bark | Self::Tine | Self::Scan | Self::Still => (0.0, 1.0),
-            Self::Travel => (-1.0, 1.0),
+            Self::Travel | Self::Pan => (-1.0, 1.0),
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
@@ -950,6 +975,7 @@ impl Setting {
             Self::Level | Self::Strike => (0.0, 2.0),
             Self::Length => (0.05, 1.0),
             Self::From => (0.0, 3600.0),
+            Self::Slices => (0.0, 64.0),
             Self::Phaser => (0.01, 5.0),
         }
     }
@@ -1001,8 +1027,16 @@ impl Sounds {
         // And it holds a chord for all its length, its release joining
         // one to the next.
         if machine == Machine::Pad
-            && matches!(setting, Setting::Strike | Setting::Length | Setting::From)
+            && matches!(
+                setting,
+                Setting::Strike | Setting::Length | Setting::From | Setting::Slices
+            )
         {
+            return None;
+        }
+        // The bass is in the middle and the pad on both sides: neither
+        // has a place to be moved from.
+        if setting == Setting::Pan && matches!(machine, Machine::Bass | Machine::Pad) {
             return None;
         }
         // And only the pad has a chord to drive as one sound.
@@ -1084,6 +1118,7 @@ impl Sounds {
             Setting::Echo => &mut patch.echo,
             Setting::Reverb => &mut patch.reverb,
             Setting::Still => &mut patch.still,
+            Setting::Pan => &mut patch.pan,
             Setting::Cloud => &mut patch.cloud,
             Setting::Grain => &mut patch.grain,
             Setting::Scatter => &mut patch.scatter,
@@ -1100,6 +1135,7 @@ impl Sounds {
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
             Setting::From => &mut patch.from,
+            Setting::Slices => &mut patch.slices,
             Setting::Pump => &mut patch.pump,
             Setting::Tone | Setting::Phaser | Setting::Grind => return None,
         })
@@ -1184,6 +1220,7 @@ impl Default for Sounds {
             echo: 1.0,
             reverb: 1.0,
             still: 0.0,
+            pan: PAN_SEQUENCE,
             cloud: 0.0,
             grain: 0.25,
             scatter: 0.5,
@@ -1197,6 +1234,7 @@ impl Default for Sounds {
             rate: 0.25,
             turn: 0.0,
             from: 0.0,
+            slices: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1248,6 +1286,7 @@ impl Default for Sounds {
             echo: 1.0,
             reverb: 1.0,
             still: 0.0,
+            pan: PAN_LEAD,
             cloud: 0.0,
             grain: 0.25,
             scatter: 0.5,
@@ -1261,6 +1300,7 @@ impl Default for Sounds {
             rate: 0.25,
             turn: 0.0,
             from: 0.0,
+            slices: 0.0,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1271,8 +1311,15 @@ impl Default for Sounds {
         Self {
             sequence,
             lead,
-            sequence2: sequence,
-            lead2: lead,
+            // A second line of a kind stands across from the first.
+            sequence2: Patch {
+                pan: PAN_SEQUENCE2,
+                ..sequence
+            },
+            lead2: Patch {
+                pan: PAN_LEAD2,
+                ..lead
+            },
             // Round and dark.
             bass: Patch {
                 cutoff: 210.0,
@@ -1316,6 +1363,7 @@ impl Default for Sounds {
                 echo: 0.0,
                 reverb: 0.0,
                 still: 0.0,
+                pan: 0.0,
                 cloud: 0.0,
                 grain: 0.25,
                 scatter: 0.5,
@@ -1329,6 +1377,7 @@ impl Default for Sounds {
                 rate: 0.25,
                 turn: 0.0,
                 from: 0.0,
+                slices: 0.0,
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
@@ -1381,6 +1430,7 @@ impl Default for Sounds {
                 echo: 0.0,
                 reverb: 1.0,
                 still: 0.0,
+                pan: 0.0,
                 cloud: 0.0,
                 grain: 0.25,
                 scatter: 0.5,
@@ -1394,6 +1444,7 @@ impl Default for Sounds {
                 rate: 0.25,
                 turn: 0.0,
                 from: 0.0,
+                slices: 0.0,
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
@@ -4097,7 +4148,14 @@ mod tests {
         for (_, setting) in Setting::NAMED {
             let synth = !matches!(setting, Setting::Tone | Setting::Phaser | Setting::Grind);
             for machine in [Machine::Sequence, Machine::Bass, Machine::Lead] {
-                assert_eq!(has(&mut sounds, machine, setting), synth, "{setting:?}");
+                // The bass is in the middle: it has no place to be moved
+                // from.
+                let placed = setting != Setting::Pan || machine != Machine::Bass;
+                assert_eq!(
+                    has(&mut sounds, machine, setting),
+                    synth && placed,
+                    "{setting:?}"
+                );
             }
             // The strike is for the instrument that may play their chords.
             let strings = matches!(

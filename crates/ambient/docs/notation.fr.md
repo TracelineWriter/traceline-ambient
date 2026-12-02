@@ -1176,10 +1176,12 @@ qu'elle s'éteint.
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
 | `pump` | Combien il cède sous la grosse caisse, comme part de ce que demande le `pump` de `[sound drums]`. 1 le prend entier, 0 joue au travers | 0 à 1 | 0 | 1 | 0 |
+| `pan` | Sa place entre la gauche et la droite : -1 est tout à gauche, 0 le milieu, 1 tout à droite. Une séquence ou un solo en a un ; la basse est au milieu et la nappe des deux côtés, et ni l'une ni l'autre ne se déplace. Sans rien dire, chaque ligne est là où elle a toujours été : le solo presque au milieu, la séquence penchée à gauche, et une seconde ligne en face de sa première (`sequence2` à 0.22, `lead2` à -0.22). Où qu'elle soit, une ligne est aussi forte. Au casque, c'est une place autour de l'auditeur, 1 à hauteur de l'oreille droite | -1 à 1 | -0.22 | aucun | 0.05 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 | `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
 | `from` | Pour une ligne à qui l'on donne un enregistrement : à combien de secondes de son début une note le prend. Voir [Un enregistrement venu de l'extérieur](#un-enregistrement-venu-de-lextérieur) | 0 à 3600 | 0 | 0 | 0 |
+| `slices` | Pour une ligne à qui l'on donne un enregistrement : en combien de tranches égales il est coupé, de l'endroit où ses notes le prennent jusqu'à sa fin. La note est alors la tranche. 0 ne coupe rien | 0 à 64 | 0 | 0 | 0 |
 
 `length` est l'articulation d'une ligne. Sauf indication contraire, une
 séquence est détachée, chaque note lâchée aux trois quarts de sa durée, une
@@ -2037,14 +2039,42 @@ le baisser, comme `level`. `reverb` est sa part de réverbération, un
 soliste, qui en a un sauf indication, écrivez `vibrato 0`. Il passe par
 ce par quoi passe tout le morceau avant de sortir.
 
+**Les tranches.** `slices` coupe l'enregistrement en autant de parts
+égales, de l'endroit où ses notes le prennent, que dit `from`, jusqu'à
+sa fin. La note est alors la tranche, et non plus l'allure : `c4` est la
+première, `c#4` la deuxième, chaque demi-ton au-dessus la suivante, et
+chacune se lit telle qu'elle a été faite. Une note qui ne nomme aucune
+tranche, sous `c4` ou après la dernière, se tait. Une note plus longue
+que sa tranche continue dans la suivante. Deux mesures coupées en seize
+sont seize croches, à écrire dans n'importe quel ordre :
+
+```text
+[sound sequence]
+instrument recording break
+from 0.6
+slices 16
+
+[beat]
+bars 2
+sequence: c4:2 c4:2 d4:2 c#4:2 f4:2 d#4:2 d4:2 d#5:2 | c4:2 c#5:2 bb4:2 a4:2 c4:2 c4:2 d5:2 d#5:2 |
+```
+
+**À l'envers.** Un `~` devant une note, qui sur un synthétiseur est un
+glissé, lit l'enregistrement à l'envers pour cette note : le passage
+qu'elle aurait lu à l'endroit, son dernier instant d'abord. `~d4:2` est
+la troisième tranche retournée, et `~c4:32` deux mesures depuis leur fin.
+Elle entre pendant l'`attack` de la ligne, comme toute note qui commence
+à l'intérieur d'un enregistrement.
+
 Un [accord](#des-accords-sur-une-ligne) sur une telle ligne lit
-l'enregistrement à autant d'allures à la fois, et la
-[pédale](#la-pédale) ne lui fait rien.
+l'enregistrement à autant d'allures à la fois, ou autant de tranches, et
+la [pédale](#la-pédale) ne lui fait rien.
 
 Un enregistrement n'a pas de tempo que le moteur connaisse : fait au
 tempo du morceau, il tombe sur ses mesures, et sinon non.
 `pieces/sketches/recording-break.txt` joue deux mesures de la batterie du
-moteur, rendues dans un fichier, de chacune de ces façons.
+moteur, rendues dans un fichier, de chacune de ces façons, et
+`recording-slices.txt` les coupe en tranches et en retourne certaines.
 
 ## Les courbes
 
@@ -3094,7 +3124,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   seconde. Et rien n'arrondit l'escalier d'un son lu lentement, comme le
   faisait le filtre après un vieux convertisseur : c'est le son d'un
   convertisseur nu.
-- Pas de placement gauche-droite par piste.
+- Une séquence et un solo ont un `pan` ; le morceau ne place rien
+  d'autre : la basse, la nappe, les cordes, la batterie, l'écho et une
+  ligne confiée à un instrument restent là où le moteur les met. Une
+  seconde ligne ne suit pas sa première quand on la déplace.
 - Un tambour a un niveau et un kit à lui, et rien de plus : les six
   partagent un seul `drive`, une seule usure, une seule part d'écho et de
   salle. Sur la batterie enregistrée, le niveau d'un tambour est pris au
@@ -3169,16 +3202,19 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   plus doux. Une ligne ne peut pas non plus recevoir l'un des six
   instruments qu'une boucle fabrique pour elle-même : `pad`, `strings`,
   `flute`, `reed`, `glass` ou `pluck`.
-- Un enregistrement venu de l'extérieur se lit à l'endroit, depuis un
-  point par note, à l'allure que sa note demande : il ne se lit pas à
-  l'envers, ne s'allonge ni ne se raccourcit sans que sa hauteur bouge,
-  et le moteur ne connaît pas son tempo, donc rien ne le cale sur les
-  mesures d'un morceau. Il ne se découpe en tranches que par l'endroit où
-  commence chaque note, en secondes. Il n'a qu'un canal, au milieu, et
-  son fichier est en 16 bits. Ni une partie générée ni les grilles de
-  batterie ne peuvent en recevoir un ; `check` et le lecteur de bureau ne
-  reçoivent pas d'enregistrements, et lisent une telle ligne comme un
-  silence.
+- Un enregistrement venu de l'extérieur ne s'allonge ni ne se raccourcit
+  sans que sa hauteur bouge, et le moteur ne connaît pas son tempo, donc
+  rien ne le cale sur les mesures d'un morceau. Ses tranches sont des
+  parts égales de ce qui se trouve entre l'endroit où ses notes le
+  prennent et sa fin : rien n'y cherche les coups, une tranche a l'allure
+  à laquelle elle a été faite, et il y en a soixante-quatre au plus, dont
+  une ligne atteint celles que ses notes peuvent nommer. Une note se lit
+  à l'endroit ou à l'envers d'un bloc, à une seule allure : l'allure ne
+  bouge pas à l'intérieur d'une note, donc pas de scratch. Il n'a qu'un
+  canal, au milieu, et son fichier est en 16 bits. Ni une partie générée
+  ni les grilles de batterie ne peuvent en recevoir un ; `check` et le
+  lecteur de bureau ne reçoivent pas d'enregistrements, et lisent une
+  telle ligne comme un silence.
 - Au casque, chaque machine d'un morceau écrit a sa place autour de la
   tête : la séquence à gauche, le solo à droite, leurs échos loin de l'autre
   côté, les cordes larges, la batterie comme un kit vu de face, et un vent
