@@ -1114,6 +1114,7 @@ filter that opens when a note starts and closes as it dies.
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
 | `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
 | `pump` | How much it gives way under the kick, as a share of what the `pump` of `[sound drums]` asks. 1 takes all of it, 0 plays through | 0 to 1 | 0 | 1 | 0 |
+| `pan` | Where it stands between left and right: -1 is all to the left, 0 the middle, 1 all to the right. A sequence or a lead has it; the bass is in the middle and the pad on both sides, and neither can be moved. Left unsaid, each line is where it always was: the lead all but in the middle, the sequence leaning left, and a second line across from its first (`sequence2` at 0.22, `lead2` at -0.22). Wherever it stands a line is as loud. For headphones it is a place around the listener, 1 level with the right ear | -1 to 1 | -0.22 | none | 0.05 |
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
 | `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
 | `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
@@ -2925,7 +2926,10 @@ are not forgotten and so that a writer does not look for what is not there.
   amount, not by a number of bits or of readings a second. And nothing
   rounds the staircase of a sound read slowly, as the filter after an
   old converter did: it is the sound of a bare one.
-- No left-to-right placement for a track.
+- A sequence and a lead have a `pan`; nothing else is placed by the
+  piece: the bass, the pad, the strings, the drums, the echo and a line
+  given an instrument stand where the engine has them. A second line
+  does not follow a first that is moved.
 - A drum has a level and a kit of its own, and no more: the six share
   one `drive`, one wear, and one share of the echo and of the room. On
   the recorded kit a drum's level is taken as it is struck: a curve

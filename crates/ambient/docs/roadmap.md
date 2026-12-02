@@ -1620,6 +1620,19 @@ included: which do is not said. Left: it is one amount for the whole
 piece, every sound has the same walls at the same distance, and nothing
 was heard on headphones, on sampled instruments or under a band.
 
+Built on 2026-12-02, the first of those settings: `pan`, where a
+sequence or a lead stands between left and right, and around the
+listener for headphones. The fixed cast stays: the setting's default is
+the place each line had, and a line that is moved keeps its weight.
+Measured: with none written, 35 renders, of every shipped piece and of
+Foundry, five of them for headphones, are the same to the bit before and
+after. Heard: the author listened the same day to the sketch `pan`,
+the arpeggio of Lantern where a sequence stands, then crossing from the
+left to the right under a lead that does not move, and kept the
+setting. Nothing was heard for headphones. Left: the bass, the pad, the strings, the drums and
+the echo are not placed by the piece, nor a line given an instrument;
+and a second line stays where it was when its first is moved.
+
 ## A live side: the music follows events
 
 Today a piece changes with time alone, section after section, and from
@@ -2214,7 +2227,8 @@ What is left is mostly for the day the engine is in the application:
 - A written piece is about a decibel narrower in stereo since the lead
   came to the middle. If that is missed on loudspeakers, widen the strings
   and the echo, not the two voices.
-- A piece cannot choose where its machines stand.
+- A piece chooses where its sequences and its leads stand, with `pan`,
+  and nothing else: see *A desk the piece sets*.
 - The lofi band is placed as the stereo mix it makes, not player by
   player; a synthesiser of several voices is thick and not wide, being one
   sound in one place.

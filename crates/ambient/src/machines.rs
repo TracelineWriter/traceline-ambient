@@ -26,6 +26,7 @@ use crate::piece::{
     Bite, DrumKit, Event, Layer, Lfo, LfoShape, Pass, Patch, Played, Sounds, Table, Vowel, Wave,
     WindProfile,
 };
+use crate::piece::{PAN_LEAD, PAN_LEAD2, PAN_SEQUENCE, PAN_SEQUENCE2};
 use crate::rng::Rng;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
@@ -45,6 +46,52 @@ const LEAD_FAR: f32 = 0.58;
 /// The second lead: as far to the left as the sequence is.
 const SECOND_NEAR: f32 = 0.70;
 const SECOND_FAR: f32 = 0.49;
+/// What a line that is given a `pan` of its own has in its two sides
+/// together, as a power: what the pairs above have, so that a line is no
+/// louder or quieter for having been moved.
+const PANNED_POWER: f32 = 0.73;
+
+/// How far round the listener a `pan` of `1` is for headphones, in
+/// degrees: level with the right ear.
+const PAN_DEGREES: f64 = 90.0;
+
+/// How much of line `index` of [`SYNTHS`] the left side and the right
+/// side take. A line left where it stands has the levels it always had;
+/// one that is moved is shared between the sides at equal power. The
+/// bass is in the middle and the pad is on both sides already.
+fn sides(index: usize, pan: f32) -> (f32, f32) {
+    let (usual, own) = match index {
+        0 => (PAN_SEQUENCE, (SEQUENCE_NEAR, SEQUENCE_FAR)),
+        2 => (PAN_LEAD, (LEAD_FAR, LEAD_NEAR)),
+        3 => (PAN_SEQUENCE2, (SEQUENCE_FAR, SEQUENCE_NEAR)),
+        4 => (PAN_LEAD2, (SECOND_NEAR, SECOND_FAR)),
+        _ => return (0.5, 0.5),
+    };
+    if pan == usual {
+        return own;
+    }
+    let angle = (pan.clamp(-1.0, 1.0) + 1.0) * PI / 4.0;
+    let whole = PANNED_POWER.sqrt();
+    (whole * angle.cos(), whole * angle.sin())
+}
+
+/// Where line `index` stands around the listener for headphones, in
+/// degrees to the right of straight ahead.
+fn bearing(index: usize, pan: f32) -> f64 {
+    let (usual, own) = match index {
+        0 => (PAN_SEQUENCE, SEQUENCE_AT),
+        2 => (PAN_LEAD, LEAD_AT),
+        3 => (PAN_SEQUENCE2, SEQUENCE2_AT),
+        4 => (PAN_LEAD2, LEAD2_AT),
+        _ => return 0.0,
+    };
+    if pan == usual {
+        own
+    } else {
+        PAN_DEGREES * f64::from(pan.clamp(-1.0, 1.0))
+    }
+}
+
 const SEQUENCE_LEVEL: f32 = 0.42;
 const BASS_LEVEL: f32 = 0.55;
 const LEAD_LEVEL: f32 = 0.5;
@@ -1783,6 +1830,9 @@ struct Mix {
     /// How much of what each sends to the reverberation goes to the room
     /// that holds still.
     still: [f32; SYNTHS],
+    /// How much of each the left side and the right side take: see
+    /// [`sides`].
+    sides: [(f32, f32); SYNTHS],
     /// How much of a cloud of grains each has beside it.
     cloud: [f32; SYNTHS],
     /// How much each gives way under the kick, as a share of what the
@@ -1815,6 +1865,19 @@ struct Mix {
     drum: [f32; Drum::COUNT],
 }
 
+/// The `pan` of each of [`SYNTHS`].
+fn pans(sounds: &Sounds) -> [f32; SYNTHS] {
+    [
+        sounds.sequence,
+        sounds.bass,
+        sounds.lead,
+        sounds.sequence2,
+        sounds.lead2,
+        sounds.pad,
+    ]
+    .map(|patch| patch.pan)
+}
+
 impl Mix {
     fn of(sounds: &Sounds) -> Self {
         let synths = [
@@ -1830,6 +1893,7 @@ impl Mix {
             reverb: synths.map(|patch| patch.reverb),
             chorus: synths.map(|patch| patch.chorus),
             still: synths.map(|patch| patch.still),
+            sides: std::array::from_fn(|index| sides(index, synths[index].pan)),
             cloud: synths.map(|patch| patch.cloud),
             pump: synths.map(|patch| patch.pump),
             crush: synths.map(|patch| patch.crush),
@@ -1900,6 +1964,8 @@ impl Mix {
             step(&mut self.reverb[index], goal.reverb[index]);
             step(&mut self.chorus[index], goal.chorus[index]);
             step(&mut self.still[index], goal.still[index]);
+            step(&mut self.sides[index].0, goal.sides[index].0);
+            step(&mut self.sides[index].1, goal.sides[index].1);
             step(&mut self.cloud[index], goal.cloud[index]);
             step(&mut self.pump[index], goal.pump[index]);
             step(&mut self.crush[index], goal.crush[index]);
@@ -2360,7 +2426,8 @@ const WIND_PLACED: f32 = 1.1;
 const PLACED_LEVEL: f32 = 1.0;
 
 impl Stage {
-    fn new(sample_rate: f64) -> Self {
+    /// `pans` says where the lines stand: see [`bearing`].
+    fn new(pans: [f32; SYNTHS], sample_rate: f64) -> Self {
         let at = |degrees: f64| Orbit::new((degrees / 360.0).rem_euclid(1.0), 0.0, sample_rate);
         let moving = |degrees: f64, seconds: f64| {
             Orbit::new(
@@ -2370,10 +2437,10 @@ impl Stage {
             )
         };
         Self {
-            sequence: at(SEQUENCE_AT),
-            lead: at(LEAD_AT),
-            sequence2: at(SEQUENCE2_AT),
-            lead2: at(LEAD2_AT),
+            sequence: at(bearing(0, pans[0])),
+            lead: at(bearing(2, pans[2])),
+            sequence2: at(bearing(3, pans[3])),
+            lead2: at(bearing(4, pans[4])),
             centre: at(0.0),
             snare: at(SNARE_AT),
             hat: at(HAT_AT),
@@ -2384,6 +2451,19 @@ impl Stage {
                 moving(WIND_AT, WIND_TURN_SECONDS.1),
             ],
             kit: Pair::new(30.0, sample_rate),
+        }
+    }
+
+    /// Puts the lines where `pans` says they stand. Each goes there
+    /// over a moment, as anything placed does.
+    fn place(&mut self, pans: [f32; SYNTHS]) {
+        for (orbit, index) in [
+            (&mut self.sequence, 0),
+            (&mut self.lead, 2),
+            (&mut self.sequence2, 3),
+            (&mut self.lead2, 4),
+        ] {
+            orbit.face((bearing(index, pans[index]) / 360.0).rem_euclid(1.0));
         }
     }
 
@@ -2503,6 +2583,8 @@ pub(crate) struct Machines {
     mix_glide: f32,
     /// Where they are heard from, when the piece is for headphones.
     stage: Option<Stage>,
+    /// Where the piece has its lines stand, for a stage made later.
+    pans: [f32; SYNTHS],
     /// What makes their stereo mix wider, when it is for loudspeakers.
     widen: Widen,
     /// Which machines are heard, and how much of the wind is let through
@@ -2582,6 +2664,7 @@ impl Machines {
             mix_goal: Mix::of(sounds),
             mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
             stage: None,
+            pans: pans(sounds),
             widen: Widen::new(STEREO_BREADTH.0, STEREO_BREADTH.1, rate),
             heard: Heard::ALL,
             wind_heard: 1.0,
@@ -2606,7 +2689,7 @@ impl Machines {
     /// Places the machines around the listener, for headphones. Without
     /// this they play in plain stereo, which is what loudspeakers want.
     pub(crate) fn for_headphones(&mut self) {
-        self.stage = Some(Stage::new(f64::from(self.sample_rate)));
+        self.stage = Some(Stage::new(self.pans, f64::from(self.sample_rate)));
     }
 
     /// Changes how the machines are set, while they play. Notes already
@@ -2643,6 +2726,10 @@ impl Machines {
         self.kits = kits(sounds);
         // The levels glide to their new values: a jump would click.
         self.mix_goal = Mix::of(sounds);
+        self.pans = pans(sounds);
+        if let Some(stage) = &mut self.stage {
+            stage.place(self.pans);
+        }
         // Once a piece has asked for effects it keeps them, so that an
         // amount gliding back to the usual gets there.
         self.effects |= self.mix_goal.has_effects();
@@ -3032,8 +3119,8 @@ impl Machines {
         // comes from. Further apart, as they were, a whole album has its
         // melody in one ear and its accompaniment in the other.
         let notes = (
-            SEQUENCE_NEAR * sequence + LEAD_FAR * lead,
-            SEQUENCE_FAR * sequence + LEAD_NEAR * lead,
+            mix.sides[0].0 * sequence + mix.sides[2].0 * lead,
+            mix.sides[0].1 * sequence + mix.sides[2].1 * lead,
         );
         // A second line of a kind stands across from the first: the
         // second lead to the left where the first is a shade right, the
@@ -3051,8 +3138,8 @@ impl Machines {
         };
         let notes = if self.seconds_awake {
             (
-                notes.0 + SEQUENCE_FAR * sequence2 + SECOND_NEAR * lead2,
-                notes.1 + SEQUENCE_NEAR * sequence2 + SECOND_FAR * lead2,
+                notes.0 + mix.sides[3].0 * sequence2 + mix.sides[4].0 * lead2,
+                notes.1 + mix.sides[3].1 * sequence2 + mix.sides[4].1 * lead2,
             )
         } else {
             notes
@@ -3156,8 +3243,8 @@ impl Machines {
         let (mut held, mut held_pad) = ((0.0f32, 0.0f32), (0.0f32, 0.0f32));
         let (fed, sent, pad, pad_sent, apart) = if self.effects {
             let dry = [sequence, bass, lead, sequence2, lead2];
-            let near = [SEQUENCE_NEAR, 0.5, LEAD_FAR, SEQUENCE_FAR, SECOND_NEAR];
-            let far = [SEQUENCE_FAR, 0.5, LEAD_NEAR, SEQUENCE_NEAR, SECOND_FAR];
+            let near: [f32; 5] = std::array::from_fn(|index| mix.sides[index].0);
+            let far: [f32; 5] = std::array::from_fn(|index| mix.sides[index].1);
             let (mut fed, mut sent, mut wet) = ((0.0, 0.0), (0.0, 0.0), (0.0f32, 0.0f32));
             let mut apart = (0.0f32, 0.0f32);
             for index in 0..5 {
@@ -4241,6 +4328,65 @@ mod tests {
         plain.play(&note(Layer::Bass));
         let out = plain.tick();
         assert_eq!(out.direct.0, out.direct.1);
+    }
+
+    #[test]
+    fn a_line_stands_where_its_pan_says_and_is_no_louder_for_it() {
+        // One note of the lead, dry, and how loud each side has it.
+        let sides_of = |pan: Option<f32>, headphones: bool| {
+            let mut sounds = Sounds::default();
+            sounds.lead.echo = 0.0;
+            if let Some(pan) = pan {
+                sounds.lead.pan = pan;
+            }
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            if headphones {
+                machines.for_headphones();
+            }
+            machines.play(&Event::Note {
+                layer: Layer::Lead,
+                note: 69,
+                velocity: 0.6,
+                seconds: 0.3,
+                late: 0.0,
+                slide: false,
+                pedal: 0.0,
+            });
+            let (mut left, mut right) = (0.0f32, 0.0f32);
+            for frame in 0..(0.5 * RATE) as usize {
+                if frame % 32 == 0 {
+                    machines.control(32.0 / RATE, 0.5);
+                }
+                let out = machines.tick();
+                left += out.direct.0 * out.direct.0;
+                right += out.direct.1 * out.direct.1;
+            }
+            (left, right)
+        };
+        let usual = sides_of(None, false);
+        // The place a line has unasked, written out, is that place.
+        assert_eq!(usual, sides_of(Some(PAN_LEAD), false));
+        // All the way to a side, the other has none of it.
+        let (left, right) = sides_of(Some(-1.0), false);
+        assert!(right < 1e-6 * left, "{left} {right}");
+        let (left, right) = sides_of(Some(1.0), false);
+        assert!(left < 1e-6 * right, "{left} {right}");
+        // In the middle, as much in each.
+        let (left, right) = sides_of(Some(0.0), false);
+        assert!((left - right).abs() < 1e-3 * left, "{left} {right}");
+        // And wherever it stands it weighs what it weighed.
+        for pan in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+            let (left, right) = sides_of(Some(pan), false);
+            let ratio = (left + right) / (usual.0 + usual.1);
+            assert!((0.97..1.03).contains(&ratio), "{pan}: {ratio}");
+        }
+        // For headphones it is a place around the listener: the far ear
+        // still hears it.
+        assert_eq!(sides_of(None, true), sides_of(Some(PAN_LEAD), true));
+        let (left, right) = sides_of(Some(-1.0), true);
+        assert!(left > 2.0 * right && right > 0.0, "{left} {right}");
+        let (left, right) = sides_of(Some(1.0), true);
+        assert!(right > 2.0 * left && left > 0.0, "{left} {right}");
     }
 
     /// How strong the `harmonic`-th harmonic of a 100 Hz oscillator is.
