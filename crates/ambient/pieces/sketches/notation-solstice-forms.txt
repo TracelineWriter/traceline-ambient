@@ -4,7 +4,7 @@
 #
 # It is notation-solstice-sounds.txt again, with the same names in the same
 # order, and one thing changed: the writing has one form, and that is a
-# rule. A reader of this file knows five things, and not one word:
+# rule. A reader of this file knows six things, and not one word:
 #
 #   1. An instruction is a word and what it is given, on one line:
 #      « bars 16 ».
@@ -16,6 +16,10 @@
 #      of music, music.
 #   5. In a line of music a thing is an event, a name, or a name and what
 #      it waits for between parentheses; the words after it change it.
+#   6. A « # » that begins a word opens a comment, to the end of the line:
+#      « F#3 » is a note. Whoever reads the file keeps its comments. One
+#      written above an instruction or a block, with no empty line
+#      between, belongs to it; one at the end of a line, to that line.
 #
 # The words are in tables, not in the reader. « bars », « section » and
 # « lead » are read in the same way, and a word the engine gains is a row

@@ -26,6 +26,8 @@ to one form, as a rule: see
 `notation-mirage-degrees.txt` is Mirage in that form, with a word of its
 own for a block of degrees: see
 [the word of a block](#the-word-of-a-block-says-its-alphabet-tried-on-mirage).
+`notation-nebula-album.txt` is the album of Nebula with the same two
+words: see [the album](#the-two-words-tried-on-the-album-of-nebula).
 
 What a piece is made of, whatever the writing, is in two notes beside this
 one. `notation-kinds.md` has the kinds of thing a piece holds, what each
@@ -39,7 +41,8 @@ below, are of commit `b0e91b6`. The main branch has moved since: Tide now
 has a `wind-profile gusts` line and Mirage a `tuning just` line that the
 sketches do not have, and the two were not measured again.
 `notation-mirage-degrees.txt`, written after, is of the main branch at
-`860d885` and has that line.
+`860d885` and has that line. `notation-nebula-album.txt` is of the main
+branch at `f0c9ab1`.
 
 The two sketches of Solstice were written of the main branch at `2c593ea`,
 and brought to it as it is at `c14d1ca`, after the piece had changed: its
@@ -368,7 +371,9 @@ it knows five things and not one word:
 5. In a line of music a thing is an event, a name, or a name and what it
    waits for between parentheses; the words after it change it.
 
-The words are in tables beside the reader, not in it.
+The words are in tables beside the reader, not in it. A sixth rule, for
+comments, was added after: see
+[comments](#comments-and-the-way-back-to-a-file).
 
 | The sketch before | This one | The rule behind it |
 | --- | --- | --- |
@@ -439,9 +444,9 @@ would hand an editor:
 - *`voice` is still a sound and a section.* It now shows at a glance, each
   standing after its word.
 
-**Not tried.** The tree written back to a file; a part opened again inside
-a section, `lead { … }`, in place of the dot; names for what a word is
-given, as `layer` would need.
+**Not tried.** A part opened again inside a section, `lead { … }`, in
+place of the dot; names for what a word is given, as `layer` would need.
+The tree written back to a file was tried after, with the comments.
 
 ## Notes in capitals, and a theme in notes
 
@@ -574,8 +579,172 @@ degrees. It is a check and is not kept.
 **Not tried.** A block of `notes` in this piece, which names nothing in
 notes: that half of the rule is in the sketches of Solstice. A figure in
 degrees that waits for a pitch, as `step(root)` waits for a note there.
-The figures of an album, where the promise would matter most: Nebula's
-pieces are in five keys and share the motifs of one file.
+The figures of an album, where the promise would matter most: tried
+after, below.
+
+## The two words, tried on the album of Nebula
+
+`notation-nebula-album.txt` is `pieces/nebula-album.txt` in the one form,
+its notes in capitals, each figure under the word of its alphabet. An
+album holds what has a name and plays nothing, figures, lots and sounds:
+every block of it is a value, and it has no part and no section.
+
+**Measured, on 2026-12-02.** Unfolded into format 1 by a script, the
+sketch gives the 87 written lines of the album as it is at `f0c9ab1`, in
+the same order, the case of a note's letter apart. The nine pieces that
+read the album were rendered with the shipped album and with the sketch
+unfolded, seed 1 at 48 kHz and 16 bits, without a bank: the first two for
+eight minutes and the seven others for two. Each pair is identical to the
+bit. Nothing was heard. The script is a check and is not kept.
+
+**What the words say of the album.** Two of its 35 figures are in
+degrees, `pulse` and `ground`, and 33 are in notes. The album's comments
+say so already, in sentences: the pulse is « written in degrees of the
+scale », the ground « in degrees, so that it follows the chords », the
+walk « in notes, and is played where it is written ». They also name a
+key for three groups of melodies, A minor, D Lydian and G Dorian, which
+nothing else in the file says.
+
+**The two alphabets do two jobs.** Counted over the shipped pieces, each
+time a part's line names a figure:
+
+| A figure | Played as written | Moved by degrees |
+| --- | --- | --- |
+| in degrees | 162 | 376 |
+| in notes | 133 | 10 |
+
+A figure in degrees is moved seven times in ten, with `up`, `down`,
+`mirror` or `in`: it follows the chords. A figure in notes stays where it
+is written. The ten times one is moved are all in Nebula. Four move a
+melody within the key it was written in, `ask up 1` twice and `theme
+mirror up 7` twice. Six take a melody of the album into the key of
+another piece, which is what the album is for.
+
+**Those six are where the word would change something.** A figure in
+notes that is moved is read in the key of the piece that moves it:
+
+| Figure | Written in | Played | The notes as moved | Written in degrees |
+| --- | --- | --- | --- | --- |
+| `theme` | D minor | `up 2` in F major | C F A G F | the same, with no word |
+| `answer` | D minor | `up 2` in F major | A F D E F | the same, with no word |
+| `lull` | A minor | `up 3` in D minor | A F A D C A | the same, with `up 7` |
+| `hush` | A minor | `up 3` in D minor | Bb F Bb D C F | the same, with `up 7` |
+| `rise` | A minor | `up 3` in D minor | A C F **F** D C | A C F **E** D C, with `up 7` |
+| `settle` | A minor | `up 3` in D minor | G C **F** D C | G C **E** D C, with `up 7` |
+
+`rise` and `settle` have a B, which is not a note of D minor. The reader
+keeps it as the B flat under it, raised; three degrees up that is an E
+raised, an F, where the figure a fourth higher has an E. In the eighth
+piece `settle` plays that F over the chord of C, whose third is E, and the
+comment of the section says « a fourth higher ». This is a measure of the
+notes played, by a short render of each figure alone.
+
+Heard on 2026-12-02, on an excerpt of the section as it was and then a
+fourth higher: the author chose the E. The eighth piece now writes those
+two phrases out, which is what `notation.md` advises for a passage with a
+note outside the scale. The sketch and the counts above are of the pieces
+as they were at `f0c9ab1`, before that.
+
+**Where it strains.**
+
+- *A melody is in notes so as not to follow the key.* The answer has a C,
+  and the first piece sings it in D harmonic minor, whose seventh is C
+  sharp: its `key` line is there for the pulse, « what the motifs below
+  are moved by ». In degrees the answer would follow the key and sharpen.
+  The word `degrees` cannot be given to a melody that two scales share.
+- *One melody is wanted both ways.* The third piece plays the theme
+  `up 2`, its major version, and plays it as written, « in the minor it
+  was written in ». In notes the second needs no word and the first needs
+  one; in degrees it would be the other way round. The word says which the
+  name means, and the other is still said by hand.
+- *A figure in degrees comes at the height of the key, not of the piece.*
+  Degree 1 is the tonic in the octave of middle C, so the cradle written
+  in degrees is sung a fifth lower in D minor than in A minor, where the
+  eighth piece wants it a fourth higher: `up 7` is still to be written.
+- *The key a figure in notes was written in is said nowhere* but in a
+  comment, and it is what a piece needs to know before moving it.
+
+**Not tried.** The cradle written in degrees, in the album and in the two
+pieces that sing it. A way for a figure in notes to say its key. How a
+piece takes the sounds of the album and retouches them, and how it takes
+one line of a lot, which format 1 writes `strings: as round`.
+
+## Comments, and the way back to a file
+
+The sketches had comments from the first, written with `#` as format 1
+writes them, and no rule said what they are: the reader of the checks
+above drops them before it reads. In the shipped pieces they are close to
+one line in three, 1,447 of 4,869, beside 2,999 written lines. They hold
+what the notation does not say: 31 of them carry a date, and 70 say « by
+ear » or « heard ». A tool that writes a piece back and loses them loses
+what the ear settled.
+
+A sixth rule, added to `notation-solstice-forms.txt`:
+
+6. A `#` that begins a word opens a comment, to the end of the line:
+   `F#3` is a note. Whoever reads the file keeps its comments. One written
+   above an instruction or a block, with no empty line between, belongs to
+   it; one at the end of a line, to that line.
+
+Lines of comment with an empty line after them stand apart: they belong to
+the place, as a heading does, and to no instruction.
+
+**Measured, on 2026-12-02.** A script that knows the six rules and no
+word reads each of the three sketches in one form into a tree, comments
+included, and writes the tree back. The writer knows the layout, four
+spaces a depth, and nothing of the file. All three come back byte for
+byte.
+
+| Sketch | Comment lines above a thing | Standing apart | At the end of a line |
+| --- | --- | --- | --- |
+| `notation-solstice-forms.txt` | 59 | 40 | 0 |
+| `notation-mirage-degrees.txt` | 67 | 22 | 0 |
+| `notation-nebula-album.txt` | 66 | 20 | 1 |
+
+Three changes were then made in a tree and written back:
+
+- *A section moved*, `night` before `solo` in Mirage: the file has the
+  same lines in another order, and the three lines of comment above the
+  section went with it.
+- *A value changed*, the reverberation of `far` in Solstice: one line
+  differs.
+- *A value changed before a comment*, the `glide` of the album's lead:
+  one line differs, and its comment is still at its end.
+
+The scripts are checks and are not kept.
+
+**What held.**
+
+- *Format 1's rule tells a comment from a sharp.* No `G#2` of Mirage's
+  chords, and no `C#4` of the album's, is taken for a comment.
+- *The layout is the depth.* No sketch needs its indentation kept: the
+  writer makes it again.
+- *A comment at the end of a line is back.* The album has one, after its
+  `glide 0.09`. The sketch had moved it to a line of its own for want of a
+  rule, and writes it as the album does again.
+
+**Where it strains.**
+
+- *A comment above the first of a group speaks of the group.* The
+  seventeen lines above `theme` in the album are about its four phrases,
+  and the three that follow have none: move `theme` and they go with it,
+  move `answer` and nothing does.
+- *What stands apart is decided by an empty line.* An empty line slipped
+  between a comment and its block takes the comment from it, and nothing
+  shows.
+- *The tree keeps what a hand aligned.* Ten words are set apart from what
+  they are given by more than a space, in the drum lines of Solstice and
+  Mirage, so that the hits fall under each other, and the comment at the
+  end of a line has its column. The tree holds those gaps as written: a
+  writer that laid the file out again would lose them.
+- *A comment is still prose.* The key a figure in notes was written in,
+  and the day an ear chose it, are in comments: the tree carries them and
+  reads nothing in them.
+
+**Not tried.** A line of music cut into its things, so that one note
+could be changed in the tree: it is held as a word and what follows. The
+26 comments at the end of a line in the shipped pieces, read from format
+1. A comment inside a block of music, between two of its lines.
 
 ## The trials, counted
 
@@ -587,6 +756,7 @@ nothing of which reads best.
 | Shore | 77 | 96 | the two bass lines |
 | Mirage | 198 | 205 | three sections on one backing, 66 lines to 33 |
 | Mirage, in one form | 199 | 206 | the same; 177 characters fewer than the line above |
+| The album of Nebula | 87 | 58 | a figure and its name on one line; 99 characters more |
 | Tide | 63 | 81 | the versions of the voice, in their section |
 | Solstice | 219 | 248 | the far voice, eight curves to four lines |
 | Solstice, in one form | 219 | 250 | the same; 61 characters fewer than the line above |
