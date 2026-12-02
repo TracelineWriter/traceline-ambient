@@ -112,7 +112,7 @@ A score named after `--` is opened as **Open…** would open it, and not
 played:
 
 ```sh
-cargo run -p traceline-player -- crates/ambient/pieces/landing.txt
+cargo run -p traceline-player -- crates/ambient/pieces/sketches/landing.txt
 ```
 
 1. Choose **Open…** and select a text score, for example

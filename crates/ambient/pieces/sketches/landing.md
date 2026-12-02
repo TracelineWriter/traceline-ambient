@@ -2,8 +2,10 @@
 
 Three proposals, to choose from by ear, for a second lofi piece: the
 first whose band follows written chords from its first bar. The author
-heard the three on 2026-11-30 and kept *major*, which ships since that
-day as `pieces/landing.txt`, under the title the sketches had.
+heard the three on 2026-11-30 and kept *major*. It shipped that day as
+`pieces/landing.txt`, under the title the sketches had, and is kept as a
+sketch since 2026-12-02, on the author's word: `landing.txt`, beside this
+note.
 
 A band that follows chords written as degrees was built on 2026-11-30 and
 found convincing on a sketch of Attic; sections that close two ways were
@@ -128,14 +130,14 @@ lists as left. Said by reading, not by ear:
 
 ## What is not settled
 
-- **What Landing is past what was heard.** It ships as the sketch the
-  author kept, heard for under two minutes at one seed.
+- **What Landing is past what was heard.** It is the sketch the author
+  kept, heard for under two minutes at one seed.
 - **The tempo and the swing.** The three had the same, so that the
   chords alone were compared. Landing may want its own.
 - **Where it is played.** No playlist names it.
 - **The melody.** It is the band's, a motif drawn for each pass of the
-  line. A section's own tracks play over the band: a theme written on a
-  `lead` is possible, and not tried.
+  line. A theme over the head was sketched on 2026-12-01, and one of
+  three kept, as a sketch: see `landing-theme.md`.
 - **Chance.** A pick cannot be weighted, nor kept from coming twice
   running: at seed 1 the head closes open five times out of six in the
   first 68 bars.

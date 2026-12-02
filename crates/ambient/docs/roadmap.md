@@ -12,7 +12,7 @@ Last gone through on 2026-11-28, against the commits of that day.
 ## Where things stand
 
 - **Three kinds of piece in one notation**, written, generated and groove,
-  and pieces that mix them. Thirty shipped pieces, an album of eight, a
+  and pieces that mix them. Twenty-nine shipped pieces, an album of eight, a
   smaller one of three and a piece in four parts among them, and five
   playlists.
 - **A player** that plays a piece or a playlist, reloads a file as it is
@@ -242,12 +242,34 @@ What is left:
   degree written on each bar looked at, and `check` marks none. By
   reading, each wanted one of the things left above: *minor* a chord
   outside the key, *lydian* a bass on another note than the root, *major*
-  a chord shorter than a bar. *Major* ships since that day as
+  a chord shorter than a bar. *Major* shipped that day as
   `pieces/landing.txt`, on the author's word and under the title the
   sketches had: the same music, to the bit, as the 1:48 that was heard.
+  It is kept as a sketch since 2026-12-02, on the author's word again,
+  as `pieces/sketches/landing.txt`: the same file but for its header.
   `check` does not mark it: 5.2 dB. Not heard: Landing past its first
   chorus, at another seed, or at another tempo than the three sketches
   shared. No playlist plays it.
+- **A theme for Landing.** Proposed on 2026-12-01, as three sketches to
+  choose from by ear: `landing-theme-call`, `landing-theme-line` and
+  `landing-theme-riff`, eight bars of melody on a `lead` over the head,
+  on the band's own electric piano, opening one way and closing two, as
+  the chords do. Nothing was built for them: a section's tracks play over
+  the band, which no shipped piece had asked of it. Heard: the author
+  listened that day to a minute of each, the theme closing open and then
+  at home, and kept *line*, one long phrase of few notes. It stays a
+  sketch, on the author's word of 2026-12-02: Landing does not write it,
+  and is itself kept as a sketch since that day.
+  Measured: every note is in the key, and every held one on its chord
+  but an eleventh; the theme stands three decibels under the band;
+  `check` does not mark the sketch. It leaves Landing at 0:12, where the
+  theme comes in, and with the theme muted it is Landing, to the bit,
+  over six minutes at two seeds. Found on the way, by `check`: at its
+  usual level the theme stood four decibels above the band, and its long
+  notes came back by up to 8.6 dB in the room that moves; `still 1` and
+  a harder strike hold them under a decibel. Not heard: the sketch as it
+  plays, where the theme comes once a chorus and its two closes by
+  chance.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in

@@ -1,6 +1,6 @@
 # Landing — a lofi piece written on a grid: a sketch, judged by ear. The
-# shipped piece pieces/landing.txt came of it on 2026-11-30, and is the
-# same music.
+# piece landing.txt, kept as a sketch beside this file, came of it on
+# 2026-11-30, and is the same music.
 #
 # This is « major », the one of three the author kept, by ear, that day.
 # The others are landing-minor and landing-lydian. What they share and
