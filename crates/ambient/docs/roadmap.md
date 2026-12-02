@@ -2027,7 +2027,25 @@ What is left, by what each would open:
   three sketches: a small oscillation is left, no longer unpleasant.
   It is not put there: it is what grains of a held note do, and a
   longer `grain` slows it. Not said yet: which of the three is worth
-  a piece. Left: a cloud is made of its
+  a piece.
+
+  A piece made of it and of the table wave, under the working title
+  Tidewater, `pieces/sketches/tidewater.txt`. A round of four chords
+  in a just tuning on D, all four of them pure in it, on a pad whose
+  place in its table travels; over the round's last bar the cloud's
+  memory is held, and for the next eight the pad is silent and the
+  line is said again over D minor as grains. Proposed as two grounds
+  with no line and three lines over the first ground, and chosen by
+  ear (2026-12-01): the ground with an organ on `drawbars`, a cloud
+  that glitters and a pluck on `fold`, over the voice on `formant`;
+  and the line that is a call and its rest, heard over the other
+  ground. The two were put together and a close added; the five
+  sketches are gone. Measured: `check` marks nothing, the line comes
+  back by 0.4 dB; the cloud alone, brought up while it is held, is a
+  decibel under the pad it replaces; a quarter of the bass is above
+  90 Hz. Heard whole since (2026-12-02), the line over the ground that
+  was chosen, the held chord and the close, and found good. It is
+  kept as a sketch until it has a title of its own. Left: a cloud is made of its
   own sound and of nothing else; only the six synthesisers have one;
   grains are not played slower nor backwards, and how many sound at
   once cannot be set.
