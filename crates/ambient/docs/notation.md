@@ -1414,7 +1414,9 @@ as a chord, all its notes together. Both are numbers, and curves move
 them: `sequence.downsample: 0 > 0.7` wears a figure down through a
 section.
 
-A synthesiser may also be given a **cloud of grains**, with `cloud`. The
+A synthesiser may also be given a **cloud of grains**, with `cloud`, and
+so may a line whose sound names an `instrument`: the cloud is then of the
+viola or the harp that plays it. The
 cloud remembers the last four seconds of what the sound played, and plays
 them back as grains: short stretches, each `grain` seconds long and faded
 in and out, about eight of them at any moment, each taken from up to
@@ -2687,8 +2689,10 @@ are not forgotten and so that a writer does not look for what is not there.
   its levels set again.
 - A cloud of grains is made of its own sound's last four seconds, and
   of nothing else: not of a recording, nor of another sound of the
-  piece. Only the six synthesisers have one; the strings, the drums, a
-  generated part and a line on a recorded instrument do not. Its grains
+  piece. The six synthesisers have one, and so has a line given an
+  instrument, recorded or not, whose cloud is then of what that
+  instrument plays; the strings, the drums and a generated part do
+  not. Its grains
   are played as they were or an octave up, never slower nor backwards,
   and about eight at once, which cannot be set. Grains of a held note
   are that note many times over, and what they add up to rises and

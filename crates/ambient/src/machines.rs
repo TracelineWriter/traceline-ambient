@@ -1578,12 +1578,7 @@ fn drifts(sounds: &Sounds) -> [(f32, f32); SYNTHS] {
 
 /// How the cloud of each synthesiser is set.
 fn shapes(sounds: &Sounds) -> [cloud::Shape; SYNTHS] {
-    synths(sounds).map(|patch| cloud::Shape {
-        size: patch.grain,
-        scatter: patch.scatter,
-        glitter: patch.glitter,
-        freeze: patch.freeze,
-    })
+    synths(sounds).map(|patch| cloud::Shape::of(&patch))
 }
 
 /// How many bits a sound is kept to at the two ends of `crush`. Twelve

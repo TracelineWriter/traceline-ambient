@@ -1844,7 +1844,7 @@ What is left, by what each would open:
 
 | Source | What it gives | What it opens |
 | --- | --- | --- |
-| Grains of something other than a sound's own last seconds: a recording, an instrument of the bank, a render | textures whose matter is not a synthesiser | what the cloud below cannot be made of |
+| Grains of something other than a sound's own last seconds: a recording, a render | textures whose matter is not played by the piece | what the cloud below cannot be made of |
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the
@@ -2090,10 +2090,28 @@ What is left, by what each would open:
   decibel under the pad it replaces; a quarter of the bass is above
   90 Hz. Heard whole since (2026-12-02), the line over the ground that
   was chosen, the held chord and the close, and found good. It is
-  kept as a sketch until it has a title of its own. Left: a cloud is made of its
-  own sound and of nothing else; only the six synthesisers have one;
-  grains are not played slower nor backwards, and how many sound at
-  once cannot be set.
+  kept as a sketch until it has a title of its own.
+
+  Built since, and heard once on its sketches (2026-12-02): a line
+  given an instrument,
+  recorded or not, has a cloud of its own, made of what that
+  instrument plays, set by the same five settings of its sound and
+  following the same curves. Pieces that ask for none render as they
+  did, to the bit, checked on twenty-six renders, two of them with
+  the bank. Two sketches, `pieces/sketches/cloud-viola.txt` and
+  `cloud-harp.txt`: a viola with a haze, then its last notes held
+  alone; and a harp whose last chord is held as grains under a viola.
+  Measured with the bank: the viola's cloud alone, brought up, is
+  under a decibel from the viola it was taken from; the harp's holds
+  level for half a minute. Met on the way and left: `sampled piano`
+  on a line is all but silent with the general bank, thirty decibels
+  under a harp or a celesta, cloud or no cloud. The two sketches were
+  heard with the bank and found good. Not heard in a piece.
+
+  Left: a cloud is made of its own sound and of nothing else; the
+  strings, the drums and a generated part have none; grains are not
+  played slower nor backwards, and how many sound at once cannot be
+  set.
 
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
   trial, and heard in a piece. `tools/piano-model` measures the

@@ -1492,7 +1492,9 @@ nappe est usée en accord, toutes ses notes ensemble. Ce sont des nombres,
 et des courbes les déplacent : `sequence.downsample: 0 > 0.7` use une
 figure au fil d'une section.
 
-Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`.
+Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`,
+et une ligne dont le son nomme un `instrument` également : le nuage est
+alors celui de l'alto ou de la harpe qui la joue.
 Le nuage se souvient des quatre dernières secondes de ce que le son a
 joué, et les rejoue en grains : de courts passages, chacun long de `grain`
 secondes et fondu à ses deux bouts, environ huit à la fois, chacun pris
@@ -2839,9 +2841,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   niveaux.
 - Un nuage de grains est fait des quatre dernières secondes de son
   propre son, et de rien d'autre : ni d'un enregistrement, ni d'un autre
-  son du morceau. Seuls les six synthétiseurs en ont un ; les cordes, la
-  batterie, une partie générée et une ligne sur un instrument enregistré
-  n'en ont pas. Ses grains sont joués tels quels ou une octave au-dessus,
+  son du morceau. Les six synthétiseurs en ont un, et une ligne à qui
+  l'on donne un instrument aussi, enregistré ou non : son nuage est
+  alors fait de ce que joue cet instrument ; les cordes, la batterie et
+  une partie générée n'en ont pas. Ses grains sont joués tels quels ou
+  une octave au-dessus,
   jamais plus lentement ni à l'envers, et environ huit à la fois, ce
   qui ne se règle pas. Les grains d'une note tenue sont cette note
   plusieurs fois, et leur somme monte et retombe un peu quand l'un cède

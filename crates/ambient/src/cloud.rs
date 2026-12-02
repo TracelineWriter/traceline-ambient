@@ -29,6 +29,7 @@
 //! from a seeded chance of the cloud's own, so the same piece is the same
 //! cloud every time.
 
+use crate::piece::Patch;
 use crate::rng::Rng;
 use std::f32::consts::FRAC_PI_2;
 
@@ -64,6 +65,18 @@ pub(crate) struct Shape {
     /// How much of what it holds the memory keeps as it goes round: `0`
     /// takes in what is played, `1` holds what is there.
     pub freeze: f32,
+}
+
+impl Shape {
+    /// How the cloud of a sound set so is set.
+    pub(crate) fn of(patch: &Patch) -> Self {
+        Self {
+            size: patch.grain,
+            scatter: patch.scatter,
+            glitter: patch.glitter,
+            freeze: patch.freeze,
+        }
+    }
 }
 
 /// One grain: where it reads in the memory, how fast, how far through
