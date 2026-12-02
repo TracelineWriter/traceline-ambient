@@ -2482,6 +2482,22 @@ What is left, by what each would open:
   For an ear to say, piece by piece, where it is the body of the line
   and where it is a note played twice.
 
+  `check` played a line on a recorded instrument as what stands in for
+  it, having no bank, so what it said of the lines of Solstice was said
+  of their synthesisers. It takes one now (2026-12-02), `--soundfont`
+  and `--piano` as the player and the renderer take them, and every
+  render it makes is then made with it. Measured so, on the general
+  bank: the widow's two lines come back by 1.7 dB where their
+  synthesisers do by 0.8 to 1.5; the lion's two, whose first is a
+  recorded horn, by 4.1 and 4.4, where theirs do by under 1, and are
+  marked. Not
+  looked into: whether that is the horn's own swell, which an ear
+  takes for the instrument, or a note heard to be played again. The
+  lion was found good by ear with the bank, and the mark undoes
+  nothing. With a bank the two columns, loudspeakers and headphones,
+  say the same to a tenth of a decibel on every line tried; why was
+  not looked into either.
+
   The room, which the engine can do something about. Its lengths move,
   so that a long tail does not ring like metal, and what it gives back
   of a note drifts in and out of step with the note. Tried with its
