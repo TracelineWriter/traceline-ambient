@@ -772,7 +772,8 @@ heard only where a line says so:
   An instrument is let through at a share set by measure, so that it
   stands where the string machine stood at the same level: a first
   trial without it left the choir 10 dB over under the last chord,
-  where a curve moves the strings' level.
+  where a curve moves the strings' level. Every piece and sketch there
+  was renders as it did, to the bit, on two hundred and seven renders.
   `pieces/sketches/epic-choir-tutti.txt` is the end of the piece with
   one block more, and no level in it: **the author heard it on
   2026-12-02, after the same ending as the piece has it, and said the
