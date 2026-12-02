@@ -1419,7 +1419,9 @@ as a chord, all its notes together. Both are numbers, and curves move
 them: `sequence.downsample: 0 > 0.7` wears a figure down through a
 section.
 
-A synthesiser may also be given a **cloud of grains**, with `cloud`. The
+A synthesiser may also be given a **cloud of grains**, with `cloud`, and
+so may a line whose sound names an `instrument`: the cloud is then of the
+viola or the harp that plays it. The
 cloud remembers the last four seconds of what the sound played, and plays
 them back as grains: short stretches, each `grain` seconds long and faded
 in and out, about eight of them at any moment, each taken from up to
@@ -1533,16 +1535,22 @@ moves it. One note alone hardly changes.
 drums as a whole. `kit` chooses what plays the grids: `box`, the default, is
 the synthesised rhythm box; `deep` is that box long and low, a kick that
 hums on under the bar and a snare that is more thud than crack; `dry` is
-the box cut short, every drum over almost as it starts; `recorded` is a
-real kit, recorded soft, and
-the sound of the lofi style; `hand` is a hand drum, whose `kick` is the low
+the box cut short, every drum over almost as it starts; `hard` is the box
+struck hard, a kick that starts on a click and falls from high and a snare
+that cracks; `gated` is the same strokes made big, a kick that holds and a
+snare whose noise is held up for a sixth of a second and then shut, as a
+room that a gate closes; `recorded` is a real kit, recorded soft, and the
+sound of the lofi style; `hand` is a hand drum, whose `kick` is the low
 stroke in the middle of the skin, whose `snare` is the high one on the rim,
-and whose `hat` is the light one of the other hand. On the recorded kit a soft hit (`o`) and an
-accent (`X`) are not the same hit quieter or louder but another recording,
-as a drummer would play them. `kit` is not a number, so no curve moves it.
-The `clap`, the `open` hat and the `crash` are the box's: `box`, `deep`
-and `dry` each have their own, and under `recorded` or `hand` they are
-the usual box's.
+and whose `hat` is the light one of the other hand. On the recorded kit a
+soft hit (`o`) and an accent (`X`) are not the same hit quieter or louder
+but another recording, as a drummer would play them. `kit` is not a number,
+so no curve moves it. What hits in `hard` and in `gated` is the kick and the
+snare, by what they are made of: neither is driven by itself, which `drive`
+does to them as to the others, and their hat is the usual box's. The
+`clap`, the `open` hat and the `crash` are the box's: `box`, `deep` and
+`dry` each have their own, and under any other kit they are the usual
+box's.
 
 **A drum set apart.** Each drum has a block of its own, by the name of
 its track: `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
@@ -1556,8 +1564,8 @@ its track: `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
 - `kit` takes that drum from another kit than the drums': a kick from the
   long low box under a snare of the usual one, a hat from the recorded
   kit over both. Without it a drum is of the drums' kit. The clap, the
-  open hat and the cymbal are a box's, so theirs is `box`, `deep` or
-  `dry`.
+  open hat and the cymbal are a box's, so theirs is neither `recorded`
+  nor `hand`.
 
 ```text
 [sound drums]
@@ -2800,8 +2808,10 @@ are not forgotten and so that a writer does not look for what is not there.
   its levels set again.
 - A cloud of grains is made of its own sound's last four seconds, and
   of nothing else: not of a recording, nor of another sound of the
-  piece. Only the six synthesisers have one; the strings, the drums, a
-  generated part and a line on a recorded instrument do not. Its grains
+  piece. The six synthesisers have one, and so has a line given an
+  instrument, recorded or not, whose cloud is then of what that
+  instrument plays; the strings, the drums and a generated part do
+  not. Its grains
   are played as they were or an octave up, never slower nor backwards,
   and about eight at once, which cannot be set. Grains of a held note
   are that note many times over, and what they add up to rises and
@@ -2827,9 +2837,10 @@ are not forgotten and so that a writer does not look for what is not there.
 - A synthesiser has one shape for both its oscillators and one filter,
   which opens and closes but cannot be held open for as long as a note
   lasts. The sway of a pulse's width has one pace.
-- The rhythm box's drums come in three makes, `box`, `deep` and `dry`.
-  A drum is taken from one or another as it is: none can be tuned, made
-  longer or made shorter.
+- The rhythm box's drums come in five makes, `box`, `deep`, `dry`,
+  `hard` and `gated`. A drum is taken from one or another as it is: none
+  can be tuned, made longer or made shorter, and how long a gate holds a
+  snare up cannot be set.
 - `length` is for a line of single notes. The pad holds a chord for all
   its written length, and the strings until the next: neither can be
   detached, nor the drums cut short.

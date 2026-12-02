@@ -1022,6 +1022,64 @@ so:
   own; on the recorded kit its level is taken as it is struck; and no
   drum can be tuned, made longer or made shorter.
 
+- **Two kits that hit.** Built on 2026-12-02, the fourth piece of the
+  drums, as two candidates to choose from and not one answer: `kit
+  hard` and `kit gated`, two more makes of the rhythm box. What
+  hits in them is the kick and the snare, by what they are made of.
+  The kick starts far above its fall and is down in a few thousandths
+  of a second, which is its click; it falls from higher and faster
+  than the usual one, and holds before it dies. The snare has the
+  stroke itself, a burst of noise no filter rounds, a crack above its
+  band that dies with the stroke, and a tone that falls onto its
+  pitch. `hard` is those and nothing more, as short as the usual box.
+  `gated` is the same strokes made big: its kick holds three times as
+  long and is then gone sooner than the usual one, and the noise of
+  its snare is held up for a sixth of a second and shut, the whole
+  drum with it, as a room that a gate closes. Their hat, clap, open
+  hat and cymbal are the usual box's, to the sample. A third candidate
+  was thought of and not made, each drum cut flat by itself: the
+  `drive` of the drums does that already, pushed as far as it goes. A
+  piece that names neither renders as it did, to the bit, checked on a
+  hundred and thirty-six renders of ten minutes.
+
+  Measured, a stroke alone at its usual strength. The kicks are within
+  half a decibel of the usual box's at their loudest; over its first
+  tenth of a second `hard` is as loud as it and `gated` 2 dB louder;
+  and between 1 and 4 kHz, in their first fiftieth of a second, both
+  stand some 50 dB over the usual kick, which has next to nothing
+  there. The snares are 4 dB louder than the usual one at their
+  loudest, still under the kick, and 3 to 4 dB louder over their
+  first tenth of a second, with 8 dB more above 4 kHz as they start.
+  A fifth of a second after its stroke the gated snare is 15 dB under
+  the usual one, which is still dying: it is shut.
+
+  Two sketches differ only in the kit, `pieces/sketches/kit-hard.txt`
+  and `kit-gated.txt`: four bars of the drums alone, not driven, then
+  the same four under a driven bass and a wall of fifths. With the
+  band in, the whole is as loud on `hard` as on the usual box and
+  0.6 dB louder on `gated`, and both sketches stay under the limiter
+  over three seeds. Every number of the two kits is a guess, set by
+  measure.
+
+  **Heard by the author on 2026-12-02**, in one file: four bars on the
+  usual box, then on `hard`, then on `gated`, each the last two bars
+  of the drums alone, with their roll, and the first two with the band
+  in, at the levels the measure gave them. Asked which to keep, and
+  told that neither would be kept if neither hit: both may be useful,
+  and both stay. Nothing was said of what the ear was asked to listen
+  for, whether the click is a beater or a tick in the ear, whether the
+  snare cracks or hisses, and whether what the gate holds up is a room
+  or a burst of hiss; nor of one against the other. No piece uses
+  either yet.
+
+  Left: the hat and the cymbals of these kits are the usual box's; how
+  long the gate holds cannot be set, and `gated` is a drum made that
+  way, not a gate: nothing shuts the room of another drum, which is
+  what *A guide to the effects of electronic music* means by the drums
+  shut by a gate; and the drums made from their modes, a snare the
+  author chose by ear among them, are still instruments a line of
+  notes is given, and no kit of the grid.
+
 Built elsewhere the same day, under *Music that is dark and hard*
 below, and met as `main` was brought in: what a drive does, `bite`,
 which is the hard saturation this entry lacked; a share of the pump
@@ -1029,9 +1087,8 @@ for each synthesiser, so that a sequence or a lead may give way; and
 toms, snares and cymbals made from their modes, which a line of notes
 is given. They are instruments, not drums of a grid: a kit has none.
 
-What is left, in the order proposed: of the drums, a kit that hits; a
-recording played by a piece; the cuts; and the cast, which is the
-entry on the desk.
+What is left, in the order proposed: a recording played by a piece;
+the cuts; and the cast, which is the entry on the desk.
 
 ## Music that is dark and hard
 
@@ -1534,6 +1591,22 @@ two notes a phrase begins with fall on the half bar where the sequence,
 still on the chord before, runs towards the bar line, and where the
 melody on the bar holds a long note.
 
+The cradle song of the last part is a fourth higher, note for note. The
+part sings the four phrases of the sixth part moved up three degrees,
+into D minor. Two of them, `rise` and `settle`, have a B, which is not a
+note of D minor: moved by degrees it came out as an F where the song a
+fourth higher has an E, a short note in the one and a held note in the
+other, over a chord of C. That was found on 2026-12-02 by a count of the
+figures written in notes that a piece moves, and not by ear. The author
+chose the E by ear the same day, on an excerpt of the section with seed
+1, as it was and then a fourth higher, and the part writes those two
+phrases out. Measured with seed 1: over five and a half minutes of VIII
+without its lead, the part renders as it did, to the bit; the whole is
+the same to the bit up to the first of the two notes. `check` marks
+nothing it did not mark. The eight other times a piece moves a figure
+written in notes, all of them in this album, the figure has no note
+outside the scale it is moved in.
+
 A second, smaller album was made on 2026-11-29: *Solstice*, three parts
 in one playlist of eighteen minutes, on recorded instruments. A widow's
 theme on a viola (`solstice-1.txt`), a lion's on a horn (`solstice-2.txt`),
@@ -1869,7 +1942,7 @@ What is left, by what each would open:
 
 | Source | What it gives | What it opens |
 | --- | --- | --- |
-| Grains of something other than a sound's own last seconds: a recording, an instrument of the bank, a render | textures whose matter is not a synthesiser | what the cloud below cannot be made of |
+| Grains of something other than a sound's own last seconds: a recording, a render | textures whose matter is not played by the piece | what the cloud below cannot be made of |
 
 - **A shimmer reverberation.** Built, heard once and corrected, not
   heard since: `shimmer`, a setting of the piece, sends the
@@ -1918,7 +1991,9 @@ What is left, by what each would open:
   variants of the box were built, `kit deep`, long and low, and `kit
   dry`. Heard under the same groove (2026-11-29), the plain box was
   preferred to both: it stays the default, and the two others stay as
-  they are, set by measure, until a piece wants one.
+  they are, set by measure, until a piece wants one. Two more, `kit
+  hard` and `kit gated`, were built and heard on 2026-12-02, and both
+  stay: see *Electronic music with a beat*.
 - Gamelan and the other tuned percussion are tables to add to the module
   of the struck instruments.
 - A written piece with no band has no tape to be heard through, and the
@@ -2115,10 +2190,28 @@ What is left, by what each would open:
   decibel under the pad it replaces; a quarter of the bass is above
   90 Hz. Heard whole since (2026-12-02), the line over the ground that
   was chosen, the held chord and the close, and found good. It is
-  kept as a sketch until it has a title of its own. Left: a cloud is made of its
-  own sound and of nothing else; only the six synthesisers have one;
-  grains are not played slower nor backwards, and how many sound at
-  once cannot be set.
+  kept as a sketch until it has a title of its own.
+
+  Built since, and heard once on its sketches (2026-12-02): a line
+  given an instrument,
+  recorded or not, has a cloud of its own, made of what that
+  instrument plays, set by the same five settings of its sound and
+  following the same curves. Pieces that ask for none render as they
+  did, to the bit, checked on twenty-six renders, two of them with
+  the bank. Two sketches, `pieces/sketches/cloud-viola.txt` and
+  `cloud-harp.txt`: a viola with a haze, then its last notes held
+  alone; and a harp whose last chord is held as grains under a viola.
+  Measured with the bank: the viola's cloud alone, brought up, is
+  under a decibel from the viola it was taken from; the harp's holds
+  level for half a minute. Met on the way and left: `sampled piano`
+  on a line is all but silent with the general bank, thirty decibels
+  under a harp or a celesta, cloud or no cloud. The two sketches were
+  heard with the bank and found good. Not heard in a piece.
+
+  Left: a cloud is made of its own sound and of nothing else; the
+  strings, the drums and a generated part have none; grains are not
+  played slower nor backwards, and how many sound at once cannot be
+  set.
 
 - **A piano from a table of its partials.** Built on 2026-11-30 as a
   trial, heard in a piece, and since 2026-12-02 the engine's own piano.

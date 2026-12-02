@@ -2534,9 +2534,11 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             "hand" => DrumKit::Hand,
             "deep" => DrumKit::Deep,
             "dry" => DrumKit::Dry,
+            "hard" => DrumKit::Hard,
+            "gated" => DrumKit::Gated,
             _ => {
                 return Err(format!(
-                    "« {value} » is not a kit: the drums are « box », the synthesised rhythm box, « deep », the box long and low, « dry », the box cut short, « recorded », a real kit, or « hand », a hand drum"
+                    "« {value} » is not a kit: the drums are « box », the synthesised rhythm box, « deep », the box long and low, « dry », the box cut short, « hard », the box struck hard, « gated », the box big and shut, « recorded », a real kit, or « hand », a hand drum"
                 ))
             }
         };
@@ -2546,7 +2548,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
                 let boxed = matches!(drum, Drum::Clap | Drum::Open | Drum::Crash);
                 if boxed && matches!(kit, DrumKit::Recorded | DrumKit::Hand) {
                     return Err(format!(
-                        "the « {value} » kit has no {track}: a clap, an open hat and a cymbal are a rhythm box's, « box », « deep » or « dry »"
+                        "the « {value} » kit has no {track}: a clap, an open hat and a cymbal are a rhythm box's, « box », « deep », « dry », « hard » or « gated »"
                     ));
                 }
                 sounds.drum_kits[place] = Some(kit);
@@ -4537,7 +4539,7 @@ kick: as floor
             ("[sound open]\nkit hand", "kit has no open"),
             (
                 "[sound crash]\nkit recorded",
-                "« box », « deep » or « dry »",
+                "« box », « deep », « dry », « hard » or « gated »",
             ),
             ("[sound kick]\nkit loud", "is not a kit"),
             (
@@ -6816,6 +6818,8 @@ kick: as floor
             ("kit hand", DrumKit::Hand),
             ("kit deep", DrumKit::Deep),
             ("kit dry", DrumKit::Dry),
+            ("kit hard", DrumKit::Hard),
+            ("kit gated", DrumKit::Gated),
         ] {
             assert_eq!(
                 Piece::parse(&piece(kit)).unwrap().sounds.drums_kit,

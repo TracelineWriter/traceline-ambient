@@ -1496,7 +1496,9 @@ nappe est usée en accord, toutes ses notes ensemble. Ce sont des nombres,
 et des courbes les déplacent : `sequence.downsample: 0 > 0.7` use une
 figure au fil d'une section.
 
-Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`.
+Un synthétiseur peut aussi recevoir un **nuage de grains**, avec `cloud`,
+et une ligne dont le son nomme un `instrument` également : le nuage est
+alors celui de l'alto ou de la harpe qui la joue.
 Le nuage se souvient des quatre dernières secondes de ce que le son a
 joué, et les rejoue en grains : de courts passages, chacun long de `grain`
 secondes et fondu à ses deux bouts, environ huit à la fois, chacun pris
@@ -1618,17 +1620,24 @@ batterie dans son ensemble. `kit` choisit ce qui joue les grilles : `box`,
 par défaut, est la boîte à rythmes synthétique ; `deep` est cette boîte
 longue et grave, une grosse caisse qui bourdonne sous la mesure et une
 caisse claire plus sourde que claquante ; `dry` est la boîte coupée court,
-chaque son fini presque aussitôt commencé ; `recorded` est une vraie
-batterie, enregistrée doucement, celle du style lofi ; `hand` est un
-tambour à main, dont `kick` est la frappe grave au milieu de la peau,
-`snare` la frappe aiguë sur le bord, et `hat` la frappe légère de l'autre
-main. Sur la batterie
-enregistrée, un coup doux (`o`) et un accent (`X`) ne sont pas le même coup
-plus faible ou plus fort mais un autre enregistrement, comme un batteur les
-jouerait. `kit` n'est pas un nombre : aucune courbe ne le déplace.
-Le `clap`, le charleston `open` et le `crash` sont ceux de la boîte :
-`box`, `deep` et `dry` ont chacune les leurs, et sous `recorded` ou `hand`
-ce sont ceux de la boîte habituelle.
+chaque son fini presque aussitôt commencé ; `hard` est la boîte frappée
+fort, une grosse caisse qui part d'un clic et tombe de haut et une caisse
+claire qui claque ; `gated` est la même frappe en grand, une grosse caisse
+qui tient et une caisse claire dont le bruit est tenu un sixième de
+seconde puis coupé net, comme une salle qu'une porte de bruit referme ;
+`recorded` est une vraie batterie, enregistrée doucement, celle du style
+lofi ; `hand` est un tambour à main, dont `kick` est la frappe grave au
+milieu de la peau, `snare` la frappe aiguë sur le bord, et `hat` la frappe
+légère de l'autre main. Sur la batterie enregistrée, un coup doux (`o`) et
+un accent (`X`) ne sont pas le même coup plus faible ou plus fort mais un
+autre enregistrement, comme un batteur les jouerait. `kit` n'est pas un
+nombre : aucune courbe ne le déplace. Ce qui frappe dans `hard` et dans
+`gated`, c'est la grosse caisse et la caisse claire, par ce dont elles
+sont faites : aucune n'est saturée d'elle-même, ce que `drive` leur fait
+comme aux autres, et leur charleston est celui de la boîte habituelle. Le
+`clap`, le charleston `open` et le `crash` sont ceux de la boîte : `box`,
+`deep` et `dry` ont chacune les leurs, et sous tout autre kit ce sont ceux
+de la boîte habituelle.
 
 **Un tambour réglé à part.** Chaque tambour a un bloc à lui, au nom de sa
 piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
@@ -1643,8 +1652,8 @@ piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
   grosse caisse de la boîte longue et grave sous une caisse claire de la
   boîte habituelle, un charleston de la batterie enregistrée par-dessus.
   Sans lui, un tambour est du kit de la batterie. Le clap, le charleston
-  ouvert et la cymbale sont ceux d'une boîte : leur kit est `box`, `deep`
-  ou `dry`.
+  ouvert et la cymbale sont ceux d'une boîte : leur kit n'est ni
+  `recorded` ni `hand`.
 
 ```text
 [sound drums]
@@ -2956,9 +2965,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   niveaux.
 - Un nuage de grains est fait des quatre dernières secondes de son
   propre son, et de rien d'autre : ni d'un enregistrement, ni d'un autre
-  son du morceau. Seuls les six synthétiseurs en ont un ; les cordes, la
-  batterie, une partie générée et une ligne sur un instrument enregistré
-  n'en ont pas. Ses grains sont joués tels quels ou une octave au-dessus,
+  son du morceau. Les six synthétiseurs en ont un, et une ligne à qui
+  l'on donne un instrument aussi, enregistré ou non : son nuage est
+  alors fait de ce que joue cet instrument ; les cordes, la batterie et
+  une partie générée n'en ont pas. Ses grains sont joués tels quels ou
+  une octave au-dessus,
   jamais plus lentement ni à l'envers, et environ huit à la fois, ce
   qui ne se règle pas. Les grains d'une note tenue sont cette note
   plusieurs fois, et leur somme monte et retombe un peu quand l'un cède
@@ -2985,9 +2996,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 - Un synthétiseur n'a qu'une forme pour ses deux oscillateurs et un seul
   filtre, qui s'ouvre et se referme mais ne peut pas rester ouvert le temps
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.
-- Les sons de la boîte à rythmes existent en trois factures, `box`,
-  `deep` et `dry`. Un tambour se prend à l'une ou à l'autre tel qu'il
-  est : aucun ne s'accorde, ne s'allonge ni ne se raccourcit.
+- Les sons de la boîte à rythmes existent en cinq factures, `box`,
+  `deep`, `dry`, `hard` et `gated`. Un tambour se prend à l'une ou à
+  l'autre tel qu'il est : aucun ne s'accorde, ne s'allonge ni ne se
+  raccourcit, et le temps qu'une porte tient une caisse claire ne se
+  règle pas.
 - `length` est pour une ligne de notes seules. La nappe tient un accord
   pendant toute sa durée écrite, et les cordes jusqu'au suivant : ni l'une
   ni les autres ne se détachent, et la batterie ne se coupe pas.
