@@ -1301,6 +1301,53 @@ What is left, by what the sketches ran into:
   fourth by ear**, heard after a recorded crash and the third, alone
   and on two bars of the riff. Not heard: whether the cymbal is still
   heard as saturated in the room.
+- **A riff that is more its own.** Asked whether the riff of
+  `brut-riff.txt` could be published as original: nothing in it is
+  copied, and it is made of the commonest figures of this music, a
+  pedal in sixteenths, accents on the third, the fifth and the
+  seventh, a tritone to end on, over E minor, C and D. Three variants
+  were proposed, which differ from it in their notes alone:
+  `brut-riff-turn.txt`, accents three steps apart and a last bar on B
+  major; `brut-riff-line.txt`, a bass that walks through four chords;
+  and `brut-riff-stop.txt`, F natural over the pedal and a fourth bar
+  that stops twice. **Heard by the author on 2026-12-02**, four bars
+  of each after the first: `brut-riff.txt` stays the sketch it was,
+  and the third is chosen for a piece still to be made. Not checked,
+  and not something a measure can say: that none of them is some
+  existing riff. Not heard: their « open » sections, where the second
+  and the third change the chords under the pad.
+- **A piece from that riff, « Foundry ».** `pieces/foundry.txt`,
+  1:57: the riff alone, doubled, over a pad, a bar that holds and
+  rolls into a theme, the theme and its answer, the riff again, and
+  an end on the bar that stops. Every sound in it is one an ear has
+  passed on a sketch. Three themes were proposed over the riff,
+  `brut-theme-long.txt`, `brut-theme-stops.txt` and
+  `brut-theme-fall.txt`. **Heard by the author on 2026-12-02: the
+  second sounds out of tune and the third is on the edge of it.**
+  Looked up in the notes played: the riff strikes F natural, with an
+  accent, on the second beat of its bars on E, and those two themes
+  hold an E over it, a semitone under; the first holds a B. The piece
+  takes the first, of which nothing was said. **Heard in the piece:
+  a run of high notes catches at the start of a line**, then, after
+  three places a semitone or a tritone from the riff were rewritten,
+  **many notes still catch.** Heard layer by layer: the theme is clean
+  over the bass and the drums, and **catches once the sequence comes
+  in.** Measured: the sequence's filter opens to 3 kHz with a
+  resonance, and it has as much sound between 800 Hz and 3 kHz, where
+  the theme sings, as in its own register. Under the theme alone it
+  is set lower, opens less and does not resonate. **Heard: the
+  catching is gone.** The rewritten notes were not the cause and stay,
+  being what was heard at the last. **Heard through after that: the
+  theme's movement makes some notes far too bright beside the
+  others.** Measured note by note: all are about as bright, and the
+  four written with an accent are 4 dB louder, up to 6 at their
+  loudest. The accents were taken out of the theme. **Heard: its
+  notes are even.** **Heard through once more: the theme is a little
+  too loud**, and is 2 dB lower, chosen by ear beside what it was; and
+  a stray sound at the end, which was the render and not the piece,
+  a quarter of a second of the piece starting over. Nothing else was
+  said of the form, of the « open » section, where the pad holds E
+  under the riff's F, or of the end.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
