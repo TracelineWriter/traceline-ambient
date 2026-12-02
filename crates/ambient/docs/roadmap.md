@@ -144,11 +144,11 @@ on 2026-12-01:
   bit when everything is heard.
 
 Done since, on 2026-12-01: the window has a switch only for the sounds
-the piece gives something to play, which `heard` says: Landing shows
-`wind`, `band` and `place`, and no longer the synthesisers it writes
-nothing for. Tests pin the list; the window was not looked at again and
-nothing was heard, as no sound changes. The command-line player still
-takes every name.
+the piece gives something to play, which `heard` says: Landing, which
+wrote no line of its own then, showed `wind`, `band` and `place`, and no
+longer the synthesisers it wrote nothing for. Tests pin the list; the
+window was not looked at again and nothing was heard, as no sound
+changes. The command-line player still takes every name.
 
 Wanted: an editor for piece files with some graphics to it, built with
 [GPUI](https://www.gpui.rs/), the Rust interface toolkit of the Zed editor.
@@ -258,18 +258,18 @@ What is left:
   the band, which no shipped piece had asked of it. Heard: the author
   listened that day to a minute of each, the theme closing open and then
   at home, and kept *line*, one long phrase of few notes. It stays a
-  sketch, on the author's word of 2026-12-02: Landing does not write it,
-  and is itself kept as a sketch since that day.
-  Measured: every note is in the key, and every held one on its chord
-  but an eleventh; the theme stands three decibels under the band;
-  `check` does not mark the sketch. It leaves Landing at 0:12, where the
-  theme comes in, and with the theme muted it is Landing, to the bit,
-  over six minutes at two seeds. Found on the way, by `check`: at its
-  usual level the theme stood four decibels above the band, and its long
-  notes came back by up to 8.6 dB in the room that moves; `still 1` and
-  a harder strike hold them under a decibel. Not heard: the sketch as it
-  plays, where the theme comes once a chorus and its two closes by
-  chance.
+  sketch, on the author's word of 2026-12-02, and so does Landing, kept
+  as a sketch since that day, which writes the theme since, on the
+  author's word again. Measured: every note is in the key, and every
+  held one on its chord but an eleventh; the theme stands three decibels
+  under the band; `check` does not mark Landing. It changes at 0:12,
+  where the theme comes in, and with the theme muted it is the file it
+  was, to the bit, over six minutes at two seeds. Found on the way, by
+  `check`: at its usual level the theme stood four decibels above the
+  band, and its long notes came back by up to 8.6 dB in the room that
+  moves; `still 1` and a harder strike hold them under a decibel. Not
+  heard: Landing as it plays, where the theme comes once a chorus and
+  its two closes by chance.
 - **A track is taken whole.** A section takes another with `like`, or
   one of its tracks with `as`, and an album holds backings its pieces
   take from: Nebula's four chords and its held bass are written once, in
