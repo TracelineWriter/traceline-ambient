@@ -704,6 +704,26 @@ heard only where a line says so:
   playlist renders as it did, to the sample, up to the second pair, at
   5:49, and differs from there to its end; the pair before it is what it
   was, and over the last chord E and B stand out where D and A did.
+- **A tempo that broadens or presses.** Asked for on 2026-12-02. A tempo
+  was said once for a section and jumped at the next: a piece could not
+  broaden into its last chord. `tempo` is now a curve like the wind's,
+  `tempo: 104 > 104 > 80`, which the playhead reads a step at a time:
+  each step lasts a sixteenth note at the tempo the curve has reached, a
+  note held through it lasts as long as the steps it is written for, and
+  the echo and a slow oscillator counted in steps are told of each new
+  length. It was not put to the author as a choice of wordings: a curve
+  is how the notation already says that something moves through a
+  section. Every piece and sketch there was renders as it did, to the
+  bit, on a hundred and seventy-seven renders: where no tempo moves,
+  each line that turns a tempo into time is the one it was.
+  `pieces/sketches/epic-broaden.txt` plays the end of « Blazing
+  Rides » as it is, and then with the last two bars of its second pair
+  slowing from 104 to 80 and its close at 80: **the author heard it on
+  2026-12-02 and said the broadening holds**. The piece itself is not
+  changed by it. Measured: the fifty-one strokes of the kick found there
+  fall within a millisecond of the steps the curve gives; the two bars
+  that slow last 2.44 s and 2.78 s, where the six before them last
+  2.31 s each.
 
 What is left, in the order proposed:
 
@@ -735,11 +755,14 @@ What is left, in the order proposed:
   and is refused otherwise; its mode cannot change; a passage shorter
   than a section is not moved; and nothing prepares a lift but what the
   piece writes before it.
+- **Of a tempo that moves**: it moves in straight lines through one
+  section, a step at a time, and the next section starts at its own;
+  nothing holds one note beyond its time, as a pause does; the tape
+  echo's repeats bend in pitch while its time changes, which nothing
+  turns off; and it has not been tried under a band.
 - Beyond these: chords on a recorded instrument, more than five lines,
-  drums other than the three of one kit, a room shorter than the one
-  there is, and a tempo that broadens or presses, which jumps from one
-  section to the next and cannot glide. The first two are the entry on
-  the desk.
+  drums other than the three of one kit, and a room shorter than the one
+  there is. The first two are the entry on the desk.
 
 ## Electronic music with a beat
 
