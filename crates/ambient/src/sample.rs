@@ -117,6 +117,12 @@ pub(crate) struct Hit {
     pub hold: f64,
     /// Seconds for the sound to die away once let go.
     pub release: f64,
+    /// Seconds into the recording to start from.
+    pub from: f64,
+    /// Seconds the note takes to come in, and `0` for at once: a note
+    /// that starts inside a recording clicks wherever the sound is not
+    /// at rest, unless it is given a moment.
+    pub rise: f64,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -132,6 +138,10 @@ struct Voice {
     fade: f32,
     left: f32,
     right: f32,
+    /// How much of a note that takes a moment to come in is there, and
+    /// how much more of it is each frame. Most are all there at once.
+    risen: f32,
+    rise: f32,
 }
 
 const VOICES: usize = 32;
@@ -147,6 +157,16 @@ impl Sampler {
     pub(crate) fn new(bank: Vec<Sample>, sample_rate: f64) -> Self {
         Self {
             bank: std::sync::Arc::new(bank),
+            voices: [Voice::default(); VOICES],
+            sample_rate,
+        }
+    }
+
+    /// A sampler of recordings that are kept elsewhere too. Nothing is
+    /// decoded or copied.
+    pub(crate) fn sharing(bank: std::sync::Arc<Vec<Sample>>, sample_rate: f64) -> Self {
+        Self {
+            bank,
             voices: [Voice::default(); VOICES],
             sample_rate,
         }
@@ -178,7 +198,7 @@ impl Sampler {
         self.voices[slot] = Voice {
             active: true,
             sample: hit.sample,
-            position: 0.0,
+            position: hit.from.max(0.0) * sample.rate,
             step: hit.speed * sample.rate / self.sample_rate,
             delay: frames(hit.late),
             hold: frames(hit.hold),
@@ -187,6 +207,8 @@ impl Sampler {
             fade: 0.001f64.powf(1.0 / (hit.release.max(0.005) * self.sample_rate)) as f32,
             left: angle.cos(),
             right: angle.sin(),
+            risen: if hit.rise > 0.0 { 0.0 } else { 1.0 },
+            rise: (1.0 / (hit.rise.max(1e-6) * self.sample_rate)) as f32,
         };
     }
 
@@ -204,6 +226,12 @@ impl Sampler {
             }
             let sample = &self.bank[voice.sample];
             let value = sample.at(voice.position) * voice.level;
+            let value = if voice.risen < 1.0 {
+                voice.risen += voice.rise;
+                value * voice.risen.min(1.0)
+            } else {
+                value
+            };
             left += value * voice.left;
             right += value * voice.right;
             voice.position += voice.step * drift;
@@ -220,24 +248,31 @@ impl Sampler {
     }
 }
 
+/// The bytes of a WAV file of 16-bit PCM, for the tests that need a
+/// recording: its rate, its channels, and its samples one after another.
+#[cfg(test)]
+pub(crate) fn wav_bytes(rate: u32, channels: u16, samples: &[i16]) -> Vec<u8> {
+    let data: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+    let mut bytes = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
+    bytes.extend(16u32.to_le_bytes());
+    bytes.extend(1u16.to_le_bytes());
+    bytes.extend(channels.to_le_bytes());
+    bytes.extend(rate.to_le_bytes());
+    bytes.extend((rate * 2 * u32::from(channels)).to_le_bytes());
+    bytes.extend((2 * channels).to_le_bytes());
+    bytes.extend(16u16.to_le_bytes());
+    bytes.extend(b"data");
+    bytes.extend((data.len() as u32).to_le_bytes());
+    bytes.extend(data);
+    bytes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn wav(channels: u16, samples: &[i16]) -> Vec<u8> {
-        let data: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-        let mut bytes = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
-        bytes.extend(16u32.to_le_bytes());
-        bytes.extend(1u16.to_le_bytes());
-        bytes.extend(channels.to_le_bytes());
-        bytes.extend(44_100u32.to_le_bytes());
-        bytes.extend((44_100 * 2 * u32::from(channels)).to_le_bytes());
-        bytes.extend((2 * channels).to_le_bytes());
-        bytes.extend(16u16.to_le_bytes());
-        bytes.extend(b"data");
-        bytes.extend((data.len() as u32).to_le_bytes());
-        bytes.extend(data);
-        bytes
+        wav_bytes(44_100, channels, samples)
     }
 
     #[test]
@@ -266,6 +301,8 @@ mod tests {
             late: 0.0,
             hold: 10.0,
             release: 0.1,
+            from: 0.0,
+            rise: 0.0,
         });
         let mut crossings = 0;
         let mut before = 0.0f32;
@@ -299,6 +336,8 @@ mod tests {
             late: 0.1,
             hold: 0.2,
             release: 0.1,
+            from: 0.0,
+            rise: 0.0,
         });
         let heard: Vec<f32> = (0..1_000).map(|_| sampler.tick(1.0).0).collect();
         assert!(heard[..100].iter().all(|s| *s == 0.0));
@@ -307,6 +346,49 @@ mod tests {
         // little lower still.
         assert!(heard[500..].iter().all(|s| *s == 0.0));
         assert!(sampler.voices.iter().all(|voice| !voice.active));
+    }
+
+    #[test]
+    fn a_note_may_start_inside_a_recording_and_comes_in_over_a_moment() {
+        let rate = 1_000.0;
+        // A second of nothing, then a second at full level.
+        let mut frames = vec![0.0; 1_000];
+        frames.extend(vec![1.0; 1_000]);
+        let mut sampler = Sampler::new(vec![Sample::from_frames(frames, rate)], rate);
+        let hit = |from: f64, rise: f64| Hit {
+            sample: 0,
+            speed: 1.0,
+            gain: 1.0,
+            pan: -1.0,
+            late: 0.0,
+            hold: 5.0,
+            release: 0.1,
+            from,
+            rise,
+        };
+        // From where the recording starts, it is played as it was made:
+        // its silence first, and its sound all at once.
+        sampler.play(&hit(0.0, 0.0));
+        let whole: Vec<f32> = (0..1_200).map(|_| sampler.tick(1.0).0).collect();
+        assert!(whole[..999].iter().all(|s| *s == 0.0));
+        assert!(whole[1_001..].iter().all(|s| *s == 1.0));
+        // From inside it, the sound is there from the first frame. Given
+        // three thousandths of a second to come in, no frame jumps to
+        // full level; given none, the first does.
+        let mut sampler = sampler.another();
+        sampler.play(&hit(1.5, 0.003));
+        let inside: Vec<f32> = (0..600).map(|_| sampler.tick(1.0).0).collect();
+        assert!(inside[0] > 0.0 && inside[0] < 0.5, "{}", inside[0]);
+        assert!(inside[..10].windows(2).all(|pair| pair[1] >= pair[0]));
+        assert!(inside[5..499].iter().all(|s| *s == 1.0));
+        // And it ends where the recording ends.
+        assert!(inside[502..].iter().all(|s| *s == 0.0));
+        sampler.play(&hit(1.5, 0.0));
+        assert_eq!(sampler.tick(1.0).0, 1.0);
+        // Past the end of it there is nothing to play.
+        let mut sampler = sampler.another();
+        sampler.play(&hit(7.0, 0.0));
+        assert!((0..100).all(|_| sampler.tick(1.0) == (0.0, 0.0)));
     }
 
     #[test]
@@ -321,6 +403,8 @@ mod tests {
             late: 0.0,
             hold: 5.0,
             release: 0.1,
+            from: 0.0,
+            rise: 0.0,
         };
         sampler.play(&hit(0.01));
         for _ in 1..VOICES {

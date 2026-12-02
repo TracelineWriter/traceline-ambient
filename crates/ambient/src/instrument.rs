@@ -52,6 +52,44 @@ pub(crate) struct Voicing {
     pub level: f32,
 }
 
+/// The name a piece gives a recording: a short word, kept in place so
+/// that an instrument stays a value that is copied.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Label {
+    letters: [u8; Label::MOST],
+    count: u8,
+}
+
+impl Label {
+    /// The most letters a name may have.
+    pub(crate) const MOST: usize = 24;
+
+    /// The name, if it is one a piece can write: letters without accents,
+    /// digits, dashes and underscores, and no more than [`Label::MOST`].
+    pub(crate) fn new(name: &str) -> Option<Self> {
+        let plain = |byte: &u8| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_');
+        if name.is_empty() || name.len() > Self::MOST || !name.bytes().all(|byte| plain(&byte)) {
+            return None;
+        }
+        let mut letters = [0; Self::MOST];
+        letters[..name.len()].copy_from_slice(name.as_bytes());
+        Some(Self {
+            letters,
+            count: name.len() as u8,
+        })
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        std::str::from_utf8(&self.letters[..usize::from(self.count)]).unwrap_or("")
+    }
+}
+
+impl std::fmt::Debug for Label {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{:?}", self.as_str())
+    }
+}
+
 /// The instruments a part can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Instrument {
@@ -89,6 +127,10 @@ pub(crate) enum Instrument {
     /// A sampled instrument, read from a SoundFont: its number, which is
     /// its General MIDI program and its bank. See the `soundfont` module.
     Sampled(u16),
+    /// A recording from outside, a beat, a word, a noise, by the name the
+    /// piece gives it: its file is handed to the engine with the bank. A
+    /// written line is given one; a generated part is not.
+    Recording(Label),
 }
 
 /// An instrument a loop voice does not make itself: the engine hands its
@@ -103,6 +145,8 @@ pub(crate) enum Outboard {
     Struck(Struck),
     /// A sampled instrument, by its number.
     Sampled(u16),
+    /// A recording from outside, by its name.
+    Recording(Label),
 }
 
 const NO_OVERTONES: [Overtone; 3] = [(0.0, 0.0); 3];
@@ -224,6 +268,9 @@ impl Instrument {
         if let Self::Sampled(program) = self {
             return format!("sampled {}", crate::soundfont::program_name(program));
         }
+        if let Self::Recording(label) = self {
+            return format!("recording {}", label.as_str());
+        }
         Self::NAMED
             .iter()
             .find(|(_, known)| *known == self)
@@ -247,7 +294,8 @@ impl Instrument {
             | Self::Lead
             | Self::Polysynth
             | Self::Struck(_)
-            | Self::Sampled(_) => &PAD,
+            | Self::Sampled(_)
+            | Self::Recording(_) => &PAD,
         }
     }
 
@@ -262,6 +310,7 @@ impl Instrument {
             Self::Polysynth => Some(Outboard::Polysynth),
             Self::Struck(struck) => Some(Outboard::Struck(struck)),
             Self::Sampled(program) => Some(Outboard::Sampled(program)),
+            Self::Recording(label) => Some(Outboard::Recording(label)),
             _ => None,
         }
     }

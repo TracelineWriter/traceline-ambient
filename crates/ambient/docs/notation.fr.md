@@ -1171,6 +1171,7 @@ qu'elle s'éteint.
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 | `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
+| `from` | Pour une ligne à qui l'on donne un enregistrement : à combien de secondes de son début une note le prend. Voir [Un enregistrement venu de l'extérieur](#un-enregistrement-venu-de-lextérieur) | 0 à 3600 | 0 | 0 | 0 |
 
 `length` est l'articulation d'une ligne. Sauf indication contraire, une
 séquence est détachée, chaque note lâchée aux trois quarts de sa durée, une
@@ -1734,6 +1735,7 @@ sequence: d4:2 a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 | `instrument cymbal`, `cymbal-wash` | une cymbale : une note courte est une charleston, une longue un crash |
 | `instrument keys` | le piano électrique enregistré du style lofi |
 | `instrument ensemble` | une machine à cordes propre à la ligne |
+| `instrument recording break` | un enregistrement que le moteur n'a pas fait, appelé par un nom que le morceau lui donne ; son fichier est donné par `--recording break=FICHIER.wav` : voir [Un enregistrement venu de l'extérieur](#un-enregistrement-venu-de-lextérieur) |
 | `instrument synthesiser` | son propre synthétiseur : pour un second soliste ou une seconde séquence, qui sinon prend l'instrument du premier |
 
 **Un morceau se joue quand même sans banque.** Un instrument échantillonné
@@ -1813,6 +1815,88 @@ pas. Un glissé, `~`, est joué comme une note ordinaire. Et l'instrument est
 choisi pour tout le morceau : enregistré pendant la lecture, un changement
 d'instrument est refusé, comme un changement des parties, et il faut
 relancer le morceau pour l'entendre.
+
+### Un enregistrement venu de l'extérieur
+
+Une ligne peut aussi recevoir un enregistrement que le moteur n'a pas
+fait : un rythme pris à un disque, un mot, un bruit. Le morceau l'appelle
+par un nom à lui, et ne dit pas où il se trouve :
+
+```text
+[sound sequence]
+instrument recording break
+```
+
+Qui joue le morceau donne le fichier qui porte ce nom, comme on donne une
+banque : `--recording break=FICHIER.wav` pour `play` et pour `render`, une
+fois par enregistrement du morceau. Un nom est un seul mot de lettres sans
+accent, de chiffres, de tirets et de tirets bas, vingt-quatre au plus. Le
+fichier est un WAV en PCM 16 bits, à n'importe quelle fréquence. Deux
+canaux sont réduits à un seul, et il s'entend au milieu.
+
+**Un morceau se joue quand même sans lui.** Rien du moteur ne peut
+remplacer un son venu de l'extérieur : une ligne dont l'enregistrement n'a
+pas été donné se tait, le reste du morceau se joue comme il est écrit, et
+l'exemple `play` dit au départ quelle ligne se tait et quoi lui passer. Le
+fichier du morceau se lit de toute façon, avec ou sans ses
+enregistrements.
+
+Les notes de la ligne disent comment l'enregistrement est joué.
+
+- **La note est l'allure.** Le do du milieu, `c4`, lit l'enregistrement
+  tel qu'il a été fait. Une note au-dessus le lit plus vite, donc plus
+  haut : `c5` deux fois plus vite, et en moitié moins de temps. Une note
+  en dessous le lit plus lentement et plus bas. L'accord du morceau ne le
+  déplace pas.
+- **Sa durée le coupe.** Une note sonne pendant toute sa durée écrite, là
+  où une séquence laissée à elle-même est détachée, et elle s'est
+  éteinte quand elle finit, pour que rien de la suite de l'enregistrement
+  ne s'entende sous la note suivante : `release` est le temps qu'elle met
+  à s'éteindre, un centième de seconde au moins. `length` la raccourcit,
+  comme pour toute ligne. Un enregistrement qui finit avant sa note
+  finit, simplement.
+- **`from` dit où elle le prend**, en secondes depuis le début de
+  l'enregistrement, 0 sauf indication. Chaque note le reprend là. Une
+  note qui commence à l'intérieur de l'enregistrement entre pendant
+  l'`attack` de la ligne, un millième de seconde au moins : une coupe
+  franche claque partout où le son n'est pas au repos. Gardez-la aussi
+  courte là où la coupe tombe sur un coup, qu'une plus longue émousserait.
+  Une note qui commence là où commence l'enregistrement est ce qui a été
+  fait.
+
+`from` est un nombre, et une courbe le déplace. Une note prend la courbe
+là où elle commence : `sequence.from: 0.6 > 5.4` sous seize notes fait
+commencer chacune un seizième du chemin plus loin dans l'enregistrement
+que la précédente, et une courbe qui descend joue ces tranches la dernière
+d'abord. Aucune note ne commence à la fin d'une section, là où finit une
+courbe : la dernière de seize est aux quinze seizièmes du chemin.
+
+```text
+[sound sequence]
+instrument recording break
+from 0.6
+attack 0.001
+release 0.01
+
+[again]
+bars 2
+sequence: c4:8 c4:8 | c4:4 c4:4 c4:2 c4:2 c4 c4 c4 c4 |
+```
+
+`level` est son niveau : à 1, une note de force ordinaire joue
+l'enregistrement aussi fort qu'il a été fait, et une note marquée `!` ou
+`?` le joue plus fort ou plus doucement, sans plus de brillance. Un
+enregistrement n'a pas de dureté : un `strike` ne fait que le monter ou
+le baisser, comme `level`. `reverb` est sa part de réverbération, un
+`cloud` posé à côté de lui est fait de grains de l'enregistrement, et
+`vibrato` fait onduler son allure comme celle d'une bande ; sur un
+soliste, qui en a un sauf indication, écrivez `vibrato 0`. Il passe par
+ce par quoi passe tout le morceau avant de sortir.
+
+Un enregistrement n'a pas de tempo que le moteur connaisse : fait au
+tempo du morceau, il tombe sur ses mesures, et sinon non.
+`pieces/sketches/recording-break.txt` joue deux mesures de la batterie du
+moteur, rendues dans un fichier, de chacune de ces façons.
 
 ## Les courbes
 
@@ -2847,9 +2931,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   même `wind` : une couleur changée demande de régler à nouveau ses
   niveaux.
 - Un nuage de grains est fait des quatre dernières secondes de son
-  propre son, et de rien d'autre : ni d'un enregistrement, ni d'un autre
-  son du morceau. Les six synthétiseurs en ont un, et une ligne à qui
-  l'on donne un instrument aussi, enregistré ou non : son nuage est
+  propre son, et de rien d'autre : ni d'un enregistrement qu'aucune ligne
+  ne joue, ni d'un autre son du morceau. Les six synthétiseurs en ont un,
+  et une ligne à qui
+  l'on donne un instrument aussi, quel qu'il soit : son nuage est
   alors fait de ce que joue cet instrument ; les cordes, la batterie et
   une partie générée n'en ont pas. Ses grains sont joués tels quels ou
   une octave au-dessus,
@@ -2894,6 +2979,16 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   recevoir un, et une ligne ne peut pas recevoir l'un des six instruments
   qu'une boucle fabrique pour elle-même : `pad`, `strings`, `flute`, `reed`,
   `glass` ou `pluck`.
+- Un enregistrement venu de l'extérieur se lit à l'endroit, depuis un
+  point par note, à l'allure que sa note demande : il ne se lit pas à
+  l'envers, ne s'allonge ni ne se raccourcit sans que sa hauteur bouge,
+  et le moteur ne connaît pas son tempo, donc rien ne le cale sur les
+  mesures d'un morceau. Il ne se découpe en tranches que par l'endroit où
+  commence chaque note, en secondes. Il n'a qu'un canal, au milieu, et
+  son fichier est en 16 bits. Ni une partie générée ni les grilles de
+  batterie ne peuvent en recevoir un ; `check` et le lecteur de bureau ne
+  reçoivent pas d'enregistrements, et lisent une telle ligne comme un
+  silence.
 - Au casque, chaque machine d'un morceau écrit a sa place autour de la
   tête : la séquence à gauche, le solo à droite, leurs échos loin de l'autre
   côté, les cordes larges, la batterie comme un kit vu de face, et un vent

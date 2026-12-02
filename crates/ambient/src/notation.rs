@@ -70,7 +70,7 @@ use crate::groove::{
     stacked, Entrances, PhraseEnd, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS,
     SEVENTH,
 };
-use crate::instrument::Instrument;
+use crate::instrument::{Instrument, Label};
 use crate::piece::{
     note_name, Aim, Arp, Bite, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass,
     Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What,
@@ -2221,10 +2221,30 @@ fn setting_value(setting: Setting, name: &str, value: &str) -> Read<f32> {
 
 /// The instrument a line is given in place of its synthesiser, as a
 /// sound block names it: « sampled cello », « sampled cello or vibes »,
-/// « kalimba », or « synthesiser » to give the line back to its own.
+/// « kalimba », « recording break », or « synthesiser » to give the line
+/// back to its own.
 fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
     if value == "synthesiser" {
         return Ok(None);
+    }
+    // A recording from outside is called by a word of the piece's own.
+    // Its file is given to whoever plays the piece, and is not written
+    // here: the piece is read without it.
+    if let Some(name) = value
+        .strip_prefix("recording")
+        .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+    {
+        let name = name.trim();
+        let label = Label::new(name).ok_or_else(|| {
+            format!(
+                "« {name} » cannot name a recording: after « recording », one word of letters without accents, digits and dashes, {} at most, as in « recording break ». Its file is given to the tool, « --recording break=FILE.wav », and nothing stands in for it",
+                Label::MOST
+            )
+        })?;
+        return Ok(Some(Played {
+            instrument: Instrument::Recording(label),
+            stand_in: None,
+        }));
     }
     // What can take a written note: the instruments that are players of
     // their own. The six a loop makes for itself cannot, and a line that
@@ -2244,7 +2264,7 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
     };
     let instrument = Instrument::named(asked).filter(takes_a_line).ok_or_else(|| {
         format!(
-            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys or ensemble, or « synthesiser » to keep its own"
+            "« {asked} » cannot play the {machine}: a line is given « sampled » and the name or the number of a sampled instrument, as in « sampled cello », or marimba, vibes, kalimba, bowl, a tom, a snare or a cymbal, keys or ensemble, « recording » and the name of a recording, as in « recording break », or « synthesiser » to keep its own"
         )
     })?;
     let stand_in = match stand_in {
@@ -2286,10 +2306,12 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         return Ok(());
     }
     // What only a line of single notes has: how hard it is played, which
-    // goes with the instrument that plays it, and how long its notes are.
+    // goes with the instrument that plays it, how long its notes are,
+    // and where they start in a recording it is given.
     let of_a_line = match name {
         "strike" => Some("is struck apart from its level"),
         "length" => Some("says how much of a note sounds"),
+        "from" => Some("starts its notes inside a recording"),
         _ => None,
     };
     if let Some(what) =
@@ -7705,6 +7727,17 @@ kick: as floor
                 "{own}"
             );
         }
+        // A recording from outside, by a word of the piece's own: its
+        // file is not written here, and nothing stands in for it.
+        let recorded = sounds("[sound sequence2]\ninstrument recording amen-1");
+        let played = recorded
+            .sequence2
+            .played
+            .expect("the line names a recording");
+        assert!(matches!(played.instrument, Instrument::Recording(_)));
+        assert_eq!(played.instrument.name(), "recording amen-1");
+        assert_eq!(played.stand_in, None);
+        assert_eq!(recorded.sequence.played, None);
         // The second lead is the first again, instrument included, and
         // takes its own synthesiser back if it says so.
         assert_eq!(cello.lead2.played, cello.lead.played);
@@ -7744,6 +7777,32 @@ kick: as floor
                 "[sound drums]\ninstrument marimba",
                 "only a line of single notes",
             ),
+            // A recording is called by one plain word, and has no
+            // stand-in.
+            (
+                "[sound lead]\ninstrument recording",
+                "cannot name a recording",
+            ),
+            (
+                "[sound lead]\ninstrument recording two words",
+                "as in « recording break »",
+            ),
+            (
+                "[sound lead]\ninstrument recording été",
+                "letters without accents",
+            ),
+            (
+                "[sound lead]\ninstrument recording break or vibes",
+                "nothing stands in for it",
+            ),
+            (
+                "[sound lead]\ninstrument recordings",
+                "« recording » and the name of a recording",
+            ),
+            (
+                "[sound pad]\ninstrument recording break",
+                "only a line of single notes",
+            ),
             // « or » follows a sampled instrument, and names a player.
             (
                 "[sound lead]\ninstrument vibes or bowl",
@@ -7759,6 +7818,47 @@ kick: as floor
             ),
         ] {
             let error = Piece::parse(&format!("{block}\n[a]\nbars 1\nlead: a4:16")).unwrap_err();
+            assert!(error.message.contains(said), "{block}: {error}");
+            assert_eq!(error.line, 2, "{block}");
+        }
+    }
+
+    #[test]
+    fn a_line_says_where_its_notes_start_in_a_recording() {
+        const LINE: &str = "[a]\nbars 1\nsequence2: c4:16\npad: [a3 c4]:16";
+        let sounds = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n{LINE}"))
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"))
+                .sounds
+        };
+        // Left alone, a note starts where its recording does.
+        let plain = sounds("[sound sequence2]\ninstrument recording break");
+        assert_eq!(plain.sequence2.from, 0.0);
+        // Said, it is so many seconds into it.
+        let set = sounds("[sound sequence2]\ninstrument recording break\nfrom 0.6");
+        assert_eq!(set.sequence2.from, 0.6);
+        // It is a number, so a curve moves it: each note then starts
+        // further into the recording than the one before.
+        let curved = Piece::parse(&format!(
+            "[sound sequence2]\ninstrument recording break\n{LINE}\nsequence2.from: 0 > 4.8"
+        ))
+        .expect("a curve moves where a note starts");
+        assert_eq!(
+            curved.sections[0].curves[0].aim,
+            Aim::Sound(Machine::Sequence2, Setting::From)
+        );
+        // Out of its range, or asked of what is given no recording, it
+        // is refused with who has it.
+        for (block, said) in [
+            (
+                "[sound sequence2]\nfrom 4000",
+                "from must be between 0 and 3600",
+            ),
+            ("[sound pad]\nfrom 1", "only a line of single notes"),
+            ("[sound strings]\nfrom 1", "only a line of single notes"),
+            ("[sound drums]\nfrom 1", "only a line of single notes"),
+        ] {
+            let error = Piece::parse(&format!("{block}\n{LINE}")).unwrap_err();
             assert!(error.message.contains(said), "{block}: {error}");
             assert_eq!(error.line, 2, "{block}");
         }
