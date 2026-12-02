@@ -2612,6 +2612,21 @@ line plays are still what this row asks for.
   as from the bank, within 0.4 dB, where they were 1.6 to 2.3 under, and
   `sketches/piano.txt` is 2.2 dB louder from the table than from the
   bank. Every render of the piano is 2 dB louder for it and nothing else.
+  A lofi band may play its keys on it: `instrument piano` in the
+  `[lofi keys]` block, built on 2026-12-02. The band then plays the notes
+  it played, at the same times, on the piano in place of the recorded
+  electric piano; without the line it is the electric piano, and the
+  fourteen pieces and sketches that have a band render as they did, to
+  the bit. The piano's level beside the electric piano's, and how hard a
+  note of the band strikes it, were set by measure on « Attic » and not
+  by ear: struck in proportion to the band's strengths, its firm chords
+  stood 8.5 dB above the piece where the electric piano's stand 5.4, so
+  the strike is kept to the middle of the keyboard. Two sketches of
+  « Attic » on the piano, `sketches/attic-keys-piano.txt` and `-plain`,
+  with the chorus and without, were put to the author the same day
+  beside the piece, which keeps its electric piano. No shipped piece has
+  a band on the piano. The tape's wobble does not reach the piano, and
+  it stays in equal temperament.
   Left: a partial too faint to be kept at the firm blow is
   not brought in for a hard one, and a hard note falls as the firm one
   does; the pedal's

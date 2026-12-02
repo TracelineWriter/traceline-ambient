@@ -2531,9 +2531,18 @@ walks through its notes, one every two steps.
 | `places g3 c#4 f4 a4 c#5` | where the chord's five notes sit on the keyboard, lowest first: root, third, fifth, seventh, ninth, each in the octave nearest its place |
 | `strike x.....x.........` | one way of striking: the steps on which the chord may fall. One line for each way, 32 at most |
 | `walk 1 2 3 4 3 2 3 4` | one way of walking: eight notes of the chord, 1 being its lowest. One line for each way, 32 at most |
+| `instrument piano` | what the keys are played on: `keys`, the recorded electric piano, or `piano`, the engine's own. Left out, it is `keys` |
 
 When a groove writes any `strike` line, the shipped style's are all
 dropped, and the same goes for `walk`.
+
+On `instrument piano` the band plays the same notes, at the same times,
+on the engine's piano: a grand in place of an electric piano. It goes on
+the same tape and through the same chorus. Two things do not follow it
+there. The tape's wobble, `wow`, bends a recording as it is read, and the
+piano is not a recording: it stays steady. And it stays in equal
+temperament, whatever the piece's `tuning`. Its level beside the electric
+piano's was set by measure, on one piece, and not by ear.
 
 `[lofi bass]` has one line, `place c2`: the bass takes each chord's root
 in the octave nearest that note.

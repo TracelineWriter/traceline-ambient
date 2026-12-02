@@ -14,12 +14,14 @@
 
 use crate::dsp::Widen;
 use crate::groove::{Drum, Event, Tape};
+use crate::piano::{Piano, Table};
 use crate::rng::Rng;
 use crate::sample::{Hit, Sample, Sampler};
 use crate::spatial::Pair;
 use crate::tuning::Tuning;
 use crate::wear::Wear;
 use std::f32::consts::TAU;
+use std::sync::Arc;
 
 /// The Rhodes notes that were recorded, by MIDI note, each played softly
 /// and played firmly: a tine struck harder is not only louder, it barks.
@@ -465,9 +467,94 @@ impl Keys {
     }
 }
 
+/// How hard the engine's piano is struck for a note of the band, as a
+/// keyboard counts it, from 1 to 127: the first number for a note of no
+/// strength, and the second what a strength of 1 adds to it. The groove
+/// counts a note's strength as the recorded piano's gain, and a piano
+/// grows louder with the strike much faster than a gain does: struck in
+/// proportion, the firm chords of « Attic » stood 8.5 dB above the piece
+/// where they stand 5.4 on the recorded piano. So the strike is kept to
+/// the middle of the keyboard's range. Set by measure, not by ear.
+const GRAND_STRIKE: (f32, f32) = (44.0, 64.0);
+/// The engine's piano beside the recorded one it takes the place of.
+/// Set by measure on the keys of « Attic » played alone, so that over
+/// three seeds the two are as loud in that section; not by ear.
+const GRAND_LEVEL: f32 = 2.6;
+/// How many notes of the piano may wait for their time at once. A note
+/// of the band is late by a share of a step at most, so only the notes
+/// of one chord ever wait together.
+const WAITING: usize = 16;
+
+/// A note of the piano that is not due yet.
+#[derive(Clone, Copy)]
+struct Late {
+    /// Frames left before it is struck; `0` is an empty place.
+    frames: u32,
+    note: i32,
+    velocity: f32,
+    hold: f64,
+}
+
+/// The engine's own piano in the recorded one's place, for a groove that
+/// asks for it. It is given the same notes. It is not read at the tape's
+/// speed, having no recording to read, so the tape's wobble does not
+/// reach it; the rest of the tape does, and the chorus. It stays in
+/// equal temperament, as its table was measured.
+struct Grand {
+    piano: Box<Piano>,
+    waiting: [Late; WAITING],
+}
+
+impl Grand {
+    fn new(table: Arc<Table>, sample_rate: f64) -> Self {
+        Self {
+            piano: Box::new(Piano::new(table, sample_rate)),
+            waiting: [Late {
+                frames: 0,
+                note: 0,
+                velocity: 0.0,
+                hold: 0.0,
+            }; WAITING],
+        }
+    }
+
+    /// Strikes a note `late` seconds from now. The piano has no clock of
+    /// its own to wait by, so the note waits here.
+    fn play(&mut self, note: i32, velocity: f32, hold: f64, late: f64, sample_rate: f32) {
+        let velocity = (GRAND_STRIKE.0 + GRAND_STRIKE.1 * velocity).clamp(1.0, 127.0);
+        let frames = (late.max(0.0) * f64::from(sample_rate)) as u32;
+        let place = self.waiting.iter_mut().find(|late| late.frames == 0);
+        match (frames, place) {
+            // Due now, or no place left to wait in: struck at once.
+            (0, _) | (_, None) => self.piano.play(note, velocity, hold),
+            (frames, Some(place)) => {
+                *place = Late {
+                    frames,
+                    note,
+                    velocity,
+                    hold,
+                }
+            }
+        }
+    }
+
+    fn tick(&mut self) -> (f32, f32) {
+        for late in self.waiting.iter_mut().filter(|late| late.frames > 0) {
+            late.frames -= 1;
+            if late.frames == 0 {
+                self.piano.play(late.note, late.velocity, late.hold);
+            }
+        }
+        let (left, right) = self.piano.tick();
+        (GRAND_LEVEL * left, GRAND_LEVEL * right)
+    }
+}
+
 pub(crate) struct Band {
     sample_rate: f32,
     keys: Keys,
+    /// The engine's piano, when the groove plays its keys on it.
+    grand: Option<Grand>,
     kit: Kit,
     bass: Bass,
     /// The tape the band is recorded on and the record it is pressed on,
@@ -498,9 +585,13 @@ impl Band {
         self.bass.tuning = tuning;
     }
 
-    pub(crate) fn new(rng: Rng, sample_rate: f64, tape: Tape) -> Self {
+    /// `piano` is the table of the engine's piano, for a groove whose
+    /// keys are played on it; without one they are the recorded electric
+    /// piano's.
+    pub(crate) fn new(rng: Rng, sample_rate: f64, tape: Tape, piano: Option<Arc<Table>>) -> Self {
         let rate = sample_rate as f32;
         Self {
+            grand: piano.map(|table| Grand::new(table, sample_rate)),
             wear: Wear::new(rng, rate, tape),
             chorus: Chorus::new(rate),
             keys_chorus: tape.chorus,
@@ -531,9 +622,12 @@ impl Band {
                 velocity,
                 seconds,
                 late,
-            } => self
-                .keys
-                .play(note, velocity, seconds, late, 0.4, KEYS_LEVEL),
+            } => match &mut self.grand {
+                Some(grand) => grand.play(note, velocity, seconds, late, self.sample_rate),
+                None => self
+                    .keys
+                    .play(note, velocity, seconds, late, 0.4, KEYS_LEVEL),
+            },
             Event::Bass {
                 note,
                 velocity,
@@ -551,13 +645,20 @@ impl Band {
     /// Moves the tape and the record forward by `dt` seconds.
     pub(crate) fn control(&mut self, dt: f64) {
         self.wear.control(dt);
+        // The piano is rendered a control block at a time.
+        if let Some(grand) = &mut self.grand {
+            grand.piano.control();
+        }
     }
 
     /// One frame of the band.
     pub(crate) fn tick(&mut self) -> BandFrame {
         // The recordings are read at the tape's speed, which wobbles.
         let drift = self.wear.drift();
-        let mut keys = self.keys.tick(drift);
+        let mut keys = match &mut self.grand {
+            Some(grand) => grand.tick(),
+            None => self.keys.tick(drift),
+        };
         if self.keys_chorus > 0.0 {
             keys = self.chorus.tick(keys, self.keys_chorus);
         }
@@ -618,7 +719,7 @@ mod tests {
     #[test]
     fn a_worn_tape_hisses_before_a_note_is_played_and_a_clean_one_does_not() {
         // A tape that is not driven is not in the way at all.
-        let mut clean = Band::new(Rng::new(3), RATE, AS_BEFORE);
+        let mut clean = Band::new(Rng::new(3), RATE, AS_BEFORE, None);
         let mut worn = Band::new(
             Rng::new(3),
             RATE,
@@ -628,6 +729,7 @@ mod tests {
                 chorus: 0.5,
                 ..AS_BEFORE
             },
+            None,
         );
         // Before a note is played, a worn tape already hisses.
         let (mut quiet, mut hiss) = (0.0f32, 0.0f32);
@@ -697,6 +799,63 @@ mod tests {
     }
 
     #[test]
+    fn the_keys_are_played_on_the_piano_when_the_band_is_given_one() {
+        let clean = Tape {
+            crackle: 0.0,
+            ..AS_BEFORE
+        };
+        let key = |late: f64| Event::Key {
+            note: 64,
+            velocity: 0.3,
+            seconds: 0.5,
+            late,
+        };
+        let table = || crate::piano::shipped().expect("the shipped table");
+        let heard = |band: &mut Band, seconds: f64| -> Vec<f32> {
+            let mut out = Vec::new();
+            for frame in 0..(seconds * RATE) as usize {
+                if frame % 32 == 0 {
+                    band.control(32.0 / RATE);
+                }
+                let (left, right) = band.tick().direct;
+                out.push(left + right);
+            }
+            out
+        };
+        let loud = |heard: &[f32]| heard.iter().fold(0.0f32, |most, s| most.max(s.abs()));
+
+        // The same note on either: it sounds, and it is not the same sound.
+        let mut electric = Band::new(Rng::new(1), RATE, clean, None);
+        let mut grand = Band::new(Rng::new(1), RATE, clean, Some(table()));
+        electric.play(&key(0.0));
+        grand.play(&key(0.0));
+        let (recorded, played) = (heard(&mut electric, 1.0), heard(&mut grand, 1.0));
+        assert!(
+            loud(&played) > 0.02,
+            "the piano is silent: {}",
+            loud(&played)
+        );
+        assert!(loud(&played) < 1.0, "the piano peaks at {}", loud(&played));
+        assert!(recorded != played);
+        // And it stops.
+        heard(&mut grand, 8.0);
+        assert!(loud(&heard(&mut grand, 1.0)) < 0.01);
+
+        // A note that is late waits for its time: nothing of it before.
+        let mut late = Band::new(Rng::new(1), RATE, clean, Some(table()));
+        late.play(&key(0.2));
+        assert!(loud(&heard(&mut late, 0.19)) < 0.001);
+        assert!(loud(&heard(&mut late, 0.5)) > 0.02);
+
+        // More late notes than there are places to wait in: none is lost.
+        let mut crowd = Band::new(Rng::new(1), RATE, clean, Some(table()));
+        for _ in 0..WAITING + 4 {
+            crowd.play(&key(0.2));
+        }
+        assert!(loud(&heard(&mut crowd, 0.5)) > 0.02);
+    }
+
+    #[test]
     fn each_instrument_sounds_when_played_and_stops_afterwards() {
         let events = [
             Event::Key {
@@ -731,9 +890,10 @@ mod tests {
                     crackle: 0.0,
                     ..AS_BEFORE
                 },
+                None,
             );
             let quiet = {
-                let mut silent = Band::new(Rng::new(1), RATE, AS_BEFORE);
+                let mut silent = Band::new(Rng::new(1), RATE, AS_BEFORE, None);
                 loudest(&mut silent, 1.0)
             };
             band.play(&event);
@@ -765,7 +925,7 @@ mod tests {
 
     #[test]
     fn a_harder_hit_uses_a_harder_recording_and_no_take_is_played_twice_running() {
-        let mut band = Band::new(Rng::new(1), RATE, AS_BEFORE);
+        let mut band = Band::new(Rng::new(1), RATE, AS_BEFORE, None);
         for drum in [Drum::Kick, Drum::Snare, Drum::Hat] {
             let seat = seat(drum).expect("a drum the kit has a recording of");
             let soft = recording(&mut band, drum, seat.harder[0] * 0.5);

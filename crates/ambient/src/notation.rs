@@ -67,8 +67,8 @@
 use crate::conductor::{Harmony, Notes, Scale};
 use crate::groove::Drum;
 use crate::groove::{
-    stacked, Entrances, PhraseEnd, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS, PLAYERS,
-    SEVENTH,
+    stacked, Entrances, Keyboard, PhraseEnd, Player, Rules, Tape, Weighted, MOST_PHRASE_BARS,
+    PLAYERS, SEVENTH,
 };
 use crate::instrument::{Instrument, Label};
 use crate::piece::{
@@ -1639,6 +1639,7 @@ struct RulesDraft {
     chord_bars: Option<Weighted<usize>>,
     chord_moves: [Option<Weighted<usize>>; 7],
     key_places: Option<[i32; 5]>,
+    keyboard: Option<Keyboard>,
     comping: Vec<Vec<usize>>,
     arpeggios: Vec<[usize; 8]>,
     bass_place: Option<i32>,
@@ -1817,7 +1818,18 @@ fn set_groove(rules: &mut RulesDraft, block: GrooveBlock, key: &str, value: &str
                 }
                 rules.arpeggios.push(order);
             }
-            _ => return unknown("places, strike or walk"),
+            "instrument" => {
+                rules.keyboard = Some(match value {
+                    "keys" => Keyboard::Electric,
+                    "piano" => Keyboard::Piano,
+                    other => {
+                        return Err(format!(
+                            "« {other} » does not play the keys of the band: they are played on « keys », the recorded electric piano, or on « piano », the engine's own, as in « instrument piano »"
+                        ))
+                    }
+                });
+            }
+            _ => return unknown("places, strike, walk or instrument"),
         },
         GrooveBlock::Bass => match key {
             "place" => rules.bass_place = Some(note(value)?),
@@ -1935,6 +1947,12 @@ fn finish_rules(draft: RulesDraft, shipped: Option<&Rules>) -> Result<Rules, Pie
         comping,
         arpeggios,
         key_places: rule!(draft.key_places, key_places, "where the keys sit"),
+        // A groove that does not say is played on the electric piano,
+        // as every groove was before it could say.
+        keyboard: draft
+            .keyboard
+            .or(shipped.map(|shipped| shipped.keyboard))
+            .unwrap_or_default(),
         bass_place: rule!(draft.bass_place, bass_place, "where the bass sits"),
         melody_register: rule!(
             draft.melody_register,
@@ -5333,6 +5351,27 @@ kick: as floor
         let bare = Piece::read("[lofi]\ntempo 70", true, &|_| Err(String::new()))
             .expect_err("an incomplete style");
         assert!(bare.message.contains("the groove does not say"), "{bare}");
+    }
+
+    #[test]
+    fn a_groove_says_what_its_keys_are_played_on() {
+        let read = |keys: &str| {
+            Piece::parse(&format!(
+                "format 1\ntempo 74\nkey d dorian\n[lofi keys]\n{keys}\n[a]\nbars 4\nband keys"
+            ))
+        };
+        let keyboard = |keys: &str| read(keys).expect("a groove").rules.expect("rules").keyboard;
+        // The recorded electric piano unless it says otherwise, as every
+        // groove was before it could say, the shipped style among them.
+        assert_eq!(Rules::lofi().keyboard, Keyboard::Electric);
+        assert_eq!(keyboard(""), Keyboard::Electric);
+        assert_eq!(keyboard("instrument keys"), Keyboard::Electric);
+        assert_eq!(keyboard("instrument piano"), Keyboard::Piano);
+        // Anything else is refused, with the line and what to write.
+        let error = read("instrument organ").expect_err("not a keyboard of the band");
+        assert_eq!(error.line, 5);
+        assert!(error.message.contains("« organ »"), "{error}");
+        assert!(error.message.contains("instrument piano"), "{error}");
     }
 
     #[test]

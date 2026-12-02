@@ -2679,9 +2679,19 @@ de la mesure, ou il en parcourt les notes, une tous les deux pas.
 | `places g3 c#4 f4 a4 c#5` | la place des cinq notes de l'accord sur le clavier, la plus grave d'abord : fondamentale, tierce, quinte, septième, neuvième, chacune dans l'octave la plus proche de sa place |
 | `strike x.....x.........` | une façon de plaquer : les pas où l'accord peut tomber. Une ligne par façon, 32 au plus |
 | `walk 1 2 3 4 3 2 3 4` | une façon de parcourir : huit notes de l'accord, 1 étant la plus grave. Une ligne par façon, 32 au plus |
+| `instrument piano` | ce sur quoi les claviers sont joués : `keys`, le piano électrique enregistré, ou `piano`, celui du moteur. Sans la ligne, c'est `keys` |
 
 Dès qu'un groove écrit une ligne `strike`, celles du style livré sont toutes
 abandonnées, et il en va de même pour `walk`.
+
+Avec `instrument piano`, le groupe joue les mêmes notes, aux mêmes
+instants, sur le piano du moteur : un piano à queue à la place d'un piano
+électrique. Il passe sur la même bande et par le même chorus. Deux choses
+ne l'y suivent pas. Le pleurage de la bande, `wow`, infléchit un
+enregistrement à la lecture, et le piano n'en est pas un : il reste stable.
+Et il reste au tempérament égal, quel que soit le `tuning` du morceau. Son
+niveau à côté de celui du piano électrique a été réglé par la mesure, sur
+un morceau, et non à l'oreille.
 
 `[lofi bass]` a une seule ligne, `place c2` : la basse prend la
 fondamentale de chaque accord dans l'octave la plus proche de cette note.
