@@ -2116,6 +2116,9 @@ pub struct Piece {
     /// How much of the reverberation's tail climbs an octave and goes
     /// round again, from `0` to `1`: the shimmer.
     pub(crate) shimmer: f32,
+    /// How much of the room's first echoes is heard, those of the walls
+    /// nearest the sound, from `0`, none, to `2`.
+    pub(crate) walls: f32,
     /// How much of the bed of air is laid under the piece, from `0`, none,
     /// to `1`, the engine's usual. Soft, dark instruments leave the top of
     /// the sound empty, and the air is then heard alone there, as hiss.
