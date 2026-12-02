@@ -1519,6 +1519,10 @@ pub(crate) enum What {
     /// row are a change of pedal. It is never among the tracks that are
     /// played: a section keeps its pedal apart.
     Pedal,
+    /// What was just heard, said again for as long as the mark lasts:
+    /// the whole piece, not one sound of it. A section keeps it apart
+    /// too.
+    Again,
 }
 
 /// One thing written on a track: what, on which step, for how many steps.
@@ -1741,6 +1745,10 @@ pub(crate) struct Section {
     /// Its pedal, if it writes one: the spans it is held down for. It
     /// repeats as a track does, and comes up where the section ends.
     pub pedal: Option<Track>,
+    /// Where it says again what was just heard, if it writes that: the
+    /// spans, each as long as the slice it says. It repeats as a track
+    /// does.
+    pub again: Option<Track>,
     /// How loud each of the piece's generated parts is here, by its place
     /// in the score: `0` is out, `1` as the part says. A part this does
     /// not reach plays as it says.
@@ -1783,6 +1791,24 @@ impl Section {
         let (all, fine) = (self.steps as f64, self.fine as f64);
         let step = |at: usize| 15.0 / f64::from(curve.at(at as f64 / all)) / fine;
         Some((from..from + steps).map(step).sum())
+    }
+
+    /// The slice said again from a step, if one starts there: how many
+    /// steps long it is, and whether it is the first of its run. The
+    /// first says the steps just before it; one that follows another
+    /// without a gap says the start of that same slice, for its own
+    /// length.
+    pub(crate) fn again_at(&self, step: usize) -> Option<(usize, bool)> {
+        let again = self.again.as_ref().filter(|again| again.length > 0)?;
+        let at = step % again.length;
+        let said = |mark: &&Mark| matches!(mark.what, What::Again);
+        let span = again.marks.iter().filter(said).find(|mark| mark.at == at)?;
+        let follows = again
+            .marks
+            .iter()
+            .filter(said)
+            .any(|mark| mark.at + mark.steps == at);
+        Some((span.steps, !follows))
     }
 
     /// How many steps the pedal holds a note that is struck on step
@@ -2077,7 +2103,7 @@ fn sounded(track: &Track, steps: usize) -> Vec<Sounded> {
                         .map_or(track.length + track.marks[0].at, |next| next.at);
                     ("strings", notes, count, round + next)
                 }
-                What::Drum { .. } | What::Rank { .. } | What::Pedal => continue,
+                What::Drum { .. } | What::Rank { .. } | What::Pedal | What::Again => continue,
             };
             if count > 0 {
                 found.push(Sounded {
@@ -2130,7 +2156,7 @@ fn starts(track: &Track, steps: usize) -> Vec<usize> {
             let sounds = match mark.what {
                 What::Note { .. } | What::Drum { .. } => true,
                 What::Stack { count, .. } | What::Chord { count, .. } => count > 0,
-                What::Rank { .. } | What::Pedal => false,
+                What::Rank { .. } | What::Pedal | What::Again => false,
             };
             if sounds && round + mark.at < steps {
                 found.push(round + mark.at);
@@ -2280,6 +2306,7 @@ impl Piece {
                 arp: None,
                 harmony: None,
                 pedal: None,
+                again: None,
                 parts: Vec::new(),
                 drone: 0.0,
                 band: [0.0; PLAYERS],
@@ -3226,7 +3253,7 @@ impl Playhead {
                     },
                     // A rank only means something to an arpeggiator, and
                     // the pedal is kept apart from the tracks.
-                    What::Rank { .. } | What::Pedal => continue,
+                    What::Rank { .. } | What::Pedal | What::Again => continue,
                 });
             }
         }

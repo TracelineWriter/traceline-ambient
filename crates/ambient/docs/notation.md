@@ -2056,6 +2056,35 @@ hundredths of a second, so the change is a quick sweep and not a click.
 To hold one still through a section, write its value twice:
 `dull: 800 > 800`.
 
+### What was just heard, said again
+
+A section may say again a slice of what was just heard: the whole piece
+as it sounded, not one of its tracks. It writes it as a track of its own,
+`again`, in spans: `x` and a length says again that many steps, and a rest
+is the piece playing on.
+
+```text
+[fill]
+bars 1
+kick:  x...x...x...x...
+again: -:8 x:4 x:2 x:2
+```
+
+- The first span of a run says the steps just before it: `x:4` on the
+  third beat is the second beat again.
+- A span that follows another without a gap says the start of that same
+  slice, for its own length: `x:2 x:2` after it is the first half of that
+  beat, twice. Shorter and shorter, a slice stutters.
+- A span longer than its slice says it round again.
+- The piece plays on underneath, unheard, and where the saying is over it
+  is where it would have been: nothing is late.
+
+What is said is what was heard, the room and the echo with it, and the
+change into a slice and out of it is eased over a thousandth of a second
+or so, so that it does not click. A slice is four seconds at most. The
+track repeats as any track does, has one version, and takes no `!` or
+`?`.
+
 ### A tempo that moves
 
 `tempo` is a curve like the others. It is how a piece broadens before its
