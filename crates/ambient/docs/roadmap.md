@@ -1327,9 +1327,45 @@ what is said in time. Nothing here goes round faster than twenty times a
 second, where a throat that rasps beats thirty to eighty times; that was
 not tried, and no ear asked for it.
 
+- **A passage heard thin, and let open.** Built on 2026-12-02, the
+  first of the cuts, which the author chose to start with. Two curves
+  of a section, with no machine before them, say what the whole piece
+  is heard through, its room and its echo with it: `dull`, the hertz
+  above which it is taken away, and `thin`, the hertz under which it
+  is. Each is gentle, with no peak where it cuts, and at its far end
+  takes nothing. A section that says nothing hears the piece whole,
+  whatever the one before it did, the filter letting go over a few
+  hundredths of a second. A piece with neither renders as it did, to
+  the bit, checked on a hundred and eighty-nine renders of ten
+  minutes.
+
+  Measured, in tests: dulled above 300 Hz a section keeps its bottom
+  and loses three quarters of its top, and thinned under 1500 Hz the
+  other way round; the section after it is the piece whole again, to
+  the sample; and the render is the same whatever the size of the
+  blocks asked for. A sketch, `pieces/sketches/cut-thin.txt`: one
+  groove four bars at a time, as down a telephone, as from the next
+  room, opening, and whole. Measured on it: the telephone has 22 dB
+  less under 250 Hz and 17 dB less over 4 kHz than the whole, and is
+  11 dB quieter in all, nothing making up for what is taken away; the
+  next room has 41 dB less over 4 kHz and its bottom whole; and no
+  step where a section gives way to the next is larger than those of
+  the music itself.
+
+  **Heard by the author on 2026-12-02**, the four passages one after
+  the other in one file, ten seconds each: it holds. Told beforehand
+  that the telephone is 11 dB quieter than the rest, and asked to say
+  in which passage should something be wrong, the author named none.
+
+  Left, of the cuts: nothing says a slice of what was just played
+  again, and nothing shuts the echo and the room. Of this one: a
+  passage is filtered as a whole or not at all, not one sound of it;
+  the filter has no peak, so it does not sing as a synthesiser's does;
+  and what it takes away is not made up for.
+
 What is left, in the order proposed: of a recording played by a
-piece, what the entry above leaves; the cuts; and the cast, which is
-the entry on the desk.
+piece, what its entry leaves; of the cuts, what theirs leaves; and
+the cast, which is the entry on the desk.
 
 ## Music that is dark and hard
 

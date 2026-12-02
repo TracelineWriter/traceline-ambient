@@ -2095,8 +2095,9 @@ wind: 0.9 > 0.2
 - **Ce qu'elle déplace** est une machine et un de ses réglages, reliés par
   un point : n'importe quel réglage d'un bloc `[sound …]`, comme
   `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`. `wind`
-  seul déplace le vent de la section, et `tempo` son
-  [tempo](#un-tempo-qui-bouge).
+  seul déplace le vent de la section, `tempo` son
+  [tempo](#un-tempo-qui-bouge), et `dull` et `thin` ce à travers quoi
+  [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci).
 - **Où elle va** : deux valeurs ou plus, séparées par `>`. La première est
   celle du début de la section, la dernière celle de la fin, et le réglage
   va de l'une à l'autre en ligne droite.
@@ -2143,6 +2144,32 @@ quand le morceau recommence.
 
 Un niveau fixé par une courbe remplace celui du bloc de son pour la
 section : il ne le multiplie pas.
+
+### Tout le morceau, assourdi ou aminci
+
+Deux courbes n'ont pas de machine devant elles, et valent pour tout ce que
+le morceau fait sonner à la fois, sa salle et son écho compris : un passage
+entendu comme de la pièce d'à côté, ou comme au téléphone, puis laissé
+s'ouvrir.
+
+```text
+[far]
+bars 4
+dull: 400 > 400 > 20000
+thin: 500 > 20
+```
+
+- `dull` est la fréquence, en hertz, au-dessus de laquelle le morceau est
+  retiré, de 100 à 20000. À 20000, rien ne l'est.
+- `thin` est celle en dessous de laquelle il est retiré, de 20 à 8000. À
+  20, rien ne l'est.
+
+Les deux ensemble laissent ce qui se trouve entre elles. Chacune est
+douce, sans bosse là où elle coupe. Une section qui n'a pas de telle
+courbe entend le morceau entier, quoi qu'ait fait la section d'avant : le
+filtre lâche en quelques centièmes de seconde, et le changement est un
+balayage rapide, pas un clic. Pour en tenir une immobile pendant une
+section, écrivez sa valeur deux fois : `dull: 800 > 800`.
 
 ### Un tempo qui bouge
 

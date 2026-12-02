@@ -2642,6 +2642,10 @@ fn curve(name: &str, written: &str) -> Read<Curve> {
         (Aim::Wind, (0.0, 1.0), "the wind".to_string())
     } else if name == "tempo" {
         (Aim::Tempo, TEMPOS, "the tempo".to_string())
+    } else if name == "dull" {
+        (Aim::Dull, crate::piece::DULLS, "dull".to_string())
+    } else if name == "thin" {
+        (Aim::Thin, crate::piece::THINS, "thin".to_string())
     } else {
         let (machine_name, setting_name) = name.split_once('.').unwrap_or((name, ""));
         let machine = Machine::named(machine_name).ok_or_else(|| {
@@ -3342,7 +3346,7 @@ impl Piece {
                 }
                 // A name with a dot, the wind or the tempo, is a curve and
                 // not a track.
-                if name == "wind" || name == "tempo" || name.contains('.') {
+                if matches!(name, "wind" | "tempo" | "dull" | "thin") || name.contains('.') {
                     let curve = curve(name, written).map_err(fail)?;
                     if let Some(at) = draft.taken_curves.iter().position(|aim| *aim == curve.aim) {
                         // The one taken with a « like » line gives way.
@@ -8243,6 +8247,34 @@ kick: as floor
             let error = Piece::parse(&format!("{block}\n[a]\nbars 1\nlead: a4:16")).unwrap_err();
             assert!(error.message.contains(said), "{block}: {error}");
             assert_eq!(error.line, 2, "{block}");
+        }
+    }
+
+    #[test]
+    fn a_section_says_what_the_whole_piece_is_heard_through() {
+        let section = |lines: &str| {
+            Piece::parse(&format!("[a]\nbars 1\nlead: a4:16\n{lines}"))
+                .map(|piece| piece.sections[0].curves.clone())
+        };
+        // Two curves of a section, with no machine before them.
+        let curves = section("dull: 400 > 20000\nthin: 20 > 800 > 20").expect("two curves");
+        assert_eq!(curves[0].aim, Aim::Dull);
+        assert_eq!(curves[0].points, [400.0, 20_000.0]);
+        assert_eq!(curves[1].aim, Aim::Thin);
+        assert_eq!(curves[1].points, [20.0, 800.0, 20.0]);
+        // Out of its range, written once too often or with one value,
+        // each is refused with what to write.
+        for (lines, said) in [
+            ("dull: 50 > 400", "dull must be between 100 and 20000"),
+            ("thin: 20 > 9000", "thin must be between 20 and 8000"),
+            (
+                "dull: 400 > 800\ndull: 800 > 400",
+                "dull already has a curve",
+            ),
+            ("thin: 400", "at least two values"),
+        ] {
+            let error = section(lines).unwrap_err();
+            assert!(error.message.contains(said), "{lines}: {error}");
         }
     }
 
