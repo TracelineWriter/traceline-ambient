@@ -629,7 +629,10 @@ They are written as the three others are, grids with their groups.
   open one on a half beat and the closed one after it, and the bar
   breathes.
 - `crash` is a cymbal, struck once and left to ring for seconds. It opens
-  a section.
+  a section. A cymbal that must ring for as long as it is written, play
+  finer than a step or have a room of its own is the instrument
+  `cymbal`, on a line of notes: see
+  [Generated pieces](#generated-pieces).
 
 ```piece
 format 1
@@ -1912,8 +1915,8 @@ notes:
 | `tom-deep` | a deep skin that falls a long way, as the drum machines of the 1980s made theirs | a fill that is meant to be heard |
 | `snare` | a snare drum: a small skin over wires that rattle after the blow | a backbeat with a room of its own; a roll |
 | `snare-deep` | the same drum deeper: it rings longer, its wires looser and darker | a backbeat that fills the bar |
-| `cymbal` | a cymbal: a wash of noise with metal standing out of it. Written short it is a hat, long a crash | a crash on the first beat; a hat finer than a grid's |
-| `cymbal-wash` | the wash nearly alone, and darker: a cymbal heard from further off | the same, behind the rest |
+| `cymbal` | a cymbal: metal as the drum machines of the 1980s made it, set against recorded cymbals, bright when struck and darker as it dies. Written short it is a hat, long a crash | a crash on the first beat; a hat finer than a grid's |
+| `cymbal-wash` | a dark wash of noise: a cymbal heard from far off | a wash behind the rest |
 
 `glass` and `pluck` are **struck**: the note starts at once and dies away on
 its own. For them `hold` is how long the note rings, and `attack` is not
@@ -1938,15 +1941,21 @@ second, further for a harder stroke. On a written line a tom is apart
 from the three drums of the grids: it has its own level and its own share
 of the reverberation.
 
-`snare`, `snare-deep`, `cymbal` and `cymbal-wash` add to the modes a noise
-that goes on after the blow: the wires under a snare drum, which rattle
-for longer than its skin rings, and the wash of a cymbal, whose modes are
-too many and too close to be heard as notes. The note written still sets
-the pitch, of the skin or of the metal that stands out of the wash, and
-`f#3` is a snare drum of the usual size. How long a note is written is
+`snare`, `snare-deep` and `cymbal-wash` add to the modes a noise that
+goes on after the blow: the wires under a snare drum, which rattle for
+longer than its skin rings, and a wash. `cymbal` has no mode and next to
+no noise: the modes of a plate are too many and too close to be made one
+by one, and noise alone is heard as hiss. It is six square waves at
+ratios nothing tuned would choose, multiplied two by two, kept above
+2.5 kHz, with a top that comes down as it dies. Its colour and how fast
+it falls are set against recorded cymbals, for a note of two bars. The note written still
+sets the pitch, of the skin or of the metal, and `f#3` is a snare drum of
+the usual size, `a3` a cymbal of the usual size. How long a note is written is
 how long it rings, as for every struck instrument, and for a cymbal that
 is the whole of it: an eighth note cut short is a closed hat, a note of
-two bars a crash. A snare on a line of its own can be far in the room
+two bars a crash. For a cymbal that only opens a section, the `crash` of
+the grids takes no line; it is a wash of noise, not this metal. The
+instrument is for what a grid cannot write. A snare on a line of its own can be far in the room
 while the kick of the grid stays dry, and it can roll, in notes shorter
 than a step, where a grid has one stroke a step.
 
