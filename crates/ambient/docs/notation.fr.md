@@ -1109,7 +1109,7 @@ cherché à côté de lui.
 
 Un bloc `[sound …]` règle une machine pour tout le morceau. Les machines sont
 `sequence`, `bass`, `lead`, `sequence2`, `lead2`, `pad`, `strings` et
-`drums`. Il se place
+`drums`, et chaque tambour a un bloc à lui, au nom de sa piste. Il se place
 n'importe où en dehors d'une section. Ce qu'il ne mentionne pas garde sa
 valeur par défaut.
 
@@ -1451,8 +1451,9 @@ Quatre réglages sont des **effets**, et chaque synthétiseur a les siens :
   C'est un choix et non un nombre : aucune courbe ne le déplace, et il ne
   fait rien tant que `drive` vaut 0. Un fuzz s'entend surtout sur un son
   de plusieurs oscillateurs, un `detune` ou quelques `voices`. Sur le pad,
-  chaque note d'un accord est saturée à part : les notes ne se frottent
-  pas entre elles comme les cordes d'une guitare dans un amplificateur.
+  chaque note d'un accord est saturée à part : pour que les notes se
+  frottent entre elles, comme les cordes d'une guitare dans un
+  amplificateur, la nappe a `grind`.
 - `chorus` ajoute des copies du son qui dérivent quelques millisecondes
   derrière lui, une de chaque côté. C'est ce qui fait sonner un oscillateur
   comme plusieurs et élargit un son étroit ; sur la nappe, c'est le
@@ -1587,6 +1588,27 @@ Tout le reste est ce que le tableau donne pour le soliste. Un oscillateur
 lent sur la nappe tourne pour toutes ses notes ensemble : un accord s'ouvre
 et se referme d'un seul mouvement. `pieces/halo.txt` en est une étude.
 
+La nappe a un réglage qu'aucune autre machine n'a, `grind`, de 0 à 1 et 0
+par défaut : à quel point un accord est saturé comme un seul son. Un
+`drive` tord chaque note à part, et un accord de notes saturées reste un
+accord propre de ces notes. Saturées ensemble, chaque note tord les
+autres, et l'on entend des sons qu'aucune ne joue, leurs sommes et leurs
+différences : le grain d'un accord de guitare dans un amplificateur. Ce
+qui en sort est assourdi comme par un haut-parleur, d'autant plus que la
+saturation est forte. Une quinte, ou une quinte et une octave, reste un
+accord ; une tierce devient rugueuse, et quatre notes serrées sont un
+grondement.
+
+```text
+[sound pad]
+grind 0.8
+```
+
+L'accord est saturé comme s'il était à son plein niveau, quel que soit son
+niveau : celui qui s'éteint garde sa couleur en s'éteignant, et un
+`sustain` ou le pompage dessous s'entendent comme avant. C'est un nombre,
+et une courbe le déplace. Une note seule ne change presque pas.
+
 `[sound drums]` en a trois. `level`, de 0 à 2 et 1 par défaut, vaut pour la
 batterie dans son ensemble. `kit` choisit ce qui joue les grilles : `box`,
 par défaut, est la boîte à rythmes synthétique ; `deep` est cette boîte
@@ -1604,12 +1626,47 @@ Le `clap`, le charleston `open` et le `crash` sont ceux de la boîte :
 `box`, `deep` et `dry` ont chacune les leurs, et sous `recorded` ou `hand`
 ce sont ceux de la boîte habituelle.
 
+**Un tambour réglé à part.** Chaque tambour a un bloc à lui, au nom de sa
+piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
+`[sound open]` et `[sound crash]`. Il a deux réglages :
+
+- `level`, de 0 à 2 et 1 par défaut, dit à quel niveau ce tambour se tient
+  à côté des autres, sous le niveau de la batterie. C'est un nombre, et
+  une courbe le déplace : `open.level: 1 > 0.4` baisse le charleston
+  ouvert au fil d'une section. Il vient après ce qui sature le tambour et
+  ce qui l'use : un tambour baissé est le même tambour, moins fort.
+- `kit` prend ce tambour à un autre kit que celui de la batterie : une
+  grosse caisse de la boîte longue et grave sous une caisse claire de la
+  boîte habituelle, un charleston de la batterie enregistrée par-dessus.
+  Sans lui, un tambour est du kit de la batterie. Le clap, le charleston
+  ouvert et la cymbale sont ceux d'une boîte : leur kit est `box`, `deep`
+  ou `dry`.
+
+```text
+[sound drums]
+kit box
+drive 0.4
+
+[sound kick]
+kit deep
+level 1.2
+
+[sound hat]
+kit recorded
+level 0.7
+```
+
+Le reste est celui de la batterie, de tous les tambours ensemble : un seul
+`drive`, un seul `crush` et un seul `downsample`, une seule part d'écho et
+de salle. Un tambour n'a rien de cela à lui.
+
 `pump`, de 0 à 1 et 0 par défaut, fait céder la basse, les cordes et la
 nappe sous chaque grosse caisse, et les laisse revenir avant la suivante :
 la respiration d'un groove mixé ainsi. À 1 elles tombent de 14 dB un
 instant ; à 0,3 on le sent plus qu'on ne l'entend. Il suit la grille `kick`
-quel que soit le kit, et une grosse caisse rendue muette par `level 0`
-pompe encore, ce qui donne la respiration sans le tambour. C'est un
+quel que soit le kit, et une grosse caisse rendue muette par `level 0`,
+celui de la batterie ou le sien, pompe encore, ce qui donne la respiration
+sans le tambour. C'est un
 nombre : `drums.pump: 0 > 0.6` l'amène au fil d'une section.
 
 Chaque synthétiseur dit quelle part il en prend, par un `pump` à lui : 1
@@ -2757,12 +2814,15 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   faisait le filtre après un vieux convertisseur : c'est le son d'un
   convertisseur nu.
 - Pas de placement gauche-droite par piste.
-- Les six sons de batterie partagent un seul niveau, et une seule
-  batterie : un morceau ne peut pas prendre sa grosse caisse à la boîte et
-  son charleston à la batterie enregistrée. Le clap, le charleston ouvert
-  et la cymbale ne sont qu'à la boîte : la batterie enregistrée et le
-  tambour à main n'en ont pas. Et aucune batterie n'a de tom, de ride ni
-  de seconde cymbale.
+- Un tambour a un niveau et un kit à lui, et rien de plus : les six
+  partagent un seul `drive`, une seule usure, une seule part d'écho et de
+  salle. Sur la batterie enregistrée, le niveau d'un tambour est pris au
+  moment où il est frappé : une courbe le déplace d'un coup au suivant,
+  pas pendant qu'un coup sonne. Le clap, le charleston ouvert et la
+  cymbale ne sont qu'à la boîte : la batterie enregistrée et le tambour à
+  main n'en ont pas. Et aucune batterie n'a de tom, de ride ni de seconde
+  cymbale : un tom est un instrument qu'on donne à une ligne de notes, pas
+  un tambour de grille.
 - Trois forces de note seulement.
 - Toute note est l'une des douze du clavier : un `tuning` déplace les
   douze, mais il n'y a aucune note entre deux, ni d'accord à soi écrit en
@@ -2794,10 +2854,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   L'endroit où elle est lue est le même pour tous les oscillateurs
   d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
   `travel`, mais la force de sa frappe ne le déplace pas.
-- La saturation est celle de chaque note : un accord du pad n'est pas
-  saturé comme un seul son, et les cordes n'en ont pas. Elle n'a pas de
-  coupe plus plate que `soft` après le filtre : poussé au bout, `soft`
-  est déjà presque plat.
+- La saturation est celle de chaque note, et les cordes n'en ont pas.
+  Seule la nappe sature un accord comme un seul son, par `grind`, qui a
+  une seule courbe et un seul haut-parleur, ceux du moteur : rien ne
+  choisit comment il mord ni à quel point il est sourd. Une partie que le
+  moteur compose sur le synthétiseur de la nappe n'en a pas. La
+  saturation n'a pas de coupe plus plate que `soft` après le filtre :
+  poussé au bout, `soft` est déjà presque plat.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
   vitesse elle meurt ne se règlent pas, seulement combien il y en a. Un
@@ -2806,7 +2869,8 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   filtre, qui s'ouvre et se referme mais ne peut pas rester ouvert le temps
   d'une note. Le balancement de la largeur d'un carré n'a qu'une allure.
 - Les sons de la boîte à rythmes existent en trois factures, `box`,
-  `deep` et `dry`, et ne s'accordent ni ne se changent un par un.
+  `deep` et `dry`. Un tambour se prend à l'une ou à l'autre tel qu'il
+  est : aucun ne s'accorde, ne s'allonge ni ne se raccourcit.
 - `length` est pour une ligne de notes seules. La nappe tient un accord
   pendant toute sa durée écrite, et les cordes jusqu'au suivant : ni l'une
   ni les autres ne se détachent, et la batterie ne se coupe pas.

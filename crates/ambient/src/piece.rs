@@ -71,14 +71,7 @@ impl Sits {
 
     /// The place of a drum. The hat closed with the foot is the hat.
     pub(crate) fn of_drum(drum: Drum) -> usize {
-        match drum {
-            Drum::Kick => 6,
-            Drum::Snare => 7,
-            Drum::Hat | Drum::HatPedal => 8,
-            Drum::Clap => 9,
-            Drum::Open => 10,
-            Drum::Crash => 11,
-        }
+        6 + drum.place()
     }
 
     /// The furthest a note is ever moved from its step, swing and all,
@@ -679,9 +672,21 @@ pub struct Sounds {
     /// How far the bass and the pads give way under each kick, from `0`
     /// to `1`.
     pub drums_pump: f32,
+    /// How hard a chord of the pad is driven as one sound, its notes
+    /// together, from `0`, not at all, to `1`: the notes then grind
+    /// against one another, as the strings of a guitar do in an
+    /// amplifier, which no drive of each note by itself does.
+    pub pad_grind: f32,
     pub drums_level: f32,
     /// What plays the drum grids.
     pub drums_kit: DrumKit,
+    /// How loud each drum is beside the others, `1` being its usual: the
+    /// kick, the snare, the hat, the clap, the open hat and the cymbal.
+    /// The level of the drums is over all of them.
+    pub drum_levels: [f32; Drum::COUNT],
+    /// The kit each drum is taken from, where a piece takes one from
+    /// another kit than the drums': `None` is the drums' own.
+    pub drum_kits: [Option<DrumKit>; Drum::COUNT],
 }
 
 /// What plays the drum grids of a written piece.
@@ -713,6 +718,9 @@ pub(crate) enum Machine {
     Pad,
     Strings,
     Drums,
+    /// One of the drums, by its place among them: it has a level and a
+    /// kit of its own, and the rest is the drums'.
+    Drum(usize),
 }
 
 impl Machine {
@@ -727,11 +735,18 @@ impl Machine {
         ("drums", Self::Drums),
     ];
 
+    /// The machine a `[sound …]` block or a curve names: one of the
+    /// eight, or a drum by the name of its track.
     pub(crate) fn named(name: &str) -> Option<Self> {
+        let drum = Drum::NAMED
+            .iter()
+            .find(|(known, _)| *known == name)
+            .map(|(_, drum)| Self::Drum(drum.place()));
         Self::NAMED
             .iter()
             .find(|(known, _)| *known == name)
             .map(|(_, machine)| *machine)
+            .or(drum)
     }
 }
 
@@ -791,10 +806,11 @@ pub(crate) enum Setting {
     Tone,
     Phaser,
     Pump,
+    Grind,
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 53] = [
+    pub(crate) const NAMED: [(&'static str, Self); 54] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -848,6 +864,7 @@ impl Setting {
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
         ("pump", Self::Pump),
+        ("grind", Self::Grind),
     ];
 
     pub(crate) fn named(name: &str) -> Option<Self> {
@@ -885,7 +902,7 @@ impl Setting {
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
-            Self::Drive | Self::Chorus | Self::Pump => (0.0, 1.0),
+            Self::Drive | Self::Chorus | Self::Pump | Self::Grind => (0.0, 1.0),
             Self::Crush | Self::Downsample => (0.0, 1.0),
             Self::Echo | Self::Reverb | Self::Cloud => (0.0, 2.0),
             Self::Grain => (0.02, 1.0),
@@ -906,6 +923,21 @@ impl Setting {
 }
 
 impl Sounds {
+    /// The kit a drum is taken from: its own where the piece gives it
+    /// one, the drums' otherwise. A clap, an open hat and a cymbal are a
+    /// rhythm box's: under a kit that has none of them, the recorded one
+    /// or the hand drum, they are the usual box's.
+    pub(crate) fn kit_of(&self, drum: Drum) -> DrumKit {
+        let place = drum.place();
+        let kit = self.drum_kits[place].unwrap_or(self.drums_kit);
+        let boxed = matches!(drum, Drum::Clap | Drum::Open | Drum::Crash);
+        if boxed && matches!(kit, DrumKit::Recorded | DrumKit::Hand) {
+            DrumKit::Box
+        } else {
+            kit
+        }
+    }
+
     /// How the synthesiser of a line is set.
     pub(crate) fn patch(&self, layer: Layer) -> &Patch {
         match layer {
@@ -926,6 +958,10 @@ impl Sounds {
         // one to the next.
         if machine == Machine::Pad && matches!(setting, Setting::Strike | Setting::Length) {
             return None;
+        }
+        // And only the pad has a chord to drive as one sound.
+        if setting == Setting::Grind {
+            return (machine == Machine::Pad).then_some(&mut self.pad_grind);
         }
         let patch = match machine {
             Machine::Sequence => &mut self.sequence,
@@ -953,6 +989,14 @@ impl Sounds {
                     Setting::Crush => Some(&mut self.drums_crush),
                     Setting::Downsample => Some(&mut self.drums_downsample),
                     Setting::Pump => Some(&mut self.drums_pump),
+                    _ => None,
+                }
+            }
+            // A drum has its level. What it is driven by, worn to and
+            // sent into is the drums', all of them together.
+            Machine::Drum(place) => {
+                return match setting {
+                    Setting::Level => self.drum_levels.get_mut(place),
                     _ => None,
                 }
             }
@@ -1009,7 +1053,7 @@ impl Sounds {
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
             Setting::Pump => &mut patch.pump,
-            Setting::Tone | Setting::Phaser => return None,
+            Setting::Tone | Setting::Phaser | Setting::Grind => return None,
         })
     }
 }
@@ -1318,7 +1362,10 @@ impl Default for Sounds {
             drums_crush: 0.0,
             drums_downsample: 0.0,
             drums_pump: 0.0,
+            pad_grind: 0.0,
             drums_kit: DrumKit::Box,
+            drum_levels: [1.0; Drum::COUNT],
+            drum_kits: [None; Drum::COUNT],
         }
     }
 }
@@ -3649,7 +3696,7 @@ mod tests {
         let mut sounds = Sounds::default();
         let has = |sounds: &mut Sounds, machine, setting| sounds.slot(machine, setting).is_some();
         for (_, setting) in Setting::NAMED {
-            let synth = !matches!(setting, Setting::Tone | Setting::Phaser);
+            let synth = !matches!(setting, Setting::Tone | Setting::Phaser | Setting::Grind);
             for machine in [Machine::Sequence, Machine::Bass, Machine::Lead] {
                 assert_eq!(has(&mut sounds, machine, setting), synth, "{setting:?}");
             }
@@ -3669,7 +3716,23 @@ mod tests {
                     | Setting::Pump
             );
             assert_eq!(has(&mut sounds, Machine::Drums, setting), drums);
+            // A drum has its level, and nothing else that is a number.
+            for place in 0..Drum::COUNT {
+                assert_eq!(
+                    has(&mut sounds, Machine::Drum(place), setting),
+                    setting == Setting::Level,
+                    "{setting:?}"
+                );
+            }
         }
+        // A drum is named as its track is, and is no other machine.
+        for (place, (name, drum)) in Drum::NAMED.into_iter().enumerate() {
+            assert_eq!(drum.place(), place);
+            assert_eq!(Machine::named(name), Some(Machine::Drum(place)));
+            assert_eq!(Sits::of_drum(drum), 6 + place);
+        }
+        assert_eq!(Machine::named("drums"), Some(Machine::Drums));
+        assert_eq!(Machine::named("tom"), None);
     }
 
     #[test]
