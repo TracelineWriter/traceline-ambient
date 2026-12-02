@@ -135,9 +135,9 @@ lists as left. Said by reading, not by ear:
 - **The tempo and the swing.** The three had the same, so that the
   chords alone were compared. Landing may want its own.
 - **Where it is played.** No playlist names it.
-- **The melody.** It is the band's, a motif drawn for each pass of the
-  line. A theme over the head was sketched on 2026-12-01, and one of
-  three kept, as a sketch: see `landing-theme.md`.
+- **The melody.** It was the band's alone, a motif drawn for each pass
+  of the line. Landing has a theme over its head since 2026-12-02, one of
+  three sketched and kept by ear: see `landing-theme.md`.
 - **Chance.** A pick cannot be weighted, nor kept from coming twice
   running: at seed 1 the head closes open five times out of six in the
   first 68 bars.
