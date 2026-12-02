@@ -1338,8 +1338,12 @@ What is left, by what the sketches ran into:
   others.** Measured note by note: all are about as bright, and the
   four written with an accent are 4 dB louder, up to 6 at their
   loudest. The accents were taken out of the theme. **Heard: its
-  notes are even.** Nothing was said of the form, of the « open »
-  section, where the pad holds E under the riff's F, or of the end.
+  notes are even.** **Heard through once more: the theme is a little
+  too loud**, and is 2 dB lower, chosen by ear beside what it was; and
+  a stray sound at the end, which was the render and not the piece,
+  a quarter of a second of the piece starting over. Nothing else was
+  said of the form, of the « open » section, where the pad holds E
+  under the riff's F, or of the end.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
