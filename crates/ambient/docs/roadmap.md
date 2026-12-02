@@ -2711,6 +2711,20 @@ line plays are still what this row asks for.
   beside the piece, which keeps its electric piano. No shipped piece has
   a band on the piano. The tape's wobble does not reach the piano, and
   it stays in equal temperament.
+  The strings under A2 were then told above their first partials as
+  those above them are: measured, their eighth to twenty-third partials
+  started 4 to 10 dB too loud. Heard on eight low notes after the
+  recording and after the piano as it was, the author found them better
+  so and kept it (2026-12-02), and heard the lowest note, A0, stay
+  different from the recording: measured, it holds 7 to 9 dB too little
+  between 1250 and 2500 Hz. Each of those strings was then asked again
+  what the recording holds, span by span, where the measure finds few
+  of its high partials: that brings A0 to within 3 dB there. Heard after
+  it on eight of the lowest notes, the author found it better and kept
+  it (2026-12-02), and heard a vibration that does not belong as a note
+  ends: measured, once a low note is let go the piano stops falling
+  where the recording goes on, and what that is was not found. Only the
+  keys up to G2 change.
   Left: a partial too faint to be kept at the firm blow is
   not brought in for a hard one, and a hard note falls as the firm one
   does; the pedal's
