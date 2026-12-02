@@ -668,7 +668,10 @@ Ils s'écrivent comme les trois autres, en grilles, avec leurs groupes.
   fermé, pas les deux. Écrivez l'ouvert sur un demi-temps et le fermé
   juste après, et la mesure respire.
 - `crash` est une cymbale, frappée une fois et laissée à sonner des
-  secondes. Elle ouvre une section.
+  secondes. Elle ouvre une section. Une cymbale qui doit sonner aussi
+  longtemps qu'elle est écrite, jouer plus fin qu'un pas ou avoir sa
+  propre salle est l'instrument `cymbal`, sur une ligne de notes : voir
+  [Les morceaux générés](#les-morceaux-générés).
 
 ```piece
 format 1
@@ -2010,8 +2013,8 @@ partie confie ses notes :
 | `tom-deep` | une peau grave qui tombe de loin, comme les boîtes à rythmes des années 1980 faisaient les leurs | un roulement fait pour être entendu |
 | `snare` | une caisse claire : une petite peau sur des fils qui grésillent après le coup | un contretemps avec sa propre salle ; un roulement |
 | `snare-deep` | la même caisse plus profonde : elle résonne plus longtemps, ses fils plus lâches et plus sombres | un contretemps qui remplit la mesure |
-| `cymbal` | une cymbale : un souffle de bruit d'où ressort du métal. Écrite courte c'est une charleston, longue un crash | un crash sur le premier temps ; une charleston plus fine que celle d'une grille |
-| `cymbal-wash` | le souffle presque seul, et plus sombre : une cymbale entendue de plus loin | de même, derrière le reste |
+| `cymbal` | une cymbale : du métal comme le faisaient les boîtes à rythmes des années 1980, réglé sur des cymbales enregistrées, brillant à la frappe et plus sombre à mesure qu'il s'éteint. Écrite courte c'est une charleston, longue un crash | un crash sur le premier temps ; une charleston plus fine que celle d'une grille |
+| `cymbal-wash` | un souffle de bruit sombre : une cymbale entendue de loin | un souffle derrière le reste |
 
 `glass` et `pluck` sont **frappés** : la note part d'un coup et s'éteint
 d'elle-même. Pour eux, `hold` est la durée pendant laquelle la note
@@ -2038,16 +2041,24 @@ chacun redescendant en un vingtième de seconde, de plus loin pour un coup
 plus fort. Sur une ligne écrite, un tom est à part des trois fûts des
 grilles : il a son propre niveau et sa propre part de réverbération.
 
-`snare`, `snare-deep`, `cymbal` et `cymbal-wash` ajoutent aux modes un
-bruit qui dure après le coup : les fils sous une caisse claire, qui
-grésillent plus longtemps que sa peau ne résonne, et le souffle d'une
-cymbale, dont les modes sont trop nombreux et trop serrés pour s'entendre
-comme des notes. La note écrite règle toujours la hauteur, de la peau ou
-du métal qui ressort du souffle, et `f#3` est une caisse claire de taille
-courante. La durée écrite d'une note est le temps qu'elle résonne, comme
+`snare`, `snare-deep` et `cymbal-wash` ajoutent aux modes un bruit qui
+dure après le coup : les fils sous une caisse claire, qui grésillent plus
+longtemps que sa peau ne résonne, et un souffle. `cymbal` n'a aucun mode
+et presque pas de bruit : les modes d'une plaque sont trop nombreux et
+trop serrés pour être faits un à un, et le bruit seul s'entend comme un
+souffle. Ce sont six ondes carrées à des rapports qu'aucun accord ne
+choisirait, multipliées deux à deux, gardées au-dessus de 2,5 kHz, avec
+un aigu qui retombe à mesure qu'elle s'éteint. Sa couleur et la vitesse
+de sa chute sont réglées sur des cymbales enregistrées, pour une note de
+deux mesures. La note écrite règle
+toujours la hauteur, de la peau ou du métal, et `f#3` est une caisse
+claire de taille courante, `a3` une cymbale de taille courante. La durée écrite d'une note est le temps qu'elle résonne, comme
 pour tout instrument frappé, et pour une cymbale c'est l'essentiel : une
 croche coupée court est une charleston fermée, une note de deux mesures
-un crash. Une caisse claire sur sa propre ligne peut être loin dans la
+un crash. Pour une cymbale qui ne fait qu'ouvrir une section, le `crash`
+des grilles ne prend aucune ligne ; c'est un souffle de bruit, pas ce
+métal. L'instrument sert à ce qu'une grille ne peut pas écrire. Une caisse claire
+sur sa propre ligne peut être loin dans la
 salle pendant que la grosse caisse de la grille reste sèche, et elle peut
 rouler, en notes plus courtes qu'un pas, là où une grille a un coup par
 pas.

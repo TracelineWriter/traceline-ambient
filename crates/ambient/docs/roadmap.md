@@ -1139,6 +1139,62 @@ What is left, by what the sketches ran into:
   generated part that names one plays it at its own notes, which was
   not tried. A cymbal's six modes are few: nothing was done to hear
   whether it rings like a cymbal or like a bell in noise.
+- **Two cymbals.** The drums of the grids have since gained a `crash`,
+  made elsewhere, and `cymbal` on a line is the same sound near enough
+  where it only opens a section: struck at the same place and heard
+  alone, the two measure 0.054 and 0.059 at their loudest, 5.0 and
+  5.1 dB down above 6 kHz, and 20 dB down after 2.0 and 2.6 s. The
+  author asked that the riff take the grid's, which costs no line; the
+  notation says which is for what. **Heard by the author on
+  2026-12-01**, in the riff: the grid's crash is too loud there. It
+  goes through the drums' drive, which the cymbal on its line did not,
+  and under a drive of 0.9 it stands 2 dB under the rest of the drums
+  together for its first second, struck plainly or with an accent
+  alike; struck softly, 3 dB less. And of `cymbal`, heard again beside
+  it on a note of four bars: it does not sound like a cymbal at all,
+  but like a squeak. Its six modes are pure tones between 1.3 and
+  5 kHz that ring for as long as the wash does. A trial was heard the
+  same day and not kept: `cymbal` as it is, `cymbal` with its modes
+  dying with the stroke, and `cymbal-wash`, on four bars of the riff.
+  **None of the three sounds like a cymbal.** So the fault is not in
+  the modes alone, and the two instruments are not cymbals by ear:
+  the choice of `cymbal` for this music, made on notes of two bars
+  without the question being put, does not stand. The drums' `crash`
+  is the engine's cymbal that an ear has passed. **The author chose
+  it for the riff, struck softly, by ear**, among three: struck
+  plainly, struck softly, and `cymbal` on its line. A drum of the
+  grids has no level of its own, so softly is all that could be done.
+  The author also thought there was a fault in the engine, heard most
+  with `cymbal` on its line. Heard: it goes when the snare and the
+  cymbal are kept out of the reverberation, and it stays when what
+  the reverberation returns is moved 0.1 s earlier, darkened above
+  4 kHz, or rid of the tones it holds. Then said: **the cymbal seems
+  saturated, in general.** Measured: nothing saturates it. Alone it
+  peaks at 0.21, and inside the riff it is itself to within half a
+  decibel. What sounds saturated is the recipe: its noise is as loud
+  at 20 kHz as at 5. No fault was found in the engine. **`cymbal` was
+  made again**, of metal and no longer of noise: six square waves at
+  ratios nothing tuned would choose, kept above a frequency, with a
+  top that comes down as it dies. Three were proposed, each alone and
+  on two bars of the riff: the waves summed, the same with a third of
+  noise, and the waves multiplied two by two with a little noise.
+  **The author chose the third by ear**, then asked whether it had
+  been set against a recording. It had not. Measured, five recorded
+  cymbals of a general bank are much alike and far from all of ours:
+  most of their sound lies between 2 and 4 kHz, with a body from
+  200 Hz up and next to nothing above 12 kHz, and they have lost
+  14 dB half a second after the stroke and 22 after a second, where
+  the third had lost 4 and 6 and the first cymbal 0.3 and 1.5. A
+  fourth was made of the same metal with those numbers, kept from
+  2.5 kHz up and falling four times as fast. **The author chose the
+  fourth by ear**, heard after a recorded crash and the third, alone
+  and on two bars of the riff. Not heard: the hat of
+  `brut-cymbal.txt`, whose notes are now very short, and whether the
+  cymbal is still heard as saturated in the room. `cymbal-wash` is as it was, and no ear takes it for a
+  cymbal; the riff keeps the drums' `crash`, chosen before. Measured on
+  the way and not heard as a fault: the reverberation returns nothing
+  of a stroke for 0.1 s, and holds the modes of a struck instrument
+  as tones, the snare's at 183 Hz some 25 dB over what surrounds it.
 - **A pump that keeps time.** The time to come back is fixed, a sixth of
   a second, and does not follow the tempo; a line given an instrument
   takes none of it, and what a line sent to the echo does not give way.
