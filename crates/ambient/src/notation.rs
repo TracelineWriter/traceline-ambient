@@ -7491,7 +7491,7 @@ kick: as floor
                 4,
                 include_str!("../pieces/nebula-run.txt"),
             ),
-            ("Mirage", 8, include_str!("../pieces/mirage.txt")),
+            ("Mirage", 9, include_str!("../pieces/mirage.txt")),
             ("Shapes", 4, include_str!("../pieces/shapes.txt")),
             ("Swell", 3, include_str!("../pieces/swell.txt")),
             ("Drift", 3, include_str!("../pieces/drift.txt")),

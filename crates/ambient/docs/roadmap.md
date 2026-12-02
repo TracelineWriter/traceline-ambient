@@ -2066,6 +2066,13 @@ What is left:
   it. Heard beside the figure written for that chord, on one excerpt of
   the second road, the figure was kept; the first road has it too and
   was not heard apart.
+  Its harmony turned on four chords, E, F, E and D minor, in every
+  section that had any. The same day two passages that leave them were
+  sketched, `pieces/sketches/mirage-away-a.txt` and `-b.txt`, and heard
+  between two turns of the road as it was before that figure: eight bars
+  held on F were taken over eight in A minor, and put after the solo,
+  before the road comes back. Heard as a sketch only: the piece as a
+  whole, with the passage where it now is, is to be heard.
 
 ## A loudness that does not depend on chance
 
