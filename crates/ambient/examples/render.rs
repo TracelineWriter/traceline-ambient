@@ -21,7 +21,10 @@
 //! with the `soundfont` feature, and `--piano FILE` a piano measured and
 //! written down as a table by `tools/piano-model`, which then plays a
 //! sampled piano in place of the bank's, or of the engine's own where
-//! there is no bank.
+//! there is no bank. `--recording NAME=FILE.wav` gives a recording
+//! from outside that a piece calls by that name, 16-bit PCM, as many
+//! times as there are recordings; a line whose recording is not given is
+//! silent.
 //!
 //! `--playlist FILE` renders a playlist instead. One that ends, its last
 //! entry counted in passes and `repeat no`, is rendered whole and to its
@@ -143,6 +146,30 @@ fn main() -> std::io::Result<()> {
                     std::process::exit(1);
                 }
             },
+            "--recording" => {
+                // A recording from outside, under the name a piece calls
+                // it by: laid over the bank as the others are.
+                let read = value
+                    .split_once('=')
+                    .ok_or_else(|| {
+                        "--recording wants a name and a file, as in --recording break=FILE.wav"
+                            .to_string()
+                    })
+                    .and_then(|(name, file)| SoundBank::open_recording(name, file));
+                match read {
+                    Ok(read) => {
+                        bank = Some(match bank.take() {
+                            Some(under) => under.improved_by(read),
+                            None => read,
+                        });
+                        true
+                    }
+                    Err(error) => {
+                        eprintln!("{error}");
+                        std::process::exit(1);
+                    }
+                }
+            }
             "--piano" => match SoundBank::open_measured_piano(&value) {
                 // A measured piano is laid over the bank, wherever it
                 // comes among the banks: it plays the piano in place of
@@ -203,7 +230,7 @@ fn main() -> std::io::Result<()> {
         if !ok {
             let names: Vec<&str> = Atmosphere::NAMED.iter().map(|(name, _)| *name).collect();
             eprintln!(
-                "usage: render [--seed N] [--minutes M] [--rate HZ] [--binaural] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--playlist FILE] \
+                "usage: render [--seed N] [--minutes M] [--rate HZ] [--binaural] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--recording NAME=FILE.wav]... [--playlist FILE] \
                  [--atmosphere {}] [--intensity 0..1] [--density 0..1] \
                  [--from TIME] [--solo NAMES] [--mute NAMES] \
                  [--finish] [--loudness LUFS] [--ceiling DB] [--glue 0..1] [--bits 16|32] [--out FILE]",
