@@ -1969,10 +1969,10 @@ pub(crate) struct Slot {
 }
 
 /// The most tracks a section may hold, the arpeggiator not counted: the
-/// strings, the pad, the five lines of single notes and the six drums.
-/// A playhead keeps a place for each, and a track without one would not
-/// be played.
-pub(crate) const LINES: usize = 13;
+/// strings, the pad, the five lines of single notes, the six drums, and
+/// the lines a piece declares for itself. A playhead keeps a place for
+/// each, and a track without one would not be played.
+pub(crate) const LINES: usize = 13 + Layer::NAMED;
 
 /// Where the harmony of what the engine makes up sits: a tonic, and a
 /// scale it is held in. With no scale the tonic alone is held, and the
@@ -4299,14 +4299,17 @@ mod tests {
 
     #[test]
     fn every_track_a_section_can_hold_is_played() {
-        // All thirteen at once, the drums written last: with a place
-        // for eight only, the two leads' second and the snare went
-        // unplayed without a word.
-        let piece = Piece::parse(
-            "tempo 120\n[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
+        // All thirteen of the cast at once, the drums written last, and
+        // every line a piece may declare: with a place for eight only,
+        // the two leads' second and the snare went unplayed without a
+        // word.
+        let own: String = (0..Layer::NAMED).map(|n| format!("[line own{n}]\n")).collect();
+        let lines: String = (0..Layer::NAMED).map(|n| format!("\nown{n}: a2:16")).collect();
+        let piece = Piece::parse(&format!(
+            "tempo 120\n{own}[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
              sequence: a3:16\nsequence2: e3:16\nbass: a1:16\nlead: a4:16\nlead2: e4:16\n\
-             kick: x\nhat: x\nsnare: x\nclap: x\nopen: x\ncrash: x",
-        )
+             kick: x\nhat: x\nsnare: x\nclap: x\nopen: x\ncrash: x{lines}",
+        ))
         .unwrap();
         assert_eq!(piece.sections[0].tracks.len(), LINES);
         let heard = play(&piece, 1);
@@ -4323,7 +4326,10 @@ mod tests {
             }
         }
         assert_eq!((chords, stacks), (1, 1));
-        assert_eq!(layers.len(), 5, "{layers:?}");
+        assert_eq!(layers.len(), 5 + Layer::NAMED, "{layers:?}");
+        for n in 0..Layer::NAMED {
+            assert!(layers.contains(&Layer::Named(n as u8)), "own{n}");
+        }
         for layer in [
             Layer::Sequence,
             Layer::Sequence2,

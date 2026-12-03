@@ -11,11 +11,12 @@
 # is three driven notes, not three strings driven together.
 #
 # Chosen by ear on 2026-12-03, in two rounds: the first laid over the
-# synthesiser's wall and the third on the low string, which recipe.txt
-# beside this folder takes since. The three are kept here to be heard
-# again.
+# synthesiser's wall and the third on the low string; then the second
+# beside the first, when the guitar on the wall was set to the sides.
+# recipe.txt beside this folder takes all three since: this bank is
+# kept as what the sketches were heard on.
 #
-# It is laid over our bank, which lacks the second. To build it, the
+# It is laid over our bank, and adds nothing to it any more. To build it, the
 # general bank once fetched by ../fetch.sh:
 #   cargo run -p traceline-ambient --release --features soundfont \
 #       --example bank -- crates/ambient/bank/sketches/guitars.txt \

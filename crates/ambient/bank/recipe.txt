@@ -125,6 +125,11 @@ take 85
 take 30
 take 28
 
+# A third, driven less, an overdrive: beside the distortion on each
+# side of the wall of that piece, since its guitar is set to the sides.
+# Chosen by ear on 2026-12-03, pieces/sketches/daemon-wide-*.txt.
+take 29
+
 # The string section made to speak on a short note: its notes start where
 # the recording has risen to half its level, rise in a fiftieth of a
 # second and die away in three tenths. Chosen by ear on 2026-11-30, among

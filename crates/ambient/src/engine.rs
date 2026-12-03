@@ -371,6 +371,14 @@ struct LinePlayer {
     /// and how much of it is fed to the echo. `None` for an instrument,
     /// which stands where it puts itself.
     own: Option<((f32, f32), f32)>,
+    /// Whether the piece declares the line for itself, under a name of
+    /// its own: only such a line moves the instrument that plays it.
+    declared: bool,
+    /// For an instrument on such a line, moved from where it puts
+    /// itself by the block's `pan`: how much of its middle each side
+    /// takes, and how much of its width is kept. `None` at a `pan` of 0,
+    /// where it is not touched.
+    stands: Option<(f32, f32, f32)>,
 }
 
 impl LinePlayer {
@@ -388,6 +396,20 @@ impl LinePlayer {
             self.own = Some((crate::machines::panned(patch.pan), patch.echo));
             self.player.set_patch(patch);
         }
+        self.stands = (self.declared && self.own.is_none() && patch.pan != 0.0)
+            .then(|| Self::stood(patch.pan));
+    }
+
+    /// Where an instrument stands once moved to `pan`. What its two
+    /// sides share, its middle, is shared between them at equal power,
+    /// and as much in all as when it is left alone; what sets them
+    /// apart, its width, narrows as it goes to one side, where there is
+    /// no room for it.
+    fn stood(pan: f32) -> (f32, f32, f32) {
+        let pan = pan.clamp(-1.0, 1.0);
+        let angle = (pan + 1.0) * std::f32::consts::FRAC_PI_4;
+        let whole = std::f32::consts::SQRT_2;
+        (whole * angle.cos(), whole * angle.sin(), 1.0 - pan.abs())
     }
 
     /// What the strings' sound block says that an instrument can take,
@@ -951,6 +973,8 @@ impl AmbientEngine {
                     let mut line = Box::new(LinePlayer {
                         player,
                         own: own.then_some(((0.0, 0.0), 0.0)),
+                        declared: matches!(layer, Layer::Named(_)),
+                        stands: None,
                         next: [None; CHORD],
                         pedal: instrument.is_some_and(soundfont::pedalled),
                         level: 1.0,
@@ -1003,6 +1027,8 @@ impl AmbientEngine {
                         heard: 1.0,
                         trim: CHORDS_TRIM,
                         own: None,
+                        declared: false,
+                        stands: None,
                     });
                     chords.set_chords(&piece.sounds);
                     chords.gain = chords.asked();
@@ -2291,7 +2317,16 @@ impl AmbientEngine {
                         }
                         (l, r)
                     }
-                    None => (l, r),
+                    // An instrument stands where it puts itself, unless
+                    // its line moves it.
+                    None => match line.stands {
+                        Some((left, right, width)) => {
+                            let middle = 0.5 * (l + r);
+                            let apart = 0.5 * width * (l - r);
+                            (left * middle + apart, right * middle - apart)
+                        }
+                        None => (l, r),
+                    },
                 };
                 band = (band.0 + l, band.1 + r);
                 if line.player.piano_table().is_some() {
@@ -5207,6 +5242,71 @@ mod tests {
         assert!(said == render("again: -:8 x:4 x:2 x:2", 64));
         assert!(said == render("again: -:8 x:4 x:2 x:2", 477));
         assert!(said.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn an_instrument_on_a_line_of_its_own_stands_where_its_pan_says() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A bar of two seconds, a note a beat, on the engine's vibes,
+        // dry and with no air under it.
+        let play = |pan: &str, curve: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\nair 0\n[line own]\ninstrument vibes\nreverb 0\n{pan}\n[a]\nbars 1\nown: a3:4 c4:4 e4:4 a4:4\n{curve}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{pan}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 8 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let render = |pan: &str, block_frames: usize| play(pan, "", block_frames);
+        // How loud each side is from the fifth second on, once the piece
+        // has come in.
+        let sides = |out: &[f32]| {
+            let heard = &out[5 * RATE as usize * 2..];
+            let loud = |side: usize| {
+                let sum: f64 = heard
+                    .chunks(2)
+                    .map(|frame| f64::from(frame[side] * frame[side]))
+                    .sum();
+                (sum / (heard.len() / 2) as f64).sqrt()
+            };
+            (loud(0), loud(1))
+        };
+        let both = |(left, right): (f64, f64)| (left * left + right * right).sqrt();
+
+        // Left unsaid, or said to be the middle, it stands where the
+        // instrument puts itself: nothing is touched, to the bit.
+        let alone = render("", 512);
+        assert!(render("pan 0", 512) == alone);
+        let middle = sides(&alone);
+        assert!(both(middle) > 0.001, "{middle:?}");
+
+        // To one side it is there and all but gone from the other, and
+        // as loud in all as in the middle, to a decibel.
+        for (pan, side) in [("pan -1", 0), ("pan 1", 1)] {
+            let (left, right) = sides(&render(pan, 512));
+            let (near, far) = if side == 0 { (left, right) } else { (right, left) };
+            assert!(near > 10.0 * far, "{pan}: {left} {right}");
+            let ratio = both((left, right)) / both(middle);
+            assert!((0.89..1.12).contains(&ratio), "{pan}: {ratio}");
+        }
+        // Part of the way, it leans.
+        let (left, right) = sides(&render("pan -0.5", 512));
+        assert!(left > 1.5 * right && right > 0.1 * left, "{left} {right}");
+
+        // A curve moves it, and the output does not depend on the size
+        // of the blocks asked for.
+        let swept = play("", "own.pan: -1 > 1", 512);
+        assert!(swept != alone);
+        assert!(swept == play("", "own.pan: -1 > 1", 37));
+        assert!(swept.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
     }
 
     #[test]
