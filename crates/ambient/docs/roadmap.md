@@ -1570,6 +1570,33 @@ not tried, and no ear asked for it.
   **Heard by the author that day**, the piece through: it holds. Left: a
   classical soprano is still to be found, as a recording with a licence
   that lets it into the bank.
+- **Recorded guitars for the wall and the low string of « Daemon
+  Eleison ».** Two rounds of sketches on 2026-12-03,
+  `pieces/sketches/daemon-guitar-*.txt`, each the first refrain and the
+  riff, on the driven guitars of the general bank, which are recorded
+  already driven, one note at a time. **Heard by the author that day**:
+  of the first three, against the piece, the guitar through a
+  distortion laid over the synthesiser's wall and the guitar muted by
+  the palm on the low string were the best; of the second three, which
+  put those two together, the plain one, `daemon-guitar-both.txt`,
+  against one with an overdrive and one with the guitar ahead of the
+  wall. It is in the piece, and our bank takes the two guitars, 30 and
+  28. Measured, with the bank: the wall and its guitar together, and
+  the low string, are within a decibel of what the synthesisers were,
+  in the two refrains and the riff. Without a bank the guitar on the
+  wall is two sawtooths through a fuzz, and the piece is not what it
+  was: its wall is half a decibel to a decibel louder and its low
+  string four and a half decibels quieter, the level of a line being
+  its recorded instrument's and its synthesiser's at once. **Heard by
+  the author that day**, the piece through with the guitars: it holds.
+  Not heard: the piece without a bank. For it, a chord on a line of the piece's own no
+  longer needs a stand-in named: such a line holds a few notes on its
+  synthesiser, and a sampled instrument falls back on it, chord and
+  all. Left: a recorded instrument on a line cannot be placed left or
+  right, its `pan` is not read, so a rhythm guitar cannot be doubled on
+  the two sides; and the author's question, whether recorded guitars
+  could refine the engine's wall: these cannot, a chord of them being
+  three driven notes and not strings driven together.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise

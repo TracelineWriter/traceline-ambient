@@ -4489,8 +4489,13 @@ impl Piece {
                 !matches!(played.instrument, Instrument::Sampled(_)) || played.stand_in.is_some()
             });
             // A line of the piece's own has a few notes to itself on
-            // its synthesiser, where a machine has one.
-            let own = matches!(layer, Layer::Named(_)) && sounds.patch(layer).played.is_none();
+            // its synthesiser, where a machine has one: a chord plays
+            // there, and where a sampled instrument falls back on it.
+            let own = matches!(layer, Layer::Named(_))
+                && sounds.patch(layer).played.is_none_or(|played| {
+                    matches!(played.instrument, Instrument::Sampled(_))
+                        && played.stand_in.is_none()
+                });
             let plays = plays || own;
             if !plays {
                 let said = match sounds.patch(layer).played {
@@ -8497,6 +8502,10 @@ kick: as floor
         }
         // A chord of one note is a note, which a synthesiser plays.
         read("", "lead: [a4]:16").unwrap();
+        // A line of the piece's own holds a few notes on its
+        // synthesiser: a sampled instrument falls back on it, chord and
+        // all, and needs to name nothing to stand in.
+        read("[line wall]\ninstrument sampled harp", "wall: [a4 c5 e5]:16").unwrap();
         // Refused, on the line that writes the chord, with what to write.
         for (blocks, lines, line, said) in [
             // A synthesiser plays one note at a time.
