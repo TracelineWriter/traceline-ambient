@@ -3000,9 +3000,13 @@ seventh wave, the cords of a singer and a whole mouth:
   wide as a singer's, taken from the formants measured on sopranos,
   altos, tenors and basses. The first is kept a third above the note at
   the least, and rings less once it has been moved; a little of what
-  goes in above 4 kHz is added to what comes out, the air of a voice.
-- Its mouth rings near 3 kHz whatever the vowel: one wide band on the
-  third of the five, more of it the harder the note is sung. Sung
+  goes in above 6 kHz is added to what comes out, the air of a voice.
+- From a note still sounding it goes to the next as a singer does,
+  marked as slid or not: the pitch travels there in a few hundredths
+  of a second and the waver carries on.
+- Its mouth rings near 3 kHz whatever the vowel: one band between the
+  third of the five and the fourth, more of it the harder the note is
+  sung. Sung
   softly its bands from the third up ring less and it has less air.
 
 Measured, in tests: the same note has a third more of its top sung
@@ -3097,6 +3101,113 @@ within 2 dB over the first 200 ms. The sketch's attack is halved, to
 **Heard so, the same day: better, and still something of a flute on
 the lowest notes.** Those are the sketch's « u » and « o », from A4 to
 D5, and the singers were only measured on « a ».
+
+**Measured on those vowels, the same day; the correction not heard.**
+Nine women holding a C5 on « u » and on « o », soft, straight and
+loud, fourteen harmonics each, and the voice on the same. Theirs has a
+hollow near 2 kHz, 40 to 50 dB under the note, then a peak between 3.1
+and 3.7 kHz, 26 to 34 dB under sung loud. The voice had one slope from
+1.5 kHz up, 25 dB under at middling strength, and no peak: its ring
+was too wide, and the air given it the same day filled the hollow.
+The ring is now half as wide, between the third band and the fourth,
+and grows as the square of the effort; the air starts at 6 kHz, and
+is half what it was at full effort. Measured again on « u »: 32, 37
+and 40 dB under at 1.6, 2.1 and 2.6 kHz, then 35 at 3.1 kHz, at
+middling strength; 29, 31, 31 then 26 sung loud. On the swelling
+« a » the fourth and fifth harmonics sung loud are 32 and 31 dB under,
+a little under the singers' 21 to 30.
+
+**Heard so, the same day: still a movement at the start of the low
+notes that is a flute's.** Five renders of the first bars, each with
+one moving thing taken away (the pitch's travel and scoop, the change
+of vowel, the swell, the waver): none convincing. Two singers' notes
+taken apart and built again in five steps down to one colour on a
+fixed pitch: the author's answer was that the trouble lies in notes
+that are linked against notes that start in silence. The sketch with
+a silence after each low note: more of a voice, but the line is meant
+to be linked.
+
+Measured on nine singers, 586 links of slow scales on « u » and « o »:
+from one note to the next the pitch goes from a fifth of the way to
+four fifths in 40 ms, 25 to 105 from one link to another, and the
+level dips by 1.2 dB. The voice's level did not dip either, but its
+pitch was on the next note in 5 ms, its waver started over and it
+came up to the note from under again: a note not marked as slid was
+struck, under a level that never fell. A flute's fingers do that. A
+voice now carries its pitch to any note that follows one still
+sounding, and its waver goes on.
+
+**Heard so: better, the links perhaps a little short.** Twice and
+three times as long, heard side by side: better, and the author asked
+whether a link should follow the length of the notes either side.
+Measured on the same singers, 3246 links of slow and fast scales and
+arpeggios: it does not. The pitch takes 40 to 50 ms whether the
+shorter of the two notes lasts a fifth of a second or more than one,
+and the two go together by -0.15. What a published model of sung pitch
+has that a straight glide lacks is a pitch that goes past the note and
+comes back (Saitou, Unoki and Akagi, 2005, whose listeners counted it
+the movement that matters most). The link is now that model's: a
+weight on a spring, there in some 60 ms, a seventh of the step past
+the note. Measured on the sketch: 35 to 165 ms a link, 50 at the
+median. Shipped pieces and heard sketches render as they did, to the
+bit. **Heard, the same day, beside the link twice as long: better.**
+
+**The mouth opens by vowel** (the same day, not heard). What is
+written on sopranos says that going up they bring the first band of
+the mouth onto the note by dropping the jaw, that every vowel then
+turns towards « a », and that « i », « a » and « u » stay themselves
+the longest. The second band of a whole mouth now rises with the
+first: by all of its rise on « a » and « o », by two fifths on « u »,
+whose round lips hold it down, and it keeps more of its sharpness.
+Measured at C5 against the nine singers: the second harmonic is 13 dB
+under the first on « u », theirs 11 to 12, and level with it on « o »,
+theirs 0 to 3 under; on the swelling « a » near F5 it is 5 dB under,
+where it was 10. « e » and « i » are left as they were, unmeasured.
+
+**Detached notes, placed as a soprano places them** (the same day,
+not heard). Measured on a recording of 1953 of an aria known for
+them, with its orchestra, so roughly: eight high Cs in a row come one
+every 195 ms, each sounds about 125 ms, two thirds of its time, with
+45 to 65 ms of silence. Nothing of this is in the engine: it is how
+the notes are written and how fast the sound lets go.
+`pieces/sketches/voice-detached.txt` writes a line so, the voice
+letting go in 0.012 s; measured on the voice alone its notes sound
+114 ms, one every 195, and fall 66 dB between two. One thing the
+engine already does that matters here: a voice links any note that
+starts while another sounds, so a note meant detached must have
+fallen silent.
+
+**Heard with the vowels, the same day: where the line comes round,
+from its last high note down to its first low one, not everything can
+be linked so abruptly.** The last note was written up to the bar line
+and the voice let go over 0.4 s, so the first note of the next pass
+found it sounding and was linked to it: an octave down in 60 ms, with
+the strength, the vowel and the mouth all changing at once. A singer
+ends a phrase there and starts another. The sketch now ends its last
+note a quarter of a bar early and lets go in 0.08 s; measured on the
+voice alone it is silent, 70 dB down, before the line starts again
+and before the high G, so both are struck and neither linked. Nothing
+changed in the engine. **Heard, the end of the line and its start
+again, linked then with the breath: better.** What this leaves open: a wide
+leap written without a silence is still linked in the same 60 ms as a
+step, and goes a seventh of the leap past its note.
+
+Left, on breath: a singer breathes in before a phrase, and what is
+written on speech says longer and deeper before a longer sentence;
+teachers of singing say the breath takes the whole gap between two
+phrases. The voice has no breath in before a phrase. The piece knows
+the phrase to come; the engine does not.
+
+Left out of the link: the same model has the pitch lean
+the other way just before a note changes, which needs the next note
+known before it starts.
+
+One thing measured and corrected later the same day, below: at C5 the
+voice's « o » was its « u », to the decibel. Both have their first band under the note,
+both are moved to the same place above it, and their second bands
+follow. The singers' second harmonic is 11 to 12 dB under the first
+on « u » and 0 to 3 on « o ». Five bands from a book do not say where
+a singer puts them on a high note; the recordings do.
 
 Left, first: the low notes. Measure the singers on « u » and « o » at
 those pitches beside the voice, as was done on « a », and correct what

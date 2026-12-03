@@ -1424,13 +1424,21 @@ elle est faite pour une voyelle et un chanteur :
   `vibrato` va tantôt un peu plus vite et moins large, tantôt plus lent et
   plus large. `drift` reste ce qui la fait errer et prendre une note par
   dessous.
+- **Ses notes sont liées** : depuis une note qui sonne encore, sa
+  hauteur va à la suivante en quelques centièmes de seconde, un peu
+  au-delà puis revient, et son vibrato continue, que la note soit marquée comme glissée ou non.
+  Seule une note qui part du silence est attaquée. `glide` reste le
+  temps que prend une note marquée.
 - **Sa bouche est entière** : cinq bandes, l'une après l'autre comme le
   sont une gorge, une bouche et des lèvres, chacune large comme celle d'un
   chanteur, à la place de trois tranches côte à côte. Rien n'est retiré
   entre elles, et un peu d'air passe au-dessus de la dernière. La
   première est tenue au moins une tierce au-dessus de la note : sur la
   note même elle laisserait passer ce seul harmonique et presque rien
-  d'autre, une flûte. Et elle sonne vers 3 kHz quelle que soit la
+  d'autre, une flûte. La deuxième monte avec elle, comme une mâchoire
+  qui s'ouvre les monte toutes les deux, entièrement sur `a` et `o` et
+  moins sur `u`, que les lèvres arrondies retiennent : là-haut toute
+  voyelle tourne vers `a`, comme celles d'une soprano. Et elle sonne vers 3 kHz quelle que soit la
   voyelle, bien plus quand la note est chantée fort, comme un chanteur,
   et a plus d'air au-dessus avec elle : chantée doucement elle est
   sombre. Un `u` et un `o` ne laissent presque rien là-haut d'eux-mêmes.

@@ -1351,12 +1351,20 @@ a singer:
   little to be heard as a pitch, and its `vibrato` goes now a little
   faster and shallower, now slower and deeper. `drift` is still what has
   it wander and come up to a note.
+- **Its notes are linked**: from a note still sounding its pitch
+  travels to the next in a few hundredths of a second, a little past
+  it and back, and its waver goes on, whether or not the note is marked as slid. Only a note that
+  starts in silence is struck. A `glide` is still what a marked note
+  takes.
 - **Its mouth is whole**: five bands, one after the other as a throat, a
   mouth and lips are, each as wide as a singer's, in place of three
   slices side by side. Nothing is cut out between them, and a little
   air is let by above the last. The first is kept a third above the
   note at the least: on the note itself it would let that one harmonic
-  through and little else, a flute. And it rings near 3 kHz whatever
+  through and little else, a flute. The second rises with it as a
+  dropped jaw raises both, all the way on `a` and `o` and less on `u`,
+  whose round lips hold it down: up there every vowel turns towards
+  `a`, as a soprano's do. And it rings near 3 kHz whatever
   the vowel, far more the harder the note is sung, as a singer does,
   and has more air above with it: sung softly it is dark. An
   `u` and an `o` leave next to nothing up there by themselves. They
