@@ -15,7 +15,7 @@ use crate::events::Events;
 use crate::groove::{self, Groove, Keyboard, Rules};
 use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
-use crate::machines::{equalised, Echo, Machines, EQ_WIDTH, MIX_GLIDE_SECONDS};
+use crate::machines::{equalised, Echo, Machines, ECHO_RINGS_SECONDS, EQ_WIDTH, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Home, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
 use crate::piece::{DULLS, THINS};
@@ -326,11 +326,6 @@ const LINE_LEVEL: f32 = 0.25;
 /// about the place the string machine had in the mix.
 const CHORDS_TRIM: f32 = 0.27;
 
-/// How long an echo a line has to itself is run once the line no longer
-/// asks for it, in seconds: twelve repeats of the longest it can be,
-/// each well under half the one before, after which nothing is left.
-const ECHO_RINGS_SECONDS: f64 = 18.0;
-
 /// A note of a line waiting for its frame: how many frames away it is,
 /// its pitch, how hard it is played and for how many seconds, and
 /// whether it is slid into from the note before.
@@ -386,10 +381,8 @@ struct LinePlayer {
     /// feeds the machines' echo.
     echo: Option<Echo>,
     delay: f32,
-    /// How many frames that echo still has something to give back once
-    /// it is no longer asked for: it is run until then, so that what is
-    /// on its tape dies away where it was played, and is not heard
-    /// again when the line asks for its own time once more.
+    /// How many frames that echo is still run once it is no longer
+    /// asked for: see [`ECHO_RINGS_SECONDS`].
     ringing: u32,
     /// Whether the piece declares the line for itself, under a name of
     /// its own: only such a line moves the instrument that plays it.
@@ -2363,7 +2356,7 @@ impl AmbientEngine {
             let mut fed: Option<(f32, f32)> = None;
             // And what the echoes they have to themselves give back.
             let mut repeats: Option<(f32, f32)> = None;
-            let echo_rings = (ECHO_RINGS_SECONDS * self.sample_rate) as u32;
+            let echo_rings = (f64::from(ECHO_RINGS_SECONDS) * self.sample_rate) as u32;
             // How far the kick has the mix ducked in this frame: a line
             // of the piece's own gives way by its share of it.
             let duck = written.machines.duck();
@@ -5544,6 +5537,50 @@ mod tests {
             97,
         );
         assert_eq!(three, again);
+    }
+
+    #[test]
+    fn an_echo_of_its_own_time_dies_away_where_it_was_played() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let rate = RATE as usize;
+        // Two bars of two seconds, played again and again. In the first
+        // a short note a beat before the end, into an echo of two steps
+        // that a curve gives the sound for that bar alone; the second
+        // is empty.
+        for (block, track) in [("[sound lead]", "lead"), ("[line own]", "own")] {
+            let text = format!(
+                "tempo 120\nair 0\n{block}\nrelease 0.02\nreverb 0\necho 1\n\
+                 [a]\nbars 1\n{track}: -:12 a4:1 -:3\n{track}.delay: 2 > 2\n\
+                 [b]\nbars 1\n{track}: -:16"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+            let heard =
+                Heard::only(Some(&piece), &[track]).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(heard);
+            let mut out = vec![0.0f32; 2 * rate * 12];
+            engine.render(&mut out);
+            // How loud the half second from so many seconds in is.
+            let loud = |seconds: usize| {
+                out[2 * seconds * rate..2 * seconds * rate + rate]
+                    .iter()
+                    .map(|sample| f64::from(sample * sample))
+                    .sum::<f64>()
+                    .sqrt()
+            };
+            // The repeats go on into the empty bar, where they die
+            // away; and when the first bar comes round again, before
+            // its note, there is next to nothing left of them. An echo
+            // stopped where its curve ends would be silent in the empty
+            // bar and give its tape back here.
+            let (tail, again) = (loud(6), loud(8));
+            assert!(tail > 1e-3, "{track}: no tail, {tail}");
+            assert!(tail > 8.0 * again, "{track}: {tail} then {again}");
+        }
     }
 
     #[test]

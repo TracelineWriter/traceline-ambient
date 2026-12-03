@@ -2237,8 +2237,14 @@ be heard at the level of their echoes and shut with them. An echo no
 longer asked for, where a curve gave it for one section, is run on with
 nothing fed to it until what is on its tape has died away: left as it
 was, it gave that back when the line next asked for its own time. A
-machine's own echo is still left so, and no piece yet takes it away
-from a machine with a curve.
+machine's own echo was left so too, and is run on in the same way
+since the same day; no piece took it away from a machine with a curve,
+and every piece renders as it did. Measured on the lead and on a line
+of the piece's own, a note a beat before the end of a bar whose curve
+gives the echo: its repeats go on into the empty bar after it, and
+when the first bar comes round there is a fourteenth of them left on
+the lead, where a stopped echo was silent in the empty bar and gave
+its tape back there. Not heard.
 
 Measured: thirty thousandths of a second into a note slid an octave up,
 a line like the lead is as far on its way as the lead is, and told

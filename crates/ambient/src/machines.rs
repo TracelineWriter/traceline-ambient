@@ -512,6 +512,14 @@ impl Phaser {
     }
 }
 
+/// How long an echo a sound has to itself is run once the sound no longer
+/// asks for it, in seconds: its repeats fall to a fifth in a second or
+/// so, and nothing is left of them long before this. It is fed nothing
+/// meanwhile, so that what is on its tape dies away where
+/// it was played: left as it was, it gave that back when the sound next
+/// asked for its own time.
+pub(crate) const ECHO_RINGS_SECONDS: f32 = 18.0;
+
 /// A tape echo: each repeat a little duller than the last, bouncing from
 /// one side to the other. Changing its time bends the pitch of what is
 /// already on the tape, as on the machine.
@@ -2644,6 +2652,9 @@ pub(crate) struct Machines {
     /// time each asks for in steps, and how long a step is in seconds.
     own: [Echo; SYNTHS],
     delays: [f32; SYNTHS],
+    /// For each of those echoes, how many frames it is still run once
+    /// its synthesiser no longer asks for it: see [`ECHO_RINGS_SECONDS`].
+    rings: [u32; SYNTHS],
     step_seconds: f32,
     /// How many steps have gone by in this pass of the section, and how
     /// much of a step a frame is: what puts a slow oscillator counted in
@@ -2744,6 +2755,7 @@ impl Machines {
             worn_more: [Worn::default(); 3],
             own: std::array::from_fn(|_| Echo::new(rate)),
             delays: delays(sounds),
+            rings: [0; SYNTHS],
             step_seconds: 0.125,
             into: 0.0,
             step_turn: 1.0 / (0.125 * sample_rate),
@@ -3482,6 +3494,7 @@ impl Machines {
             let far: [f32; 5] = std::array::from_fn(|index| mix.sides[index].1);
             let (mut fed, mut sent, mut wet) = ((0.0, 0.0), (0.0, 0.0), (0.0f32, 0.0f32));
             let mut apart = (0.0f32, 0.0f32);
+            let echo_rings = (ECHO_RINGS_SECONDS * self.sample_rate) as u32;
             for index in 0..5 {
                 let into = (
                     near[index] * dry[index] * mix.echo[index],
@@ -3493,9 +3506,18 @@ impl Machines {
                     let repeats = self.own[index].tick(into.1, into.0);
                     apart.0 += repeats.0;
                     apart.1 += repeats.1;
+                    self.rings[index] = echo_rings;
                 } else {
                     fed.0 += into.0;
                     fed.1 += into.1;
+                    if self.rings[index] > 0 {
+                        // No longer asked for: fed nothing, it gives
+                        // back what is left on its tape.
+                        self.rings[index] -= 1;
+                        let repeats = self.own[index].tick(0.0, 0.0);
+                        apart.0 += repeats.0;
+                        apart.1 += repeats.1;
+                    }
                 }
                 if mix.still[index] > 0.0 {
                     // Its share of the room, divided between the two.
@@ -3529,9 +3551,16 @@ impl Machines {
                 let repeats = self.own[5].tick(into.1, into.0);
                 apart.0 += repeats.0;
                 apart.1 += repeats.1;
+                self.rings[5] = echo_rings;
             } else {
                 fed.0 += into.0;
                 fed.1 += into.1;
+                if self.rings[5] > 0 {
+                    self.rings[5] -= 1;
+                    let repeats = self.own[5].tick(0.0, 0.0);
+                    apart.0 += repeats.0;
+                    apart.1 += repeats.1;
+                }
             }
             // The strings and the drums go to both, as much as theirs say.
             fed.0 += strings.0 * mix.strings_echo + drums.0 * mix.drums_echo;
