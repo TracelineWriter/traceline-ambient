@@ -73,7 +73,7 @@ use crate::groove::{
 use crate::instrument::{Instrument, Label};
 use crate::piece::{
     note_name, Aim, Arp, Bite, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass,
-    Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What,
+    Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What,
     WindProfile, BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
@@ -781,6 +781,8 @@ enum Kind {
     Grid(Drum),
     /// The pedal of whatever has one: the spans it is held down for.
     Pedal,
+    /// What was just heard, said again: the spans it is said for.
+    Again,
 }
 
 fn kind(name: &str) -> Option<Kind> {
@@ -795,6 +797,7 @@ fn kind(name: &str) -> Option<Kind> {
         "chords" => Kind::Harmony,
         "arp" => Kind::Ranks,
         "pedal" => Kind::Pedal,
+        "again" => Kind::Again,
         "kick" => Kind::Grid(Drum::Kick),
         "snare" => Kind::Grid(Drum::Snare),
         "hat" => Kind::Grid(Drum::Hat),
@@ -1413,6 +1416,20 @@ impl Draft {
                 (Kind::Pedal, other) => {
                     return Err(format!(
                         "« {other} » has no place on the pedal: write ped and how long it is held down, as in ped:16, and - while it is up, as in -:4"
+                    ))
+                }
+                // What was just heard is said again or it is not: « x »
+                // and how long the slice is.
+                (Kind::Again, "x") if velocity == NORMAL => Some(What::Again),
+                (Kind::Again, "x") => {
+                    return Err(
+                        "what is said again is said as it was, at no strength: write x and how long the slice is, as in x:2, without ! or ?"
+                            .into(),
+                    )
+                }
+                (Kind::Again, other) => {
+                    return Err(format!(
+                        "« {other} » has no place on the again track: write x and how many steps of what was just heard are said again, as in x:2, and - where the piece plays on, as in -:8"
                     ))
                 }
             };
@@ -2403,6 +2420,39 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         patch.played = line_instrument(machine, value)?;
         return Ok(());
     }
+    // A recorded voice that shapes the line is called by a word of the
+    // piece's own, as a recording a line plays is, and its file is given
+    // to whoever plays the piece: the piece is read without it.
+    if name == "spoken" {
+        let patch = match machine {
+            "sequence" => &mut sounds.sequence,
+            "bass" => &mut sounds.bass,
+            "lead" => &mut sounds.lead,
+            "sequence2" => &mut sounds.sequence2,
+            "lead2" => &mut sounds.lead2,
+            _ => {
+                return Err(format!(
+                    "the {machine} has no setting called « spoken »: only a line of single notes is shaped by a recorded voice, the sequence, the bass, the lead, sequence2 or lead2"
+                ))
+            }
+        };
+        if value == "off" {
+            patch.spoken = None;
+            return Ok(());
+        }
+        let label = value
+            .strip_prefix("recording")
+            .filter(|rest| rest.starts_with(char::is_whitespace))
+            .and_then(|rest| Label::new(rest.trim()))
+            .ok_or_else(|| {
+                format!(
+                    "« {value} » does not name a voice: write « spoken recording » and one word of letters without accents, digits and dashes, {} at most, as in « spoken recording lala », or « spoken off ». Its file is given to the tool, « --recording lala=FILE.wav », and without it the line sounds as written",
+                    Label::MOST
+                )
+            })?;
+        patch.spoken = Some(label);
+        return Ok(());
+    }
     // What only a line of single notes has: how hard it is played, which
     // goes with the instrument that plays it, how long its notes are,
     // and where they start in a recording it is given.
@@ -2410,6 +2460,11 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         "strike" => Some("is struck apart from its level"),
         "length" => Some("says how much of a note sounds"),
         "from" => Some("starts its notes inside a recording"),
+        "slices" => Some("cuts a recording into slices"),
+        "vocoder" => Some("is heard through a recorded voice"),
+        "bands" => Some("has bands for a recorded voice to shape"),
+        "follow" => Some("follows a recorded voice"),
+        "consonants" => Some("lets the consonants of a recorded voice through"),
         _ => None,
     };
     // The strings are struck too, where an instrument plays their chords.
@@ -2615,6 +2670,11 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     };
     let setting = Setting::named(name).ok_or_else(unknown)?;
     let machine_id = Machine::named(machine).ok_or_else(unknown)?;
+    if setting == Setting::Pan && matches!(machine_id, Machine::Bass | Machine::Pad) {
+        return Err(format!(
+            "the {machine} has no « pan »: the bass is in the middle and the pad on both sides. Write it under a sequence or a lead, as in [sound lead]"
+        ));
+    }
     let slot = sounds.slot(machine_id, setting).ok_or_else(unknown)?;
     *slot = setting_value(setting, name, value)?;
     Ok(())
@@ -2636,6 +2696,14 @@ fn curve(name: &str, written: &str) -> Read<Curve> {
         (Aim::Wind, (0.0, 1.0), "the wind".to_string())
     } else if name == "tempo" {
         (Aim::Tempo, TEMPOS, "the tempo".to_string())
+    } else if name == "dull" {
+        (Aim::Dull, crate::piece::DULLS, "dull".to_string())
+    } else if name == "thin" {
+        (Aim::Thin, crate::piece::THINS, "thin".to_string())
+    } else if name == "room" {
+        (Aim::Room, (0.0, 1.0), "room".to_string())
+    } else if name == "echoes" {
+        (Aim::Echoes, (0.0, 1.0), "echoes".to_string())
     } else {
         let (machine_name, setting_name) = name.split_once('.').unwrap_or((name, ""));
         let machine = Machine::named(machine_name).ok_or_else(|| {
@@ -2831,6 +2899,7 @@ fn finish(
     let mut tracks = Vec::new();
     let (mut motif, mut harmony, mut strings) = (None, None, None);
     let mut pedal = None;
+    let mut again = None;
     let mut written_sequence = false;
     // The chords a varied motif lands on: the harmony if the section
     // writes one, else what the strings play.
@@ -2907,6 +2976,8 @@ fn finish(
             // So has the pedal, which is no track to be played either:
             // the notes it holds are told of it as they start.
             Kind::Pedal => pedal = line.versions.into_iter().next(),
+            // And what is said again, which is of the whole piece.
+            Kind::Again => again = line.versions.into_iter().next(),
             Kind::Chords => {
                 strings = line.versions.first().cloned();
                 tracks.push(line);
@@ -2971,6 +3042,7 @@ fn finish(
         arp,
         harmony: section_harmony,
         pedal,
+        again,
         parts: Vec::new(),
         drone: draft.drone.map_or(1.0, |(_, level)| level),
         band: draft.band.map_or([1.0; PLAYERS], |(_, band)| band),
@@ -3012,7 +3084,7 @@ fn raise(marks: &mut [Mark], by: i32) -> Result<(), i32> {
         let notes = match &mut mark.what {
             What::Note { note, .. } => std::slice::from_mut(note),
             What::Chord { notes, count, .. } | What::Stack { notes, count } => &mut notes[..*count],
-            What::Drum { .. } | What::Rank { .. } | What::Pedal => continue,
+            What::Drum { .. } | What::Rank { .. } | What::Pedal | What::Again => continue,
         };
         for note in notes {
             *note += by;
@@ -3084,8 +3156,10 @@ impl Piece {
         let mut motifs = Motifs::default();
         let mut swing: Option<f64> = None;
         let mut level = 1.0f32;
+        let mut clip = 0.0f32;
         let mut shimmer = 0.0f32;
         let mut walls = 0.0f32;
+        let mut dip = None;
         let mut tuning: Option<(usize, String)> = None;
         let mut sits = [Sits::default(); Sits::TRACKS];
         let mut air = 1.0f32;
@@ -3336,7 +3410,9 @@ impl Piece {
                 }
                 // A name with a dot, the wind or the tempo, is a curve and
                 // not a track.
-                if name == "wind" || name == "tempo" || name.contains('.') {
+                if matches!(name, "wind" | "tempo" | "dull" | "thin" | "room" | "echoes")
+                    || name.contains('.')
+                {
                     let curve = curve(name, written).map_err(fail)?;
                     if let Some(at) = draft.taken_curves.iter().position(|aim| *aim == curve.aim) {
                         // The one taken with a « like » line gives way.
@@ -3369,6 +3445,11 @@ impl Piece {
                             track.name
                         )));
                     }
+                    if track.kind == Kind::Again {
+                        return Err(fail(
+                            "the again track has one version only: what it says again is whatever was just heard, whichever version that was".into(),
+                        ));
+                    }
                     if track.kind == Kind::Pedal {
                         return Err(fail(
                             "the pedal track has one version only: the notes it holds are picked for each pass, and the pedal is the same under them all".into(),
@@ -3393,7 +3474,7 @@ impl Piece {
                 }
                 let kind = kind(name).ok_or_else(|| {
                     fail(format!(
-                        "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp, chords and pedal"
+                        "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp, chords, pedal and again"
                     ))
                 })?;
                 let fresh = || Draft {
@@ -3550,8 +3631,14 @@ impl Piece {
                 (Block::Top, "level") => {
                     level = range(value, "a level", 0.25, 4.0).map_err(fail)?.0 as f32;
                 }
+                (Block::Top, "clip") => {
+                    clip = range(value, "a clip", 0.0, 9.0).map_err(fail)?.0 as f32;
+                }
                 (Block::Top, "shimmer") => {
                     shimmer = range(value, "a shimmer", 0.0, 1.0).map_err(fail)?.0 as f32;
+                }
+                (Block::Top, "dip") => {
+                    dip = Some(range(value, "the dip", 0.0, 1.0).map_err(fail)?.0 as f32);
                 }
                 (Block::Top, "walls") => {
                     walls = range(value, "the walls", 0.0, 2.0).map_err(fail)?.0 as f32;
@@ -3717,7 +3804,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, shimmer, walls, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, dip, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -4079,8 +4166,16 @@ impl Piece {
                     })?
             }
         };
-        sounds.sequence2 = sounds.sequence;
-        sounds.lead2 = sounds.lead;
+        // A second line takes after the first in everything but where it
+        // stands, which is across from it.
+        sounds.sequence2 = Patch {
+            pan: sounds.sequence2.pan,
+            ..sounds.sequence
+        };
+        sounds.lead2 = Patch {
+            pan: sounds.lead2.pan,
+            ..sounds.lead
+        };
         for (machine, key, value, line) in &seconds {
             set_sound(&mut sounds, machine, key, value).map_err(|message| PieceError {
                 line: *line,
@@ -4131,8 +4226,10 @@ impl Piece {
             sits,
             tuning,
             level,
+            clip,
             shimmer,
             walls,
+            dip,
             air,
         })
     }
@@ -4246,7 +4343,7 @@ lead.cutoff: 200 > 800
                     What::Chord { notes, count, .. } | What::Stack { notes, count } => {
                         found.extend(&notes[..count]);
                     }
-                    What::Drum { .. } | What::Rank { .. } | What::Pedal => {}
+                    What::Drum { .. } | What::Rank { .. } | What::Pedal | What::Again => {}
                 }
             }
             found
@@ -6533,11 +6630,35 @@ kick: as floor
             (Wave::Triangle, 0.5)
         );
         assert_eq!((sounds.lead.wave, sounds.lead.level), (Wave::Saw, 1.0));
-        assert_eq!(sounds.sequence2, sounds.sequence);
+        // In everything but where it stands, which is across from the
+        // first.
+        let moved = |second: Patch, first: Patch| Patch {
+            pan: first.pan,
+            ..second
+        };
+        assert_eq!(moved(sounds.sequence2, sounds.sequence), sounds.sequence);
         assert_eq!(sounds.sequence2.resonance, 3.0);
-        // Left alone, each second is the first.
+        assert!(sounds.sequence2.pan > 0.0 && sounds.sequence.pan < 0.0);
+        // Left alone, each second is the first, across from it.
         let plain = Sounds::default();
-        assert_eq!((plain.lead2, plain.sequence2), (plain.lead, plain.sequence));
+        assert_eq!(moved(plain.lead2, plain.lead), plain.lead);
+        assert_eq!(moved(plain.sequence2, plain.sequence), plain.sequence);
+        // A first that is moved does not take its second with it, and a
+        // second is moved by its own block. The bass has no place to be
+        // moved from.
+        let panned = Piece::parse(
+            "[sound lead]\npan -0.6\n[sound sequence2]\npan 1\n[a]\nbars 1\nlead: a4:16",
+        )
+        .unwrap()
+        .sounds;
+        assert_eq!((panned.lead.pan, panned.lead2.pan), (-0.6, plain.lead2.pan));
+        assert_eq!(panned.sequence2.pan, 1.0);
+        let refused = Piece::parse("[sound bass]\npan 0.5\n[a]\nbars 1\nbass: a1:16");
+        let message = refused.unwrap_err().to_string();
+        assert!(
+            message.contains("line 2") && message.contains("in the middle"),
+            "{message}"
+        );
         // Each track is a track of its own, with its notes, slides and
         // motifs.
         let layers: Vec<Layer> = piece.sections[0]
@@ -8209,6 +8330,149 @@ kick: as floor
     }
 
     #[test]
+    fn a_section_writes_what_is_said_again_as_spans() {
+        let section = |lines: &str| {
+            Piece::parse(&format!("[a]\nbars 1\nlead: a4:16\n{lines}"))
+                .map(|piece| piece.sections[0].clone())
+        };
+        let said = section("again: -:8 x:4 x:2 x:2").expect("an again track");
+        // The first of a run, and those that follow it without a gap.
+        assert_eq!(said.again_at(8), Some((4, true)));
+        assert_eq!(said.again_at(12), Some((2, false)));
+        assert_eq!(said.again_at(14), Some((2, false)));
+        assert_eq!(said.again_at(0), None);
+        assert_eq!(said.again_at(9), None);
+        // It is no track to be played, and a section without one says
+        // nothing again.
+        assert_eq!(said.tracks.len(), 1);
+        assert_eq!(section("").expect("a section").again_at(8), None);
+        // Two runs apart are each a first.
+        let apart = section("again: -:4 x:2 -:6 x:2 -:2").expect("two runs");
+        assert_eq!(apart.again_at(4), Some((2, true)));
+        assert_eq!(apart.again_at(12), Some((2, true)));
+        // What has no place on it is refused with what to write.
+        for (lines, said) in [
+            ("again: -:8 a4:8", "has no place on the again track"),
+            ("again: -:8 x:8!", "at no strength"),
+            ("again: -:8 x:8\nor: -:12 x:4", "one version only"),
+        ] {
+            let error = section(lines).unwrap_err();
+            assert!(error.message.contains(said), "{lines}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_section_says_what_the_whole_piece_is_heard_through() {
+        let section = |lines: &str| {
+            Piece::parse(&format!("[a]\nbars 1\nlead: a4:16\n{lines}"))
+                .map(|piece| piece.sections[0].curves.clone())
+        };
+        // Two curves of a section, with no machine before them.
+        let curves = section("dull: 400 > 20000\nthin: 20 > 800 > 20").expect("two curves");
+        assert_eq!(curves[0].aim, Aim::Dull);
+        assert_eq!(curves[0].points, [400.0, 20_000.0]);
+        assert_eq!(curves[1].aim, Aim::Thin);
+        assert_eq!(curves[1].points, [20.0, 800.0, 20.0]);
+        // And two more for what comes back to it.
+        let curves = section("room: 1 > 0\nechoes: 0 > 0").expect("two curves");
+        assert_eq!((curves[0].aim, curves[1].aim), (Aim::Room, Aim::Echoes));
+        // Out of its range, written once too often or with one value,
+        // each is refused with what to write.
+        for (lines, said) in [
+            ("room: 0 > 2", "room must be between 0 and 1"),
+            ("echoes: -1 > 0", "echoes must be between 0 and 1"),
+            ("dull: 50 > 400", "dull must be between 100 and 20000"),
+            ("thin: 20 > 9000", "thin must be between 20 and 8000"),
+            (
+                "dull: 400 > 800\ndull: 800 > 400",
+                "dull already has a curve",
+            ),
+            ("thin: 400", "at least two values"),
+        ] {
+            let error = section(lines).unwrap_err();
+            assert!(error.message.contains(said), "{lines}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_line_names_the_recorded_voice_that_shapes_it() {
+        const LINE: &str = "[a]\nbars 1\nlead: c4:16\npad: [a3 c4]:16";
+        let sounds = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n{LINE}"))
+                .unwrap_or_else(|error| panic!("{blocks}: {error}"))
+                .sounds
+        };
+        // Unless told, no line has a voice, and what would shape it is
+        // set as it would be.
+        let plain = sounds("");
+        for layer in Layer::ALL {
+            let patch = plain.patch(layer);
+            assert_eq!(patch.spoken, None);
+            assert_eq!(
+                (patch.vocoder, patch.bands, patch.follow, patch.consonants),
+                (0.0, 16.0, 0.02, 0.0)
+            );
+        }
+        let said = sounds(
+            "[sound lead]\nspoken recording la-la_2\nvocoder 0.8\nbands 24\nfollow 0.05\nconsonants 0.3",
+        );
+        assert_eq!(said.lead.spoken, Label::new("la-la_2"));
+        assert_eq!(
+            (
+                said.lead.vocoder,
+                said.lead.bands,
+                said.lead.follow,
+                said.lead.consonants
+            ),
+            (0.8, 24.0, 0.05, 0.3)
+        );
+        // A second line takes after its first, and may be told otherwise.
+        assert_eq!(said.lead2.spoken, said.lead.spoken);
+        let apart = sounds("[sound lead]\nspoken recording lala\n[sound lead2]\nspoken off");
+        assert!(apart.lead.spoken.is_some() && apart.lead2.spoken.is_none());
+        // A curve moves how much of the line the voice takes.
+        let piece = Piece::parse(&format!("{LINE}\nlead.vocoder: 0 > 1")).expect("a curve");
+        assert_eq!(
+            piece.sections[0].curves[0].aim,
+            Aim::Sound(Machine::Lead, Setting::Vocoder)
+        );
+        // Each is refused with what to write.
+        for (blocks, said) in [
+            ("[sound lead]\nspoken lala", "write « spoken recording »"),
+            (
+                "[sound lead]\nspoken recording",
+                "write « spoken recording »",
+            ),
+            (
+                "[sound lead]\nspoken recording la la",
+                "write « spoken recording »",
+            ),
+            (
+                "[sound pad]\nspoken recording lala",
+                "only a line of single notes",
+            ),
+            ("[sound pad]\nvocoder 1", "only a line of single notes"),
+            ("[sound strings]\nbands 8", "only a line of single notes"),
+            (
+                "[sound lead]\nvocoder 1.5",
+                "vocoder must be between 0 and 1",
+            ),
+            ("[sound lead]\nbands 3", "bands must be between 4 and 32"),
+            (
+                "[sound lead]\nfollow 0.001",
+                "follow must be between 0.002 and 0.5",
+            ),
+            (
+                "[sound lead]\nconsonants 3",
+                "consonants must be between 0 and 2",
+            ),
+        ] {
+            let error = Piece::parse(&format!("{blocks}\n{LINE}")).unwrap_err();
+            assert!(error.message.contains(said), "{blocks}: {error}");
+        }
+    }
+
+    #[test]
     fn a_line_says_where_its_notes_start_in_a_recording() {
         const LINE: &str = "[a]\nbars 1\nsequence2: c4:16\npad: [a3 c4]:16";
         let sounds = |blocks: &str| {
@@ -8232,9 +8496,19 @@ kick: as floor
             curved.sections[0].curves[0].aim,
             Aim::Sound(Machine::Sequence2, Setting::From)
         );
+        // Cut into slices, the note is the slice: a number of them, and
+        // none unless told.
+        assert_eq!(plain.sequence2.slices, 0.0);
+        let cut = sounds("[sound sequence2]\ninstrument recording break\nslices 16");
+        assert_eq!(cut.sequence2.slices, 16.0);
         // Out of its range, or asked of what is given no recording, it
         // is refused with who has it.
         for (block, said) in [
+            (
+                "[sound sequence2]\nslices 65",
+                "slices must be between 0 and 64",
+            ),
+            ("[sound pad]\nslices 4", "only a line of single notes"),
             (
                 "[sound sequence2]\nfrom 4000",
                 "from must be between 0 and 3600",

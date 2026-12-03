@@ -50,6 +50,7 @@
 //! | `wear` | what a recording is heard through: a tape's wobble, dulled top, squeeze and hiss, a record's crackle |
 //! | `machines` | a written piece's instruments: string ensemble and phaser, synthesisers, rhythm box, wind, tape echo |
 //! | `cloud` | a cloud of grains: a sound's last seconds played back as many short pieces of it, and held |
+//! | `vocoder` | a recorded voice that shapes a line: the line's notes give the pitch, the voice the articulation |
 //! | `wavetable` | the `table` wave of those synthesisers: the rows of shapes, and how one is read between two |
 //! | `piano` | the engine's own piano: a grand played from a table of its partials, which `tools/piano-model` writes and `assets/piano` holds |
 //! | `place` | rain, air, fire, drips and birdsong, from noise |
@@ -57,7 +58,7 @@
 //! | `spatial` | placement around the head, for headphones |
 //! | `engine` | the clock and the mixing desk |
 //! | `heard` | which of a piece's sounds are heard: one alone, or all but one |
-//! | `finish` | what a render is given before it is published: loudness, glue, a limiter |
+//! | `finish` | what a render is given before it is published: loudness, glue, flattened peaks, a limiter |
 //! | `dsp`, `rng` | shared parts: noise, a filter, the seeded chance |
 //! | `playback` | the sound card, behind the `playback` feature |
 //!
@@ -121,6 +122,7 @@ mod soundfont;
 mod spatial;
 mod tuning;
 mod variation;
+mod vocoder;
 mod voice;
 mod wavetable;
 mod wear;

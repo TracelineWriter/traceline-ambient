@@ -66,6 +66,21 @@ impl Sample {
         Err("no audio data")
     }
 
+    /// How long it lasts, in seconds.
+    pub(crate) fn seconds(&self) -> f64 {
+        self.frames.len() as f64 / self.rate
+    }
+
+    /// The rate it was recorded at, in frames per second.
+    pub(crate) fn rate(&self) -> f64 {
+        self.rate
+    }
+
+    /// Its frames, one after another.
+    pub(crate) fn frames(&self) -> &[f32] {
+        &self.frames
+    }
+
     #[cfg(test)]
     pub(crate) fn from_frames(frames: Vec<f32>, rate: f64) -> Self {
         Self {
@@ -77,7 +92,7 @@ impl Sample {
     /// The sound at a fractional position, read through a curve that
     /// passes through the four nearest frames (a Hermite spline). Silence
     /// outside the recording.
-    fn at(&self, position: f64) -> f32 {
+    pub(crate) fn at(&self, position: f64) -> f32 {
         let whole = position as usize;
         let t = (position - whole as f64) as f32;
         let frame = |index: isize| -> f32 {
@@ -123,6 +138,10 @@ pub(crate) struct Hit {
     /// that starts inside a recording clicks wherever the sound is not
     /// at rest, unless it is given a moment.
     pub rise: f64,
+    /// Whether the note is read backwards: the stretch a note read
+    /// forwards would have played before it was let go, its last frame
+    /// first.
+    pub backwards: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -198,8 +217,18 @@ impl Sampler {
         self.voices[slot] = Voice {
             active: true,
             sample: hit.sample,
-            position: hit.from.max(0.0) * sample.rate,
-            step: hit.speed * sample.rate / self.sample_rate,
+            // Read backwards, a note starts where it would have got to
+            // by the time it was let go, and comes back from there.
+            position: if hit.backwards {
+                (hit.from.max(0.0) + (hit.hold + hit.release).max(0.0) * hit.speed) * sample.rate
+            } else {
+                hit.from.max(0.0) * sample.rate
+            },
+            step: if hit.backwards {
+                -hit.speed * sample.rate / self.sample_rate
+            } else {
+                hit.speed * sample.rate / self.sample_rate
+            },
             delay: frames(hit.late),
             hold: frames(hit.hold),
             level: hit.gain,
@@ -240,7 +269,14 @@ impl Sampler {
             } else {
                 voice.level *= voice.fade;
             }
-            if voice.position >= sample.frames.len() as f64 || voice.level < 1e-5 {
+            // A note is over where its recording is, at whichever end
+            // it is read towards.
+            let over = if voice.step < 0.0 {
+                voice.position < 0.0
+            } else {
+                voice.position >= sample.frames.len() as f64
+            };
+            if over || voice.level < 1e-5 {
                 voice.active = false;
             }
         }
@@ -303,6 +339,7 @@ mod tests {
             release: 0.1,
             from: 0.0,
             rise: 0.0,
+            backwards: false,
         });
         let mut crossings = 0;
         let mut before = 0.0f32;
@@ -338,6 +375,7 @@ mod tests {
             release: 0.1,
             from: 0.0,
             rise: 0.0,
+            backwards: false,
         });
         let heard: Vec<f32> = (0..1_000).map(|_| sampler.tick(1.0).0).collect();
         assert!(heard[..100].iter().all(|s| *s == 0.0));
@@ -365,6 +403,7 @@ mod tests {
             release: 0.1,
             from,
             rise,
+            backwards: false,
         };
         // From where the recording starts, it is played as it was made:
         // its silence first, and its sound all at once.
@@ -392,6 +431,64 @@ mod tests {
     }
 
     #[test]
+    fn a_note_read_backwards_is_the_same_stretch_last_frame_first() {
+        let rate = 1_000.0;
+        // Two seconds that climb, so that every frame is told apart.
+        let frames: Vec<f32> = (0..2_000).map(|frame| frame as f32 / 2_000.0).collect();
+        let sampler = Sampler::new(vec![Sample::from_frames(frames.clone(), rate)], rate);
+        let heard = |backwards: bool, from: f64, speed: f64| -> Vec<f32> {
+            let mut sampler = sampler.another();
+            sampler.play(&Hit {
+                sample: 0,
+                speed,
+                gain: 1.0,
+                pan: -1.0,
+                late: 0.0,
+                hold: 0.3,
+                release: 0.005,
+                from,
+                rise: 0.0,
+                backwards,
+            });
+            (0..300).map(|_| sampler.tick(1.0).0).collect()
+        };
+        // Forwards from half a second in, it is frames 500 to 800.
+        let forwards = heard(false, 0.5, 1.0);
+        assert!((forwards[0] - frames[500]).abs() < 1e-6);
+        assert!((forwards[299] - frames[799]).abs() < 1e-6);
+        // Backwards, it starts where that note was let go and comes
+        // back to where it started.
+        let backwards = heard(true, 0.5, 1.0);
+        assert!(
+            (backwards[0] - frames[805]).abs() < 1e-6,
+            "{}",
+            backwards[0]
+        );
+        assert!((backwards[200] - frames[605]).abs() < 1e-6);
+        assert!(backwards.windows(2).all(|pair| pair[1] < pair[0]));
+        // Twice as fast, it comes back from twice as far.
+        let fast = heard(true, 0.5, 2.0);
+        assert!((fast[0] - frames[1_110]).abs() < 1e-6, "{}", fast[0]);
+        // Read back past where the recording starts, it is over.
+        let mut early = sampler.another();
+        early.play(&Hit {
+            sample: 0,
+            speed: 1.0,
+            gain: 1.0,
+            pan: -1.0,
+            late: 0.0,
+            hold: 0.1,
+            release: 5.0,
+            from: 0.0,
+            rise: 0.0,
+            backwards: true,
+        });
+        let all: Vec<f32> = (0..6_000).map(|_| early.tick(1.0).0).collect();
+        assert!(all[5_200..].iter().all(|s| *s == 0.0));
+        assert!(early.voices.iter().all(|voice| !voice.active));
+    }
+
+    #[test]
     fn when_every_voice_is_busy_the_quietest_gives_way() {
         let rate = 1_000.0;
         let mut sampler = Sampler::new(vec![Sample::from_frames(vec![1.0; 9_000], rate)], rate);
@@ -405,6 +502,7 @@ mod tests {
             release: 0.1,
             from: 0.0,
             rise: 0.0,
+            backwards: false,
         };
         sampler.play(&hit(0.01));
         for _ in 1..VOICES {

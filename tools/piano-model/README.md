@@ -12,10 +12,11 @@ in `crates/ambient/assets/piano`, where it is the engine's own piano;
 `play` and `render` are given another with `--piano`, and then play a
 piano from it in place of the bank's.
 
-**Where it stands.** Twelve things have been heard: four on the phrase,
+**Where it stands.** Fifteen things have been heard: four on the phrase,
 three in a piece, one from files of both, one on a run of high notes and in
 the piece, one on the three highest notes of that run, one on three pieces
-written for a piano, and the last on notes struck hard. The first
+written for a piano, one on notes struck hard, two on low notes, and the
+last on notes held long. The first
 version crackled in its short notes, and
 `c-tables-blow` no longer does since the blow is measured between the
 partials (see `knock.py`). And `d-laws`, the piano played from
@@ -255,6 +256,82 @@ and `piano.txt` is 2.2 dB louder from the table. What this file says
 above of the table against the bank's piano, piece by piece, was measured
 before that.
 
+Measured note by note in the engine, the strings from A0 to D3 were 2 to
+4 dB over the bank's piano at a firm blow, from the start of the note and
+through it. Partial by partial against the recording, the first partials
+of those strings are about right, and it is their eighth to twenty-third
+that start 4 to 10 dB too loud, at every strength: `k` had put that right
+from A2 up, each string telling its partials half an octave at a time, and
+left the strings under it as they were. `o-laws-low` is `n` with the same
+telling brought down to the lowest string. No law is new: the numbers were
+fitted for every string, and not used under A2.
+
+Heard on eight low notes, five along the bottom of the keyboard at a firm
+blow, A1 at a medium one and struck hard, and E2, each as the recording,
+then `n`, then `o`, the author found the low notes better in `o` and kept
+it (2026-12-02): the thirteenth thing heard. And the lowest, A0, was heard
+to stay different from the recording. Measured on the eight strings
+recorded under A2, over four seconds, `o` sits 4.3 dB from the recording
+at a firm blow where `n` sits 5.1, and 1.1 dB over it where `n` is 1.5:
+it mends the colour of those notes more than their level. On A0 at a firm
+blow `o` holds 7 to 9 dB too little between 1250 and 2500 Hz, all through
+the note, where its forty-fifth partials and above lie: few of them are
+found by the measure, and a group is brought down to those that are.
+
+`p-laws-deep` is the answer to that last. A new script, `deep.py`, asks
+each recorded string under A2 again without going through its partials:
+for each group of them, how much the recording holds in the span the group
+lies in against what `o` holds there, past the blow, at three strengths.
+The group is moved by the middle of that, by 12 dB at the most, and left
+alone where the strengths disagree by 6 dB or above the ninetieth
+partial. On A0 at a firm blow `p` holds 3 dB too little between 1250 and
+2500 Hz where `o` holds 7, and over the eight strings it sits 3.7 dB from
+the recording where `o` sits 4.3.
+
+Heard on eight of the lowest notes, as the recording, then `o`, then `p`,
+the author found `p` better and kept it (2026-12-02): the fourteenth
+thing heard. And not yet right: a vibration that does not belong was
+heard as a note ends, one that sings a little.
+
+What was first written here of that vibration was wrong: that once a low
+note is let go the sketch stops falling and comes back. It came of a
+measure taken at the very end of a file that was cut there. Measured
+again on the whole sound, `p` follows the recording within 1 to 3 dB in
+every band all through a note's dying away.
+
+What the measure does find is a partial that dips and comes back while
+the note is held. A partial that falls fast and then lingers is told as
+two tones, and a law for the whole piano sets every such pair a fraction
+of a hertz apart. Two tones apart beat: as the first falls to the level
+of the second they cancel for a moment. On A1 at a firm blow the fifth
+partial dips by 22 dB in `p` where the recording's does not move, the
+sixth by 20 for 10, the twelfth by 12 for 4; F#1 and D#1 have such
+partials too, and A0 and C1 none that was found. `o` and the sketches
+before it do the same.
+
+`q-laws-still` is `p` but for that. Each recorded string says which of
+its partials were measured as two tones apart, at two strengths or more,
+and by how much (see `fit_beats` in `laws.py`): those beat, as they were
+measured to. Every other pair shares one frequency, a quarter turn
+apart, so that the partial falls in two stages and does not dip. On A1
+the fifth partial then dips by 2 dB, the sixth by 2 and the twelfth by 1.
+
+Heard on six notes held three seconds, A1, F#1 and D#1 at a firm blow
+and A2, middle C and A4 at a medium one, as the recording, then `p`, then
+`q`, `q` is the one kept (2026-12-02): the fifteenth thing heard. Two
+things the measure says of it. It stills more than the recording does in
+places: the sixth partial of A1 swings 10 dB there and 2 in `q`, where
+the measure had not told a beat that is real. And over those six notes
+it is no nearer the recording than `p`, 4.1 dB for 4.0: what it mends
+does not show in a mean.
+
+One more thing was heard of `q`: on the very low notes it seems to die a
+little too soon. Measured, a low note is as loud in `q` as in `p` all
+through, within 0.3 dB, so `q` does not fall faster; and in both A1 falls
+late a little faster than the recording, 2 dB under where it stood after
+three seconds. A partial that no longer comes back may be what is heard:
+that is a guess, and nothing was changed for it.
+
 Two things are left as they are. A partial too faint to be kept at the
 firm blow is not brought into the table for a hard one. And a hard note
 falls as the firm one does: whether it falls faster was not looked at.
@@ -320,6 +397,7 @@ says what it does and why.
 | `knock.py` | `knocks.json`: the hammer's blow, which the partials do not tell | seconds |
 | `sides.py` | `sides.json`: the right side against the left, tone by tone | ten seconds |
 | `laws.py` | `laws.json`: stiffness, levels, how partials fall, the blow, as curves along the keyboard, and what each string keeps to itself | two minutes |
+| `deep.py` | `deep.json`: what each string under A2 is moved by, a group of partials at a time, from what the recording holds in its span | a minute |
 | `piano.py` | `listen/`: the recording and twelve sketches, as notes alone and as a phrase; the recording and four of them on two sides; and the recording, `m` and `n` struck harder than a firm blow | ten minutes |
 | `table.py` | `piano.txt`: the piano as the table the engine plays from, key by key; with `l`, `k` or `i`, a sketch kept before as `piano-l.txt`, `piano-k.txt` or `piano-i.txt` | ten seconds |
 
@@ -340,7 +418,7 @@ the hammer's blow, and under a high key that key's own blow. It is some ten
 times as long as the laws it is read
 out of, so that the engine has nothing to work out when a key is struck.
 It carries the credit of the piano it was measured on, which goes where
-the table goes. The piano it writes down is `n-laws-forte`, the sketch
+the table goes. The piano it writes down is `q-laws-still`, the sketch
 kept by ear.
 
 The engine's own piano is a copy of that file,

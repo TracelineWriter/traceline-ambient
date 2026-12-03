@@ -65,6 +65,13 @@
 # « foundry-back-bare.txt »: four bars of the bass and the kick alone,
 # then the rest at once.
 #
+# The piece sat at its ceiling throughout, and the limiter turned the
+# whole of it down on its loudest strokes, by up to 2.2 dB under the
+# theme. With `clip 3` the peak of a drum is flattened instead and
+# the mix dips by 0.3 dB at the most; `clip 4` and `clip 6` measure the
+# same. The author heard the theme with and without it, at one
+# loudness, and kept it.
+#
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
 #       --example play -- \
@@ -73,6 +80,7 @@
 format 1
 title Foundry
 tempo 110
+clip 3
 play alone riff open hold theme again back out
 
 [sound bass]

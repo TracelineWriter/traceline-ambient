@@ -10,7 +10,7 @@ use crate::atmosphere::Atmosphere;
 use crate::band::Band;
 use crate::cloud::{self, Cloud};
 use crate::conductor::{nearest_to_hold, rubbing, Conductor, Notes};
-use crate::dsp::{Filter, Pink};
+use crate::dsp::{flatten, Filter, Pink};
 use crate::events::Events;
 use crate::groove::{self, Groove, Keyboard, Rules};
 use crate::heard::{self, Heard};
@@ -18,6 +18,7 @@ use crate::instrument::Instrument;
 use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
+use crate::piece::{DULLS, THINS};
 use crate::place::PlaceSound;
 use crate::reverb::{Early, Reverb, Shimmer};
 use crate::rng::Rng;
@@ -74,8 +75,25 @@ const RETURN_CEILING: f32 = 28.0;
 /// this music are far leaner there than a plain sum of the voices; taking
 /// some of it out is what lets the bass sound deep and the mix open. The
 /// lofi band, built on a recorded piano that lives in that range, is left
-/// alone.
+/// alone. A piece may say how much of it it keeps, with `dip`: recorded
+/// instruments have their body there too.
 const SCOOP_HERTZ: f32 = 450.0;
+
+/// How sharp the filters are that a section hears the whole piece
+/// through, with no peak where they cut, and the seconds they take to
+/// get a third of the way to where they are asked to be.
+const WHOLE_WIDTH: f32 = 0.707;
+
+/// The seconds of what was just heard that are kept for a section that
+/// says a slice of it again: a slice may be half of them long. And the
+/// frames a change between saying again and playing on is eased over.
+const AGAIN_KEPT_SECONDS: f64 = 8.0;
+const AGAIN_EASES: u32 = 64;
+const WHOLE_SECONDS: f64 = 0.02;
+
+/// The seconds what comes back from the room and from the echoes takes
+/// to get a third of the way to where a section asks it to be.
+const BACK_SECONDS: f64 = 0.004;
 const SCOOP_WIDTH: f32 = 0.8;
 const SCOOP_DEPTH: f32 = 0.44;
 
@@ -87,6 +105,24 @@ const LIMIT: f32 = 0.85;
 
 /// Seconds for the limiter to let go once a peak has passed.
 const LIMIT_RELEASE_SECONDS: f64 = 0.5;
+
+/// Where a flattened peak starts to bend, as a share of the ceiling.
+///
+/// A piece with drums asks, with `clip`, for the other answer to a peak:
+/// what is turned down with a drum's peak is the whole mix, for half a
+/// second, and with a drum on every beat the music is heard to dip on
+/// every beat. A drum's peak lasts a few milliseconds, and flattened for
+/// that long it is not heard as distortion. So up to `clip` decibels of
+/// a peak are flattened, the limiter answering only what passes that, and
+/// under this knee nothing is touched at all, where the soft stage of a
+/// piece without `clip` colours everything a little.
+const FLATTEN_KNEE: f32 = 0.75;
+
+/// The level the limiter lets a peak reach when `clip` decibels of it are
+/// to be flattened: its usual limit when there are none.
+fn reach(clip: f32) -> f32 {
+    LIMIT * 10f32.powf(clip / 20.0)
+}
 
 /// How much of the tail, an octave up, goes back into the reverberation at
 /// a `shimmer` of `1`. The reverberation gives back a held sound some five
@@ -318,6 +354,7 @@ impl LinePlayer {
         self.shape = cloud::Shape::of(patch);
         self.attack = f64::from(patch.attack);
         self.release = f64::from(patch.release);
+        self.player.cut_into(patch.slices);
     }
 
     /// What the strings' sound block says that an instrument can take,
@@ -511,11 +548,50 @@ pub struct AmbientEngine {
     return_follow: f32,
     scoop: [Filter; 2],
     scoop_depth: f32,
+    /// What it is for a piece that says nothing of it: all of it under
+    /// synthesisers, none under a band.
+    scoop_usual: f32,
+    /// What the whole piece is heard through where a section asks: the
+    /// hertz it is dulled above and thinned under, where each is now on
+    /// its way there, and a filter a side for each. At rest at the far
+    /// ends, neither is run.
+    whole_asked: (f32, f32),
+    whole: (f32, f32),
+    whole_dull: [Filter; 2],
+    whole_thin: [Filter; 2],
+    /// How much comes back from the reverberation and from the echoes
+    /// where a section asks, and where each is now on its way there: all
+    /// of both unless one does.
+    back_asked: (f32, f32),
+    back: (f32, f32),
+    /// What was just heard, kept so that a section may say a slice of it
+    /// again: the last seconds of each side, and where the next frame is
+    /// written. Empty for a piece that never asks.
+    kept: [Box<[f32]>; 2],
+    kept_at: usize,
+    /// The slice a step asks to be said again from now: its frames, and
+    /// whether it is the first of its run.
+    again_asked: Option<(usize, bool)>,
+    /// The slice being said: where it starts in what was heard, how long
+    /// it is, how far into it the saying is, and the frames left to say.
+    again: Option<(usize, usize, usize, usize)>,
+    /// The slice of the run being said, for the next of the run to say
+    /// the start of it again: where it starts and how long it is.
+    again_run: (usize, usize),
+    /// The frames since the last change between saying again and playing
+    /// on, and the frame last heard: a change is eased from it, so that
+    /// it does not click.
+    again_eased: u32,
+    again_last: (f32, f32),
     /// The limiter's memory of the latest peak, and how fast it forgets.
     crest: f32,
     crest_release: f32,
     /// How loud the piece asks to be as a whole; see `Piece::level`.
     level: f32,
+    /// The level the limiter lets a peak reach, and whether what passes
+    /// the ceiling from there is flattened; see `Piece::clip`.
+    reach: f32,
+    flattens: bool,
     /// How much the piece asks its reverberation to shimmer, what climbs
     /// the octave, and what it gave last to be sent round again.
     shimmer: f32,
@@ -528,7 +604,7 @@ pub struct AmbientEngine {
     /// let through as that changes: the drone, the band and the place,
     /// then each generated part.
     heard: Heard,
-    heard_rest: [f32; 3],
+    heard_rest: [f32; 5],
     heard_parts: Vec<f32>,
     /// Whether any of those is still on its way to where it should be.
     heard_moving: bool,
@@ -574,8 +650,20 @@ impl AmbientEngine {
         // a drone beside them.
         let key = piece.as_ref().and_then(|piece| piece.key);
         let level = piece.as_ref().map_or(1.0, |piece| piece.level);
+        let clip = piece.as_ref().map_or(0.0, |piece| piece.clip);
         let shimmer = piece.as_ref().map_or(0.0, |piece| piece.shimmer);
+        // What was just heard is kept only for a piece that says some of
+        // it again: every other is left exactly as it was.
+        let says_again = piece
+            .as_ref()
+            .is_some_and(|piece| piece.sections.iter().any(|section| section.again.is_some()));
+        let kept_frames = if says_again {
+            (AGAIN_KEPT_SECONDS * config.sample_rate as f64) as usize
+        } else {
+            0
+        };
         let walls = piece.as_ref().map_or(0.0, |piece| piece.walls);
+        let dip = piece.as_ref().and_then(|piece| piece.dip);
         let tuning = piece.as_ref().map_or(Tuning::EQUAL, |piece| piece.tuning);
         let air_asked = piece.as_ref().map_or(1.0, |piece| piece.air);
         // The patches a part's synthesiser takes, if a part plays one.
@@ -791,7 +879,8 @@ impl AmbientEngine {
                 }),
                 machines: {
                     let mut machines =
-                        Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds);
+                        Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds)
+                            .spoken_by(&piece.sounds, bank);
                     machines.start_wind_profile(piece.wind_profile);
                     machines.set_tuning(tuning, &piece.sounds);
                     if binaural {
@@ -837,6 +926,13 @@ impl AmbientEngine {
         let air_high = [400.0, 400.0].map(|hz| Filter::new(hz, 0.7, sample_rate as f32));
         let air_low = [8_000.0, 8_000.0].map(|hz| Filter::new(hz, 0.6, sample_rate as f32));
 
+        // The dip is for sustained synthesisers: a band, built on a recorded
+        // piano that lives where it is cut, is left whole.
+        let scoop_usual = if generated == Some(Style::Lofi) || banded {
+            0.0
+        } else {
+            SCOOP_DEPTH
+        };
         Self {
             sample_rate,
             frame: 0,
@@ -878,14 +974,26 @@ impl AmbientEngine {
             early: Early::new(sample_rate),
             walls,
             scoop: [0, 1].map(|_| Filter::new(SCOOP_HERTZ, SCOOP_WIDTH, sample_rate as f32)),
+            whole_asked: (DULLS.1, THINS.0),
+            whole: (DULLS.1, THINS.0),
+            whole_dull: [0, 1].map(|_| Filter::new(DULLS.1, WHOLE_WIDTH, sample_rate as f32)),
+            whole_thin: [0, 1].map(|_| Filter::new(THINS.0, WHOLE_WIDTH, sample_rate as f32)),
+            back_asked: (1.0, 1.0),
+            back: (1.0, 1.0),
+            kept: [0, 1].map(|_| vec![0.0; kept_frames].into_boxed_slice()),
+            kept_at: 0,
+            again_asked: None,
+            again: None,
+            again_run: (0, 0),
+            again_eased: AGAIN_EASES,
+            again_last: (0.0, 0.0),
             // The electric piano lives where the scoop digs.
-            scoop_depth: if generated == Some(Style::Lofi) || banded {
-                0.0
-            } else {
-                SCOOP_DEPTH
-            },
+            scoop_depth: dip.map_or(scoop_usual, |dip| SCOOP_DEPTH * dip),
+            scoop_usual,
             crest: 0.0,
             level,
+            reach: reach(clip),
+            flattens: clip > 0.0,
             shimmer,
             air_asked,
             climb: Shimmer::new(sample_rate),
@@ -901,7 +1009,7 @@ impl AmbientEngine {
             still_low: [0.0; 2],
             still_awake: false,
             heard: Heard::ALL,
-            heard_rest: [1.0; 3],
+            heard_rest: [1.0; 5],
             heard_parts: vec![1.0; score.parts.len()],
             heard_moving: false,
             heard_glide: (1.0 - (-1.0 / (HEARD_SECONDS * sample_rate)).exp()) as f32,
@@ -930,9 +1038,28 @@ impl AmbientEngine {
             return false;
         }
         std::mem::swap(&mut written.piece, piece);
+        // A piece saved with an again track it did not have is given
+        // what it needs to keep what is heard: this is not the audio
+        // callback, and may allocate.
+        let says_again = written
+            .piece
+            .sections
+            .iter()
+            .any(|section| section.again.is_some());
+        if says_again && self.kept[0].is_empty() {
+            let kept = (AGAIN_KEPT_SECONDS * self.sample_rate) as usize;
+            self.kept = [0, 1].map(|_| vec![0.0; kept].into_boxed_slice());
+            self.kept_at = 0;
+        }
         self.level = written.piece.level;
+        self.reach = reach(written.piece.clip);
+        self.flattens = written.piece.clip > 0.0;
         self.shimmer = written.piece.shimmer;
         self.walls = written.piece.walls;
+        self.scoop_depth = written
+            .piece
+            .dip
+            .map_or(self.scoop_usual, |dip| SCOOP_DEPTH * dip);
         self.air_asked = written.piece.air;
         written.playhead.rebase(&written.piece);
         written.machines.set_sounds(&written.piece.sounds);
@@ -1138,7 +1265,13 @@ impl AmbientEngine {
                 moving = true;
             }
         };
-        let rest = [heard::DRONE, heard::BAND, heard::PLACE];
+        let rest = [
+            heard::DRONE,
+            heard::PLACE,
+            heard::KEYS,
+            heard::BAND_BASS,
+            heard::BAND_DRUMS,
+        ];
         for (now, place) in self.heard_rest.iter_mut().zip(rest) {
             step(now, self.heard.has(place));
         }
@@ -1164,7 +1297,8 @@ impl AmbientEngine {
     pub fn render(&mut self, out: &mut [f32]) {
         let mut frames = out.chunks_exact_mut(2);
         for frame in &mut frames {
-            let (left, right) = self.next_frame();
+            let live = self.next_frame();
+            let (left, right) = self.said_again(live);
             frame[0] = left;
             frame[1] = right;
         }
@@ -1197,12 +1331,20 @@ impl AmbientEngine {
             }
             self.drone_section_target = playing.drone;
             let curves = &written.piece.sections[section].curves;
+            // A section that says nothing of it hears the piece whole.
+            self.whole_asked = (DULLS.1, THINS.0);
+            // And all that comes back from its room and its echoes.
+            self.back_asked = (1.0, 1.0);
             if !curves.is_empty() || written.curved {
                 let mut sounds = written.piece.sounds;
                 for curve in curves {
                     let value = curve.at(progress);
                     match curve.aim {
                         Aim::Wind => written.machines.set_wind(value),
+                        Aim::Dull => self.whole_asked.0 = value,
+                        Aim::Thin => self.whole_asked.1 = value,
+                        Aim::Room => self.back_asked.0 = value,
+                        Aim::Echoes => self.back_asked.1 = value,
                         // The playhead counts its steps by it; no
                         // machine has a tempo to set.
                         Aim::Tempo => {}
@@ -1226,6 +1368,49 @@ impl AmbientEngine {
             }
             let brightness = (self.conductor.brightness() * self.shading[0]).min(1.0);
             written.machines.control(dt, brightness);
+        }
+        // The whole piece's filters follow what is asked, by ratio, so
+        // that a jump from one section to the next is a quick sweep and
+        // not a click.
+        // What comes back follows what is asked over a few thousandths
+        // of a second: shut at once it would click.
+        if self.back != self.back_asked {
+            let follow = (dt / BACK_SECONDS).min(1.0) as f32;
+            let near = |now: f32, asked: f32| {
+                let next = now + follow * (asked - now);
+                if (next - asked).abs() < 1e-4 {
+                    asked
+                } else {
+                    next
+                }
+            };
+            self.back = (
+                near(self.back.0, self.back_asked.0),
+                near(self.back.1, self.back_asked.1),
+            );
+            if let Some(written) = &mut self.written {
+                written.machines.set_echoes(self.back.1);
+            }
+        }
+        if self.whole != self.whole_asked {
+            let follow = (dt / WHOLE_SECONDS).min(1.0) as f32;
+            let near = |now: f32, asked: f32| {
+                let next = now * (asked / now).powf(follow);
+                if (next / asked - 1.0).abs() < 1e-3 {
+                    asked
+                } else {
+                    next
+                }
+            };
+            self.whole = (
+                near(self.whole.0, self.whole_asked.0),
+                near(self.whole.1, self.whole_asked.1),
+            );
+            let rate = self.sample_rate as f32;
+            for side in 0..2 {
+                self.whole_dull[side].set(self.whole.0, WHOLE_WIDTH, rate);
+                self.whole_thin[side].set(self.whole.1, WHOLE_WIDTH, rate);
+            }
         }
         self.brightness = self.conductor.brightness();
         let shade = self.shading[0];
@@ -1270,6 +1455,61 @@ impl AmbientEngine {
         }
     }
 
+    /// The frame to be heard: the one just made, or, where a section
+    /// says a slice of what was just heard again, that slice in its
+    /// place. The piece plays on underneath, unheard, and is where it
+    /// would have been when the saying is over. A piece that never asks
+    /// keeps nothing and is given back its frame untouched.
+    fn said_again(&mut self, live: (f32, f32)) -> (f32, f32) {
+        let kept = self.kept[0].len();
+        if kept == 0 {
+            return live;
+        }
+        if let Some((frames, first)) = self.again_asked.take() {
+            // The first of a run says the frames just before it; one
+            // that follows says the start of that same slice.
+            if first || self.again_run.1 == 0 {
+                let length = frames.clamp(1, kept / 2);
+                self.again_run = ((self.kept_at + kept - length) % kept, length);
+            }
+            let (from, length) = self.again_run;
+            self.again = Some((from, length, 0, frames.max(1)));
+            self.again_eased = 0;
+        }
+        // The last frame of a slice is said as it was: what follows it
+        // is what is eased.
+        let mut over = false;
+        let out = match &mut self.again {
+            Some((from, length, at, left)) => {
+                let index = (*from + *at % *length) % kept;
+                *at += 1;
+                *left -= 1;
+                over = *left == 0;
+                (self.kept[0][index], self.kept[1][index])
+            }
+            None => live,
+        };
+        let out = if self.again_eased < AGAIN_EASES {
+            self.again_eased += 1;
+            let ease = self.again_eased as f32 / AGAIN_EASES as f32;
+            (
+                self.again_last.0 + ease * (out.0 - self.again_last.0),
+                self.again_last.1 + ease * (out.1 - self.again_last.1),
+            )
+        } else {
+            out
+        };
+        if over {
+            self.again = None;
+            self.again_eased = 0;
+        }
+        self.again_last = out;
+        self.kept[0][self.kept_at] = out.0;
+        self.kept[1][self.kept_at] = out.1;
+        self.kept_at = (self.kept_at + 1) % kept;
+        out
+    }
+
     fn next_frame(&mut self) -> (f32, f32) {
         if self.frame.is_multiple_of(CONTROL_FRAMES) {
             self.control();
@@ -1277,7 +1517,7 @@ impl AmbientEngine {
         if self.heard_moving {
             self.glide_heard();
         }
-        let [heard_drone, heard_band, heard_place] = self.heard_rest;
+        let [heard_drone, heard_place, heard_band @ ..] = self.heard_rest;
         let line_glide = self.line_glide;
 
         for (now, target) in self.shading.iter_mut().zip(self.shading_target) {
@@ -1374,9 +1614,10 @@ impl AmbientEngine {
                 }
                 lofi.next_step += lofi.groove.step_seconds() * self.sample_rate;
             }
-            let frame = lofi.band.tick();
-            band = (heard_band * frame.direct.0, heard_band * frame.direct.1);
-            band_send = (heard_band * frame.send.0, heard_band * frame.send.1);
+            // Each player is turned down inside the band, before its tape.
+            let frame = lofi.band.tick(heard_band);
+            band = frame.direct;
+            band_send = frame.send;
         }
         if let Some(written) = &mut self.written {
             if self.frame as f64 >= written.next_step {
@@ -1408,7 +1649,7 @@ impl AmbientEngine {
                         seconds,
                         late,
                         pedal,
-                        ..
+                        slide,
                     } = *event
                     {
                         if let Some(line) = &mut written.lines[layer as usize] {
@@ -1427,6 +1668,9 @@ impl AmbientEngine {
                             let (section, step) = written.playhead.sounding();
                             let from = written.piece.starts_from(section, step, layer);
                             line.player.start_from(f64::from(from));
+                            // And a note marked as a slide is one read
+                            // backwards, on a recording.
+                            line.player.read_backwards(slide);
                             continue;
                         }
                     }
@@ -1455,6 +1699,11 @@ impl AmbientEngine {
                 let (section, step) = written.playhead.sounding();
                 let playing = &written.piece.sections[section];
                 self.chord = playing.chord_notes(step);
+                // A slice of what was just heard, said again from here.
+                if let Some((steps, first)) = playing.again_at(step) {
+                    let frames = (steps as f64 * seconds * self.sample_rate) as usize;
+                    self.again_asked = Some((frames, first));
+                }
                 // The band plays the same step, with the players the
                 // section asks for. It counts sixteenths: where the
                 // section is counted finer, it plays on those only.
@@ -1672,6 +1921,19 @@ impl AmbientEngine {
         {
             self.probe[3] += f64::from(DRY * DRY * (left * left + right * right));
         }
+        // A section may shut the room: what comes back from the
+        // reverberation is then turned down, its first walls with it. A
+        // piece that never does is the same sum as it always was.
+        let (wet_left, wet_right, early) = if self.back.0 < 1.0 {
+            let back = self.back.0;
+            (
+                back * wet_left,
+                back * wet_right,
+                (back * early.0, back * early.1),
+            )
+        } else {
+            (wet_left, wet_right, early)
+        };
         let mut left = fade * (DRY * left + WET * space * wet_left + place_direct.0);
         let mut right = fade * (DRY * right + WET * space * wet_right + place_direct.1);
         // Added apart, so that a piece without them is the same sum as
@@ -1680,6 +1942,25 @@ impl AmbientEngine {
             left += fade * WET * space * early.0;
             right += fade * WET * space * early.1;
         }
+        // What a section hears the whole piece through, where it asks:
+        // dulled above a frequency, thinned under another. A piece that
+        // asks for neither is not passed through either.
+        let (left, right) = if self.whole.0 < DULLS.1 {
+            (
+                self.whole_dull[0].tick(left).low,
+                self.whole_dull[1].tick(right).low,
+            )
+        } else {
+            (left, right)
+        };
+        let (left, right) = if self.whole.1 > THINS.0 {
+            (
+                self.whole_thin[0].tick(left).high,
+                self.whole_thin[1].tick(right).high,
+            )
+        } else {
+            (left, right)
+        };
         // The piece's own level comes before the limiter, which then
         // keeps a piece turned up under the ceiling like any other.
         let left = self.level * self.scoop[0].dip(left, self.scoop_depth);
@@ -1694,12 +1975,23 @@ impl AmbientEngine {
         } else {
             self.crest + (loudest - self.crest) * self.crest_release
         };
-        let gain = if self.crest > LIMIT {
-            LIMIT / self.crest
+        let gain = if self.crest > self.reach {
+            self.reach / self.crest
         } else {
             1.0
         };
-        let (left, right) = ((left * gain).tanh(), (right * gain).tanh());
+        let (left, right) = if self.flattens {
+            // The same ceiling as the soft stage gives a piece without
+            // `clip`, so that neither stands above the other.
+            let ceiling = LIMIT.tanh();
+            let knee = FLATTEN_KNEE * ceiling;
+            (
+                flatten(left * gain, knee, ceiling),
+                flatten(right * gain, knee, ceiling),
+            )
+        } else {
+            ((left * gain).tanh(), (right * gain).tanh())
+        };
         if self.arriving == 0 {
             return (left, right);
         }
@@ -1730,6 +2022,73 @@ mod tests {
         // one, in power, where five at full level are seven.
         let together: f32 = gains[..5].iter().map(|gain| gain * gain).sum();
         assert!(10.0 * together.log10() < 4.0, "{together}");
+    }
+
+    #[test]
+    fn a_piece_with_drums_may_have_its_peaks_flattened_and_not_dip_on_them() {
+        // A held chord, quiet, and a kick every two bars, turned up until
+        // the kick alone is well past the limiter.
+        const LOUD: &str = "tempo 120\nlevel 3\n[sound strings]\nlevel 0.3\n[sound drums]\nlevel 2\n[a]\nbars 2\nstrings: [a2 e3 a3]:32\nkick: x............... ................";
+        let render = |text: &str, block: usize| -> Vec<f32> {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            let config = AmbientConfig {
+                sample_rate: 32_000,
+                ..AmbientConfig::default()
+            };
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0f32; 2 * 32_000 * 8];
+            for chunk in out.chunks_mut(2 * block) {
+                engine.render(chunk);
+            }
+            out
+        };
+        // How far the level between two kicks moves from one stretch to
+        // the next, against the same piece played too quietly for any
+        // limiter: a limiter that turns down for a kick lets go slowly,
+        // and the chord swells back before the next one.
+        let quiet = render(&LOUD.replace("level 3", "level 0.25"), 4096);
+        let swing = |out: &[f32]| -> f64 {
+            let level = |sound: &[f32]| {
+                (sound.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / sound.len() as f64)
+                    .sqrt()
+            };
+            // From a fifth of a second after the kick at four seconds,
+            // when it is down to its tail, to just before the next, in
+            // sixteenths of a second. The limiter takes half a second to
+            // let go of a peak this size.
+            let alone = 2 * 32_000 * 4 + 2 * 6_000..2 * 32_000 * 8 - 2 * 2_000;
+            let ratios: Vec<f64> = out[alone.clone()]
+                .chunks_exact(4_000)
+                .zip(quiet[alone].chunks_exact(4_000))
+                .map(|(loud, quiet)| 20.0 * (level(loud) / level(quiet)).log10())
+                .collect();
+            ratios.iter().copied().fold(f64::MIN, f64::max)
+                - ratios.iter().copied().fold(f64::MAX, f64::min)
+        };
+        let turned = render(LOUD, 4096);
+        let flattened = render(&format!("clip 9\n{LOUD}"), 4096);
+        assert!(
+            swing(&turned) > 0.5,
+            "{} {}",
+            swing(&turned),
+            swing(&flattened)
+        );
+        assert!(
+            swing(&flattened) < 0.05,
+            "{} {}",
+            swing(&flattened),
+            swing(&turned)
+        );
+        // The ceiling is the one every piece has.
+        let peak = flattened.iter().fold(0.0f32, |peak, v| peak.max(v.abs()));
+        assert!(peak <= LIMIT.tanh() + 1e-6, "{peak}");
+        // It is the same whatever the size of the blocks asked for, and
+        // `clip 0` is no `clip` at all.
+        assert_eq!(flattened, render(&format!("clip 9\n{LOUD}"), 61));
+        assert_eq!(turned, render(&format!("clip 0\n{LOUD}"), 4096));
+        // It is a number of decibels, from none to nine.
+        let wrong = Piece::parse(&format!("clip 20\n{LOUD}")).unwrap_err();
+        assert!(wrong.message.contains("clip"), "{wrong}");
     }
 
     #[test]
@@ -2869,6 +3228,35 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_keeps_as_much_of_the_dip_as_it_says() {
+        // A held note of the pad on A4, 440 Hz, where the dip is cut.
+        const HELD: &str = "tempo 60\n[sound pad]\nreverb 0\n[a]\nbars 4\npad: [a4]:64";
+        let heard = |text: &str| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(AmbientConfig::default(), piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 10];
+            engine.render(&mut out);
+            out
+        };
+        let loud = |out: &[f32]| out.iter().map(|s| f64::from(s * s)).sum::<f64>();
+        let plain = heard(HELD);
+        // Unsaid, and said in full, it is the dip a piece always had.
+        assert_eq!(plain, heard(&format!("dip 1\n{HELD}")));
+        // With none of it the note is louder, and half of it is between.
+        let (none, half) = (
+            loud(&heard(&format!("dip 0\n{HELD}"))),
+            loud(&heard(&format!("dip 0.5\n{HELD}"))),
+        );
+        let plain = loud(&plain);
+        println!("dip 1 {plain:.3}, 0.5 {half:.3}, 0 {none:.3}");
+        assert!(none > 1.5 * plain, "{plain} {none}");
+        assert!(
+            half > 1.15 * plain && none > 1.15 * half,
+            "{plain} {half} {none}"
+        );
+    }
+
+    #[test]
     fn walls_change_what_is_heard_and_do_not_make_a_piece_louder() {
         const SHORT: &str = "tempo 120\n[sound lead]\nrelease 0.01\nreverb 1\n\
                              echo 0\n[a]\nbars 2\nlead: a3:1 -:31";
@@ -3811,12 +4199,23 @@ mod tests {
         assert!(loops > all / 50.0 && loops < 0.95 * all, "{loops} of {all}");
         assert!(nothing < all / 300.0, "{nothing} of {all}");
 
-        // A groove: its band is one sound.
+        // A groove: its band by one name.
         let all = play(Style::Lofi, Heard::ALL);
         let band = play(Style::Lofi, only(&["band"]));
         let without = play(Style::Lofi, Heard::ALL.without(only(&["band"])));
         assert!(band > all / 2.0, "{band} of {all}");
         assert!(without < all / 5.0, "{without} of {all}");
+
+        // And each of its players by its own: heard alone it is there
+        // and is less than the band, left out the band is less for it.
+        for player in ["keys", "bass", "drums"] {
+            let alone = play(Style::Lofi, only(&[player, "place"]));
+            let rest = play(Style::Lofi, Heard::ALL.without(only(&[player])));
+            assert!(alone > without * 1.5, "{player}: {alone} over {without}");
+            assert!(alone < 0.95 * all, "{player}: {alone} of {all}");
+            // The drums are strokes: they weigh little in the level.
+            assert!(rest < 0.995 * all, "without {player}: {rest} of {all}");
+        }
     }
 
     #[test]
@@ -4068,6 +4467,221 @@ mod tests {
     }
 
     #[test]
+    fn a_section_says_a_slice_of_what_was_just_heard_again() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A bar of two seconds: its second half says again the quarter
+        // of a second... the beat before it, then half of that, twice.
+        let render = |again: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\n[a]\nbars 1\n\
+                 lead: a4:4 c5:4 e5:4 g5:4\nbass: a1:8 e2:8\n\
+                 kick: x...x...x...x...\nhat: x.x.x.x.x.x.x.x.\n{again}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{again}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 10 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize;
+        let plain = render("", 512);
+        let said = render("again: -:8 x:4 x:2 x:2", 512);
+        // The fourth bar starts six seconds in. Its first half is the
+        // piece as it is, to the sample, once the change from the bar
+        // before has been eased.
+        let eased = AGAIN_EASES as usize;
+        assert!(said[frames(6.0) + eased..frames(7.0)] == plain[frames(6.0) + eased..frames(7.0)]);
+        // Its third beat is its second said again: what was heard half a
+        // second before.
+        assert!(said[frames(7.0) + eased..frames(7.5)] == said[frames(6.5) + eased..frames(7.0)]);
+        assert!(said[frames(7.0) + eased..frames(7.5)] != plain[frames(7.0) + eased..frames(7.5)]);
+        // Then the first half of that beat, twice: a slice that follows
+        // another says the start of the same one.
+        for start in [7.5, 7.75] {
+            assert!(
+                said[frames(start) + eased..frames(start + 0.25)]
+                    == said[frames(6.5) + eased..frames(6.75)],
+                "{start}"
+            );
+        }
+        // The piece played on underneath: where the saying is over it is
+        // where it would have been, to the sample.
+        assert!(said[frames(8.0) + eased..frames(9.0)] == plain[frames(8.0) + eased..frames(9.0)]);
+        // No frame of a change jumps further than the music does.
+        let step = |heard: &[f32]| {
+            heard
+                .windows(2)
+                .fold(0.0f32, |most, pair| most.max((pair[1] - pair[0]).abs()))
+        };
+        assert!(
+            step(&said[frames(6.0)..frames(9.0)]) < 1.5 * step(&plain[frames(6.0)..frames(9.0)])
+        );
+        // Whatever the size of the blocks it is asked for.
+        assert!(said == render("again: -:8 x:4 x:2 x:2", 64));
+        assert!(said == render("again: -:8 x:4 x:2 x:2", 477));
+        assert!(said.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_section_shuts_the_room_and_the_echoes() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // Two sections of a bar of two seconds each: a short note far in
+        // the room and in the echo, then nothing but what comes back.
+        let render = |curves: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\nplay a b\n[sound lead]\necho 1\nreverb 2\n\
+                 [a]\nbars 1\necho 3\nlead: a4:2 -:14\n{curves}\n\
+                 [b]\nbars 1\necho 3\nlead: e5:2 -:14"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{curves}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 12 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize;
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        let whole = render("", 512);
+        // The third pass of the first section starts eight seconds in:
+        // its note has died away a second later, and the rest is what
+        // comes back.
+        let (note, tail) = (frames(8.0)..frames(8.2), frames(9.2)..frames(9.9));
+        let second = frames(10.3)..frames(11.9);
+        let both = render("room: 0 > 0\nechoes: 0 > 0", 512);
+        let dry = render("room: 0 > 0", 512);
+        let unrepeated = render("echoes: 0 > 0", 512);
+        // What the piece sounds with no lead at all: its air, which
+        // what is left once both are shut is no louder than.
+        let air = render("room: 0 > 0\nechoes: 0 > 0\nlead.level: 0 > 0", 512);
+        // With both shut the note is still there, and a second after it
+        // nothing follows it; each alone leaves the other's share.
+        assert!(loud(&both[note.clone()]) > 0.7 * loud(&whole[note.clone()]));
+        assert!(loud(&whole[tail.clone()]) > 3.0 * loud(&air[tail.clone()]));
+        assert!(loud(&both[tail.clone()]) < 1.1 * loud(&air[tail.clone()]));
+        for one in [&dry, &unrepeated] {
+            assert!(loud(&one[tail.clone()]) < 0.95 * loud(&whole[tail.clone()]));
+            assert!(loud(&one[tail.clone()]) > 1.5 * loud(&both[tail.clone()]));
+        }
+        // A curve brings the room back through the section.
+        let back = render("room: 0 > 0 > 1\nechoes: 0 > 0", 512);
+        assert!(
+            loud(&back[frames(9.4)..frames(9.9)]) > 1.5 * loud(&both[frames(9.4)..frames(9.9)])
+        );
+        // Shut, the room went on unheard: the section after says nothing,
+        // and hears what the piece would have had there, to the sample.
+        // The echoes went on too, but what they would have sent to the
+        // room was not sent: the room after them is not what it was.
+        assert!(dry[second.clone()] == whole[second.clone()]);
+        assert!(unrepeated[second.clone()] != whole[second.clone()]);
+        // Left whole, nothing is changed: to the sample.
+        assert!(render("room: 1 > 1\nechoes: 1 > 1", 512) == whole);
+        // Whatever the size of the blocks it is asked for.
+        let moved = "room: 1 > 0\nechoes: 0 > 1";
+        let blocks = render(moved, 512);
+        assert!(blocks == render(moved, 64));
+        assert!(blocks == render(moved, 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_section_hears_the_whole_piece_dulled_or_thinned() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // Two sections of a bar of two seconds each: the first may say
+        // what the piece is heard through, the second says nothing.
+        let render = |curves: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\nplay a b\n[a]\nbars 1\n\
+                 lead: a4:4 c5:4 e5:8\nbass: a1:8 e2:8\n\
+                 kick: x...x...x...x...\nhat: x.x.x.x.x.x.x.x.\n{curves}\n\
+                 [b]\nbars 1\nlead: a4:4 c5:4 e5:8\nbass: a1:8 e2:8\n\
+                 kick: x...x...x...x...\nhat: x.x.x.x.x.x.x.x."
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{curves}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 12 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize;
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        // What is high in a sound, and what is low: how much it moves
+        // from one frame to the next, and what a slow follower keeps.
+        let high = |heard: &[f32]| {
+            let steps: Vec<f32> = heard.windows(2).map(|pair| pair[1] - pair[0]).collect();
+            loud(&steps)
+        };
+        let low = |heard: &[f32]| {
+            let mut kept = 0.0f32;
+            let followed: Vec<f32> = heard
+                .iter()
+                .map(|sample| {
+                    kept += 0.05 * (sample - kept);
+                    kept
+                })
+                .collect();
+            loud(&followed)
+        };
+        let whole = render("", 512);
+        // The third pass of the first section, eight seconds in, and of
+        // the second, ten seconds in.
+        let (first, second) = (frames(8.2)..frames(9.8), frames(10.5)..frames(11.9));
+
+        // Dulled above 300 Hz, three quarters of the top of the section
+        // are taken away and its bottom is left.
+        let dulled = render("dull: 300 > 300", 512);
+        assert!(high(&dulled[first.clone()]) < 0.35 * high(&whole[first.clone()]));
+        assert!(low(&dulled[first.clone()]) > 0.7 * low(&whole[first.clone()]));
+        // Thinned under 1500 Hz, it is the other way round.
+        let thinned = render("thin: 1500 > 1500", 512);
+        assert!(low(&thinned[first.clone()]) < 0.25 * low(&whole[first.clone()]));
+        assert!(high(&thinned[first.clone()]) > 0.5 * high(&whole[first.clone()]));
+        // A curve opens it through the section: duller at its start
+        // than at its end.
+        let opened = render("dull: 200 > 3500", 512);
+        let (start, end) = (frames(8.1)..frames(8.6), frames(9.4)..frames(9.9));
+        let share = |heard: &[f32], span: std::ops::Range<usize>| {
+            high(&heard[span.clone()]) / high(&whole[span])
+        };
+        assert!(share(&opened, start) < 0.5 * share(&opened, end));
+        // The section after it says nothing, and hears the piece whole
+        // again: to the sample, once the filter has let go.
+        for heard in [&dulled, &thinned, &opened] {
+            assert_eq!(heard[second.clone()], whole[second.clone()]);
+        }
+        // At the far end of each nothing is taken away, and nothing is
+        // changed: to the sample.
+        assert_eq!(render("dull: 20000 > 20000\nthin: 20 > 20", 512), whole);
+        // Whatever the size of the blocks it is asked for.
+        let both = "dull: 400 > 3000\nthin: 20 > 600";
+        let blocks = render(both, 512);
+        assert_eq!(blocks, render(both, 64));
+        assert_eq!(blocks, render(both, 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
     fn a_line_given_a_recording_plays_it_at_the_pace_of_its_notes() {
         // A recording at the tests' rate: so many seconds of nothing,
         // then so many of a tone of 200 Hz at half of full scale.
@@ -4189,6 +4803,116 @@ mod tests {
         assert_eq!(blocks, render(curved(), Some(&late), 64));
         assert_eq!(blocks, render(curved(), Some(&late), 477));
         assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_line_is_heard_through_a_recorded_voice_when_one_is_given() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A voice that says four syllables in a bar of two seconds, and
+        // a recording of nothing at all.
+        let take = |frames: &[f32]| {
+            let samples: Vec<i16> = frames.iter().map(|s| (32_767.0 * s) as i16).collect();
+            SoundBank::recording("lala", &crate::sample::wav_bytes(RATE, 1, &samples))
+                .expect("a recording")
+        };
+        let voice = take(&crate::vocoder::said(RATE, 4.0, 130.0, 2.0));
+        // Two sections of one bar, the lead holding a note through each.
+        let piece = |settings: &str, curves: &str| {
+            let text = format!(
+                "format 1\ntempo 120\n[sound lead]\nreverb 0\necho 0\nvibrato 0\n{settings}\n\
+                 [a]\nbars 1\nlead: a3:16\n{curves}\n[b]\nbars 1\nlead: a3:16"
+            );
+            Piece::parse(&text).unwrap_or_else(|error| panic!("{settings} {curves}: {error}"))
+        };
+        // The left side of eight seconds of it.
+        let render = |piece: Piece, bank: Option<&SoundBank>, block_frames: usize| {
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(piece), bank),
+                None => AmbientEngine::with_piece(config, piece),
+            };
+            let mut out = vec![0.0; 8 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames =
+            |from: f64, to: f64| (from * f64::from(RATE)) as usize..(to * f64::from(RATE)) as usize;
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        let written = render(piece("", ""), None, 512);
+
+        // Without its file the line sounds as it is written, to the
+        // sample, and so it does with a bank that holds another, or
+        // with its file and no amount asked for: the piece is read and
+        // played all the same.
+        let asked = piece("spoken recording lala\nvocoder 1", "");
+        // A second lead takes after the first in this too.
+        assert_eq!(
+            asked.voices(),
+            [("lead", "lala".to_string()), ("lead2", "lala".to_string())]
+        );
+        let other = SoundBank::recording("word", &crate::sample::wav_bytes(RATE, 1, &[9_000; 64]))
+            .expect("a recording");
+        for bank in [None, Some(&other)] {
+            let heard = render(piece("spoken recording lala\nvocoder 1", ""), bank, 512);
+            assert_eq!(heard, written);
+        }
+        let none = render(piece("spoken recording lala", ""), Some(&voice), 512);
+        assert_eq!(none, written);
+        let bare = render(piece("vocoder 1\nbands 8", ""), Some(&voice), 512);
+        assert_eq!(bare, written);
+
+        // With it the line speaks: there where the voice does, and all
+        // but gone between two syllables, where the written line holds.
+        let spoken = render(asked, Some(&voice), 512);
+        let (said, between) = (frames(2.6, 2.75), frames(2.93, 2.99));
+        assert!(loud(&written[between.clone()]) > 0.5 * loud(&written[said.clone()]));
+        assert!(loud(&spoken[said.clone()]) > 0.25 * loud(&written[said.clone()]));
+        assert!(loud(&spoken[between.clone()]) < 0.15 * loud(&spoken[said.clone()]));
+        assert!(spoken.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+
+        // The voice starts again with each section. The recording lasts
+        // two bars: left to run on, it would be over by the third, and
+        // the line with it. And `from` is where a section starts in it:
+        // a voice a quarter of a second in falls silent sooner.
+        let (third, rest) = (frames(4.6, 4.75), frames(4.93, 4.99));
+        assert!(loud(&spoken[third.clone()]) > 0.25 * loud(&written[third.clone()]));
+        assert!(loud(&spoken[rest]) < 0.15 * loud(&spoken[third]));
+        let later = render(
+            piece("spoken recording lala\nvocoder 1\nfrom 0.25", ""),
+            Some(&voice),
+            512,
+        );
+        assert!(loud(&later[frames(2.12, 2.2)]) < 0.15 * loud(&spoken[frames(2.12, 2.2)]));
+
+        // A curve brings the voice in for one section: the other is the
+        // line as written, once the amount has glided back.
+        let one = render(
+            piece("spoken recording lala", "lead.vocoder: 1 > 1"),
+            Some(&voice),
+            512,
+        );
+        assert!(loud(&one[between.clone()]) > 0.5 * loud(&written[between]));
+        assert!(loud(&one[frames(0.93, 0.99)]) < 0.15 * loud(&one[frames(0.6, 0.75)]));
+
+        // Whatever the size of the blocks it is asked for.
+        let curved = || {
+            piece(
+                "spoken recording lala\nconsonants 0.5\nbands 12",
+                "lead.vocoder: 0 > 1\nlead.follow: 0.01 > 0.1",
+            )
+        };
+        let blocks = render(curved(), Some(&voice), 512);
+        assert_eq!(blocks, render(curved(), Some(&voice), 64));
+        assert_eq!(blocks, render(curved(), Some(&voice), 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+        assert_ne!(blocks, written);
     }
 
     #[test]

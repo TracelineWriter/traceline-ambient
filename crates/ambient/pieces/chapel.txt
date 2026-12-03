@@ -19,6 +19,9 @@ key d dorian
 # Soft recorded instruments leave the top of the sound empty: the bed of
 # air would be heard alone there, as hiss.
 air 0.1
+# The engine thins the low middle of a mix, where synthesisers pile up.
+# Cellos and a string section have their body there: it is left whole.
+dip 0
 
 # The floor: cellos, low and long.
 [part cellos]
