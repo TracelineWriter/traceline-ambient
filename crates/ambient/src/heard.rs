@@ -2,6 +2,7 @@
 //! « solo » and « mute ». The names are decided here; the engine and the
 //! machines only ask whether a sound is in or out.
 
+use crate::groove::Player;
 use crate::piece::Piece;
 use crate::score::Score;
 
@@ -30,8 +31,11 @@ pub(crate) const DRUMS: u32 = 7;
 pub(crate) const WIND: u32 = 8;
 /// The drone of a generated piece.
 pub(crate) const DRONE: u32 = 9;
-/// The band of a groove, as a whole.
-pub(crate) const BAND: u32 = 10;
+/// The players of a groove's band: its piano, which plays the chords
+/// and the melody, its bass, and its drums with their hats.
+pub(crate) const KEYS: u32 = 10;
+pub(crate) const BAND_BASS: u32 = 12;
+pub(crate) const BAND_DRUMS: u32 = 13;
 /// The place the atmosphere sets: rain, fire, birdsong, and the air.
 pub(crate) const PLACE: u32 = 11;
 /// Where the generated parts start, in the order the piece writes them.
@@ -39,18 +43,37 @@ const PARTS_FROM: u32 = 16;
 
 /// Other words for a sound: what a track is called where its machine has
 /// another name.
-const ALSO: [(&str, u32); 7] = [
-    ("kick", DRUMS),
-    ("snare", DRUMS),
-    ("hat", DRUMS),
-    ("clap", DRUMS),
-    ("open", DRUMS),
-    ("crash", DRUMS),
-    ("arp", SEQUENCE),
+const ALSO: [(&str, &str); 7] = [
+    ("kick", "drums"),
+    ("snare", "drums"),
+    ("hat", "drums"),
+    ("clap", "drums"),
+    ("open", "drums"),
+    ("crash", "drums"),
+    ("arp", "sequence"),
 ];
 
-/// The sounds that are not machines, with their names.
-const OTHERS: [(&str, u32); 3] = [("drone", DRONE), ("band", BAND), ("place", PLACE)];
+/// The name a sound is known by, where it was asked for by another.
+fn known(name: &str) -> &str {
+    ALSO.iter()
+        .find(|(other, _)| *other == name)
+        .map_or(name, |(_, known)| known)
+}
+
+/// The whole band, by one name.
+const BAND: &str = "band";
+
+/// The sounds that are not machines, with their names. A player of the
+/// band named like a machine is asked for with it, and `band` is the
+/// three players at once.
+const OTHERS: [(&str, u64); 6] = [
+    ("drone", 1 << DRONE),
+    ("keys", 1 << KEYS),
+    ("bass", 1 << BAND_BASS),
+    ("drums", 1 << BAND_DRUMS),
+    (BAND, 1 << KEYS | 1 << BAND_BASS | 1 << BAND_DRUMS),
+    ("place", 1 << PLACE),
+];
 
 /// Which of a piece's sounds are heard.
 ///
@@ -142,7 +165,8 @@ impl Heard {
     /// Every name a listener can ask for in this piece, or in the styles
     /// the engine ships when there is no piece: the machines, the
     /// generated parts by the names the piece gives them, then `drone`,
-    /// `band` and `place`.
+    /// the players of the band (`keys`, `bass`, `drums`), `band` for
+    /// the three, and `place`.
     pub fn names(piece: Option<&Piece>) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
         if piece.is_some_and(|piece| !piece.is_generated()) {
@@ -165,28 +189,37 @@ impl Heard {
 
     /// The names of [`Heard::names`] this piece gives something to play:
     /// the machines a section writes for, the parts and the drone where
-    /// they sound, the band where a section asks for one of its players,
-    /// and the place, which the atmosphere decides and not the piece.
-    /// These are the sounds worth a switch; the others stay names
-    /// [`Heard::only`] takes, and leaving one out changes nothing.
+    /// they sound, each player of the band a section asks for, and the
+    /// place, which the atmosphere decides and not the piece. These are
+    /// the sounds worth a switch; the others stay names [`Heard::only`]
+    /// takes, and leaving one out changes nothing. `band` is one of
+    /// those: its players have a switch each.
     pub fn used(piece: &Piece) -> Vec<String> {
         let written = !piece.is_generated();
         let mut playing = Self(1 << PLACE);
         for track in piece.written() {
-            let machines = MACHINES
-                .iter()
-                .zip(0u32..)
-                .map(|(name, place)| (*name, place));
-            for (name, place) in machines.chain(ALSO) {
-                if name == track {
+            for (name, place) in MACHINES.iter().zip(0u32..) {
+                if *name == known(track) {
                     playing = playing.with(Self(1 << place));
                 }
             }
         }
-        // A band plays alone, or where a section asks for a player.
-        let asked = |section: &crate::piece::Section| section.band.iter().any(|level| *level > 0.0);
-        if piece.is_groove() && (!written || piece.sections.iter().any(asked)) {
-            playing = playing.with(Self(1 << BAND));
+        // A band plays alone, or where a section asks for a player. The
+        // melody is the piano's and the hats are the kit's.
+        let players = [
+            (KEYS, &[Player::Keys, Player::Melody][..]),
+            (BAND_BASS, &[Player::Bass][..]),
+            (BAND_DRUMS, &[Player::Drums, Player::Hats][..]),
+        ];
+        for (place, asked) in players {
+            let plays = |section: &crate::piece::Section| {
+                asked
+                    .iter()
+                    .any(|player| section.band[*player as usize] > 0.0)
+            };
+            if piece.is_groove() && (!written || piece.sections.iter().any(plays)) {
+                playing = playing.with(Self(1 << place));
+            }
         }
         // The loops and the drone play in a generated piece that is not a
         // groove, and beside written sections that let them in.
@@ -217,8 +250,9 @@ impl Heard {
         Self::names(Some(piece))
             .into_iter()
             .filter(|name| {
-                Self::only(Some(piece), &[name.as_str()])
-                    .is_ok_and(|sound| sound.0 & playing.0 != 0)
+                name != BAND
+                    && Self::only(Some(piece), &[name.as_str()])
+                        .is_ok_and(|sound| sound.0 & playing.0 != 0)
             })
             .collect()
     }
@@ -226,9 +260,11 @@ impl Heard {
     /// The sounds named, and no other. A name is a machine (`strings`,
     /// `pad`, `sequence`, `sequence2`, `bass`, `lead`, `lead2`, `drums`,
     /// `wind`), a generated part by the name the piece gives it, `drone`,
-    /// `band` or `place`; `kick`, `snare` and `hat` are the drums, which
+    /// a player of the band (`keys`, `bass`, `drums`), `band` for the
+    /// three, or `place`; `kick`, `snare` and `hat` are the drums, which
     /// share one level, and `arp` is the sequence, whose machine plays
-    /// it. A part named like a machine is taken with it.
+    /// it. A part or a player of the band named like a machine is taken
+    /// with it: `bass` is the bass, whoever plays it.
     ///
     /// # Errors
     ///
@@ -237,17 +273,17 @@ impl Heard {
         let parts = Self::parts(piece);
         let mut heard = Self::NONE;
         for name in names {
-            let name = name.trim().to_lowercase();
+            let asked = name.trim().to_lowercase();
+            let name = known(&asked);
             let mut found = Self::NONE;
             let fixed = MACHINES
                 .iter()
                 .zip(0u32..)
-                .map(|(machine, place)| (*machine, place))
-                .chain(OTHERS)
-                .chain(ALSO);
-            for (known, place) in fixed {
+                .map(|(machine, place)| (*machine, 1 << place))
+                .chain(OTHERS);
+            for (known, sounds) in fixed {
                 if known == name {
-                    found = found.with(Self(1 << place));
+                    found = found.with(Self(sounds));
                 }
             }
             for (place, part) in (PARTS_FROM..u64::BITS).zip(&parts) {
@@ -259,7 +295,7 @@ impl Heard {
                 let known = Self::names(piece);
                 let (last, first) = known.split_last().map_or(("", &[][..]), |(l, f)| (l, f));
                 return Err(format!(
-                    "« {name} » is not a sound of this piece: {} or {last}",
+                    "« {asked} » is not a sound of this piece: {} or {last}",
                     first.join(", ")
                 ));
             }
@@ -327,7 +363,9 @@ mod tests {
         let piece = Piece::parse(MIXED).unwrap_or_else(|error| panic!("{error}"));
         let wrong = Heard::only(Some(&piece), &["lead", "guitar"]).unwrap_err();
         assert!(wrong.contains("« guitar »"), "{wrong}");
-        for name in ["strings", "lead2", "glint", "drone", "band", "or place"] {
+        for name in [
+            "strings", "lead2", "glint", "drone", "keys", "band", "or place",
+        ] {
             assert!(wrong.contains(name), "{name} is missing from: {wrong}");
         }
         assert_eq!(
@@ -344,6 +382,7 @@ mod tests {
                 "wind",
                 "glint",
                 "drone",
+                "keys",
                 "band",
                 "place"
             ]
@@ -380,6 +419,34 @@ mod tests {
         for name in Heard::used(&piece) {
             assert!(Heard::names(Some(&piece)).contains(&name), "{name}");
         }
+    }
+
+    #[test]
+    fn each_player_of_the_band_has_a_name_and_band_is_the_three() {
+        let only = |names: &[&str]| Heard::only(None, names).unwrap();
+        let keys = only(&["keys"]);
+        assert!(keys.has(KEYS) && !keys.has(BAND_BASS) && !keys.has(BAND_DRUMS));
+        // The bass and the drums are those of the band and the machines'.
+        let bass = only(&["bass"]);
+        assert!(bass.has(BAND_BASS) && bass.has(BASS) && !bass.has(KEYS));
+        let drums = only(&["drums"]);
+        assert!(drums.has(BAND_DRUMS) && drums.has(DRUMS) && !drums.has(KEYS));
+        // A track's own name is the drums too, whoever plays them.
+        assert_eq!(only(&["kick"]), drums);
+        let band = only(&["band"]);
+        assert!(band.has(KEYS) && band.has(BAND_BASS) && band.has(BAND_DRUMS));
+        assert!(!band.has(BASS) && !band.has(DRUMS) && !band.has(PLACE));
+
+        // A groove left to itself makes the three play, and `band` is
+        // not a switch beside them.
+        let groove = Piece::parse("tempo 80\nkey a minor\n\n[lofi]\n")
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(Heard::used(&groove), ["keys", "bass", "drums", "place"]);
+        // A section that asks for two players gives a switch to those.
+        let asked =
+            Piece::parse("tempo 80\nkey a minor\n\n[lofi]\n\n[a]\nbars 2\nband keys hats\n")
+                .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(Heard::used(&asked), ["drums", "keys", "place"]);
     }
 
     #[test]

@@ -2700,6 +2700,10 @@ fn curve(name: &str, written: &str) -> Read<Curve> {
         (Aim::Dull, crate::piece::DULLS, "dull".to_string())
     } else if name == "thin" {
         (Aim::Thin, crate::piece::THINS, "thin".to_string())
+    } else if name == "room" {
+        (Aim::Room, (0.0, 1.0), "room".to_string())
+    } else if name == "echoes" {
+        (Aim::Echoes, (0.0, 1.0), "echoes".to_string())
     } else {
         let (machine_name, setting_name) = name.split_once('.').unwrap_or((name, ""));
         let machine = Machine::named(machine_name).ok_or_else(|| {
@@ -3405,7 +3409,9 @@ impl Piece {
                 }
                 // A name with a dot, the wind or the tempo, is a curve and
                 // not a track.
-                if matches!(name, "wind" | "tempo" | "dull" | "thin") || name.contains('.') {
+                if matches!(name, "wind" | "tempo" | "dull" | "thin" | "room" | "echoes")
+                    || name.contains('.')
+                {
                     let curve = curve(name, written).map_err(fail)?;
                     if let Some(at) = draft.taken_curves.iter().position(|aim| *aim == curve.aim) {
                         // The one taken with a « like » line gives way.
@@ -8362,9 +8368,14 @@ kick: as floor
         assert_eq!(curves[0].points, [400.0, 20_000.0]);
         assert_eq!(curves[1].aim, Aim::Thin);
         assert_eq!(curves[1].points, [20.0, 800.0, 20.0]);
+        // And two more for what comes back to it.
+        let curves = section("room: 1 > 0\nechoes: 0 > 0").expect("two curves");
+        assert_eq!((curves[0].aim, curves[1].aim), (Aim::Room, Aim::Echoes));
         // Out of its range, written once too often or with one value,
         // each is refused with what to write.
         for (lines, said) in [
+            ("room: 0 > 2", "room must be between 0 and 1"),
+            ("echoes: -1 > 0", "echoes must be between 0 and 1"),
             ("dull: 50 > 400", "dull must be between 100 and 20000"),
             ("thin: 20 > 9000", "thin must be between 20 and 8000"),
             (

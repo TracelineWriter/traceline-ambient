@@ -120,8 +120,8 @@
 //! a section and is more than twenty decibels under the loudest line
 //! there is marked, with that line: a piano sat so for a whole refrain.
 //! `--under 15` says how many decibels are too many, and then makes the
-//! command fail. The drums and the band are not marked this way: a
-//! stroke is over before the four tenths of a second loudness is
+//! command fail. The drums and the band's piano are not marked this
+//! way: a stroke is over before the four tenths of a second loudness is
 //! measured on, and its number says little of how well it is heard.
 //!
 //! The click: a step from one sample to the next of a hundredth of full
@@ -130,15 +130,16 @@
 //! a note still ringing does that, and is heard as a crack. A wave made
 //! of jumps, a square or a sawtooth, has its own jumps beside each, and
 //! is not one. Each line says how many it has and when the first are;
-//! the drums and the band are not looked at, a stroke being such a jump
-//! by design. `--no-clicks` makes a click fail the command.
+//! the drums and the band's piano are not looked at, a stroke being
+//! such a jump by design. `--no-clicks` makes a click fail the command.
 //!
 //! The first two are places to listen and no faults: a line may be
 //! written as a colour behind the rest, and a melody may be meant to
 //! step back. A click is seldom meant, but a recording cut into pieces
 //! and played by a line may have them where it is cut. What is cast and
-//! not written, the loops, the band and the drone, has its level said
-//! and nothing more, since nothing says in which section it plays. And
+//! not written, the loops, the players of the band and the drone, has
+//! its level said and nothing more, since nothing says in which section
+//! it plays. And
 //! a line alone is that line and its share of the echo and the room,
 //! not what is left of it under the others.
 //!
@@ -333,7 +334,7 @@ fn clock(seconds: f64) -> String {
 /// is not looked for in them; and it is over in a moment, so that its
 /// loudness, measured over four tenths of a second, says little of how
 /// well it is heard: they are not marked as far under another line.
-const STRUCK: [&str; 2] = ["drums", "band"];
+const STRUCK: [&str; 2] = ["drums", "keys"];
 
 /// A section shorter than this, in seconds, is too short for the level
 /// of a line in it to be said.
@@ -898,8 +899,8 @@ fn main() -> ExitCode {
         }
         // Whether a line plays in a section: it starts something written
         // there, and the section is long enough to be measured. What is
-        // cast and not written, the loops, the band and the drone, is
-        // never known to: its level is said and nothing more.
+        // cast and not written, the loops, the band's players and the
+        // drone, is never known to: its level is said and nothing more.
         let plays = |line: usize, at: usize| {
             passages[at].seconds >= TOO_SHORT
                 && passages[at].plays.iter().any(|sound| *sound == lines[line])

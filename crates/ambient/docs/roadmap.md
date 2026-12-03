@@ -133,15 +133,24 @@ audio; that launch is not a listening check.
 A piece is still written in a text editor; a graphical score editor is
 left for later.
 
-Left, of the switches for sounds, and noticed by the author on Landing
-on 2026-12-01:
+Noticed by the author on Landing on 2026-12-01, of the switches for
+sounds, and built on 2026-12-02:
 
-- **The band of a groove is one sound.** In a lofi piece the piano, the
-  bass, the drums and the melody are all the band's, so its switch takes
-  out nearly everything, and nothing leaves the bass alone or the drums
-  out. Wanted: a name for each of the band's players, which `heard`
-  decides and the band's mix has to obey, with a render identical to the
-  bit when everything is heard.
+- **The band of a groove was one sound.** In a lofi piece the piano, the
+  bass, the drums and the melody are all the band's, so its switch took
+  out nearly everything, and nothing left the bass alone or the drums
+  out. Each player now has a name `heard` decides and the band's mix
+  obeys: `keys`, `bass` and `drums`, with `band` for the three. `bass`
+  and `drums` are also the machines of those names, so one switch is
+  the bass whoever plays it. A player is turned down before the tape,
+  and the hiss and the crackle stay while one of them is heard. With
+  everything heard the render is identical to the bit: thirty-four
+  renders, every shipped piece, Attic whole and for headphones, and the
+  lofi style on two seeds. Tests pin the names and that each player is
+  heard alone and left out. Measured and tested, not heard: no one has
+  listened to a player alone. Left: the melody apart from the chords,
+  both being the piano's, and the hats apart from the kick and the
+  snare.
 
 Done since, on 2026-12-01: the window has a switch only for the sounds
 the piece gives something to play, which `heard` says: Landing, which
@@ -1449,11 +1458,45 @@ not tried, and no ear asked for it.
   the fill is one that would be played or a record that skips, and
   whether the climb climbs, the author said no more than that.
 
-  Left, of the cuts: nothing shuts the echo and the room. Of this one:
-  a slice is of the whole piece, not of one sound; it is said as it
-  was, never backwards, slower or higher; and it is counted in steps
-  from where it is said, so it cannot reach further back than the
-  steps just before it.
+  Left, of this one: a slice is of the whole piece, not of one sound;
+  it is said as it was, never backwards, slower or higher; and it is
+  counted in steps from where it is said, so it cannot reach further
+  back than the steps just before it.
+
+- **The room and the echoes, shut.** Built on 2026-12-02, the third
+  and last of the cuts. Two curves of a section, with no machine
+  before them: `room` is how much comes back from the reverberation,
+  its first walls with it, and `echoes` how much from the echoes, the
+  tape's and each synthesiser's own, from 1 to 0. What each sound
+  sends there is not changed: they shut what comes back, tails and
+  all, over a few thousandths of a second. A piece with neither
+  renders as it did, to the bit, checked on a hundred and ninety-one
+  renders of ten minutes.
+
+  Measured, in tests: with both shut, a second after a note far in
+  both, nothing is left but the air of the piece, and each alone
+  leaves the other's share; the room shut goes on unheard, and the
+  section after it is what the piece would have been, to the sample;
+  the echoes go on too, but what they would have sent to the room was
+  not sent, and the room after them is not what it was. A sketch,
+  `pieces/sketches/cut-room.txt`: a groove with its drums and its
+  line far in the room, as it is, then with both shut, then with both
+  let back through four bars. Measured on it: shut, the passage is
+  0.2 dB quieter in all, the room and the echoes being a small part
+  of so full a groove; and no step where a passage gives way to the
+  next is larger than those of the music itself.
+
+  **Heard by the author on 2026-12-02**, the three passages one after
+  the other in one file, ten seconds each: it holds. Told beforehand
+  that the passage shut is only 0.2 dB quieter, and offered a barer
+  sketch should the difference hardly be heard, the author asked for
+  none.
+
+  Left, of the cuts: a tape that stops, which is a pace and a pitch
+  that fall together, is none of the three. Of this one: the room and
+  the echoes are shut for the whole piece, not for one sound, which a
+  sound's own `reverb` and `echo` already do; and a curve moves in
+  straight lines, so shut at once is another section.
 
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and

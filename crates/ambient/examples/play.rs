@@ -34,7 +34,8 @@
 //! - `solo lead` leaves the lead alone, `solo lead bass` those two;
 //!   `mute drums` takes the drums out of what is heard; `all` brings
 //!   everything back; `solo` by itself lists the names: the machines, the
-//!   generated parts as the piece calls them, `drone`, `band`, `place`;
+//!   generated parts as the piece calls them, `drone`, the players of
+//!   the band (`keys`, `bass`, `drums`) or `band` for the three, `place`;
 //! - `where` says where the music is: the time, the section and the bar.
 //!
 //! The same from the start, as flags: `--from theme` or `--from 1:35`,
