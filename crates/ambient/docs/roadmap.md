@@ -3251,14 +3251,15 @@ through a soft note; a start from above as well as under; more wander
 and more unsteadiness than `drift` gives, tied to the waver; a start
 on a breath.
 
-A sketch of the first: `pieces/sketches/voice-waver.txt` is
-`voice-cords.txt` with the waver from 0.036 to 0.047 of the pitch,
-which measured on held notes is the singers' 73 to 96 cents. A `drift`
-of 1 in place of 0.5 was measured beside it and left out: the pitch
-wanders one cent further. **Heard the same day, after the voice as it
-was, in one file: better.** The rules the voice takes from singing are
-now gathered in one comment above its cords in `machines.rs`, each
-with the constant that owns it; a render is the same to the bit.
+The first, tried: `voice-cords.txt` with its waver from 0.036 to 0.047
+of the pitch, where it had 0.008 to 0.03, which measured on held notes
+is the singers' 73 to 96 cents. A `drift` of 1 in place of 0.5 was
+measured beside it and left out: the pitch wanders one cent further.
+**Heard the same day, after the voice as it was, in one file: better.**
+`voice-cords.txt` has that waver since. The rules the voice takes from
+singing are now gathered in one comment above its cords in
+`machines.rs`, each with the constant that owns it; a render is the
+same to the bit.
 
 Left, on breath: a singer breathes in before a phrase, and what is
 written on speech says longer and deeper before a longer sentence;
