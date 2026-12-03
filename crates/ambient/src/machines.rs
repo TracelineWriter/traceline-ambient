@@ -1834,13 +1834,13 @@ const EQS: usize = SYNTHS + 1;
 
 /// How wide the bell of an equaliser is, as the sharpness of its filter:
 /// about an octave and a half.
-const EQ_WIDTH: f32 = 1.0;
+pub(crate) const EQ_WIDTH: f32 = 1.0;
 
 /// A line through its equaliser: the bell around the filter's frequency
 /// raised or lowered. `depth` is the share taken out at its middle, and
 /// less than nothing adds; at nothing the line is not touched, nor the
 /// filter run.
-fn equalised(filter: &mut Filter, line: f32, depth: f32) -> f32 {
+pub(crate) fn equalised(filter: &mut Filter, line: f32, depth: f32) -> f32 {
     if depth == 0.0 {
         line
     } else {
@@ -2657,6 +2657,9 @@ pub(crate) struct Machines {
     kit: Kit,
     kits: [DrumKit; Drum::COUNT],
     pump: Pump,
+    /// How far the kick has what gives way under it ducked in the frame
+    /// just made, for the sounds that give way outside the machines.
+    duck: f32,
     /// The loudspeaker after a chord driven as one sound: where each
     /// side has got to, and how fast it follows.
     cone: [f32; 2],
@@ -2746,6 +2749,7 @@ impl Machines {
             kit: Kit::new(sample_rate),
             kits: kits(sounds),
             pump: Pump::new(rate),
+            duck: 0.0,
             cone: [0.0; 2],
             cone_follow: 1.0 - (-TAU * GRIND_CONE / rate).exp(),
             hand: HandDrum::new(rate),
@@ -2941,6 +2945,13 @@ impl Machines {
                 echo.set_frames(delay * self.step_seconds * self.sample_rate);
             }
         }
+    }
+
+    /// How far down the kick brings a sound that takes all of the pump,
+    /// in the frame just made: `0` is not at all. A line played outside
+    /// the machines gives way by its own share of it.
+    pub(crate) fn duck(&self) -> f32 {
+        self.duck
     }
 
     /// Feeds the echo what a sound outside the machines sends it, on
@@ -3215,6 +3226,7 @@ impl Machines {
         // sound says: all of it for the bass and the pad unless told,
         // none for the lines. See [`SYNTHS`] for their order.
         let duck = PUMP_DEPTH * mix.drums_pump * self.pump.tick();
+        self.duck = duck;
         let give = 1.0 - duck;
         let gives = |synth: usize| 1.0 - duck * mix.pump[synth];
         let pad_level = give * PAD_LEVEL * mix.strings;

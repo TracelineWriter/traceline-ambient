@@ -15,7 +15,7 @@ use crate::events::Events;
 use crate::groove::{self, Groove, Keyboard, Rules};
 use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
-use crate::machines::{Machines, MIX_GLIDE_SECONDS};
+use crate::machines::{equalised, Machines, EQ_WIDTH, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
 use crate::piece::{Aim, Event, Home, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
 use crate::piece::{DULLS, THINS};
@@ -379,6 +379,71 @@ struct LinePlayer {
     /// takes, and how much of its width is kept. `None` at a `pan` of 0,
     /// where it is not touched.
     stands: Option<(f32, f32, f32)>,
+    /// For a line the piece declares for itself, whoever plays it: the
+    /// equaliser and the giving way under the kick that the five have
+    /// in the machines' mix. `None` for one of the five.
+    mixed: Option<Mixed>,
+}
+
+/// What the machines' mix does to one of the five, kept by a line of the
+/// piece's own, which is not mixed there: an equaliser on each side, and
+/// its share of the pump.
+struct Mixed {
+    sample_rate: f32,
+    eq: [Filter; 2],
+    hertz: f32,
+    /// The share its equaliser is asked to take out at its middle, less
+    /// than nothing to add, and where that has got to.
+    depth: f32,
+    dipping: f32,
+    /// The share of the drums' pump it is asked to take, and where that
+    /// has got to.
+    pump: f32,
+    pumping: f32,
+}
+
+impl Mixed {
+    /// A line's equaliser and pump as its sound has them, with nothing
+    /// to glide from.
+    fn new(patch: &Patch, sample_rate: f32) -> Self {
+        let mut mixed = Self {
+            sample_rate,
+            eq: [0, 1].map(|_| Filter::new(patch.eq, EQ_WIDTH, sample_rate)),
+            hertz: patch.eq,
+            depth: 0.0,
+            dipping: 0.0,
+            pump: 0.0,
+            pumping: 0.0,
+        };
+        mixed.set(patch);
+        mixed.dipping = mixed.depth;
+        mixed.pumping = mixed.pump;
+        mixed
+    }
+
+    fn set(&mut self, patch: &Patch) {
+        if patch.eq != self.hertz {
+            self.hertz = patch.eq;
+            for side in &mut self.eq {
+                side.set(patch.eq, EQ_WIDTH, self.sample_rate);
+            }
+        }
+        self.depth = 1.0 - 10f32.powf(patch.eq_gain / 20.0);
+        self.pump = patch.pump;
+    }
+
+    /// One frame of the line through its equaliser, and brought down as
+    /// far as `duck`, how far the kick has the mix ducked, asks of it.
+    /// A line that asks for neither comes out as it went in, to the bit.
+    fn tick(&mut self, (left, right): (f32, f32), duck: f32, glide: f32) -> (f32, f32) {
+        self.dipping += (self.depth - self.dipping) * glide;
+        self.pumping += (self.pump - self.pumping) * glide;
+        let [eq_left, eq_right] = &mut self.eq;
+        let left = equalised(eq_left, left, self.dipping);
+        let right = equalised(eq_right, right, self.dipping);
+        let gives = 1.0 - duck * self.pumping;
+        (gives * left, gives * right)
+    }
 }
 
 impl LinePlayer {
@@ -395,6 +460,9 @@ impl LinePlayer {
         if self.own.is_some() {
             self.own = Some((crate::machines::panned(patch.pan), patch.echo));
             self.player.set_patch(patch);
+        }
+        if let Some(mixed) = &mut self.mixed {
+            mixed.set(patch);
         }
         self.stands = (self.declared && self.own.is_none() && patch.pan != 0.0)
             .then(|| Self::stood(patch.pan));
@@ -973,6 +1041,8 @@ impl AmbientEngine {
                     let mut line = Box::new(LinePlayer {
                         player,
                         own: own.then_some(((0.0, 0.0), 0.0)),
+                        mixed: matches!(layer, Layer::Named(_))
+                            .then(|| Mixed::new(patch, sample_rate as f32)),
                         declared: matches!(layer, Layer::Named(_)),
                         stands: None,
                         next: [None; CHORD],
@@ -1027,6 +1097,7 @@ impl AmbientEngine {
                         heard: 1.0,
                         trim: CHORDS_TRIM,
                         own: None,
+                        mixed: None,
                         declared: false,
                         stands: None,
                     });
@@ -2263,6 +2334,9 @@ impl AmbientEngine {
             // What the lines of the piece's own feed the echo, which is
             // the machines': it takes it with the next frame.
             let mut fed: Option<(f32, f32)> = None;
+            // How far the kick has the mix ducked in this frame: a line
+            // of the piece's own gives way by its share of it.
+            let duck = written.machines.duck();
             // What the lines on the engine's piano sound together, for
             // its free strings to answer; and of those lines, the share
             // of the rooms of the one that sends most.
@@ -2298,6 +2372,12 @@ impl AmbientEngine {
                     }
                 }
                 let (l, r) = line.player.tick();
+                // A line of the piece's own through its equaliser and
+                // under the kick, as one of the five is in the machines.
+                let (l, r) = match &mut line.mixed {
+                    Some(mixed) => mixed.tick((l, r), duck, line_glide),
+                    None => (l, r),
+                };
                 // A level glides, as a machine's does in the mix. Where
                 // no strike is set apart it stays at one, and the line
                 // is what it was, to the bit.
@@ -5292,7 +5372,11 @@ mod tests {
         // as loud in all as in the middle, to a decibel.
         for (pan, side) in [("pan -1", 0), ("pan 1", 1)] {
             let (left, right) = sides(&render(pan, 512));
-            let (near, far) = if side == 0 { (left, right) } else { (right, left) };
+            let (near, far) = if side == 0 {
+                (left, right)
+            } else {
+                (right, left)
+            };
             assert!(near > 10.0 * far, "{pan}: {left} {right}");
             let ratio = both((left, right)) / both(middle);
             assert!((0.89..1.12).contains(&ratio), "{pan}: {ratio}");
@@ -5307,6 +5391,115 @@ mod tests {
         assert!(swept != alone);
         assert!(swept == play("", "own.pan: -1 > 1", 37));
         assert!(swept.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_line_of_the_piece_s_own_has_an_equaliser_and_gives_way_under_the_kick() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let rate = RATE as usize;
+        // Twelve seconds of a piece, with only the lines named heard.
+        let play = |text: &str, only: &[&str], block_frames: usize| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{text}: {error}"));
+            let heard = Heard::only(Some(&piece), only).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(heard);
+            let mut out = vec![0.0f32; 2 * rate * 12];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+
+        // A low sawtooth held on a line of the piece's own: a harmonic
+        // at 220 Hz and others far above.
+        let held = |eq: &str| {
+            let text = format!(
+                "tempo 60\n[line own]\nreverb 0\necho 0\nvibrato 0\ndetune 0\n{eq}\n\
+                 [a]\nbars 4\nown: a2:64"
+            );
+            play(&text, &["own"], 512)
+        };
+        // How loud a render is around a frequency, in decibels, once the
+        // piece has come in.
+        let around = |out: &[f32], hertz: f32| {
+            let mut filter = Filter::new(hertz, 12.0, RATE as f32);
+            let mut sum = 0.0f64;
+            for frame in out[2 * rate * 6..].chunks_exact(2) {
+                sum += f64::from(filter.tick(frame[0]).band).powi(2);
+            }
+            10.0 * sum.log10()
+        };
+        let plain = held("");
+        // Where a bell sits changes nothing until it is given a depth.
+        assert_eq!(plain, held("eq 220"));
+        assert_eq!(plain, held("eq 220\neq_gain 0"));
+        let dug = held("eq 220\neq_gain -9");
+        let raised = held("eq 220\neq_gain 6");
+        let (low, high) = (around(&plain, 220.0), around(&plain, 1760.0));
+        let fell = low - around(&dug, 220.0);
+        let rose = around(&raised, 220.0) - low;
+        assert!((7.5..10.0).contains(&fell), "dug by {fell} dB");
+        assert!((4.5..7.0).contains(&rose), "raised by {rose} dB");
+        for out in [&dug, &raised] {
+            let moved = (around(out, 1760.0) - high).abs();
+            assert!(moved < 1.0, "moved by {moved} dB at 1760 Hz");
+        }
+        // Whatever the size of the blocks asked for.
+        assert_eq!(dug, {
+            let text = "tempo 60\n[line own]\nreverb 0\necho 0\nvibrato 0\ndetune 0\n\
+                        eq 220\neq_gain -9\n[a]\nbars 4\nown: a2:64";
+            play(text, &["own"], 97)
+        });
+
+        // A held note over a kick on each beat, the drums asking for
+        // all of the pump: on the bass, or on a line like it.
+        let under = |block: &str, track: &str| {
+            let text = format!(
+                "tempo 120\n[sound drums]\npump 1\n{block}\n[a]\nbars 2\n\
+                 {track}: a1:32\nkick: x...x...x...x... x...x...x...x..."
+            );
+            let out = play(&text, &[track], 512);
+            // How loud the line is in the tenth of a second after each
+            // kick, and in the tenth before the next.
+            let loud = |from: usize| {
+                let mut sum = 0.0f64;
+                for beat in 12..22 {
+                    let start = beat * rate / 2 + from;
+                    for frame in out[2 * start..2 * (start + rate / 10)].chunks_exact(2) {
+                        sum += f64::from(frame[0] * frame[0] + frame[1] * frame[1]);
+                    }
+                }
+                sum.sqrt()
+            };
+            loud(rate / 100) / loud(rate * 4 / 10)
+        };
+        let dry = "reverb 0\necho 0";
+        // A line like the bass takes all of the pump unless told, as the
+        // bass does, and falls as far under the kick.
+        let bass = under(&format!("[sound bass]\n{dry}"), "bass");
+        let own = under(&format!("[line own]\nlike bass\n{dry}"), "own");
+        assert!(bass < 0.5, "the bass falls to {bass}");
+        assert!((own / bass - 1.0).abs() < 0.15, "{own} {bass}");
+        // Told to take none, it stays where it is; and a line like the
+        // lead takes none unless told.
+        let none = under(&format!("[line own]\nlike bass\npump 0\n{dry}"), "own");
+        assert!((none - 1.0).abs() < 0.1, "{none}");
+        let half = under(&format!("[line own]\nlike bass\npump 0.5\n{dry}"), "own");
+        assert!(own < half && half < none, "{own} {half} {none}");
+        // Whoever plays it: given an instrument, the line still gives
+        // way by the share its block says.
+        let played = |pump: &str| {
+            under(
+                &format!("[line own]\ninstrument ensemble\n{pump}\n{dry}"),
+                "own",
+            )
+        };
+        let (through, given) = (played("pump 0"), played("pump 1"));
+        assert!(given < 0.6 * through, "{given} {through}");
     }
 
     #[test]

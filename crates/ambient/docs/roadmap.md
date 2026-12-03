@@ -2189,8 +2189,33 @@ under them. Heard by the author on 2026-12-03, in one file of fifty
 seconds: it holds. Nothing was said of one line against another, nor
 of where each stands; and nothing was heard on headphones.
 
-Left, of such a line: a slide is a plain note; it has no `pump`, no
-echo of its own time, no equaliser and no recorded voice; a `turn` is not told the
+Built on 2026-12-03 after it, what such a line lacked of the mix: its
+equaliser, `eq` and `eq_gain`, and its share of the drums' `pump`. Both
+are of the machines' mix, which a line of the piece's own does not go
+through: it keeps a bell on each side of its own, and asks the machines
+how far the kick has the mix ducked in the frame they just made. A line
+`like bass` takes all of the pump unless told, as the bass does, and
+the two others none; and both hold when an instrument plays the line,
+where one of the five given an instrument still takes neither.
+
+Measured: a bell of -9 dB at 220 Hz takes 7.5 to 10 dB from a held
+sawtooth there and less than 1 dB three octaves above, as a machine's
+does; under a kick on each beat a line like the bass falls as far as
+the bass, to 15 per cent, and one told `pump 0` does not move. A
+sketch, `cast-mix`, plays four bars of `cast` twice, as they were and
+then with the bass and the chords giving way under the kick and the
+chords dug by 8 dB around 600 Hz: there the bass measures 5 dB lower
+just after a kick, the chords 8 dB lower between 450 and 800 Hz, and
+the melody and the arpeggio where they were.
+
+Heard by the author on 2026-12-03, the two one after the other, twice.
+With the five lines and the drums: not sure of having heard a
+difference. With the bass, the chords and the drums alone: the
+difference is heard. Nothing was said of whether it is better, nor of
+the pump apart from the equaliser.
+
+Left, of such a line: a slide is a plain note; it has no echo of its
+own time and no recorded voice; a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones it
 stands between the two sides and not around the listener; none is like
 the pad or the strings; an album cannot hold one for its pieces; and
