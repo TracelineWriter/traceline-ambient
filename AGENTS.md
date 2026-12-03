@@ -170,8 +170,10 @@ cargo test -p traceline-ambient --features soundfont
 cargo clippy -p traceline-ambient --all-targets --features soundfont,playback
 ```
 
-- The suite renders audio and takes a minute or two. Run one test by name
-  while working, the whole suite before handing over.
+- The suite renders audio, and is built optimised so that it takes about
+  half a minute. Tests live in the module they test: run that module's
+  while working, as in `cargo test -p traceline-ambient notation::`, and
+  the whole suite before handing over.
 - Tests marked `ignored` are measurements, run by hand with
   `-- --ignored --nocapture` when a number is wanted.
 - Some tests need a general SoundFont, which is not in the repository,
