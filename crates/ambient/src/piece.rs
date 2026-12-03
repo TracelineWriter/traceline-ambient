@@ -202,16 +202,23 @@ pub enum Wave {
     /// between two of them: moving the place moves the harmonics
     /// themselves, with no filter. See the `table` and `scan` of a patch.
     Table,
+    /// The cords of a singer, where the others are an oscillator: every
+    /// harmonic, as a sawtooth has, with its top let through the harder
+    /// a note is sung, a breath that takes its place when it is soft,
+    /// and a pitch and a waver that are never quite regular. Given a
+    /// vowel, its mouth is a whole one: see [`Singer::sung`].
+    Voice,
 }
 
 impl Wave {
-    pub(crate) const NAMED: [(&'static str, Self); 6] = [
+    pub(crate) const NAMED: [(&'static str, Self); 7] = [
         ("saw", Self::Saw),
         ("square", Self::Square),
         ("triangle", Self::Triangle),
         ("sine", Self::Sine),
         ("fm", Self::Fm),
         ("table", Self::Table),
+        ("voice", Self::Voice),
     ];
 }
 
@@ -324,6 +331,106 @@ impl Singer {
             Self::Soprano => 1.17,
             Self::Alto => 1.1,
             Self::Bass => 0.92,
+        }
+    }
+
+    /// The five bands of a whole mouth for a vowel this singer sings,
+    /// which the `voice` wave is given: where each is and how wide, in
+    /// hertz. They are the formants measured on singers of each voice,
+    /// as the tables of sung vowels give them; a tenor's stand for no
+    /// one in particular. The three highest of a man's sit close
+    /// together near 3 kHz, which is the ring a trained voice carries
+    /// over an orchestra with. `None` for no vowel.
+    pub(crate) fn sung(self, vowel: Vowel) -> Option<[(f32, f32); 5]> {
+        let bands = |hertz: [f32; 5], wide: [f32; 5]| {
+            let mut bands = [(0.0, 0.0); 5];
+            for (band, pair) in bands.iter_mut().zip(hertz.into_iter().zip(wide)) {
+                *band = pair;
+            }
+            Some(bands)
+        };
+        match (self, vowel) {
+            (_, Vowel::Off) => None,
+            (Self::Soprano, Vowel::A) => bands(
+                [800.0, 1150.0, 2900.0, 3900.0, 4950.0],
+                [80.0, 90.0, 120.0, 130.0, 140.0],
+            ),
+            (Self::Soprano, Vowel::E) => bands(
+                [350.0, 2000.0, 2800.0, 3600.0, 4950.0],
+                [60.0, 100.0, 120.0, 150.0, 200.0],
+            ),
+            (Self::Soprano, Vowel::I) => bands(
+                [270.0, 2140.0, 2950.0, 3900.0, 4950.0],
+                [60.0, 90.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Soprano, Vowel::O) => bands(
+                [450.0, 800.0, 2830.0, 3800.0, 4950.0],
+                [70.0, 80.0, 100.0, 130.0, 135.0],
+            ),
+            (Self::Soprano, Vowel::U) => bands(
+                [325.0, 700.0, 2700.0, 3800.0, 4950.0],
+                [50.0, 60.0, 170.0, 180.0, 200.0],
+            ),
+            (Self::Alto, Vowel::A) => bands(
+                [800.0, 1150.0, 2800.0, 3500.0, 4950.0],
+                [80.0, 90.0, 120.0, 130.0, 140.0],
+            ),
+            (Self::Alto, Vowel::E) => bands(
+                [400.0, 1600.0, 2700.0, 3300.0, 4950.0],
+                [60.0, 80.0, 120.0, 150.0, 200.0],
+            ),
+            (Self::Alto, Vowel::I) => bands(
+                [350.0, 1700.0, 2700.0, 3700.0, 4950.0],
+                [50.0, 100.0, 120.0, 150.0, 200.0],
+            ),
+            (Self::Alto, Vowel::O) => bands(
+                [450.0, 800.0, 2830.0, 3500.0, 4950.0],
+                [70.0, 80.0, 100.0, 130.0, 135.0],
+            ),
+            (Self::Alto, Vowel::U) => bands(
+                [325.0, 700.0, 2530.0, 3500.0, 4950.0],
+                [50.0, 60.0, 170.0, 180.0, 200.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::A) => bands(
+                [650.0, 1080.0, 2650.0, 2900.0, 3250.0],
+                [80.0, 90.0, 120.0, 130.0, 140.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::E) => bands(
+                [400.0, 1700.0, 2600.0, 3200.0, 3580.0],
+                [70.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::I) => bands(
+                [290.0, 1870.0, 2800.0, 3250.0, 3540.0],
+                [40.0, 90.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::O) => bands(
+                [400.0, 800.0, 2600.0, 2800.0, 3000.0],
+                [40.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::U) => bands(
+                [350.0, 600.0, 2700.0, 2900.0, 3300.0],
+                [40.0, 60.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Bass, Vowel::A) => bands(
+                [600.0, 1040.0, 2250.0, 2450.0, 2750.0],
+                [60.0, 70.0, 110.0, 120.0, 130.0],
+            ),
+            (Self::Bass, Vowel::E) => bands(
+                [400.0, 1620.0, 2400.0, 2800.0, 3100.0],
+                [40.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Bass, Vowel::I) => bands(
+                [250.0, 1750.0, 2600.0, 3050.0, 3340.0],
+                [60.0, 90.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Bass, Vowel::O) => bands(
+                [400.0, 750.0, 2400.0, 2600.0, 2900.0],
+                [40.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Bass, Vowel::U) => bands(
+                [350.0, 600.0, 2400.0, 2675.0, 2950.0],
+                [40.0, 80.0, 100.0, 120.0, 120.0],
+            ),
         }
     }
 }

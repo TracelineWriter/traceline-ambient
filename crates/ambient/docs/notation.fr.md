@@ -1405,6 +1405,46 @@ lead.cutoff: 1400 > 5000
 lead.vibrato: 0.003 > 0.012
 ```
 
+Tout cela est une bouche posée sur le son d'un synthétiseur : trois
+tranches d'une dent de scie. **`wave voice`** est plus près d'une voix, et
+elle est faite pour une voyelle et un chanteur :
+
+- **Ses cordes** sont celles d'un chanteur et non un oscillateur. Une dent
+  de scie a tout son aigu de quelque façon qu'on la joue ; une voix
+  chantée doucement a peu de chose au-dessus de sa note, et chantée fort
+  elle a tout. La force avec laquelle elle chante est celle de la note :
+  sa nuance écrite, douce, simple ou accentuée, le `level` du son et une
+  courbe sur lui, et un `swell`. Une voix qui monte en puissance n'a alors
+  plus besoin de courbe sur son `cutoff` : laisser le filtre ouvert, à
+  8000 ou plus avec un `opening` de 0, et bouger son `level`.
+- **Son souffle** est son `noise`, par bouffées, une à chaque ouverture des
+  cordes, et moitié plus fort au plus doux qu'au plus fort.
+- **Sa hauteur n'est jamais tout à fait régulière** : elle tremble de
+  quelques cents, trop peu pour s'entendre comme une hauteur, et son
+  `vibrato` va tantôt un peu plus vite et moins large, tantôt plus lent et
+  plus large. `drift` reste ce qui la fait errer et prendre une note par
+  dessous.
+- **Sa bouche est entière** : cinq bandes, l'une après l'autre comme le
+  sont une gorge, une bouche et des lèvres, chacune large comme celle d'un
+  chanteur, à la place de trois tranches côte à côte. Rien n'est retiré
+  entre elles, et un peu d'air passe au-dessus de la dernière. La
+  première est tenue au moins une tierce au-dessus de la note : sur la
+  note même elle laisserait passer ce seul harmonique et presque rien
+  d'autre, une flûte. Et elle sonne vers 3 kHz quelle que soit la
+  voyelle, bien plus quand la note est chantée fort, comme un chanteur,
+  et a plus d'air au-dessus avec elle : chantée doucement elle est
+  sombre. Un `u` et un `o` ne laissent presque rien là-haut d'eux-mêmes.
+  Ce sont les bandes mesurées sur des chanteurs de chaque
+  voix : un `singer` n'est donc plus une taille mais une bouche à lui ;
+  les trois plus hautes d'un ténor et d'une basse sont serrées vers
+  3 kHz, le timbre d'une voix travaillée. Sans `singer` c'est celle d'un
+  ténor. Sans `vowel` il n'y a pas de bouche, et l'onde est ses cordes
+  seules.
+
+Ses `voices` et son `detune` sont plusieurs chanteurs sur une ligne. Ce
+que les autres ondes ont pour elles, `width`, `ratio`, `scan`, ne lui dit
+rien.
+
 `[sound strings]` a cinq réglages, et prend aussi une `vowel` : avec
 elle, la machine à cordes est un chœur. Il peut aussi nommer un instrument
 qui joue ses accords à la place de la machine : voir
@@ -1429,6 +1469,7 @@ qu'il sonne avant tout traitement. `wave` la choisit :
 | `sine` | aucun harmonique | un son pur : un sifflement, une sous-basse, une cloche avec un `interval` |
 | `fm` | un son pur dont un autre son pur tord la hauteur, plusieurs fois par cycle | ce qui est frappé : un piano électrique, des cloches, du verre, une basse avec du métal dedans |
 | `table` | un cycle lu dans une rangée de formes parentes, n'importe où entre deux d'entre elles | ce qui est tenu et qui bouge : une nappe dont la couleur voyage, une voix qui s'ouvre, un orgue qui s'étoffe |
+| `voice` | les cordes d'un chanteur : tous les harmoniques, dont l'aigu passe d'autant plus que la note est chantée fort, un souffle, et une hauteur jamais tout à fait régulière | une ligne chantée, avec une `vowel` et un `singer` : voir plus haut |
 
 C'est un choix et non un nombre : aucune courbe ne le déplace. Les
 réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :

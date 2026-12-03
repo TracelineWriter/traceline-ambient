@@ -2977,11 +2977,134 @@ middle of her voice, and `voice-low-alto.txt`, alike but for an alto's
 mouth. **The author heard them the same day and said: rather the
 soprano.**
 
-Left: the mouth has three bands of one sharpness, and no ring of a
-trained voice near 3 kHz; the cords are a sawtooth, whose top is as
-strong sung softly as loudly unless a curve closes the filter; nothing
-says a consonant; and the vowels go round in an order, where words
-would be written under the notes.
+Having heard those, the author said on 2026-12-03 that it was better
+and still far from singing, and far from a singing synthesiser. Two
+things stand between: the sound is a synthesiser through a vowel and
+not a throat, and it has no words; and such a synthesiser plays a
+recorded singer back, which a voice made from rules will not equal.
+The author chose to start with the throat.
+
+**The `voice` wave** (built on 2026-12-03, heard five times that day
+as it was corrected; the last hearing is at the end of this entry). A
+seventh wave, the cords of a singer and a whole mouth:
+
+- The cords are a sawtooth passed under a top that follows how hard the
+  note is sung, its level as the note, the swell and the piece make
+  it: 1600 Hz above the note at no effort, 7 kHz at full effort.
+- Its `noise` is a breath in puffs, one a cycle, half as much again at
+  no effort.
+- Its pitch trembles by up to 5 cents, and its waver goes up to 8 %
+  faster or slower and a quarter shallower or deeper, with a mood that
+  moves over seconds.
+- With a vowel its mouth is five bands one after the other, each as
+  wide as a singer's, taken from the formants measured on sopranos,
+  altos, tenors and basses. The first is kept a third above the note at
+  the least, and rings less once it has been moved; a little of what
+  goes in above 4 kHz is added to what comes out, the air of a voice.
+- Its mouth rings near 3 kHz whatever the vowel: one wide band on the
+  third of the five, more of it the harder the note is sung. Sung
+  softly its bands from the third up ring less and it has less air.
+
+Measured, in tests: the same note has a third more of its top sung
+hard than sung softly, where a sawtooth has the same; « i »
+is brighter than « u » through it and « a » more open in the middle;
+it is within a few decibels of the sawtooth it replaces, at the top of
+a soprano too. The eight shipped pieces above and the six sketches
+already heard render as they did, to the bit.
+
+`pieces/sketches/voice-cords.txt` is `voice-low-soprano.txt`, the one
+the author would rather have, on this wave: same notes, vowels and
+singer, the filter left open and its curve taken away. Measured on the
+voice alone, as first built: within 2 dB of the other bar by bar, and
+the share of its sound above 3 kHz rose by 4 dB from the first bar to
+the last, where the other's does not rise.
+
+**Heard on 2026-12-03: better at the very top, and something of a
+flute everywhere else.** Measured on held notes of the voice alone,
+each harmonic against the first: the second stood 12 to 40 dB under,
+where the sawtooth through three bands has it 1 to 23 dB under, and
+the eighth 93 to 152 dB under. A sound with one harmonic is a flute's.
+Three causes, each corrected the same day. The first band sat on the
+note itself, and a band a note sits on lets that one harmonic through
+far above the rest: it is now kept a third above the note, and rings
+less once moved. The top of a soft voice stood 300 Hz above its note
+and is at 1600. And nothing came out above the last band: a little air
+is added. Measured again on the same notes: the second harmonic is 8
+to 13 dB under the first, the third 20 to 34, the eighth 53 to 61.
+
+**Heard again as corrected, the same day: still a flute.** Measured
+this time against recordings, the same line played by the choir and
+by the flute of a general bank, ten harmonics a note. Between 2.5 and
+4 kHz the choir stands 15 to 27 dB under its strongest harmonic; the
+voice stood 40 to 55 dB under, less than the flute itself has there.
+The cause is the vowels and not the cords: sung at full effort the
+figures were the same within 2 dB. An « u » or an « o » keeps its first
+two bands low, and five bands one after the other then leave next to
+nothing above them, as they do in a mouth; a singer has a ring near
+3 kHz all the same. The mouth is given one: a wide band on its third,
+fed what goes into the mouth and added to what comes out, half of it
+at no effort and twice at full effort. Measured again: 24 to 30 dB
+under between 2.5 and 3.5 kHz on the first six notes, and the second
+harmonic 6 to 13 dB under the first. The shipped pieces and the
+sketches already heard still render as they did, to the bit.
+**Heard with its ring, the same day: a voice from the long high note
+on, still a flute before it.** That note is where the sketch has its
+« a », its widest waver and its full strength at once.
+
+**Measured beside singers, the same day.** A note that swells, on
+« a » near F5, by four women of a set of recordings of solo singers
+(Wilkins, Seetharaman, Wahl and Pardo, 2018, CC BY 4.0; kept outside
+the repository, under `target/ambient/voice-sources/`), and by the
+voice on the same note with its level raised from 0.2 to 1.3. Each
+harmonic against the first, at the quietest and at the loudest second:
+
+- Sung loud, the voice is where they are: its fourth and fifth
+  harmonics, near 3 kHz, 21 and 31 dB under the first, theirs 21 to 29
+  and 21 to 30.
+- Sung softly it is not. Theirs fall to 37 to 43 and 30 to 56 dB
+  under, 10 to 20 dB darker than loud; the voice's to 23 and 36, 2 to
+  5 dB darker. Its colour hardly follows how hard it sings.
+- Above 6 kHz, sung loud, they have 35 to 50 dB under the first and
+  the voice 54 to 67.
+- Three of the four waver several times wider than the sketch asks
+  for, which is 18 cents either side at its widest; the fourth sings
+  nearly straight. The width was read roughly, off a pitch tracked
+  every hundredth of a second.
+
+
+**Corrected on that measure, the same day; not heard.** How hard the
+voice sings now reaches its mouth: the bands from the third up are an
+eighth as sharp at no effort, the ring a fortieth of what it is at
+full effort, and the air above 4 kHz forty times less. Measured again
+on the same swelling note: near 3 kHz the fourth and fifth harmonics
+are 33 and 44 dB under the first sung softly and 20 and 31 sung loud,
+13 dB apart where they were 2 to 5; above 6 kHz, sung loud, 42 to 54
+dB under. The sketch's waver is two and a half times wider, 52 cents
+either side at its widest. The shipped pieces and the sketches already
+heard render as they did, to the bit.
+
+**Heard so, the same day: the start still a flute, and the flute is in
+the attack of each note.** Measured every 50 ms from where a held note
+starts: two singers have the colour of the note from its first
+instant, and are within 10 dB of their level after 50 ms; the voice
+started with its fourth and fifth harmonics 12 dB lower than it had
+them 300 ms later. How hard it sang followed how loud the note had
+got to, so each note opened as it rose. A held note is now as hard as
+it was asked for from its first instant: its harmonics 2 to 5 stay
+within 2 dB over the first 200 ms. The sketch's attack is halved, to
+0.04 s. Shipped pieces and heard sketches still render to the bit.
+
+**Heard so, the same day: better, and still something of a flute on
+the lowest notes.** Those are the sketch's « u » and « o », from A4 to
+D5, and the singers were only measured on « a ».
+
+Left, first: the low notes. Measure the singers on « u » and « o » at
+those pitches beside the voice, as was done on « a », and correct what
+that shows. Then: a table of the mouth drawn from the recordings, for
+every vowel, pitch and strength, in place of five bands from a book;
+the cords are still a sawtooth under a top, not a pulse with a time
+shut and a time open; nothing says a consonant; and the vowels go
+round in an order, where words would be written under the notes.
 
 **A crack where a sung note began over the one before** (2026-12-02).
 Heard by the author as cracks in a sketch whose lead has a vowel. A

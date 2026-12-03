@@ -1334,6 +1334,43 @@ lead.cutoff: 1400 > 5000
 lead.vibrato: 0.003 > 0.012
 ```
 
+All of that is a mouth laid on a synthesiser's sound: three slices of a
+sawtooth. **`wave voice`** is nearer a voice, and is made for a vowel and
+a singer:
+
+- **Its cords** are a singer's and not an oscillator's. A sawtooth has all
+  of its top however it is played; a voice sung softly has little above
+  its note, and sung hard has all of it. How hard it sings is how loud the
+  note is: its strength as written, soft, plain or accented, the `level`
+  of the sound and a curve on it, and a `swell`. A voice that rises in
+  power then needs no curve on its `cutoff`: leave the filter open, at
+  8000 or more with an `opening` of 0, and move its `level`.
+- **Its breath** is its `noise`, in puffs, one each time the cords open,
+  and half as much again at its softest as at its hardest.
+- **Its pitch is never quite regular**: it trembles by a few cents, too
+  little to be heard as a pitch, and its `vibrato` goes now a little
+  faster and shallower, now slower and deeper. `drift` is still what has
+  it wander and come up to a note.
+- **Its mouth is whole**: five bands, one after the other as a throat, a
+  mouth and lips are, each as wide as a singer's, in place of three
+  slices side by side. Nothing is cut out between them, and a little
+  air is let by above the last. The first is kept a third above the
+  note at the least: on the note itself it would let that one harmonic
+  through and little else, a flute. And it rings near 3 kHz whatever
+  the vowel, far more the harder the note is sung, as a singer does,
+  and has more air above with it: sung softly it is dark. An
+  `u` and an `o` leave next to nothing up there by themselves. They
+  are the
+  bands measured on singers of each voice, so a `singer` is no longer a
+  size but a mouth of their own; the three highest of a tenor and of a
+  bass sit close together near 3 kHz, the ring of a trained voice.
+  Without a `singer` it is a tenor's. Without a `vowel` there is no
+  mouth, and the wave is its cords alone.
+
+Its `voices` and `detune` are several singers on one line. What the
+other waves have for themselves, `width`, `ratio`, `scan`, says nothing
+to it.
+
 `[sound strings]` has five settings, and takes a `vowel` as well: with
 one, the string machine is a choir. It may also name an instrument that
 plays its chords in place of the machine: see
@@ -1358,6 +1395,7 @@ before anything is done to it. `wave` chooses it:
 | `sine` | no harmonic at all | a pure tone: a whistle, a sub-bass, a bell with an `interval` |
 | `fm` | a pure tone whose pitch another pure tone bends, many times a cycle | struck things: an electric piano, bells, glass, a bass with metal in it |
 | `table` | one cycle read from a row of shapes that are kin, anywhere between two of them | held things that move: a pad whose colour travels, a voice that opens, an organ filling out |
+| `voice` | the cords of a singer: every harmonic, with its top let through the harder a note is sung, a breath, and a pitch that is never quite regular | a sung line, with a `vowel` and a `singer`: see above |
 
 It is a choice and not a number, so no curve moves it. The settings that
 go with it are numbers, and curves do move them: `sequence.width:
