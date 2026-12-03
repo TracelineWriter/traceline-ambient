@@ -1227,6 +1227,7 @@ qu'elle s'éteint.
 | `vibrato` | Ampleur du tremblement de hauteur sur une note tenue, en proportion. 0.006 vaut environ dix cents | 0 à 0.05 | 0 | 0 | 0.006 |
 | `vibrato_rate` | Combien de fois par seconde la hauteur tremble. Un musicien se tient entre 5 et 6 ; plus lent donne un vibrato large, à l'ancienne | 0.5 à 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Secondes de tenue avant que le vibrato soit entier. Un long délai le réserve aux notes qui durent | 0 à 8 | 0.5 | 0.5 | 0.5 |
+| `drift` | À quel point la hauteur est instable, comme celle d'une voix : elle erre de quelques cents de part et d'autre de la note, lentement, et une note qui n'est pas prise en glissant part un peu dessous et remonte. 0 est exactement sur la note ; 0.5 est un chanteur ; 1 est mal assuré | 0 à 1 | 0 | 0 | 0 |
 | `swell` | À quel point une note tenue enfle puis retombe, comme un archet ou un souffle qui s'y appuie. 0 la tient égale ; 1 la fait partir à la moitié de son niveau, plus sourde | 0 à 1 | 0 | 0 | 0 |
 | `decay` | Secondes que met le niveau d'une note tenue à retomber jusqu'à celui où `sustain` la tient, comptées depuis son début. Sans effet tant que `sustain` vaut 1 | 0.005 à 10 | 0.3 | 0.3 | 0.3 |
 | `sustain` | La part de son niveau à laquelle une note est tenue une fois retombée. 1 la tient entière : la note ne retombe pas tant qu'elle est tenue. 0 la laisse mourir sous la main : une note frappée, pas tenue | 0 à 1 | 1 | 1 | 1 |
@@ -1357,6 +1358,52 @@ voix est brillante. Une voyelle est un choix et non un nombre : aucune
 courbe ne la déplace. Elle s'entend surtout sur un son riche en
 harmoniques : une dent de scie, plusieurs `voices`, une note grave ou
 médium ; une note aiguë a trop peu d'harmoniques pour remplir une bouche.
+
+Une voix peut aller **de voyelle en voyelle** : `vowel a o u` donne « a » à
+la première note, « o » à la suivante, « u » à celle d'après, et
+recommence, jusqu'à huit. La bouche passe de l'une à l'autre en quelques
+centièmes de seconde sous une note qui commence pendant qu'une autre
+sonne, comme à l'intérieur d'un mot ; après un silence elle y est dès que
+la note commence. Chaque passage d'une section repart de la première : les
+voyelles tombent sur les mêmes notes à chaque fois. `off` n'en fait pas
+partie : il s'écrit seul. Les cordes s'en tiennent à une voyelle. Sur le
+pad, et sur une ligne propre à la pièce, qui ont quelques notes à eux,
+chacune de ces notes fait le tour pour elle-même.
+
+**`singer`** dit qui chante : `soprano`, `alto`, `tenor` ou `bass`, et
+`singer off`, par défaut, pour personne. Il lui faut une voyelle. Un
+chanteur a une bouche à sa taille, celle d'un ténor étant celle pour
+laquelle les voyelles sont écrites, celle d'une basse plus grande et plus
+sombre, celles d'une alto et d'une soprano plus petites et plus claires.
+Et un chanteur ouvre la bouche en montant : la première bande de la
+voyelle ne reste jamais sous la note, elle la suit, et les deux du dessus
+gardent leur distance. Sans cela une note au-dessus de la première bande
+ne laisse rien passer d'elle-même, et c'est l'aigu mince d'une voyelle
+nue ; avec, une note aiguë garde son corps, et toutes les voyelles tirent
+vers « a » dans l'aigu, comme celles d'une soprano. La bouche prend sa
+nouvelle forme comme elle passe d'une voyelle à l'autre.
+
+Ni l'un ni l'autre ne rend une voix plus forte : une bouche reste accordée
+à chaque note. Une voix qui monte en puissance s'écrit avec des courbes,
+comme toute ligne : son `level`, son `cutoff`, qui dit combien la gorge
+est ouverte, et son `vibrato`.
+
+```text
+[sound lead]
+voices 1
+detune 0
+vowel u o a
+singer soprano
+drift 0.5
+noise 0.08
+swell 0.4
+
+[rise]
+bars 8
+lead.level: 0.45 > 1.3
+lead.cutoff: 1400 > 5000
+lead.vibrato: 0.003 > 0.012
+```
 
 `[sound strings]` a cinq réglages, et prend aussi une `vowel` : avec
 elle, la machine à cordes est un chœur. Il peut aussi nommer un instrument

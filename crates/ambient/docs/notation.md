@@ -1163,6 +1163,7 @@ filter that opens when a note starts and closes as it dies.
 | `vibrato` | How far the pitch wavers on a held note, as a ratio. 0.006 is about ten cents | 0 to 0.05 | 0 | 0 | 0.006 |
 | `vibrato_rate` | How many times a second it wavers. A player's is between 5 and 6; slower is a wide, old-fashioned waver | 0.5 to 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Seconds a note is held before its waver is all there. A long delay keeps the waver for the notes that last | 0 to 8 | 0.5 | 0.5 | 0.5 |
+| `drift` | How unsteady the pitch is, as a voice's: it wanders a few cents either side of the note, slowly, and a note that is not slid into starts a little under and comes up. 0 is exactly on the note; 0.5 is a singer; 1 is unsure | 0 to 1 | 0 | 0 | 0 |
 | `swell` | How much a held note swells and falls back, as a bow or a breath leans into it. 0 holds it level; 1 starts it at half its level and duller | 0 to 1 | 0 | 0 | 0 |
 | `decay` | Seconds the level of a held note takes to fall to what `sustain` holds it at, counted from its start. It says nothing while `sustain` is 1 | 0.005 to 10 | 0.3 | 0.3 | 0.3 |
 | `sustain` | The share of its level a note is held at once it has fallen. 1 holds all of it: the note does not fall while it is held. 0 lets it die away under the hand: a note struck, not held | 0 to 1 | 1 | 1 | 1 |
@@ -1289,6 +1290,49 @@ bright. The filter comes first and still says how bright the voice is. A
 vowel is a choice and not a number, so no curve moves it. It tells most on
 a sound rich in harmonics: a sawtooth, several `voices`, a low or middle
 note; a high note has too few harmonics to fill a mouth.
+
+A voice may go **from vowel to vowel**: `vowel a o u` gives the first note
+« a », the next « o », the next « u », and round again, up to eight. The
+mouth moves from one to the next in a few hundredths of a second under a
+note that starts while another sounds, as it does inside a word; after a
+silence it is there as the note starts. Each pass of a section starts from
+the first again, so the vowels fall on the same notes every time. `off`
+is not one of them: it stands alone. The strings keep to one vowel. On the
+pad, and on a line of the piece's own, which have a few notes to
+themselves, each of those goes round for itself.
+
+**`singer`** says who sings: `soprano`, `alto`, `tenor` or `bass`, and
+`singer off`, the default, for no one. It needs a vowel. A singer has a
+mouth of their own size, a tenor's being the one the vowels are written
+for, a bass's larger and darker, an alto's and a soprano's smaller and
+brighter. And a singer opens the mouth going up: the first band of the
+vowel never stays under the note, it follows it, and the two above keep
+their distance. Without that a note above the first band has nothing of
+itself let through, which is the thin top of a bare vowel; with it a high
+note keeps its body, and every vowel leans towards « a » at the top, as a
+soprano's do. The mouth moves to its new shape as it does between two
+vowels.
+
+Neither makes a voice louder: a mouth is still tuned to each note. A voice
+that rises in power is written with curves, as any line is: its `level`,
+its `cutoff`, which is how open the throat is, and its `vibrato`.
+
+```text
+[sound lead]
+voices 1
+detune 0
+vowel u o a
+singer soprano
+drift 0.5
+noise 0.08
+swell 0.4
+
+[rise]
+bars 8
+lead.level: 0.45 > 1.3
+lead.cutoff: 1400 > 5000
+lead.vibrato: 0.003 > 0.012
+```
 
 `[sound strings]` has five settings, and takes a `vowel` as well: with
 one, the string machine is a choir. It may also name an instrument that

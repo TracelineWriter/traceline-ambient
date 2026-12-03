@@ -290,8 +290,9 @@ What is left:
   over A, which is its whole point: its chords and its bass are written
   out twice.
 - **What is chosen rather than measured is set once for the piece**: the
-  kit, a wave, a vowel. A section cannot change kit, and a voice cannot
-  go from one vowel to another.
+  kit, a wave, a vowel. A section cannot change kit. A voice goes from
+  one vowel to another since 2026-12-03, a note each, in an order set
+  once for the piece: a section cannot give it other vowels.
 - **A written line on an instrument.** Built on 2026-11-29: the sound
   block of a line of single notes names an instrument, sampled, struck,
   the recorded piano or a string machine, and the line's notes go to it;
@@ -2927,6 +2928,55 @@ sequence; struck instruments made from their modes (`marimba`, `vibes`,
 set by measure. What has been heard in a piece and approved: the vowel,
 the choir, the wall of voices, the vibraphone, the kalimba, the bowl and
 the hand drum.
+
+**A singer on the mouth** (built on 2026-12-03, and one sketch chosen). The
+author asked whether a voice could be made that sings as a singing
+synthesiser does, and then for one that rises in power as a soprano
+does. The engine had most of a voice made from formants already: a
+sawtooth for the cords, the filter for the throat, a mouth of three
+bands, a slide, a late waver, a breath. Three things were added to a
+synthesiser's sound, each off unless a piece asks:
+
+- `vowel a o u`: several vowels, a note each and round again, the mouth
+  moving from one to the next in seven hundredths of a second under
+  joined notes.
+- `singer soprano`, `alto`, `tenor` or `bass`: a mouth of the singer's
+  size, whose first band follows a note that rises above it, with the
+  two above kept a third higher each at the least. It is what a soprano
+  does at the top, and why a bare vowel thins there.
+- `drift`: a pitch that wanders up to 14 cents either side and starts
+  each note up to 45 cents under, coming up in a few hundredths of a
+  second.
+
+Measured, in tests: on an A at 880 Hz sung on « i », whose first band
+is at 270, a soprano has more than twice the share of the note itself
+that the bare mouth leaves, and is not louder; a voice on « u » and
+« i » is dark, bright and dark again on three joined notes. Eight
+shipped pieces, six minutes of each, render as they did, to the bit:
+Chapel, Shore, Daemon Eleison, Nebula II and VII, the three of
+Solstice.
+
+Three sketches play the same eight bars, a line climbing from D5 to D6
+and growing by curves on its level, its filter and its waver:
+`pieces/sketches/voice-soprano-bare.txt`, the mouth as it was,
+`voice-soprano.txt`, a soprano with a drift, and
+`voice-soprano-vowels.txt`, the same from « u » to « o » to « a ». The
+voice alone rises by 14 dB from the first bar to the last in each, the
+piece's own fade in counted. **The author chose the third on
+2026-12-03**, the soprano from vowel to vowel, as the one to go on
+from. Heard that day: its top is bright, and its vowels tell more
+between the low notes and the high, but its notes want holding longer,
+as the soprano on one vowel holds them. A fourth sketch,
+`voice-soprano-mix.txt`, mixes the two: fewer and longer notes, « u »
+and « o » in turn low down, and the C and the D at the top held two
+bars each on « a ». **The author heard it the same day and said it
+was good.** It stays a sketch.
+
+Left: the mouth has three bands of one sharpness, and no ring of a
+trained voice near 3 kHz; the cords are a sawtooth, whose top is as
+strong sung softly as loudly unless a curve closes the filter; nothing
+says a consonant; and the vowels go round in an order, where words
+would be written under the notes.
 
 **A crack where a sung note began over the one before** (2026-12-02).
 Heard by the author as cracks in a sketch whose lead has a vowel. A

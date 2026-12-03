@@ -74,8 +74,8 @@ use crate::groove::{
 use crate::instrument::{Instrument, Label};
 use crate::piece::{
     note_name, Aim, Arp, Bite, Curve, DrumKit, Home, Layer, Lfo, LfoShape, Line, Machine, Mark,
-    Named, Pass, Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel,
-    Wave, What, WindProfile, BAR, CHORD, LINES,
+    Named, Pass, Patch, Piece, Played, Section, Setting, Singer, Sits, Slot, Sounds, Table, Track,
+    Vowel, Wave, What, WindProfile, BAR, CHORD, LINES, VOWELS_MOST,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2723,11 +2723,66 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
                 None => return Err(format!("the {machine} has no setting called « vowel »")),
             },
         };
-        *vowel = Vowel::NAMED
+        let named = |word: &str| {
+            Vowel::NAMED
+                .iter()
+                .find(|(known, _)| *known == word)
+                .map(|(_, vowel)| *vowel)
+        };
+        let mut words = value.split_whitespace();
+        let first = words.next().unwrap_or(value);
+        let rest: Vec<&str> = words.collect();
+        if rest.is_empty() {
+            *vowel = named(first).ok_or_else(|| {
+                format!("« {value} » is not a vowel: write a, e, i, o or u, or off")
+            })?;
+            // One vowel alone takes the place of any that went round.
+            if let Some(patch) = synth_patch(sounds, machine) {
+                patch.after = [Vowel::Off; VOWELS_MOST - 1];
+            }
+            return Ok(());
+        }
+        // Several: a voice that goes from one to the next, a note each.
+        let Some(patch) = synth_patch(sounds, machine) else {
+            return Err(format!(
+                "the {machine} keeps to one vowel: write « vowel a », e, i, o or u, or « vowel off ». A synthesiser goes from one vowel to the next, as in « vowel a o u »"
+            ));
+        };
+        if rest.len() > VOWELS_MOST - 1 {
+            return Err(format!(
+                "« vowel {value} » is {} vowels: a voice goes round {VOWELS_MOST} at the most",
+                rest.len() + 1
+            ));
+        }
+        let sung = |word: &str| {
+            named(word).filter(|vowel| *vowel != Vowel::Off).ok_or_else(|| {
+                format!(
+                    "« {word} » is not a vowel a voice can go to: write a, e, i, o or u, as in « vowel a o u ». « off » stands alone, as « vowel off »"
+                )
+            })
+        };
+        let mut after = [Vowel::Off; VOWELS_MOST - 1];
+        let first = sung(first)?;
+        for (place, word) in rest.into_iter().enumerate() {
+            after[place] = sung(word)?;
+        }
+        patch.vowel = first;
+        patch.after = after;
+        return Ok(());
+    }
+    // Who sings is a choice as well.
+    if name == "singer" {
+        let patch = match synth_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => return Err(format!("the {machine} has no setting called « singer »")),
+        };
+        patch.singer = Singer::NAMED
             .iter()
             .find(|(known, _)| *known == value)
-            .map(|(_, vowel)| *vowel)
-            .ok_or_else(|| format!("« {value} » is not a vowel: write a, e, i, o or u, or off"))?;
+            .map(|(_, singer)| *singer)
+            .ok_or_else(|| {
+                format!("« {value} » is not a singer: write soprano, alto, tenor or bass, or off")
+            })?;
         return Ok(());
     }
     // A synthesiser's shape is a choice, not a number.
@@ -7319,6 +7374,50 @@ kick: as floor
     }
 
     #[test]
+    fn a_voice_is_given_vowels_to_go_round_a_singer_and_a_drift() {
+        let piece = |lines: &str| format!("{lines}\n[a]\nbars 1\nlead: a4:16");
+        let read = Piece::parse(&piece(
+            "[sound lead]\nvowel a o u\nsinger soprano\ndrift 0.4",
+        ))
+        .unwrap();
+        let lead = read.sounds.lead;
+        assert_eq!(lead.vowel, Vowel::A);
+        assert_eq!(lead.after[..3], [Vowel::O, Vowel::U, Vowel::Off]);
+        assert_eq!((lead.singer, lead.drift), (Singer::Soprano, 0.4));
+        // What a piece does not say is as it was: no one sings, one
+        // vowel at the most, a pitch on its note.
+        let plain = Piece::parse(&piece("[sound lead]\nvowel o"))
+            .unwrap()
+            .sounds;
+        assert_eq!(plain.lead.after, [Vowel::Off; VOWELS_MOST - 1]);
+        assert_eq!((plain.lead.singer, plain.lead.drift), (Singer::Off, 0.0));
+        // One vowel written after several takes their place.
+        let back = Piece::parse(&piece("[sound lead]\nvowel a o\nvowel e")).unwrap();
+        assert_eq!(back.sounds.lead.vowel, Vowel::E);
+        assert_eq!(back.sounds.lead.after[0], Vowel::Off);
+        for (lines, said) in [
+            ("[sound lead]\nvowel a off", "« off » stands alone"),
+            (
+                "[sound lead]\nvowel a y",
+                "is not a vowel a voice can go to",
+            ),
+            ("[sound lead]\nvowel a e i o u a e i o", "8 at the most"),
+            ("[sound strings]\nvowel a o", "keeps to one vowel"),
+            ("[sound lead]\nsinger mezzo", "is not a singer"),
+            (
+                "[sound strings]\nsinger alto",
+                "no setting called « singer »",
+            ),
+            ("[sound lead]\ndrift 2", "drift"),
+        ] {
+            let wrong = error(&piece(lines));
+            assert!(wrong.message.contains(said), "{said}: {wrong}");
+        }
+        // The drift is a number, and a curve moves it.
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.drift: 0 > 1").is_ok());
+    }
+
+    #[test]
     fn a_groove_says_how_worn_its_tape_is() {
         // What a groove leaves out is the shipped style's.
         let shipped = Rules::lofi().tape;
@@ -8076,6 +8175,12 @@ kick: as floor
                     defaults.sequence.vibrato_delay,
                     defaults.bass.vibrato_delay,
                     defaults.lead.vibrato_delay,
+                ),
+                (
+                    "drift",
+                    defaults.sequence.drift,
+                    defaults.bass.drift,
+                    defaults.lead.drift,
                 ),
                 (
                     "swell",

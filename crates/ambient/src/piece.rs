@@ -282,6 +282,52 @@ impl Vowel {
     }
 }
 
+/// How many vowels a voice may go round at the most: its first and
+/// those after it.
+pub(crate) const VOWELS_MOST: usize = 8;
+
+/// Who sings, when a sound given a vowel is a singer's and not only a
+/// sound through a mouth. A singer has a mouth of their own size, and
+/// opens it as they go up: the first band of the vowel follows a note
+/// that rises above it, which is where a soprano's power at the top
+/// comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Singer {
+    /// No one: the mouth is the three bands of the vowel, wherever the
+    /// note is.
+    #[default]
+    Off,
+    /// The highest voice, with the smallest mouth.
+    Soprano,
+    /// A low woman's voice.
+    Alto,
+    /// A high man's voice: the mouth the vowels were written for.
+    Tenor,
+    /// The lowest voice, with the largest mouth.
+    Bass,
+}
+
+impl Singer {
+    pub(crate) const NAMED: [(&'static str, Self); 5] = [
+        ("off", Self::Off),
+        ("soprano", Self::Soprano),
+        ("alto", Self::Alto),
+        ("tenor", Self::Tenor),
+        ("bass", Self::Bass),
+    ];
+
+    /// How many times higher than written the bands of a vowel sit in
+    /// this singer's mouth: a shorter mouth rings higher.
+    pub(crate) fn mouth(self) -> f32 {
+        match self {
+            Self::Off | Self::Tenor => 1.0,
+            Self::Soprano => 1.17,
+            Self::Alto => 1.1,
+            Self::Bass => 0.92,
+        }
+    }
+}
+
 /// Which part of a sound a synthesiser's filter lets through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Pass {
@@ -469,6 +515,17 @@ pub struct Patch {
     /// The vowel its sound is given, if any: a voice rather than a
     /// synthesiser.
     pub vowel: Vowel,
+    /// The vowels it goes on to after that one, a note each, and round
+    /// again: its mouth moves from one to the next. The first `Off` ends
+    /// them, and with none it keeps to `vowel`.
+    pub after: [Vowel; VOWELS_MOST - 1],
+    /// Who sings, if its vowel is a singer's: see [`Singer`].
+    pub singer: Singer,
+    /// How unsteady its pitch is, from `0`, exactly on the note, to `1`:
+    /// it wanders a few cents either side, slowly, and a note that is
+    /// not slid into starts a little under and comes up, as a voice
+    /// does.
+    pub drift: f32,
     /// The shape of its oscillators.
     pub wave: Wave,
     /// For a square wave: the share of each cycle it spends up, from
@@ -915,6 +972,7 @@ pub(crate) enum Setting {
     Vibrato,
     VibratoRate,
     VibratoDelay,
+    Drift,
     Swell,
     Decay,
     Sustain,
@@ -968,7 +1026,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 63] = [
+    pub(crate) const NAMED: [(&'static str, Self); 64] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -982,6 +1040,7 @@ impl Setting {
         ("vibrato", Self::Vibrato),
         ("vibrato_rate", Self::VibratoRate),
         ("vibrato_delay", Self::VibratoDelay),
+        ("drift", Self::Drift),
         ("swell", Self::Swell),
         ("decay", Self::Decay),
         ("sustain", Self::Sustain),
@@ -1058,7 +1117,7 @@ impl Setting {
             Self::Vibrato => (0.0, 0.05),
             Self::VibratoRate => (0.5, 12.0),
             Self::VibratoDelay => (0.0, 8.0),
-            Self::Swell | Self::Sustain => (0.0, 1.0),
+            Self::Swell | Self::Sustain | Self::Drift => (0.0, 1.0),
             Self::Decay => (0.005, 10.0),
             Self::Detune => (0.0, 50.0),
             Self::Voices => (1.0, 7.0),
@@ -1307,6 +1366,7 @@ impl Sounds {
             Setting::Vibrato => &mut patch.vibrato,
             Setting::VibratoRate => &mut patch.vibrato_rate,
             Setting::VibratoDelay => &mut patch.vibrato_delay,
+            Setting::Drift => &mut patch.drift,
             Setting::Swell => &mut patch.swell,
             Setting::Decay => &mut patch.decay,
             Setting::Sustain => &mut patch.sustain,
@@ -1436,6 +1496,9 @@ impl Default for Sounds {
             detune: 0.0,
             voices: 2.0,
             vowel: Vowel::Off,
+            after: [Vowel::Off; VOWELS_MOST - 1],
+            singer: Singer::Off,
+            drift: 0.0,
             wave: Wave::Saw,
             width: 0.5,
             ratio: 1.0,
@@ -1509,6 +1572,9 @@ impl Default for Sounds {
             detune: 8.0,
             voices: 2.0,
             vowel: Vowel::Off,
+            after: [Vowel::Off; VOWELS_MOST - 1],
+            singer: Singer::Off,
+            drift: 0.0,
             wave: Wave::Saw,
             width: 0.5,
             ratio: 1.0,
@@ -1594,6 +1660,9 @@ impl Default for Sounds {
                 detune: 0.0,
                 voices: 2.0,
                 vowel: Vowel::Off,
+                after: [Vowel::Off; VOWELS_MOST - 1],
+                singer: Singer::Off,
+                drift: 0.0,
                 wave: Wave::Saw,
                 width: 0.5,
                 ratio: 1.0,
@@ -1668,6 +1737,9 @@ impl Default for Sounds {
                 detune: 14.0,
                 voices: 3.0,
                 vowel: Vowel::Off,
+                after: [Vowel::Off; VOWELS_MOST - 1],
+                singer: Singer::Off,
+                drift: 0.0,
                 wave: Wave::Saw,
                 width: 0.5,
                 ratio: 1.0,
