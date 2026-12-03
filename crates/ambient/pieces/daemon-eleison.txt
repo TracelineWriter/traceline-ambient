@@ -108,6 +108,8 @@ level 0.75
 # Recorded instruments leave the top of the sound empty: the bed of air
 # would be heard alone there, as hiss.
 air 0.2
+# The piano is struck on the first beat: nothing rises from silence.
+rise 0
 play intro theme build chorus riff verse bridge last amen
 
 # The two themes are written to be sung, like the refrain, and lower
