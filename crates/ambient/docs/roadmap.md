@@ -133,15 +133,24 @@ audio; that launch is not a listening check.
 A piece is still written in a text editor; a graphical score editor is
 left for later.
 
-Left, of the switches for sounds, and noticed by the author on Landing
-on 2026-12-01:
+Noticed by the author on Landing on 2026-12-01, of the switches for
+sounds, and built on 2026-12-02:
 
-- **The band of a groove is one sound.** In a lofi piece the piano, the
-  bass, the drums and the melody are all the band's, so its switch takes
-  out nearly everything, and nothing leaves the bass alone or the drums
-  out. Wanted: a name for each of the band's players, which `heard`
-  decides and the band's mix has to obey, with a render identical to the
-  bit when everything is heard.
+- **The band of a groove was one sound.** In a lofi piece the piano, the
+  bass, the drums and the melody are all the band's, so its switch took
+  out nearly everything, and nothing left the bass alone or the drums
+  out. Each player now has a name `heard` decides and the band's mix
+  obeys: `keys`, `bass` and `drums`, with `band` for the three. `bass`
+  and `drums` are also the machines of those names, so one switch is
+  the bass whoever plays it. A player is turned down before the tape,
+  and the hiss and the crackle stay while one of them is heard. With
+  everything heard the render is identical to the bit: thirty-four
+  renders, every shipped piece, Attic whole and for headphones, and the
+  lofi style on two seeds. Tests pin the names and that each player is
+  heard alone and left out. Measured and tested, not heard: no one has
+  listened to a player alone. Left: the melody apart from the chords,
+  both being the piano's, and the hats apart from the kick and the
+  snare.
 
 Done since, on 2026-12-01: the window has a switch only for the sounds
 the piece gives something to play, which `heard` says: Landing, which
@@ -549,6 +558,64 @@ What is left:
   settled; a piece alone has no way to end but to be cut, so its number
   is seldom one; and the loops, the band and the drone are not read, so
   a section where they play on is read as if they did not.
+- **Each line alone, section by section, measured and not heard.**
+  Built on 2026-12-02, after a sketch where the author heard three
+  things `check` had said nothing of: cracks, a verse that fell away
+  after its refrain, and a piano that could not be heard. Each was then
+  found by hand, rendering every line alone and measuring it section
+  by section. `check` now does that. It plays each written piece
+  through once, whole and then once for each of its sounds alone, cuts
+  each render into the sections played, and gives a table of the
+  loudness of the whole and of each line in each. Under the table it
+  marks the melody, `lead` or the line `--melody` names, where it is
+  more than 4 dB under what it was in the section before; a line that
+  starts a note in a section and is more than 20 dB under the loudest
+  line there; and a click, a step from one sample to the next of a
+  hundredth of full scale or more that is two and a half times the
+  largest step within four hundredths of a second of it. `--fall`,
+  `--under` and `--no-clicks` make each fail the command; without
+  them they are places to listen. The drums and the band are left out
+  of the last two: a stroke is a jump by design, and too short for its
+  loudness to say how well it is heard.
+
+  Where a section starts is read from the piece as the default seed
+  plays it, by the walk that already found a piece's last note: each
+  step as long as the tempo makes it there, the order followed where
+  it offers a choice, and a piece that loops played to the end of its
+  order, once.
+
+  The click is set on the one that was heard. On a lead of three
+  sawtooths sung on « o », notes joined, the engine as it was before
+  the crack was cured has nine such steps in eleven seconds, between
+  2.6 and 7.3 times the largest step near them; as it is now, no step
+  of that line stands above its neighbours at all. A test holds the
+  line to that.
+
+  Run on the 28 shipped pieces written in sections, with no bank: no
+  click, no line more than 20 dB under the loudest of a section it
+  plays in, and one melody that falls, the lead of Nebula into its
+  last section, `drift`, 5.6 dB under what it was in `theme`, where
+  the whole falls 6.7. That piece was approved by ear as it is: the
+  mark is a place to listen and nothing more.
+
+  Run again with both banks: still no click and no line far under
+  another, and five melodies that fall. Nebula's is the same. The lead
+  of Blazing Rides I falls 4.2 dB into `echo` and 11.6 into `leave`,
+  on the bank's horn; on the synthesiser that stands in for it, it
+  rises by 0.8 there. Solstice's falls 4.5 dB into `prayer`, and the
+  lion's 5.3 into `dusk`. So what a bank's instrument does to a line's
+  level is only seen with the bank, and under each table `check` names
+  the lines it heard as a stand-in.
+
+  None of this is heard, and the thresholds are set on one sketch.
+
+  Left: a line alone is that line with its share of the echo and the
+  room, not what is left of it under the others, so nothing here says
+  what another line hides; what is cast and not written has its level
+  said and is never marked, since nothing says where it plays; a
+  melody is compared with the section just before and no further
+  back; and it is one render for each line, a quarter of an hour for
+  the shipped pieces on the machine it was written on.
 - Triplets, other time signatures, ties across a bar.
 - Errors that propose the fix, and a `check` command that reads a file
   and says what it will play (sections, lengths, who plays) without
@@ -781,12 +848,23 @@ heard only where a line says so:
   yet the power of a real choir. The piece itself is not changed.
   Measured: the bank's choir alone stands 0.1 dB under the string
   machine alone through the two pairs of themes, and 0.7 dB under it on
-  the last chord.
+  the last chord. **Put into the piece on 2026-12-02, at the author's
+  word**: the file its parts share names the bank's choir for the
+  strings, with no stand-in, so that without a bank the string machine
+  sings as it did and the piece renders as it was, to the bit, part by
+  part and whole. With the bank, the choir alone stands within a decibel
+  of the string machine alone in each of the four parts, and no part of
+  the piece moves by more than 0.3 dB. **The author heard it open the
+  first part and pass from the first to the second, beside the same
+  passages as they were, and said it holds.**
 
 What is left, in the order proposed:
 
 - **Of the piece in four parts**: the author may rework it, and has not
-  heard it through since its ending was lifted. Its brass is tongued,
+  heard it through since its ending was lifted, nor since its choir is
+  the bank's: of its first two parts with that choir, only the opening
+  of the first and the passage to the second were heard. Its brass is
+  tongued,
   each note let go at nine tenths, because a note said again on a
   recorded line was silenced by the end of the one before; and `check`
   still marks four held notes in it, since it reads a held note with the
@@ -1169,16 +1247,104 @@ so:
   slices not hold together as a rhythm, the author named no place.
   Nothing was said of one way apart from the others.
 
-  Left, of a recording: it is read forwards only, and at one pace a
-  note, so there is no sound played backwards and no scratch; a slice
-  is a place in seconds, not a number, and the engine does not know a
-  recording's tempo, so nothing fits one to the bars of a piece or
-  makes it longer without lowering it; it is one channel, of 16 bits;
-  a drum grid cannot strike one, nor a generated part play one;
-  `check` and the desktop player are given none; and there is no
-  recipe that fetches recordings with their licences, as the banks
-  have. The sound it was tried on is the engine's own: a beat from a
-  record and a word are still to be given to it.
+- **A line heard through a recorded voice.** Built on 2026-12-02, for a
+  break where a synthetic piece wants a human voice saying « la la la »
+  on its melody, from an author who does not sing: a vocoder, in
+  `vocoder`. A line's sound block names the voice as a line names a
+  recording it plays, `spoken recording lala`, the file is given the
+  same way, `--recording lala=FILE.wav`, and `vocoder`, from 0 to 1 and
+  0 unless told, is how much of the line the voice takes, which a curve
+  brings in for a section. The author chose both that day, against
+  naming the recording with `vocoder` itself, and against a voice
+  played by the notes of another line: the voice starts with the
+  section, `from` seconds into its file, and again each time a section
+  starts. `bands`, 4 to 32, `follow`, the seconds a band takes to follow
+  the voice, and `consonants`, how much of the voice's own top is let
+  through, are its other settings. The recording is brought to one
+  level where it speaks when the engine is built, so that how loud a
+  take was made does not count. Without its file a line sounds as it is
+  written, and `play` says which and what to pass. A piece that names
+  no voice renders as it did, to the bit, checked on twenty-two renders
+  of a minute and a half.
+
+  Measured, in tests: the line is heard where the voice speaks, about
+  as loud as it was written, and all but gone between two syllables;
+  the line keeps its pitch and takes the bands of the vowel; a take
+  twenty times quieter gives the same; without the file, with a bank
+  that holds another, or at a `vocoder` of 0, the piece is what it is
+  without a voice, to the sample; the voice starts again with each
+  section; and the render is the same whatever the size of the blocks
+  asked for.
+
+  A sketch, `pieces/sketches/vocoder.txt`: a phrase of two bars on a
+  wall of seven sawtooths, as written, through the voice, half through
+  it, in six bands, in thirty-two, and followed over a seventh of a
+  second. No recording of a voice exists yet: its voice is the engine's
+  own, a synthesiser through a mouth saying seven syllables, rendered
+  to a file by `vocoder-voice.txt`. Measured on it: through the voice
+  the phrase is as loud as written, within half a decibel, in sixteen
+  bands and in six, and 3 dB under in thirty-two; between two syllables
+  it falls to a tenth of what it is on them.
+
+  **Heard by the author on 2026-12-02**, the six ways one after the
+  other in one file, four seconds each: it works. Nothing was said of
+  one way apart from the others, nor of the defaults, sixteen bands
+  and a fiftieth of a second. What was heard is the engine's own
+  voice, which is not one: whether a spoken « la la la » is understood
+  on a line, and whether it belongs in the break it was made for, are
+  still for the author's ear, on a take of the author's voice. The
+  levels, the span of the bands, 110 to 7600 Hz, and how wide they
+  are, are set by measure.
+
+  Left: the pad's chords, which are what a vocoder is best known on,
+  have no voice, nor has a line given an instrument; a voice cannot be
+  placed later in a section than its start, cut into syllables or said
+  in another order, which a voice played by the notes of a line would
+  give; nothing tells a consonant from a vowel, so `consonants` is the
+  top of the voice all the time it speaks; and a take is a WAV of 16
+  bits, which a telephone's recording must first be turned into.
+
+  Left then: reading backwards and slices by number, which the next
+  entry is; and what that entry leaves.
+
+- **Slices of a recording, and a note read backwards.** Built on
+  2026-12-02, the second step. Asked how a note should name a slice
+  and how a piece should say backwards, the author chose that day:
+  the pitch of the note, and a mark on the note. `slices` cuts a
+  recording into so many equal parts, from where its notes start to
+  its end, and the note is then the slice and no longer the pace:
+  middle C the first, each semitone up the next, each read as it was
+  made. A `~` before a note, a slide on a synthesiser, reads the
+  stretch that note would have read, its last moment first. A piece
+  with neither renders as it did, to the bit, checked on a hundred
+  and eighty-five renders of ten minutes.
+
+  Measured, in tests: a slice is the part of the recording it names,
+  frame for frame, and a note that names none is silent; read
+  backwards, a note starts where it would have been let go and comes
+  back, at whatever pace. A sketch, `pieces/sketches/recording-slices.txt`,
+  on the two bars of the first step cut into sixteen: the slices in
+  order, another beat made of them, that beat with every second slice
+  turned round, and the two bars backwards on one note. Measured on
+  it: in order, the slices are the two bars as made, within a frame,
+  the file being a frame short of two bars; and the loudness of each
+  backwards note, hundredth by hundredth, is that of its slice turned
+  round.
+
+  **Heard by the author on 2026-12-02**, the four one after the other
+  in one file, some five seconds each: it holds well. Asked to say in
+  which of the four, should something be wrong, the author named none.
+
+  Left, of a recording: slices are equal parts, and nothing finds the
+  strokes in one; the pace does not move inside a note, so there is no
+  scratch; the engine does not know a recording's tempo, so nothing
+  fits one to the bars of a piece or makes it longer without lowering
+  it; it is one channel, of 16 bits; a drum grid cannot strike one,
+  nor a generated part play one; `check` and the desktop player are
+  given none; and there is no recipe that fetches recordings with
+  their licences, as the banks have. The sound it was tried on is the
+  engine's own: a beat from a record and a word are still to be given
+  to it.
 
 Built elsewhere the same day, under *Music that is dark and hard*
 below, and met as `main` was brought in: what a drive does, `bite`,
@@ -1227,9 +1393,114 @@ what is said in time. Nothing here goes round faster than twenty times a
 second, where a throat that rasps beats thirty to eighty times; that was
 not tried, and no ear asked for it.
 
+- **A passage heard thin, and let open.** Built on 2026-12-02, the
+  first of the cuts, which the author chose to start with. Two curves
+  of a section, with no machine before them, say what the whole piece
+  is heard through, its room and its echo with it: `dull`, the hertz
+  above which it is taken away, and `thin`, the hertz under which it
+  is. Each is gentle, with no peak where it cuts, and at its far end
+  takes nothing. A section that says nothing hears the piece whole,
+  whatever the one before it did, the filter letting go over a few
+  hundredths of a second. A piece with neither renders as it did, to
+  the bit, checked on a hundred and eighty-nine renders of ten
+  minutes.
+
+  Measured, in tests: dulled above 300 Hz a section keeps its bottom
+  and loses three quarters of its top, and thinned under 1500 Hz the
+  other way round; the section after it is the piece whole again, to
+  the sample; and the render is the same whatever the size of the
+  blocks asked for. A sketch, `pieces/sketches/cut-thin.txt`: one
+  groove four bars at a time, as down a telephone, as from the next
+  room, opening, and whole. Measured on it: the telephone has 22 dB
+  less under 250 Hz and 17 dB less over 4 kHz than the whole, and is
+  11 dB quieter in all, nothing making up for what is taken away; the
+  next room has 41 dB less over 4 kHz and its bottom whole; and no
+  step where a section gives way to the next is larger than those of
+  the music itself.
+
+  **Heard by the author on 2026-12-02**, the four passages one after
+  the other in one file, ten seconds each: it holds. Told beforehand
+  that the telephone is 11 dB quieter than the rest, and asked to say
+  in which passage should something be wrong, the author named none.
+
+  Left, of this one: a passage is filtered as a whole or not at all,
+  not one sound of it; the filter has no peak, so it does not sing as
+  a synthesiser's does; and what it takes away is not made up for.
+
+- **A slice of what was just heard, said again.** Built on 2026-12-02,
+  the second of the cuts. A section writes it as a track of its own,
+  `again`, in spans, as a pedal is written: `x` and a length says that
+  many steps again, and a rest is the piece playing on. The first span
+  of a run says the steps just before it, and one that follows another
+  without a gap says the start of that same slice for its own length,
+  so that shorter and shorter a slice stutters. What is said is the
+  whole piece as it was heard, its room and its echo with it, and the
+  piece plays on underneath, unheard: where the saying is over it is
+  where it would have been. The engine keeps the last eight seconds
+  heard, for a piece that has such a track and for no other. A piece
+  without one renders as it did, to the bit, checked on a hundred
+  and ninety renders of ten minutes.
+
+  Measured, in tests: a beat said again is the beat before it, to the
+  sample, once the change has been eased over sixty-four frames; a
+  slice that follows says the first half of the same beat; the bar
+  after is the piece as it is, to the sample; and no frame of a change
+  jumps further than half as much again as the music does. A sketch,
+  `pieces/sketches/cut-again.txt`: a groove as it is, then with a fill
+  made of its second beat said again and halved, then climbing, a
+  beat said four times, half of it eight and a quarter of it sixteen.
+  Measured on it: each slice is the stretch it should be, within the
+  last bit of a file of 16, and the largest step is that of the
+  groove left alone, within a tenth.
+
+  **Heard by the author on 2026-12-02**, the three passages one after
+  the other in one file, ten seconds each: it holds. Asked whether
+  the fill is one that would be played or a record that skips, and
+  whether the climb climbs, the author said no more than that.
+
+  Left, of this one: a slice is of the whole piece, not of one sound;
+  it is said as it was, never backwards, slower or higher; and it is
+  counted in steps from where it is said, so it cannot reach further
+  back than the steps just before it.
+
+- **The room and the echoes, shut.** Built on 2026-12-02, the third
+  and last of the cuts. Two curves of a section, with no machine
+  before them: `room` is how much comes back from the reverberation,
+  its first walls with it, and `echoes` how much from the echoes, the
+  tape's and each synthesiser's own, from 1 to 0. What each sound
+  sends there is not changed: they shut what comes back, tails and
+  all, over a few thousandths of a second. A piece with neither
+  renders as it did, to the bit, checked on a hundred and ninety-one
+  renders of ten minutes.
+
+  Measured, in tests: with both shut, a second after a note far in
+  both, nothing is left but the air of the piece, and each alone
+  leaves the other's share; the room shut goes on unheard, and the
+  section after it is what the piece would have been, to the sample;
+  the echoes go on too, but what they would have sent to the room was
+  not sent, and the room after them is not what it was. A sketch,
+  `pieces/sketches/cut-room.txt`: a groove with its drums and its
+  line far in the room, as it is, then with both shut, then with both
+  let back through four bars. Measured on it: shut, the passage is
+  0.2 dB quieter in all, the room and the echoes being a small part
+  of so full a groove; and no step where a passage gives way to the
+  next is larger than those of the music itself.
+
+  **Heard by the author on 2026-12-02**, the three passages one after
+  the other in one file, ten seconds each: it holds. Told beforehand
+  that the passage shut is only 0.2 dB quieter, and offered a barer
+  sketch should the difference hardly be heard, the author asked for
+  none.
+
+  Left, of the cuts: a tape that stops, which is a pace and a pitch
+  that fall together, is none of the three. Of this one: the room and
+  the echoes are shut for the whole piece, not for one sound, which a
+  sound's own `reverb` and `echo` already do; and a curve moves in
+  straight lines, so shut at once is another section.
+
 What is left, in the order proposed: of a recording played by a
-piece, what the entry above leaves; the cuts; and the cast, which is
-the entry on the desk.
+piece, what its entry leaves; of the cuts, what theirs leaves; and
+the cast, which is the entry on the desk.
 
 ## Music that is dark and hard
 
@@ -1439,10 +1710,12 @@ What is left, by what the sketches ran into:
   and not something a measure can say: that none of them is some
   existing riff. Not heard: their « open » sections, where the second
   and the third change the chords under the pad.
-- **A piece from that riff, « Foundry ».** `pieces/foundry.txt`,
-  1:57: the riff alone, doubled, over a pad, a bar that holds and
-  rolls into a theme, the theme and its answer, the riff again, and
-  an end on the bar that stops. Every sound in it is one an ear has
+- **A piece from that riff, « Foundry ».** Kept as a sketch,
+  `pieces/sketches/foundry.txt`, 1:57: the riff alone, doubled, over
+  a pad, a bar that holds and rolls into a theme, the theme and its
+  answer, the riff again, and an end on the bar that stops. It was
+  first put among the shipped pieces, which the author had not asked
+  for, and moved back the same day. Every sound in it is one an ear has
   passed on a sketch. Three themes were proposed over the riff,
   `brut-theme-long.txt`, `brut-theme-stops.txt` and
   `brut-theme-fall.txt`. **Heard by the author on 2026-12-02: the
@@ -1471,6 +1744,22 @@ What is left, by what the sketches ran into:
   a quarter of a second of the piece starting over. Nothing else was
   said of the form, of the « open » section, where the pad holds E
   under the riff's F, or of the end.
+  The theme then said one thing, the same phrase of four bars three
+  times in four. Its sixteen bars were written again three ways:
+  `foundry-theme-varied.txt`, the phrase turned upward the second
+  time; `foundry-theme-second.txt`, a second idea in short notes that
+  stops where the riff stops; `foundry-theme-grown.txt`, the phrase a
+  third higher. No note of them is held a semitone from the riff,
+  read in the notes before they were heard. **The author chose the
+  second by ear**, the three one after the other, and the piece takes
+  it. The riff came back after the theme as it was before it, eight
+  bars the same as « open ». That return was made again three ways:
+  `foundry-back-short.txt`, four bars only; `foundry-back-bare.txt`,
+  four bars of the bass and the kick alone, then the rest at once;
+  `foundry-back-echo.txt`, the theme's second idea under the last
+  four bars. **The author chose the second by ear**, each heard from
+  the close of the theme to the end. Not said: whether the piece
+  through holds with its new theme and its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
@@ -1493,6 +1782,20 @@ What is left, by what the sketches ran into:
   a second, and does not follow the tempo; a line given an instrument
   takes none of it, and what a line sent to the echo does not give way.
 - The rest is the entry on the desk.
+
+Looked at on 2026-12-02: what a driven sound folds back, the tones
+that belong to no note. Measured on one held note of one oscillator,
+from A2 to E6, as what is not a harmonic of it: a sound that is not
+driven keeps it 64 dB under itself or lower; `fuzz` 26 to 45 dB under,
+nearly as much at a `drive` of 0.3 as at 1; `fold` driven all the way
+through a filter at 6 kHz 10 to 18 dB under; `soft` 25 to 39 dB under
+there, and 54 or lower through a filter at 1500 Hz. No shipped piece
+uses `fuzz` or `fold`; nineteen sketches do, Foundry among them. A
+fuzz cut between the frames folded back 14 dB less on those notes, at
+the same level; in twelve bars of Foundry it stood 37 dB under the
+music. Heard: the author listened the same day to those bars with the
+fuzz as it is and with that one, and kept the fuzz as it is. `fold`
+and a bright `soft` were measured and not heard.
 
 ## A way in and a way out: MIDI, stems, files to hand on
 
@@ -1572,6 +1875,46 @@ says nothing must sound exactly as it does now.
 - Two other entries are this one seen from a side: a piece that chooses
   where its machines stand, under enveloping sound, and each sound in a
   file of its own, under a way in and a way out.
+
+Built on 2026-12-02, of what a room is: `walls`, a setting of the piece,
+gives the room its first echoes. The reverberation answers a sound 97 ms
+after it and gives nothing before, a tail behind an instrument that
+stands nowhere; twelve echoes between 11 and 74 ms now come in between,
+of what each sound sends to the reverberation. Heard: the author
+listened on 2026-12-02 to one passage of Lantern without them and with
+them at `1`, three bars of the arpeggio alone and seven with the bass
+and the strings, and kept them. Measured on that passage: what they add
+stands 17 dB under the whole, which is 0.15 dB louder for it. With none
+asked, six renders, of four pieces and the two styles, are the same to
+the bit before and after. No shipped piece asks for them, Lantern
+included: which do is not said. Left: it is one amount for the whole
+piece, every sound has the same walls at the same distance, and nothing
+was heard on headphones, on sampled instruments or under a band.
+
+Built on 2026-12-02, the first of those settings: `pan`, where a
+sequence or a lead stands between left and right, and around the
+listener for headphones. The fixed cast stays: the setting's default is
+the place each line had, and a line that is moved keeps its weight.
+Measured: with none written, 35 renders, of every shipped piece and of
+Foundry, five of them for headphones, are the same to the bit before and
+after. Heard: the author listened the same day to the sketch `pan`,
+the arpeggio of Lantern where a sequence stands, then crossing from the
+left to the right under a lead that does not move, and kept the
+setting. Nothing was heard for headphones. Braid is the first piece to
+write it: its two sequences, which weave one figure, stand at -0.5 and
+0.5 where two lines of a kind stand at 0.22 either side. The author
+chose that on 2026-12-02 from twenty seconds of the piece as it was
+and with them apart; measured there, what its two sides do not share
+went from 13.4 dB under what they share to 8.3. Lantern is the second:
+its arpeggio, which is its melody, stands in the middle, at 0. The
+author chose that the same day from twenty seconds of the piece as it
+was and with the arpeggio there. Measured: alone, the arpeggio no longer
+leans left by 3.5 dB, and is narrower for it, its echo answering from
+the middle too, what the two sides do not share going from 6.9 dB under
+what they share to 12.3; once the bass and the strings are in, nothing
+measured moves. Left: the bass, the pad, the strings, the drums and
+the echo are not placed by the piece, nor a line given an instrument;
+and a second line stays where it was when its first is moved.
 
 ## A piece that lasts for hours
 
@@ -1680,6 +2023,9 @@ What exists:
   second one of the same recordings, kept under a number of its own, and
   the bank holds a recording once however many instruments play it: the
   short strings add nothing to its weight.
+- `spelled`, built on 2026-12-02: a take whose bank says by modulators
+  how a note is played by its strength and its height has them written
+  into its zones, for a player that reads none. The piano is taken so.
 - **The selection, settled by ear (2026-11-29).** Twenty-four instruments
   were each heard alone, recorded against the engine's own. Twenty are
   taken from the general bank: every bowed and blown one, the choir, the
@@ -1705,6 +2051,20 @@ What is left:
   measure made on 2026-11-27 said that, played softly, the general bank's
   piano has almost nothing above 2 kHz (-54 dB) where Salamander has
   -20 dB; by ear, heard alone, the general bank's was the one kept.
+  That piano was not the one its bank means. Found on 2026-12-02: the
+  general bank opens the piano's filter with the strength of a note and
+  joins its three layers by modulators, and what plays our bank reads
+  none: the piano was played through a filter shut at 300 Hz, and a
+  note struck between 0.78 and 1.125 of the usual strength was twenty
+  decibels under one struck harder. The recipe now takes it `spelled`:
+  the tool writes into the zones what the modulators say of a note.
+  Measured: one note grows steadily with its strength, the layers meet
+  within a decibel and a half, and a phrase at a `strike` of 1 is
+  within a decibel of the engine's own piano. No shipped piece plays
+  this piano, and Chapel renders as it did, to the bit; the piano
+  sketches are louder and brighter. Not heard: the choice between the
+  two pianos was made on the one with its filter shut, and is to be
+  heard again.
 - **Cutting a detailed instrument down further.** Salamander is sixteen
   strengths of about 80 MB each; kept up to strength 80 it is still
   780 MB. To be
@@ -2069,7 +2429,19 @@ What is left:
   the last changes to its sounds. It is to be heard through again.
 - Mirage, outside the album, was reworked the same way: a hand drum, a
   call ornamented each time, and three new passages. Two of the melodies
-  sketched for it are not used.
+  sketched for it are not used. On 2026-12-02 its road was heard to
+  sound odd on the chord of F, where the sequence played the ostinato
+  moved up a degree: F, C, F and the scale's G sharp, with no line over
+  it. Heard beside the figure written for that chord, on one excerpt of
+  the second road, the figure was kept; the first road has it too and
+  was not heard apart.
+  Its harmony turned on four chords, E, F, E and D minor, in every
+  section that had any. The same day two passages that leave them were
+  sketched, `pieces/sketches/mirage-away-a.txt` and `-b.txt`, and heard
+  between two turns of the road as it was before that figure: eight bars
+  held on F were taken over eight in A minor, and put after the solo,
+  before the road comes back. Heard as a sketch only: the piece as a
+  whole, with the passage where it now is, is to be heard.
 
 ## A loudness that does not depend on chance
 
@@ -2101,6 +2473,40 @@ on the loudest passages with a slow compressor, and keeps peaks under
 measures. The album finished as one file needed 2.2 dB and no limiting.
 It is not in the engine: a piece played live is as loud as its `level`
 makes it.
+
+Looked at on 2026-12-02: the engine's last stage, the soft curve every
+piece leaves through. Measured over three minutes of Lantern, Nebula VI,
+Attic, Shore and Cloister, rendered with it and without: what it adds
+stands 34 to 46 dB under the music, nearly all of it under 6 kHz, it
+takes 0.05 to 0.2 dB of level, and the limiter before it never acts on
+those five. Heard: the author listened the same day to the 22 seconds of
+Nebula VI it touches most, as they are and without the curve, at the
+same level, and kept the curve.
+
+Built on 2026-12-02: a second answer to a peak, for music with drums. A
+piece turned up past the limiter dipped on every kick: the limiter turns
+the whole mix down for a peak and lets go over half a second. Measured on
+a piece with a kick on every beat, at `level 1.25`, by comparing it with
+the same piece played too quietly for any limiter: the mix moved by
+3.2 dB from one sixteenth to the next. `clip`, in a piece's header, has so
+many decibels of a peak flattened instead, and the limiter answer only
+what passes that; with `clip 3` the same passage moved by 0.5 dB and came
+out 1 dB louder, 4.5% of its samples above the knee where the flattening
+starts. `render --finish --clip 3` does the same for a loud master, on a
+curve rebuilt four times finer than the samples so that the ceiling holds
+between them: finished at -9 LUFS, that passage moved by 1.1 dB where it
+moved by 2.9, and the fourth part of Blazing Rides finished at -11 LUFS
+asked nothing of the limiter where it asked 3 dB. A piece without `clip`
+and a render without `--clip` are identical to the bit to what they were:
+checked on seven renders, pieces, a seed, the lofi style, a playlist and a
+finished one. All of this is measured. Heard once, and kept by the
+author on 2026-12-02: one piece with a kick on every beat, at `level 1.25` with
+`clip 3`, finished at -9.5 LUFS with `--clip 3`. From how many decibels
+a flattened kick sounds crushed has not been heard: the « 3 or 4 » of
+the notation is an estimate.
+The engine's own flattening is done on the samples, with no finer curve:
+what it adds above half the sample rate folds back, which the soft stage
+of a piece without `clip` does too.
 
 What is left:
 
@@ -2195,7 +2601,8 @@ What is left is mostly for the day the engine is in the application:
 - A written piece is about a decibel narrower in stereo since the lead
   came to the middle. If that is missed on loudspeakers, widen the strings
   and the echo, not the two voices.
-- A piece cannot choose where its machines stand.
+- A piece chooses where its sequences and its leads stand, with `pan`,
+  and nothing else: see *A desk the piece sets*.
 - The lofi band is placed as the stereo mix it makes, not player by
   player; a synthesiser of several voices is thick and not wide, being one
   sound in one place.
@@ -2620,7 +3027,9 @@ line plays are still what this row asks for.
   dB under the harp; and named `piano`, the engine's own, it sounds
   with a bank or without, 7 dB under the harp. So it is the general
   bank's piano that has nothing at soft strengths, and nothing of the
-  engine's. The two sketches were heard with the bank and found good.
+  engine's. The cause was found the same day and the piano is taken
+  otherwise since: see *What goes in the second bank*. The two
+  sketches were heard with the bank and found good.
   Not heard in a piece.
 
   Left: a cloud is made of its own sound and of nothing else; the
@@ -2706,6 +3115,31 @@ line plays are still what this row asks for.
   beside the piece, which keeps its electric piano. No shipped piece has
   a band on the piano. The tape's wobble does not reach the piano, and
   it stays in equal temperament.
+  The strings under A2 were then told above their first partials as
+  those above them are: measured, their eighth to twenty-third partials
+  started 4 to 10 dB too loud. Heard on eight low notes after the
+  recording and after the piano as it was, the author found them better
+  so and kept it (2026-12-02), and heard the lowest note, A0, stay
+  different from the recording: measured, it holds 7 to 9 dB too little
+  between 1250 and 2500 Hz. Each of those strings was then asked again
+  what the recording holds, span by span, where the measure finds few
+  of its high partials: that brings A0 to within 3 dB there. Heard after
+  it on eight of the lowest notes, the author found it better and kept
+  it (2026-12-02), and heard a vibration that does not belong as a note
+  ends, one that sings a little. What was first written here of it,
+  that a low note let go stops falling, was wrong: a measure taken at
+  the cut end of a file. Measured again, partials dip and come back
+  while a note is held that do not move in the recording, the fifth of
+  A1 by 22 dB: a partial that falls in two stages is told as two tones,
+  which a law for the whole piano set a fraction of a hertz apart, and
+  apart they cancel as the first falls to the second. The two now sit
+  apart only where a string was measured to beat. Heard on six notes
+  held three seconds, after the recording and after the piano as it
+  was, the author kept it (2026-12-02). It stills more than the
+  recording in places: the sixth partial of A1 swings 10 dB there and 2
+  here. And on the very low notes it was heard to die a little too
+  soon: measured it is as loud as before all through a note, within
+  0.3 dB, and nothing was changed for that. Every key changes for it.
   Left: a partial too faint to be kept at the firm blow is
   not brought in for a hard one, and a hard note falls as the firm one
   does; the pedal's
@@ -2775,13 +3209,36 @@ line plays are still what this row asks for.
   bank: the widow's two lines come back by 1.7 dB where their
   synthesisers do by 0.8 to 1.5; the lion's two, whose first is a
   recorded horn, by 4.1 and 4.4, where theirs do by under 1, and are
-  marked. Not
-  looked into: whether that is the horn's own swell, which an ear
-  takes for the instrument, or a note heard to be played again. The
-  lion was found good by ear with the bank, and the mark undoes
-  nothing. With a bank the two columns, loudspeakers and headphones,
-  say the same to a tenth of a decibel on every line tried; why was
-  not looked into either.
+  marked.
+
+  Looked into (2026-12-03), on the lion's longest note, an E of five
+  seconds, set alone as `check` sets it. It is the recording, and
+  nothing the engine adds. With no room at all the note still comes
+  back by 3.0 dB, of the 4.1; the room that holds still adds the
+  rest. Its `echo`, its `swell` and its `vibrato` change nothing: a
+  line played by an instrument takes no echo and no swell, the render
+  is the same to the bit with them and without, and without the
+  vibrato it measures the same. Held twelve seconds, dry, the horn
+  takes two seconds to come to its level, wavering on the way, by 4
+  dB on a C a sixth above, and from there it goes round: the same
+  rise and fall of one to two decibels every three seconds or so, the
+  loop of the recording and the player's breath in it. A C measures
+  6.3 dB and a G above it 4.3, dry. So the mark is a recorded horn
+  being one, which `check` cannot tell from a note played again, and
+  no setting of the piece takes it away. The lion was found good by
+  ear with the bank, and the mark undoes nothing. Not heard for this:
+  whether an ear takes the loop's three seconds for the instrument or
+  for a machine.
+
+  The two columns, loudspeakers and headphones, say the same to a
+  tenth of a decibel with a bank, on every line tried and on the eight
+  ways that note was set. The two renders are not the same sound, so
+  the tool does render both. But a line played by an instrument is
+  not placed for headphones as its synthesiser is, which the notation
+  says among its limits: the line itself is the same in both, and what
+  differs around it does not change how far it falls and rises.
+  Nothing is amiss in the tool. Why a synthesiser's line does measure
+  differently on headphones was not looked into.
 
   The room, which the engine can do something about. Its lengths move,
   so that a long tail does not ring like metal, and what it gives back

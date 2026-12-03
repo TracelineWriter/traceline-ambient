@@ -20,7 +20,7 @@ use crate::conductor::Scale;
 use crate::events::Events;
 use crate::groove::Drum;
 use crate::groove::{Rules, WrittenChord, PLAYERS};
-use crate::instrument::Instrument;
+use crate::instrument::{Instrument, Label};
 use crate::rng::Rng;
 use crate::score::Score;
 use crate::soundfont::SoundBank;
@@ -371,6 +371,16 @@ impl LfoShape {
     ];
 }
 
+/// Where each line stands between left and right unless a piece says
+/// otherwise, as a `pan`: the lead all but in the middle, a shade to the
+/// right, the sequence leaning left without being left there, and a
+/// second line of a kind across from the first. They are what an ear
+/// settled; the mix has them as levels of its own, in `machines`.
+pub(crate) const PAN_SEQUENCE: f32 = -0.22;
+pub(crate) const PAN_LEAD: f32 = 0.05;
+pub(crate) const PAN_SEQUENCE2: f32 = 0.22;
+pub(crate) const PAN_LEAD2: f32 = -0.22;
+
 /// How one of the monophonic synthesisers is set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Patch {
@@ -516,6 +526,13 @@ pub struct Patch {
     /// a long dark note that dies in such a room falls and comes back
     /// with it, and is heard to be played again.
     pub still: f32,
+    /// Where it stands between left and right in the stereo mix, from
+    /// `-1`, all to the left, to `1`, all to the right, and around the
+    /// listener for headphones. Each line has a place of its own unless
+    /// a piece says otherwise: see [`PAN_SEQUENCE`] and those beside it.
+    /// The bass is in the middle and the pad on both sides, whatever
+    /// this says.
+    pub pan: f32,
     /// How much of a cloud of grains is laid beside it, `1` being about
     /// as loud as a full chorus: its last few seconds played back as
     /// many short pieces of it at once, either side of it. The sound
@@ -582,6 +599,26 @@ pub struct Patch {
     /// from, for a line that is given one: `0`, the default, is where
     /// the recording starts. Nothing else has a use for it.
     pub from: f32,
+    /// How many equal slices its recording is cut into, from where its
+    /// notes start to its end, for a line that is given one: the note is
+    /// then the slice, and not the pace. `0`, the default, cuts nothing.
+    pub slices: f32,
+    /// How much of the line is heard through the recorded voice its
+    /// sound names, from `0` to `1`: the notes are the line's and the
+    /// articulation the voice's. `0`, the default, is the line as it is
+    /// written; so is any amount while no recording is given.
+    pub vocoder: f32,
+    /// How many bands the voice and the line are cut into for that, a
+    /// whole number: few are a robot, many keep the vowels apart.
+    pub bands: f32,
+    /// Seconds the level of a band takes to follow the voice.
+    pub follow: f32,
+    /// How much of the top of the voice itself is let through beside
+    /// the line: the noise of its consonants, which no band can say.
+    pub consonants: f32,
+    /// The recording whose voice shapes the line, by the name the piece
+    /// calls it by, if its sound names one.
+    pub(crate) spoken: Option<Label>,
     /// What plays the line in place of the synthesiser, if the piece
     /// names an instrument for it; see [`Played`].
     pub(crate) played: Option<Played>,
@@ -819,6 +856,7 @@ pub(crate) enum Setting {
     Echo,
     Reverb,
     Still,
+    Pan,
     Cloud,
     Grain,
     Scatter,
@@ -835,6 +873,11 @@ pub(crate) enum Setting {
     Strike,
     Length,
     From,
+    Slices,
+    Vocoder,
+    Bands,
+    Follow,
+    Consonants,
     Tone,
     Phaser,
     Pump,
@@ -842,7 +885,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 55] = [
+    pub(crate) const NAMED: [(&'static str, Self); 61] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -878,6 +921,7 @@ impl Setting {
         ("echo", Self::Echo),
         ("reverb", Self::Reverb),
         ("still", Self::Still),
+        ("pan", Self::Pan),
         ("cloud", Self::Cloud),
         ("grain", Self::Grain),
         ("scatter", Self::Scatter),
@@ -893,6 +937,11 @@ impl Setting {
         ("level", Self::Level),
         ("strike", Self::Strike),
         ("from", Self::From),
+        ("slices", Self::Slices),
+        ("vocoder", Self::Vocoder),
+        ("bands", Self::Bands),
+        ("follow", Self::Follow),
+        ("consonants", Self::Consonants),
         ("length", Self::Length),
         ("tone", Self::Tone),
         ("phaser", Self::Phaser),
@@ -931,7 +980,7 @@ impl Setting {
             Self::Ratio => (0.25, 16.0),
             Self::Index => (0.0, 12.0),
             Self::Bark | Self::Tine | Self::Scan | Self::Still => (0.0, 1.0),
-            Self::Travel => (-1.0, 1.0),
+            Self::Travel | Self::Pan => (-1.0, 1.0),
             Self::Pwm => (0.0, 0.45),
             Self::Interval => (-24.0, 24.0),
             Self::Noise => (0.0, 1.0),
@@ -951,6 +1000,11 @@ impl Setting {
             Self::Level | Self::Strike => (0.0, 2.0),
             Self::Length => (0.05, 1.0),
             Self::From => (0.0, 3600.0),
+            Self::Slices => (0.0, 64.0),
+            Self::Vocoder => (0.0, 1.0),
+            Self::Bands => (4.0, 32.0),
+            Self::Follow => (0.002, 0.5),
+            Self::Consonants => (0.0, 2.0),
             Self::Phaser => (0.01, 5.0),
         }
     }
@@ -1002,8 +1056,23 @@ impl Sounds {
         // And it holds a chord for all its length, its release joining
         // one to the next.
         if machine == Machine::Pad
-            && matches!(setting, Setting::Strike | Setting::Length | Setting::From)
+            && matches!(
+                setting,
+                Setting::Strike
+                    | Setting::Length
+                    | Setting::From
+                    | Setting::Slices
+                    | Setting::Vocoder
+                    | Setting::Bands
+                    | Setting::Follow
+                    | Setting::Consonants
+            )
         {
+            return None;
+        }
+        // The bass is in the middle and the pad on both sides: neither
+        // has a place to be moved from.
+        if setting == Setting::Pan && matches!(machine, Machine::Bass | Machine::Pad) {
             return None;
         }
         // And only the pad has a chord to drive as one sound.
@@ -1085,6 +1154,7 @@ impl Sounds {
             Setting::Echo => &mut patch.echo,
             Setting::Reverb => &mut patch.reverb,
             Setting::Still => &mut patch.still,
+            Setting::Pan => &mut patch.pan,
             Setting::Cloud => &mut patch.cloud,
             Setting::Grain => &mut patch.grain,
             Setting::Scatter => &mut patch.scatter,
@@ -1101,11 +1171,22 @@ impl Sounds {
             Setting::Strike => &mut patch.strike,
             Setting::Length => &mut patch.length,
             Setting::From => &mut patch.from,
+            Setting::Slices => &mut patch.slices,
+            Setting::Vocoder => &mut patch.vocoder,
+            Setting::Bands => &mut patch.bands,
+            Setting::Follow => &mut patch.follow,
+            Setting::Consonants => &mut patch.consonants,
             Setting::Pump => &mut patch.pump,
             Setting::Tone | Setting::Phaser | Setting::Grind => return None,
         })
     }
 }
+
+/// The hertz the whole piece may be dulled above, and thinned under. At
+/// the far end of each nothing is taken away: 20 000 dulls nothing, and
+/// 20 thins nothing.
+pub(crate) const DULLS: (f32, f32) = (100.0, 20_000.0);
+pub(crate) const THINS: (f32, f32) = (20.0, 8_000.0);
 
 /// What a curve moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1119,6 +1200,14 @@ pub(crate) enum Aim {
     Intensity,
     /// How full the piece is, as the conductor hears it.
     Density,
+    /// What the whole piece is heard through: the hertz above which it is
+    /// dulled, and the hertz under which it is thinned.
+    Dull,
+    Thin,
+    /// How much comes back from the reverberation, and from the echoes,
+    /// the tape's and each synthesiser's own: `1` all of it, `0` none.
+    Room,
+    Echoes,
     /// A setting of a machine.
     Sound(Machine, Setting),
 }
@@ -1189,6 +1278,7 @@ impl Default for Sounds {
             echo: 1.0,
             reverb: 1.0,
             still: 0.0,
+            pan: PAN_SEQUENCE,
             cloud: 0.0,
             grain: 0.25,
             scatter: 0.5,
@@ -1202,6 +1292,12 @@ impl Default for Sounds {
             rate: 0.25,
             turn: 0.0,
             from: 0.0,
+            slices: 0.0,
+            vocoder: 0.0,
+            bands: 16.0,
+            follow: 0.02,
+            consonants: 0.0,
+            spoken: None,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1253,6 +1349,7 @@ impl Default for Sounds {
             echo: 1.0,
             reverb: 1.0,
             still: 0.0,
+            pan: PAN_LEAD,
             cloud: 0.0,
             grain: 0.25,
             scatter: 0.5,
@@ -1266,6 +1363,12 @@ impl Default for Sounds {
             rate: 0.25,
             turn: 0.0,
             from: 0.0,
+            slices: 0.0,
+            vocoder: 0.0,
+            bands: 16.0,
+            follow: 0.02,
+            consonants: 0.0,
+            spoken: None,
             depth: 0.5,
             sub: 0.0,
             level: 1.0,
@@ -1276,8 +1379,15 @@ impl Default for Sounds {
         Self {
             sequence,
             lead,
-            sequence2: sequence,
-            lead2: lead,
+            // A second line of a kind stands across from the first.
+            sequence2: Patch {
+                pan: PAN_SEQUENCE2,
+                ..sequence
+            },
+            lead2: Patch {
+                pan: PAN_LEAD2,
+                ..lead
+            },
             // Round and dark.
             bass: Patch {
                 cutoff: 210.0,
@@ -1321,6 +1431,7 @@ impl Default for Sounds {
                 echo: 0.0,
                 reverb: 0.0,
                 still: 0.0,
+                pan: 0.0,
                 cloud: 0.0,
                 grain: 0.25,
                 scatter: 0.5,
@@ -1334,6 +1445,12 @@ impl Default for Sounds {
                 rate: 0.25,
                 turn: 0.0,
                 from: 0.0,
+                slices: 0.0,
+                vocoder: 0.0,
+                bands: 16.0,
+                follow: 0.02,
+                consonants: 0.0,
+                spoken: None,
                 depth: 0.5,
                 sub: 0.4,
                 level: 1.0,
@@ -1386,6 +1503,7 @@ impl Default for Sounds {
                 echo: 0.0,
                 reverb: 1.0,
                 still: 0.0,
+                pan: 0.0,
                 cloud: 0.0,
                 grain: 0.25,
                 scatter: 0.5,
@@ -1399,6 +1517,12 @@ impl Default for Sounds {
                 rate: 0.25,
                 turn: 0.0,
                 from: 0.0,
+                slices: 0.0,
+                vocoder: 0.0,
+                bands: 16.0,
+                follow: 0.02,
+                consonants: 0.0,
+                spoken: None,
                 depth: 0.5,
                 sub: 0.0,
                 level: 1.0,
@@ -1463,6 +1587,10 @@ pub(crate) enum What {
     /// row are a change of pedal. It is never among the tracks that are
     /// played: a section keeps its pedal apart.
     Pedal,
+    /// What was just heard, said again for as long as the mark lasts:
+    /// the whole piece, not one sound of it. A section keeps it apart
+    /// too.
+    Again,
 }
 
 /// One thing written on a track: what, on which step, for how many steps.
@@ -1703,6 +1831,10 @@ pub(crate) struct Section {
     /// Its pedal, if it writes one: the spans it is held down for. It
     /// repeats as a track does, and comes up where the section ends.
     pub pedal: Option<Track>,
+    /// Where it says again what was just heard, if it writes that: the
+    /// spans, each as long as the slice it says. It repeats as a track
+    /// does.
+    pub again: Option<Track>,
     /// How loud each of the piece's generated parts is here, by its place
     /// in the score: `0` is out, `1` as the part says. A part this does
     /// not reach plays as it says.
@@ -1745,6 +1877,24 @@ impl Section {
         let (all, fine) = (self.steps as f64, self.fine as f64);
         let step = |at: usize| 15.0 / f64::from(curve.at(at as f64 / all)) / fine;
         Some((from..from + steps).map(step).sum())
+    }
+
+    /// The slice said again from a step, if one starts there: how many
+    /// steps long it is, and whether it is the first of its run. The
+    /// first says the steps just before it; one that follows another
+    /// without a gap says the start of that same slice, for its own
+    /// length.
+    pub(crate) fn again_at(&self, step: usize) -> Option<(usize, bool)> {
+        let again = self.again.as_ref().filter(|again| again.length > 0)?;
+        let at = step % again.length;
+        let said = |mark: &&Mark| matches!(mark.what, What::Again);
+        let span = again.marks.iter().filter(said).find(|mark| mark.at == at)?;
+        let follows = again
+            .marks
+            .iter()
+            .filter(said)
+            .any(|mark| mark.at + mark.steps == at);
+        Some((span.steps, !follows))
     }
 
     /// How many steps the pedal holds a note that is struck on step
@@ -1935,6 +2085,35 @@ pub struct Ending {
     pub track: &'static str,
 }
 
+/// A section as it is played, when a piece is played through; see
+/// [`Piece::played`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Passage {
+    /// The section's name.
+    pub section: String,
+    /// When it starts, in seconds from the start of the piece.
+    pub starts: f64,
+    /// How long it lasts, in seconds.
+    pub seconds: f64,
+    /// The sounds that start something written in it, by the names a
+    /// listener asks for them with: `strings`, `pad`, `sequence`,
+    /// `bass`, `lead`, `drums`…
+    pub plays: Vec<&'static str>,
+}
+
+/// The track that starts something on an event, as a piece names it: a
+/// note of a line or of the arpeggiator, a chord of the strings or of
+/// the pad, a drum stroke. `None` for what starts nothing.
+fn started(event: &Event) -> Option<&'static str> {
+    match *event {
+        Event::Note { layer, .. } => Some(layer.name()),
+        Event::Stack { count, .. } if count > 0 => Some("pad"),
+        Event::Chord { count, .. } if count > 0 => Some("strings"),
+        Event::Drum { drum, .. } => Some(drum_name(drum)),
+        _ => None,
+    }
+}
+
 /// The names of the twelve notes, each black key with the sharp or the
 /// flat the shipped pieces write it with.
 const NOTE_NAMES: [&str; 12] = [
@@ -2010,7 +2189,7 @@ fn sounded(track: &Track, steps: usize) -> Vec<Sounded> {
                         .map_or(track.length + track.marks[0].at, |next| next.at);
                     ("strings", notes, count, round + next)
                 }
-                What::Drum { .. } | What::Rank { .. } | What::Pedal => continue,
+                What::Drum { .. } | What::Rank { .. } | What::Pedal | What::Again => continue,
             };
             if count > 0 {
                 found.push(Sounded {
@@ -2063,7 +2242,7 @@ fn starts(track: &Track, steps: usize) -> Vec<usize> {
             let sounds = match mark.what {
                 What::Note { .. } | What::Drum { .. } => true,
                 What::Stack { count, .. } | What::Chord { count, .. } => count > 0,
-                What::Rank { .. } | What::Pedal => false,
+                What::Rank { .. } | What::Pedal | What::Again => false,
             };
             if sounds && round + mark.at < steps {
                 found.push(round + mark.at);
@@ -2107,9 +2286,15 @@ pub struct Piece {
     pub(crate) tuning: Tuning,
     /// How loud the piece is as a whole, beside others: `1` as it is.
     pub(crate) level: f32,
+    /// How many decibels of a peak are flattened rather than answered by
+    /// turning the whole mix down: `0`, none, unless the piece says so.
+    pub(crate) clip: f32,
     /// How much of the reverberation's tail climbs an octave and goes
     /// round again, from `0` to `1`: the shimmer.
     pub(crate) shimmer: f32,
+    /// How much of the room's first echoes is heard, those of the walls
+    /// nearest the sound, from `0`, none, to `2`.
+    pub(crate) walls: f32,
     /// How much of the bed of air is laid under the piece, from `0`, none,
     /// to `1`, the engine's usual. Soft, dark instruments leave the top of
     /// the sound empty, and the air is then heard alone there, as hiss.
@@ -2210,6 +2395,7 @@ impl Piece {
                 arp: None,
                 harmony: None,
                 pedal: None,
+                again: None,
                 parts: Vec::new(),
                 drone: 0.0,
                 band: [0.0; PLAYERS],
@@ -2543,40 +2729,92 @@ impl Piece {
     /// that drags, makes it later by less than a step. What is cast and
     /// not written, the loops, the band and the drone, is not read.
     pub fn ending(&self, passes: u32, seed: u64) -> Option<Ending> {
+        let mut found = None;
+        let lasts = self.through(passes, seed, |at, _, playhead, events| {
+            let track = events.iter().filter_map(started).last();
+            if let Some(track) = track {
+                let (section, step) = playhead.sounding();
+                let section = &self.sections[section];
+                found = Some((at, section.name.clone(), step, section.fine, track));
+            }
+        })?;
+        let (starts, section, step, fine, track) = found?;
+        Some(Ending {
+            starts,
+            lasts,
+            section,
+            bar: step / (BAR * fine) + 1,
+            track,
+        })
+    }
+
+    /// The sections an engine cast from `seed` plays, in the order it
+    /// plays them, when the piece is played through `passes` times: when
+    /// each starts, how long it lasts, and which sounds start something
+    /// written in it. It is how a tool cuts a render into the sections
+    /// of the piece, to say how loud each line is in each. Empty for a
+    /// piece with no sections.
+    ///
+    /// The seed picks the sections as it does when the piece is played,
+    /// and each step is as long as the tempo makes it there, so a section
+    /// whose tempo moves starts and ends where it is heard to. What is
+    /// cast and not written, the loops, the band and the drone, is not
+    /// read: such a sound may play in a section that does not name it
+    /// here.
+    pub fn played(&self, passes: u32, seed: u64) -> Vec<Passage> {
+        let mut found: Vec<Passage> = Vec::new();
+        self.through(passes, seed, |at, step, playhead, events| {
+            let (section, place) = playhead.sounding();
+            if place == 0 || found.is_empty() {
+                found.push(Passage {
+                    section: self.sections[section].name.clone(),
+                    starts: at,
+                    seconds: 0.0,
+                    plays: Vec::new(),
+                });
+            }
+            let playing = found.last_mut().expect("a section");
+            playing.seconds += step;
+            // The drums are one sound, whatever is struck.
+            let sounds = events.iter().filter_map(|event| match event {
+                Event::Drum { .. } => Some("drums"),
+                event => started(event),
+            });
+            for sound in sounds {
+                if !playing.plays.contains(&sound) {
+                    playing.plays.push(sound);
+                }
+            }
+        });
+        found
+    }
+
+    /// Plays the piece through `passes` times as an engine cast from
+    /// `seed` does, without a sound: `each` is given, for every step, the
+    /// second it starts on, how long it lasts, the playhead that has
+    /// just played it and what is written on it. Says how long the piece
+    /// lasts, or `None` for a piece with no sections, which is not
+    /// played.
+    fn through(
+        &self,
+        passes: u32,
+        seed: u64,
+        mut each: impl FnMut(f64, f64, &Playhead, &Events<Event>),
+    ) -> Option<f64> {
         let lasts = self.pass_seconds(passes)?;
         let mut playhead = Playhead::cast_from(seed);
         playhead.begin(self);
         let mut events = Events::new();
-        let (mut at, mut found) = (0.0, None);
+        let mut at = 0.0;
         // Half a step short of the end, so that a sum of steps a hair
         // under it does not play the first step of the next pass.
         while at + 0.5 * playhead.step_seconds(self) < lasts {
             let step = playhead.step_seconds(self);
             playhead.advance(self, &mut events);
-            let track = events
-                .iter()
-                .filter_map(|event| match *event {
-                    Event::Note { layer, .. } => Some(layer.name()),
-                    Event::Stack { count, .. } if count > 0 => Some("pad"),
-                    Event::Chord { count, .. } if count > 0 => Some("strings"),
-                    Event::Drum { drum, .. } => Some(drum_name(drum)),
-                    _ => None,
-                })
-                .last();
-            if let Some(track) = track {
-                let (section, step) = playhead.sounding();
-                let section = &self.sections[section];
-                found = Some(Ending {
-                    starts: at,
-                    lasts,
-                    section: section.name.clone(),
-                    bar: step / (BAR * section.fine) + 1,
-                    track,
-                });
-            }
+            each(at, step, &playhead, &events);
             at += step;
         }
-        found
+        Some(lasts)
     }
 
     /// Whether the piece is generated: made of parts whose loops are cast
@@ -2693,6 +2931,20 @@ impl Piece {
             .filter_map(|layer| match self.sounds.patch(layer).played?.instrument {
                 Instrument::Recording(label) => Some((layer.name(), label.as_str().to_string())),
                 _ => None,
+            })
+            .collect()
+    }
+
+    /// The recorded voices the piece asks for: the line each shapes, and
+    /// the name the piece calls it by. Whoever plays the piece gives each
+    /// its file, as it does a recording a line plays; a line whose voice
+    /// is not given sounds as it is written.
+    pub fn voices(&self) -> Vec<(&'static str, String)> {
+        Layer::ALL
+            .into_iter()
+            .filter_map(|layer| {
+                let label = self.sounds.patch(layer).spoken?;
+                Some((layer.name(), label.as_str().to_string()))
             })
             .collect()
     }
@@ -3108,7 +3360,7 @@ impl Playhead {
                     },
                     // A rank only means something to an arpeggiator, and
                     // the pedal is kept apart from the tracks.
-                    What::Rank { .. } | What::Pedal => continue,
+                    What::Rank { .. } | What::Pedal | What::Again => continue,
                 });
             }
         }
@@ -4040,7 +4292,14 @@ mod tests {
         for (_, setting) in Setting::NAMED {
             let synth = !matches!(setting, Setting::Tone | Setting::Phaser | Setting::Grind);
             for machine in [Machine::Sequence, Machine::Bass, Machine::Lead] {
-                assert_eq!(has(&mut sounds, machine, setting), synth, "{setting:?}");
+                // The bass is in the middle: it has no place to be moved
+                // from.
+                let placed = setting != Setting::Pan || machine != Machine::Bass;
+                assert_eq!(
+                    has(&mut sounds, machine, setting),
+                    synth && placed,
+                    "{setting:?}"
+                );
             }
             // The strike is for the instrument that may play their chords.
             let strings = matches!(
@@ -4836,5 +5095,78 @@ mod tests {
             met[usize::from(played == "c")] = true;
         }
         assert_eq!(met, [true, true]);
+    }
+
+    #[test]
+    fn the_sections_a_piece_plays_are_found_where_its_seed_plays_them() {
+        // Two bars at 120, a bar at 60, and the first again: four
+        // seconds each. A stroke of any drum is the drums.
+        let piece = Piece::parse(
+            "tempo 120
+             play a b a
+             [a]
+             bars 2
+             lead: d4:16 e4:16
+             kick: x...............
+             hat: ..x.............
+             [b]
+             tempo 60
+             bars 1
+             strings: [a2 c3 e3]:16
+             bass: -:16",
+        )
+        .unwrap();
+        let played = piece.played(1, 1);
+        let said: Vec<(&str, f64, f64)> = played
+            .iter()
+            .map(|passage| (passage.section.as_str(), passage.starts, passage.seconds))
+            .collect();
+        assert_eq!(said, [("a", 0.0, 4.0), ("b", 4.0, 4.0), ("a", 8.0, 4.0)]);
+        assert_eq!(played[0].plays, ["lead", "drums"]);
+        // A track of silence plays nothing.
+        assert_eq!(played[1].plays, ["strings"]);
+        assert_eq!(played[2].plays, played[0].plays);
+        // Twice through, the piece comes round from its loop point.
+        assert_eq!(piece.played(2, 1).len(), 6);
+        // A section played twice running is two sections played.
+        let twice = Piece::parse("tempo 120\nplay a a\n[a]\nbars 1\nlead: d4:16").unwrap();
+        let starts: Vec<f64> = twice.played(1, 1).iter().map(|p| p.starts).collect();
+        assert_eq!(starts, [0.0, 2.0]);
+        // Where the tempo moves, each step is as long as it is there:
+        // the section that follows starts where the piece says the
+        // first one ends.
+        let moves = Piece::parse(
+            "tempo 120\nplay a b\n[a]\nbars 2\ntempo: 120 > 60\nlead: d4:16 e4:16\n[b]\nbars 1\nlead: d4:16",
+        )
+        .unwrap();
+        let played = moves.played(1, 1);
+        assert!(played[0].seconds > 4.5, "{played:?}");
+        assert!((played[1].starts - played[0].seconds).abs() < 1e-9);
+        assert!(
+            (played[1].starts + played[1].seconds - moves.pass_seconds(1).unwrap()).abs() < 0.01
+        );
+        // Where the order offers a choice, the seed picks as it does
+        // when the piece is played.
+        let choice = Piece::parse(
+            "tempo 120\nplay a b|c\n[a]\nbars 1\nlead: d4:16\n[b]\nbars 1\nbass: d2:16\n[c]\nbars 1\nkick: x...............",
+        )
+        .unwrap();
+        let mut met = [false; 2];
+        for seed in 0..16 {
+            let played = choice.played(1, seed);
+            let ending = choice.ending(1, seed).unwrap();
+            assert_eq!(played[1].section, ending.section, "seed {seed}");
+            let plays = if ending.section == "b" {
+                "bass"
+            } else {
+                "drums"
+            };
+            assert_eq!(played[1].plays, [plays], "seed {seed}");
+            met[usize::from(ending.section == "c")] = true;
+        }
+        assert_eq!(met, [true, true]);
+        // What is cast and not written has no sections to play.
+        let cast = "[part body]\nloops 4\nregister c3 c6\nlevel 0.14\nloop 22 41\nhold 2.5 6\nattack 0.6 1.3\nrelease 1.5 2.6";
+        assert!(Piece::parse(cast).unwrap().played(1, 1).is_empty());
     }
 }

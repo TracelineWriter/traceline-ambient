@@ -60,9 +60,15 @@ lecteur avec l'option du même nom :
 
 Un son est une machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
 `lead`, `lead2`, `drums`, `wind`), une partie générée par son nom, `drone`,
-`band` ou `place` ; `solo` tout seul donne la liste de ceux du morceau. Les
-tambours vont ensemble, tous les six, et l'arpégiateur est la `sequence`.
-Un son écarté continue de jouer sans être entendu, et son écho comme sa
+un joueur du groupe lofi ou `place` ; `solo` tout seul donne la liste de
+ceux du morceau. Les joueurs du groupe sont `keys`, son piano, qui joue
+les accords et la mélodie, `bass`, et `drums` avec les charlestons ;
+`band` désigne les trois. `bass` et `drums` sont la basse et la batterie,
+que ce soit le groupe ou une machine qui les joue. Les tambours vont
+ensemble, tous les six, et l'arpégiateur est la `sequence`. Un joueur du
+groupe est écarté avant la bande : entendu seul, il a la bande pour lui,
+et le souffle comme les craquements restent tant qu'un des trois est
+entendu. Un son écarté continue de jouer sans être entendu, et son écho comme sa
 part de réverbération partent avec lui : rappelé, il est là où il aurait
 été.
 
@@ -132,9 +138,11 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `title Quelques mots` | Le titre du morceau |
 | `tempo 96` | Battements par minute, pour toute section qui ne donne pas le sien |
 | `level 1.2` | Le niveau du morceau dans son ensemble, de 0,25 à 4 ; 1 le laisse tel qu'il est écrit. Pour des morceaux entendus l'un après l'autre, afin qu'un morceau calme ne se perde pas à côté d'un morceau fort. Il agit avant le limiteur, qui garde sous le plafond un morceau qu'on a monté |
+| `clip 4` | Le nombre de décibels d'une crête qui sont écrêtés au lieu de faire baisser tout le mixage, de 0 à 9 ; 0, la valeur par défaut, n'écrête rien. Pour un morceau avec batterie qu'on a monté : sans cela le limiteur baisse tout à chaque coup de batterie et relâche en une demi-seconde, et on entend la musique plonger sur chaque temps. Une crête écrêtée pendant les quelques millisecondes qu'elle dure ne s'entend pas comme une distorsion ; 3 ou 4 suffisent à la plupart des morceaux, et au-delà de 6 la batterie elle-même commence à sonner écrasée. Un morceau qui l'utilise est aussi fort à ses crêtes qu'un morceau qui s'en passe |
 | `wind-profile breeze` | Une couleur de vent pour un morceau avec sections : `classic` (par défaut), `breeze`, `gusts` ou `whistle`. Une seule ligne dans l’en-tête, avant tout bloc |
 | `air 0.3` | La part du lit d'air posé sous le morceau, de 0, aucun, à 1, la valeur par défaut. L'air est un bruit léger entre 400 Hz et 8 kHz, qui évite aux notes tenues de sonner trop propres. Sous des instruments doux et sombres, les échantillonnés surtout, rien d'autre n'occupe cette zone et on l'entend comme un souffle : le baisser |
 | `shimmer 0.5` | La part de la queue de la réverbération qui monte d'une octave et repasse par elle, de 0 à 1 ; 0, la valeur par défaut, n'en met pas. La queue s'éclaircit alors en mourant au lieu de s'assombrir : le halo au-dessus d'un accord lent. Ce qui est sous 250 Hz ne monte pas. Le réglage vaut pour tout le morceau, et sert mieux des notes rares et lentes : sur un passage chargé, c'est une brume |
+| `walls 1` | La part des premiers échos de la salle, ceux des murs les plus proches du son, de 0 à 2 ; 0, la valeur par défaut, n'en met pas. La réverbération répond à un son un dixième de seconde après lui, sans rien avant : une longue queue derrière un instrument qui n'est nulle part. Les murs répondent entre les deux, et l'instrument s'entend alors posé dans la salle, quelques pas en arrière. Chaque son en reçoit selon sa part de `reverb`. Le réglage vaut pour tout le morceau |
 | `key a minor` | La tonalité, pour un morceau qui a des parties générées ou un groupe : voir [Les morceaux générés](#les-morceaux-générés) |
 | `album fichier.txt` | Le fichier avec lequel ce morceau partage ses motifs et ses sons, à côté de lui : voir [Un album](#un-album) |
 | `tuning just d` | La place des douze notes, et la note sur laquelle l'accord est bâti. Sans cette ligne, les pas égaux du clavier : voir [L'accord](#laccord) |
@@ -1180,10 +1188,16 @@ qu'elle s'éteint.
 | `chorus_depth` | L'ampleur de la dérive de son chorus. 1 est l'habituelle ; davantage donne le mal de mer | 0 à 3 | 1 | 1 | 1 |
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
 | `pump` | Combien il cède sous la grosse caisse, comme part de ce que demande le `pump` de `[sound drums]`. 1 le prend entier, 0 joue au travers | 0 à 1 | 0 | 1 | 0 |
+| `pan` | Sa place entre la gauche et la droite : -1 est tout à gauche, 0 le milieu, 1 tout à droite. Une séquence ou un solo en a un ; la basse est au milieu et la nappe des deux côtés, et ni l'une ni l'autre ne se déplace. Sans rien dire, chaque ligne est là où elle a toujours été : le solo presque au milieu, la séquence penchée à gauche, et une seconde ligne en face de sa première (`sequence2` à 0.22, `lead2` à -0.22). Où qu'elle soit, une ligne est aussi forte. Au casque, c'est une place autour de l'auditeur, 1 à hauteur de l'oreille droite | -1 à 1 | -0.22 | aucun | 0.05 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 | `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
-| `from` | Pour une ligne à qui l'on donne un enregistrement : à combien de secondes de son début une note le prend. Voir [Un enregistrement venu de l'extérieur](#un-enregistrement-venu-de-lextérieur) | 0 à 3600 | 0 | 0 | 0 |
+| `from` | Pour une ligne à qui l'on donne un enregistrement : à combien de secondes de son début une note le prend. Voir [Un enregistrement venu de l'extérieur](#un-enregistrement-venu-de-lextérieur). Pour une ligne entendue à travers une voix enregistrée : à combien de secondes de son début une section la prend | 0 à 3600 | 0 | 0 | 0 |
+| `slices` | Pour une ligne à qui l'on donne un enregistrement : en combien de tranches égales il est coupé, de l'endroit où ses notes le prennent jusqu'à sa fin. La note est alors la tranche. 0 ne coupe rien | 0 à 64 | 0 | 0 | 0 |
+| `vocoder` | Part de la ligne entendue à travers une voix enregistrée, que nomme `spoken recording` : les notes sont celles de la ligne, et la voix les dit. 0 est la ligne telle qu'elle est écrite, 1 seulement ce que la voix laisse passer. Voir [Une ligne à travers une voix enregistrée](#une-ligne-à-travers-une-voix-enregistrée) | 0 à 1 | 0 | 0 | 0 |
+| `bands` | Pour cette voix : en combien de bandes elle et la ligne sont coupées, un nombre entier. Six sont une machine qui parle ; seize séparent les voyelles ; trente-deux sont plus fines, et plus près de la ligne elle-même | 4 à 32 | 16 | 16 | 16 |
+| `follow` | Pour cette voix : secondes que met le niveau d'une bande à la suivre. Un centième est net et peut grésiller sur une voix grave ; un dixième et plus fond les syllabes les unes dans les autres | 0.002 à 0.5 | 0.02 | 0.02 | 0.02 |
+| `consonants` | Pour cette voix : part de son propre aigu qu'on laisse passer à côté de la ligne, le sifflement d'un « s » et le souffle d'un « t », qu'aucune note ne peut dire. 0 n'en laisse rien passer | 0 à 2 | 0 | 0 | 0 |
 
 `length` est l'articulation d'une ligne. Sauf indication contraire, une
 séquence est détachée, chaque note lâchée aux trois quarts de sa durée, une
@@ -2041,14 +2055,116 @@ le baisser, comme `level`. `reverb` est sa part de réverbération, un
 soliste, qui en a un sauf indication, écrivez `vibrato 0`. Il passe par
 ce par quoi passe tout le morceau avant de sortir.
 
+**Les tranches.** `slices` coupe l'enregistrement en autant de parts
+égales, de l'endroit où ses notes le prennent, que dit `from`, jusqu'à
+sa fin. La note est alors la tranche, et non plus l'allure : `c4` est la
+première, `c#4` la deuxième, chaque demi-ton au-dessus la suivante, et
+chacune se lit telle qu'elle a été faite. Une note qui ne nomme aucune
+tranche, sous `c4` ou après la dernière, se tait. Une note plus longue
+que sa tranche continue dans la suivante. Deux mesures coupées en seize
+sont seize croches, à écrire dans n'importe quel ordre :
+
+```text
+[sound sequence]
+instrument recording break
+from 0.6
+slices 16
+
+[beat]
+bars 2
+sequence: c4:2 c4:2 d4:2 c#4:2 f4:2 d#4:2 d4:2 d#5:2 | c4:2 c#5:2 bb4:2 a4:2 c4:2 c4:2 d5:2 d#5:2 |
+```
+
+**À l'envers.** Un `~` devant une note, qui sur un synthétiseur est un
+glissé, lit l'enregistrement à l'envers pour cette note : le passage
+qu'elle aurait lu à l'endroit, son dernier instant d'abord. `~d4:2` est
+la troisième tranche retournée, et `~c4:32` deux mesures depuis leur fin.
+Elle entre pendant l'`attack` de la ligne, comme toute note qui commence
+à l'intérieur d'un enregistrement.
+
 Un [accord](#des-accords-sur-une-ligne) sur une telle ligne lit
-l'enregistrement à autant d'allures à la fois, et la
-[pédale](#la-pédale) ne lui fait rien.
+l'enregistrement à autant d'allures à la fois, ou autant de tranches, et
+la [pédale](#la-pédale) ne lui fait rien.
 
 Un enregistrement n'a pas de tempo que le moteur connaisse : fait au
 tempo du morceau, il tombe sur ses mesures, et sinon non.
 `pieces/sketches/recording-break.txt` joue deux mesures de la batterie du
-moteur, rendues dans un fichier, de chacune de ces façons.
+moteur, rendues dans un fichier, de chacune de ces façons, et
+`recording-slices.txt` les coupe en tranches et en retourne certaines.
+
+### Une ligne à travers une voix enregistrée
+
+Une ligne de synthétiseur peut être entendue à travers une voix qu'on a
+enregistrée : la ligne donne la hauteur et la voix l'articulation, si
+bien que les notes de la ligne disent ce que la voix a dit. C'est un
+vocodeur. La voix n'a pas besoin de chanter, ni d'être juste : rien de sa
+hauteur n'est gardé, seulement où était sa bouche, et quand elle se
+taisait.
+
+Le bloc de son de la ligne nomme l'enregistrement, comme le fait une
+ligne qui en joue un, par un nom propre au morceau :
+
+```text
+[sound lead]
+wave saw
+voices 7
+detune 22
+spoken recording lala
+from 2
+
+[break]
+bars 8
+lead: e4:4 g4:4 a4:8 | a4:2 g4:2 e4:4 d4:8 | …
+lead.vocoder: 1 > 1
+```
+
+Son fichier se donne de la même façon : `--recording lala=FICHIER.wav`
+à `play` et à `render`, un WAV en PCM 16 bits. `spoken off` retire la
+voix à une seconde ligne, qui a celle de sa première sauf indication
+contraire.
+
+**Un morceau se joue quand même sans lui.** Une ligne dont la voix n'a
+pas été donnée sonne comme elle est écrite, quoi que dise son `vocoder`,
+et l'exemple `play` le dit au départ, avec ce qu'il faut lui passer.
+
+- **`vocoder` est la part de la ligne que prend la voix**, 0 sauf
+  indication contraire : un morceau nomme sa voix une fois, et une
+  section qui la veut écrit une courbe, `lead.vocoder: 1 > 1` pour l'y
+  tenir, `0 > 1` pour la faire entrer. À 1 la ligne se tait partout où
+  la voix se tait ; entre les deux, ce qui reste de la ligne écrite
+  tient dessous.
+- **La voix part avec la section**, à `from` secondes dans son fichier,
+  et repart de là chaque fois qu'une section commence : une section qui
+  revient la redit. Une prise dite sur un décompte et les mesures d'un
+  passage est un seul trait de son, fait contre ces mesures, et c'est
+  la section qui a des mesures : écrivez les notes du passage dans une
+  section aussi longue que la prise, et réglez `from` sur l'endroit du
+  fichier où commence sa première mesure. Une courbe donne à une section
+  un autre endroit du même fichier, `lead.from: 18 > 18` : écrivez deux
+  fois la même valeur, car un endroit qui bouge lit la voix à une autre
+  allure que celle où elle a été faite. Une voix qui finit avant sa
+  section laisse la ligne muette.
+- **La ligne doit être brillante et tenue.** La voix ne peut que garder
+  ou retirer ce que la ligne a : une dent de scie, ou un mur de dents de
+  scie avec `voices 7`, a tous les harmoniques à donner, là où une
+  sinusoïde en a un et ne dit rien. Ouvrez son `cutoff`, et liez ses
+  notes, avec `length 1` : les silences sont alors ceux de la voix.
+- **Le niveau auquel la prise a été faite ne compte pas.** Elle est
+  ramenée à un même niveau là où elle parle avant d'être suivie, et la
+  ligne à travers une voyelle ouverte est à peu près aussi forte que la
+  ligne écrite.
+
+`bands`, `follow` et `consonants` sont dans le [tableau](#les-sons) plus
+haut. La voix vient avant le reste du son : ce qui use la ligne, son
+`level`, sa place, son chorus, son écho et sa part de réverbération sont
+ceux de la ligne que la voix a façonnée.
+
+Le moteur ne lit aucun tempo dans un enregistrement : une voix dite au
+tempo du morceau tombe sur ses mesures, et sinon non.
+`pieces/sketches/vocoder.txt` joue une phrase telle qu'écrite, à travers
+une voix, à moitié à travers elle, puis en peu de bandes, en beaucoup,
+et suivie lentement. Sa voix est celle du moteur, un synthétiseur à
+travers une bouche, rendue dans un fichier par `vocoder-voice.txt`.
 
 ## Les courbes
 
@@ -2069,8 +2185,10 @@ wind: 0.9 > 0.2
 - **Ce qu'elle déplace** est une machine et un de ses réglages, reliés par
   un point : n'importe quel réglage d'un bloc `[sound …]`, comme
   `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`. `wind`
-  seul déplace le vent de la section, et `tempo` son
-  [tempo](#un-tempo-qui-bouge).
+  seul déplace le vent de la section, `tempo` son
+  [tempo](#un-tempo-qui-bouge), `dull` et `thin` ce à travers quoi
+  [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci), et
+  `room` et `echoes` ce qui lui [revient](#la-salle-et-les-échos-coupés).
   `intensity` et `density` déplacent l'humeur d'un morceau qui a des
   boucles ou un groupe : voir [Un long morceau](#un-long-morceau).
 - **Où elle va** : deux valeurs ou plus, séparées par `>`. La première est
@@ -2119,6 +2237,87 @@ quand le morceau recommence.
 
 Un niveau fixé par une courbe remplace celui du bloc de son pour la
 section : il ne le multiplie pas.
+
+### Tout le morceau, assourdi ou aminci
+
+Deux courbes n'ont pas de machine devant elles, et valent pour tout ce que
+le morceau fait sonner à la fois, sa salle et son écho compris : un passage
+entendu comme de la pièce d'à côté, ou comme au téléphone, puis laissé
+s'ouvrir.
+
+```text
+[far]
+bars 4
+dull: 400 > 400 > 20000
+thin: 500 > 20
+```
+
+- `dull` est la fréquence, en hertz, au-dessus de laquelle le morceau est
+  retiré, de 100 à 20000. À 20000, rien ne l'est.
+- `thin` est celle en dessous de laquelle il est retiré, de 20 à 8000. À
+  20, rien ne l'est.
+
+Les deux ensemble laissent ce qui se trouve entre elles. Chacune est
+douce, sans bosse là où elle coupe. Une section qui n'a pas de telle
+courbe entend le morceau entier, quoi qu'ait fait la section d'avant : le
+filtre lâche en quelques centièmes de seconde, et le changement est un
+balayage rapide, pas un clic. Pour en tenir une immobile pendant une
+section, écrivez sa valeur deux fois : `dull: 800 > 800`.
+
+### La salle et les échos, coupés
+
+Deux autres courbes n'ont pas de machine devant elles. Elles disent
+combien revient au morceau de sa réverbération et de ses échos, celui de
+la bande et celui de chaque synthétiseur, de 1, tout et par défaut, à 0,
+rien :
+
+```text
+[stop]
+bars 1
+room: 0 > 0
+echoes: 0 > 0
+```
+
+Ce que chaque son y envoie ne change pas : elles coupent ce qui en
+revient, queues comprises, pour tout le morceau à la fois. Une mesure
+avec les deux à 0, c'est le groupe tout près et sec, là où la mesure
+d'avant résonnait ; une courbe de 0 à 1 laisse revenir la salle. Le
+changement prend quelques millièmes de seconde, et ne claque pas.
+
+Coupée, la salle continue sans s'entendre : rendue, elle est ce qu'elle
+aurait été. Les échos aussi, mais ce qu'ils auraient envoyé à la salle
+pendant qu'ils étaient coupés n'a pas été envoyé. Une section qui n'a
+pas de telle courbe entend tout des deux.
+
+### Ce qui vient d'être entendu, redit
+
+Une section peut redire une tranche de ce qui vient d'être entendu : tout
+le morceau tel qu'il a sonné, et non l'une de ses pistes. Elle l'écrit
+comme une piste à elle, `again`, en tenues : `x` et une durée redit autant
+de pas, et un silence, c'est le morceau qui continue.
+
+```text
+[fill]
+bars 1
+kick:  x...x...x...x...
+again: -:8 x:4 x:2 x:2
+```
+
+- La première tenue d'une suite redit les pas qui la précèdent : `x:4` sur
+  le troisième temps, c'est le deuxième temps redit.
+- Une tenue qui en suit une autre sans intervalle redit le début de cette
+  même tranche, pour sa propre durée : `x:2 x:2` ensuite, c'est la première
+  moitié de ce temps, deux fois. De plus en plus court, une tranche
+  bégaie.
+- Une tenue plus longue que sa tranche la redit en boucle.
+- Le morceau continue dessous, sans s'entendre, et quand la redite est
+  finie il est là où il aurait été : rien n'est en retard.
+
+Ce qui est redit est ce qui a été entendu, salle et écho compris, et le
+passage dans une tranche et hors d'elle est adouci sur un millième de
+seconde environ, pour qu'il ne claque pas. Une tranche dure quatre
+secondes au plus. La piste se répète comme toute piste, n'a qu'une
+version, et ne prend ni `!` ni `?`.
 
 ### Un tempo qui bouge
 
@@ -3222,7 +3421,10 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   seconde. Et rien n'arrondit l'escalier d'un son lu lentement, comme le
   faisait le filtre après un vieux convertisseur : c'est le son d'un
   convertisseur nu.
-- Pas de placement gauche-droite par piste.
+- Une séquence et un solo ont un `pan` ; le morceau ne place rien
+  d'autre : la basse, la nappe, les cordes, la batterie, l'écho et une
+  ligne confiée à un instrument restent là où le moteur les met. Une
+  seconde ligne ne suit pas sa première quand on la déplace.
 - Un tambour a un niveau et un kit à lui, et rien de plus : les six
   partagent un seul `drive`, une seule usure, une seule part d'écho et de
   salle. Sur la batterie enregistrée, le niveau d'un tambour est pris au
@@ -3297,16 +3499,35 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   plus doux. Une ligne ne peut pas non plus recevoir l'un des six
   instruments qu'une boucle fabrique pour elle-même : `pad`, `strings`,
   `flute`, `reed`, `glass` ou `pluck`.
-- Un enregistrement venu de l'extérieur se lit à l'endroit, depuis un
-  point par note, à l'allure que sa note demande : il ne se lit pas à
-  l'envers, ne s'allonge ni ne se raccourcit sans que sa hauteur bouge,
-  et le moteur ne connaît pas son tempo, donc rien ne le cale sur les
-  mesures d'un morceau. Il ne se découpe en tranches que par l'endroit où
-  commence chaque note, en secondes. Il n'a qu'un canal, au milieu, et
-  son fichier est en 16 bits. Ni une partie générée ni les grilles de
-  batterie ne peuvent en recevoir un ; `check` et le lecteur de bureau ne
-  reçoivent pas d'enregistrements, et lisent une telle ligne comme un
-  silence.
+- Un enregistrement venu de l'extérieur ne s'allonge ni ne se raccourcit
+  sans que sa hauteur bouge, et le moteur ne connaît pas son tempo, donc
+  rien ne le cale sur les mesures d'un morceau. Ses tranches sont des
+  parts égales de ce qui se trouve entre l'endroit où ses notes le
+  prennent et sa fin : rien n'y cherche les coups, une tranche a l'allure
+  à laquelle elle a été faite, et il y en a soixante-quatre au plus, dont
+  une ligne atteint celles que ses notes peuvent nommer. Une note se lit
+  à l'endroit ou à l'envers d'un bloc, à une seule allure : l'allure ne
+  bouge pas à l'intérieur d'une note, donc pas de scratch. Il n'a qu'un
+  canal, au milieu, et son fichier est en 16 bits. Ni une partie générée
+  ni les grilles de batterie ne peuvent en recevoir un ; `check` et le
+  lecteur de bureau ne reçoivent pas d'enregistrements, et lisent une
+  telle ligne comme un silence.
+- Une voix façonne le synthétiseur d'une ligne de notes seules : la
+  nappe, les cordes, la batterie et une partie générée n'en ont pas, ni
+  une ligne à qui l'on donne un instrument, que son synthétiseur ne joue
+  plus. C'est un seul enregistrement par ligne, le même dans toutes les
+  sections, lu à partir de `from` secondes chaque fois qu'une section
+  commence, à l'allure où il a été fait : rien ne le place plus tard
+  dans une section que son début, ne le coupe en syllabes ni ne les dit
+  dans un autre ordre. Les bandes sont celles du moteur, réparties
+  également d'une voix grave à l'endroit où finissent les consonnes, et
+  aussi larges qu'elles sont écartées : aucune ne s'accorde ni ne se
+  monte seule. Le moteur ne distingue pas une consonne d'une voyelle :
+  `consonants` laisse passer l'aigu de la voix tout le temps qu'elle
+  parle. Un nombre de bandes déplacé par une courbe fait repartir toutes
+  les bandes du repos, ce qui s'entend. `check` et le lecteur de bureau
+  ne reçoivent pas d'enregistrements, et entendent une telle ligne comme
+  elle est écrite.
 - Au casque, chaque machine d'un morceau écrit a sa place autour de la
   tête : la séquence à gauche, le solo à droite, leurs échos loin de l'autre
   côté, les cordes larges, la batterie comme un kit vu de face, et un vent

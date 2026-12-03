@@ -433,14 +433,14 @@ mod tests {
             .iter()
             .map(|(name, _)| name.as_str())
             .collect();
-        // Only what the score gives something to play: its band and its
-        // wind, and no machine it writes nothing for.
-        assert_eq!(names, ["wind", "band", "place"]);
+        // Only what the score gives something to play: its wind and the
+        // players of its band, and no machine it writes nothing for.
+        assert_eq!(names, ["bass", "drums", "wind", "keys", "place"]);
         let band = session
             .display
             .sounds
             .iter()
-            .find(|(name, _)| name == "band")
+            .find(|(name, _)| name == "keys")
             .unwrap()
             .1;
         session.display.heard = Heard::ALL.without(band);

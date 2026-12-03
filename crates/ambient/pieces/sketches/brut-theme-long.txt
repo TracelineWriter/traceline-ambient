@@ -1,10 +1,10 @@
 # A sketch, to judge by ear: a theme in long notes that climbs by fourths
 #
-# One of three themes made on 2026-12-02 for « Foundry », pieces/
-# foundry.txt: brut-theme-long.txt, brut-theme-stops.txt and
-# brut-theme-fall.txt. They differ in the lead's line alone, over the
-# riff of brut-riff-stop.txt and the piece's own sounds: eight bars,
-# the phrase and its answer.
+# One of three themes made on 2026-12-02 for « Foundry », foundry.txt,
+# a piece kept as a sketch beside this file: brut-theme-long.txt,
+# brut-theme-stops.txt and brut-theme-fall.txt. They differ in the
+# lead's line alone, over the riff of brut-riff-stop.txt and the
+# piece's own sounds: eight bars, the phrase and its answer.
 #
 # Heard on 2026-12-02, the three one after the other: nothing was said
 # of this one, and « Foundry » takes it.

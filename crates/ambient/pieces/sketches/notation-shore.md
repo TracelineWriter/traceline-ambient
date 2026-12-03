@@ -782,6 +782,15 @@ which 915 lines stand above a thing, 554 apart and 26 at the end of a
 line. They are 214 written lines longer, 3,219 for 3,005, and 1,332
 characters: the lines that close a block.
 
+**Passed again, on 2026-12-02**, on the main branch at `60d7ba4`, 84
+commits on. The 31 files of `pieces/` come back as before, and the table
+has every word they write: none was gained. The sketches that are pieces
+are now 169, and write 62 rows the shipped pieces do not have, where they
+wrote 46. All were read with no change but one, a new line of music:
+`again`, which says again a slice of what was just heard, in spans. One
+row was added for it, and the 169 come back. The counts below are of
+`0b99347`.
+
 **What held.**
 
 - *Six rules read every file.* No written line of format 1 holds a brace,

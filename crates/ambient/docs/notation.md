@@ -58,9 +58,14 @@ name:
 
 A sound is a machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
 `lead`, `lead2`, `drums`, `wind`), a generated part by its name, `drone`,
-`band` or `place`; `solo` by itself lists those of the piece. The drums
-go together, all six of them, and the arpeggiator is the `sequence`. A
-sound left out plays on unheard, and its echo and its share of the
+a player of the lofi band or `place`; `solo` by itself lists those of the
+piece. The band's players are `keys`, its piano, which plays the chords
+and the melody, `bass`, and `drums` with the hats; `band` is the three.
+`bass` and `drums` are the bass and the drums whoever plays them, the
+band or a machine. The drums go together, all six of them, and the
+arpeggiator is the `sequence`. A player of the band is left out before
+the tape: one heard alone is on a tape of its own, and the hiss and the
+crackle stay as long as one of them is heard. A sound left out plays on unheard, and its echo and its share of the
 reverberation go with it: let back in, it is where it would have been.
 
 With `--loop`, a section goes round while its file is changed and saved,
@@ -127,9 +132,11 @@ A piece is read line by line. Each line is one of:
 | `title Some words` | The piece's title |
 | `tempo 96` | Beats per minute for every section that does not give its own |
 | `level 1.2` | How loud the piece is as a whole, from 0.25 to 4; 1 is as written. For pieces heard one after another, so that a quiet one is not lost beside a loud one. It comes before the limiter, which still keeps a piece turned up under the ceiling |
+| `clip 4` | How many decibels of a peak are flattened instead of being answered by turning the whole mix down, from 0 to 9; 0, the default, flattens none. For a piece with drums that is turned up: without it the limiter turns everything down on each drum and lets go over half a second, and the music is heard to dip on every beat. A peak flattened for the few milliseconds it lasts is not heard as distortion; 3 or 4 are enough for most pieces, and past 6 the drums themselves begin to sound crushed. A piece with it is as loud at its peaks as one without |
 | `wind-profile breeze` | One wind colour for a piece with sections: `classic` (the default), `breeze`, `gusts` or `whistle`. Write it once in the header, before any block |
 | `air 0.3` | How much of the bed of air is laid under the piece, from 0, none, to 1, the default. The air is a faint noise between 400 Hz and 8 kHz that keeps held tones from sounding too clean. Under soft, dark instruments, sampled ones above all, nothing else is up there and it is heard as hiss: turn it down |
 | `shimmer 0.5` | How much of the reverberation's tail climbs an octave and goes round again, from 0 to 1; 0, the default, is none. A tail then brightens as it dies instead of darkening: the glow over a slow chord. What is under 250 Hz does not climb. It is for the whole piece, and best under few, slow notes: over a busy passage it is a haze |
+| `walls 1` | How much of the room's first echoes is heard, those of the walls nearest the sound, from 0 to 2; 0, the default, is none. The reverberation answers a sound a tenth of a second after it, with nothing before: a long tail behind an instrument that stands nowhere. The walls answer in between, and the instrument is then heard standing in the room, a few steps back. Every sound has them by its share of the `reverb`. It is for the whole piece |
 | `key a minor` | The key, for a piece with generated parts or a band: see [Generated pieces](#generated-pieces) |
 | `album file.txt` | The file this piece shares its motifs and its sounds with, beside it: see [An album](#an-album) |
 | `tuning just d` | Where the twelve notes sit, and the note that is built on. Without it, the keyboard's equal steps: see [Tuning](#tuning) |
@@ -1118,10 +1125,16 @@ filter that opens when a note starts and closes as it dies.
 | `chorus_depth` | How far its chorus drifts. 1 is its usual; more is seasick | 0 to 3 | 1 | 1 | 1 |
 | `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
 | `pump` | How much it gives way under the kick, as a share of what the `pump` of `[sound drums]` asks. 1 takes all of it, 0 plays through | 0 to 1 | 0 | 1 | 0 |
+| `pan` | Where it stands between left and right: -1 is all to the left, 0 the middle, 1 all to the right. A sequence or a lead has it; the bass is in the middle and the pad on both sides, and neither can be moved. Left unsaid, each line is where it always was: the lead all but in the middle, the sequence leaning left, and a second line across from its first (`sequence2` at 0.22, `lead2` at -0.22). Wherever it stands a line is as loud. For headphones it is a place around the listener, 1 level with the right ear | -1 to 1 | -0.22 | none | 0.05 |
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
 | `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
 | `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
-| `from` | For a line given a recording: how many seconds into it a note starts. See [A recording from outside](#a-recording-from-outside) | 0 to 3600 | 0 | 0 | 0 |
+| `from` | For a line given a recording: how many seconds into it a note starts. See [A recording from outside](#a-recording-from-outside). For a line heard through a recorded voice: how many seconds into it a section starts | 0 to 3600 | 0 | 0 | 0 |
+| `slices` | For a line given a recording: how many equal slices it is cut into, from where its notes start to its end. The note is then the slice. 0 cuts nothing | 0 to 64 | 0 | 0 | 0 |
+| `vocoder` | How much of the line is heard through a recorded voice, which `spoken recording` names: the notes are the line's, and the voice says them. 0 is the line as written, 1 only what the voice lets through. See [A line through a recorded voice](#a-line-through-a-recorded-voice) | 0 to 1 | 0 | 0 | 0 |
+| `bands` | For that voice: how many bands it and the line are cut into, a whole number. Six are a machine that talks; sixteen keep the vowels apart; thirty-two are finer, and nearer the line itself | 4 to 32 | 16 | 16 | 16 |
+| `follow` | For that voice: seconds the level of a band takes to follow it. A hundredth is crisp and can rattle on a low voice; a tenth and more slurs the syllables into one another | 0.002 to 0.5 | 0.02 | 0.02 | 0.02 |
+| `consonants` | For that voice: how much of its own top is let through beside the line, the hiss of an « s » and the breath of a « t », which no note can say. 0 lets none through | 0 to 2 | 0 | 0 | 0 |
 
 `length` is how a line is articulated. Unless told, a sequence is
 detached, each note let go at three quarters of its length, a bass a
@@ -1929,13 +1942,109 @@ recording, and `vibrato` makes its pace waver as a tape's does; on a
 lead, which has one unless told, write `vibrato 0`. It goes through what
 the whole piece goes through on its way out.
 
+**Slices.** `slices` cuts the recording into so many equal parts, from
+where its notes start, which `from` says, to its end. The note is then
+the slice, and no longer the pace: `c4` is the first, `c#4` the second,
+each semitone up the next, and each is read as it was made. A note
+that names no slice, below `c4` or past the last, is silent. A note
+longer than its slice reads on into the next. Two bars cut into sixteen
+are sixteen eighth notes, to be written in any order:
+
+```text
+[sound sequence]
+instrument recording break
+from 0.6
+slices 16
+
+[beat]
+bars 2
+sequence: c4:2 c4:2 d4:2 c#4:2 f4:2 d#4:2 d4:2 d#5:2 | c4:2 c#5:2 bb4:2 a4:2 c4:2 c4:2 d5:2 d#5:2 |
+```
+
+**Backwards.** A `~` before a note, which on a synthesiser is a slide,
+reads the recording backwards for that note: the stretch the note would
+have read forwards, its last moment first. `~d4:2` is the third slice
+turned round, and `~c4:32` two bars of it from their end. It comes in
+over the line's `attack`, as any note that starts inside a recording.
+
 A [chord](#chords-on-a-line) on such a line reads the recording at as
-many paces at once, and the [pedal](#the-pedal) does nothing to it.
+many paces at once, or as many slices, and the [pedal](#the-pedal) does
+nothing to it.
 
 A recording has no tempo the engine knows: one made at the tempo of the
 piece falls on its bars, and any other does not.
 `pieces/sketches/recording-break.txt` plays two bars of the engine's own
-drums, rendered to a file, in each of these ways.
+drums, rendered to a file, in each of these ways, and
+`recording-slices.txt` cuts them into slices and turns some round.
+
+### A line through a recorded voice
+
+A synthesiser line may be heard through a voice that was recorded: the
+line gives the pitch and the voice the articulation, so that the notes of
+the line say what the voice said. It is a vocoder. The voice need not
+sing, nor be in tune: nothing of its pitch is kept, only where its mouth
+was, and when it was silent.
+
+The sound block of the line names the recording, as a line that plays
+one does, by a name of the piece's own:
+
+```text
+[sound lead]
+wave saw
+voices 7
+detune 22
+spoken recording lala
+from 2
+
+[break]
+bars 8
+lead: e4:4 g4:4 a4:8 | a4:2 g4:2 e4:4 d4:8 | …
+lead.vocoder: 1 > 1
+```
+
+Its file is given in the same way: `--recording lala=FILE.wav` on `play`
+and on `render`, a WAV of 16-bit PCM. `spoken off` takes the voice away
+from a second line, which has its first's unless told.
+
+**A piece still plays without it.** A line whose voice was not given
+sounds as it is written, whatever its `vocoder` says, and the `play`
+example says so at the start, with what to pass.
+
+- **`vocoder` is how much of the line the voice takes**, 0 unless told:
+  a piece names its voice once, and a section that wants it writes a
+  curve, `lead.vocoder: 1 > 1` to hold it there, `0 > 1` to bring it
+  in. At 1 the line is silent wherever the voice is; in between, what
+  is left of the line as written holds under it.
+- **The voice starts with the section**, `from` seconds into its file,
+  and starts there again each time a section starts: one that comes
+  round says it again. A take spoken over a count-in and the bars of a
+  passage is one stretch of sound that was made against those bars, and
+  the section is what has bars: write the notes of the passage in one
+  section as long as the take, and set `from` to where its first bar
+  starts in the file. A curve gives a section another place in the same
+  file, `lead.from: 18 > 18`: write the same value twice, since a place
+  that moves reads the voice at another pace than it was made. A voice
+  that ends before its section leaves the line silent.
+- **The line should be bright and held.** The voice can only keep or
+  take away what the line has: a sawtooth, or a wall of them with
+  `voices 7`, has every harmonic to give, where a sine has one and says
+  nothing. Open its `cutoff`, and join its notes, with `length 1`: the
+  silences are then the voice's.
+- **How loud the take was made does not count.** It is brought to one
+  level where it speaks before it is followed, and the line through an
+  open vowel is about as loud as the line as written.
+
+`bands`, `follow` and `consonants` are in the [table](#sounds) above.
+The voice comes before the rest of the sound: what the line is worn by,
+its `level`, its place, its chorus, its echo and its share of the
+reverberation are those of the line the voice shaped.
+
+The engine reads no tempo from a recording: a voice spoken at the tempo
+of the piece falls on its bars, and any other does not.
+`pieces/sketches/vocoder.txt` plays a phrase as written, through a
+voice, half through it, and in few bands, in many, and followed slowly.
+Its voice is the engine's own, a synthesiser through a mouth, rendered
+to a file by `vocoder-voice.txt`.
 
 ## Curves
 
@@ -1955,7 +2064,9 @@ wind: 0.9 > 0.2
 - **What it moves** is a machine and one of its settings, joined by a dot:
   any setting of any `[sound …]` block, such as `lead.cutoff`,
   `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
-  section's wind, and `tempo` its [tempo](#a-tempo-that-moves).
+  section's wind, `tempo` its [tempo](#a-tempo-that-moves), `dull` and
+  `thin` what the whole piece is heard through, and `room` and `echoes`
+  what comes back to it: [see below](#the-whole-piece-dulled-or-thinned).
   `intensity` and `density` move the mood of a piece that has loops or
   a band: see [A long piece](#a-long-piece).
 - **Where it goes** is two or more values separated by `>`. The first is
@@ -2005,6 +2116,85 @@ the piece comes round again.
 
 A level set by a curve replaces the level of the sound block for that
 section: it does not multiply it.
+
+### The whole piece, dulled or thinned
+
+Two curves have no machine before them, and are for everything the piece
+sounds at once, its room and its echo with it: a passage heard as from
+the next room, or as down a telephone, and then let open.
+
+```text
+[far]
+bars 4
+dull: 400 > 400 > 20000
+thin: 500 > 20
+```
+
+- `dull` is the hertz above which the piece is taken away, from 100 to
+  20000. At 20000 nothing is.
+- `thin` is the hertz under which it is taken away, from 20 to 8000. At
+  20 nothing is.
+
+Both together leave what lies between them. Each is gentle, with no peak
+where it cuts. A section that has no such curve hears the piece whole,
+whatever the section before it did: the filter lets go over a few
+hundredths of a second, so the change is a quick sweep and not a click.
+To hold one still through a section, write its value twice:
+`dull: 800 > 800`.
+
+### The room and the echoes, shut
+
+Two more curves have no machine before them. They say how much comes
+back to the piece from its reverberation and from its echoes, the
+tape's and each synthesiser's own, from 1, all of it and the default, to
+0, none:
+
+```text
+[stop]
+bars 1
+room: 0 > 0
+echoes: 0 > 0
+```
+
+What each sound sends there is not changed: these shut what comes back,
+tails and all, for the whole piece at once. A bar with both at 0 is the
+band close by and dry, where the bar before it rang; a curve from 0 to 1
+lets the room back in. The change takes a few thousandths of a second,
+so it does not click.
+
+Shut, the room goes on unheard: let back, it is what it would have
+been. So do the echoes, but what they would have sent to the room while
+they were shut was not sent. A section that has no such curve hears all
+of both.
+
+### What was just heard, said again
+
+A section may say again a slice of what was just heard: the whole piece
+as it sounded, not one of its tracks. It writes it as a track of its own,
+`again`, in spans: `x` and a length says again that many steps, and a rest
+is the piece playing on.
+
+```text
+[fill]
+bars 1
+kick:  x...x...x...x...
+again: -:8 x:4 x:2 x:2
+```
+
+- The first span of a run says the steps just before it: `x:4` on the
+  third beat is the second beat again.
+- A span that follows another without a gap says the start of that same
+  slice, for its own length: `x:2 x:2` after it is the first half of that
+  beat, twice. Shorter and shorter, a slice stutters.
+- A span longer than its slice says it round again.
+- The piece plays on underneath, unheard, and where the saying is over it
+  is where it would have been: nothing is late.
+
+What is said is what was heard, the room and the echo with it, and the
+change into a slice and out of it is eased over a thousandth of a second
+or so, so that it does not click. A slice is four seconds at most. The
+track repeats as any track does, has one version, and takes no `!` or
+`?`.
 
 ### A tempo that moves
 
@@ -3048,7 +3238,10 @@ are not forgotten and so that a writer does not look for what is not there.
   amount, not by a number of bits or of readings a second. And nothing
   rounds the staircase of a sound read slowly, as the filter after an
   old converter did: it is the sound of a bare one.
-- No left-to-right placement for a track.
+- A sequence and a lead have a `pan`; nothing else is placed by the
+  piece: the bass, the pad, the strings, the drums, the echo and a line
+  given an instrument stand where the engine has them. A second line
+  does not follow a first that is moved.
 - A drum has a level and a kit of its own, and no more: the six share
   one `drive`, one wear, and one share of the echo and of the room. On
   the recorded kit a drum's level is taken as it is struck: a curve
@@ -3116,14 +3309,31 @@ are not forgotten and so that a writer does not look for what is not there.
   a chord to play it harder or softer. Nor can a line be given one of
   the six instruments a loop makes for itself: `pad`, `strings`, `flute`,
   `reed`, `glass` or `pluck`.
-- A recording from outside is read forwards, from one place a note, at
-  the pace its note asks: it cannot be read backwards, nor made longer or
-  shorter without its pitch moving, and the engine does not know its
-  tempo, so nothing fits it to the bars of a piece. It is cut into slices
-  only by where each note starts, in seconds. It is one channel, in the
+- A recording from outside cannot be made longer or shorter without its
+  pitch moving, and the engine does not know its tempo, so nothing fits
+  it to the bars of a piece. Its slices are equal parts of what lies
+  between where its notes start and its end: nothing finds the strokes
+  in it, a slice has the pace it was made at, and there are sixty-four
+  at most, of which a line reaches those its notes can name. A note is
+  read forwards or backwards whole, at one pace: the pace does not move
+  inside a note, so there is no scratch. It is one channel, in the
   middle, and a file of 16 bits. A generated part cannot be given one,
   nor the drum grids; `check` and the desktop player are not given
   recordings, and read such a line as silent.
+- A voice shapes the synthesiser of a line of single notes: the pad, the
+  strings, the drums and a generated part have none, nor has a line
+  given an instrument, which its synthesiser no longer plays. It is one
+  recording for a line, the same in every section, read from `from`
+  seconds in each time a section starts and at the pace it was made:
+  nothing places it later in a section than its start, cuts it into
+  syllables or says them in another order. The bands are the engine's,
+  spread evenly from a low voice to where consonants end, and as wide
+  as they are apart: none can be tuned or turned up alone. The engine
+  does not tell a consonant from a vowel: `consonants` lets through the
+  top of the voice all the time it speaks. A number of bands moved by a
+  curve starts every band from rest, which is heard. `check` and the
+  desktop player are not given recordings, and hear such a line as
+  written.
 - For headphones every machine of a written piece has a place of its own
   around the head: the sequence to the left, the lead to the right, their
   echoes far on the other side, the strings wide, the drums as a kit seen
