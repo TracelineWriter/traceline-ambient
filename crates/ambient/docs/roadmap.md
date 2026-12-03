@@ -2075,6 +2075,21 @@ the highest it reached, what it is while it sounds, and the most its
 -14.4 dB and the flute at -25.2 dB at their loudest, as measured by
 hand before.
 
+Built on 2026-12-03, of how a part is played: `touch`, by which each
+note of a generated part is struck softer or firmer than the last, by
+chance, where every note was struck alike. Measured first on Chapel:
+the phrases of its harp came back within 1 dB of each other and those
+of its flute within 2 dB, though never as the same notes. The chance is
+drawn apart from every other of the piece, so that the notes fall where
+they fell, and a piece without the setting renders the same to the bit.
+With `touch 0.5` on the harp and the flute, the two alone differ from
+what they were by -2 to +3 dB from one quarter of a second to another,
+their `squeeze` taking back part of it. The author played a passage of
+Chapel on 2026-12-03, as it was and then with that touch, at the same
+loudness, and chose the touch. Not heard: Chapel without a bank, and
+any other piece. Left: the written lines, whose strengths are written,
+and the band.
+
 Decided on 2026-12-03, of what was to be decided before any of it: the
 fixed cast stays the engine's, and a piece declares lines of its own
 beside it, each under a name it chooses. The author chose that over
