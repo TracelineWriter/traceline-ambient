@@ -58,9 +58,14 @@ name:
 
 A sound is a machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
 `lead`, `lead2`, `drums`, `wind`), a generated part by its name, `drone`,
-`band` or `place`; `solo` by itself lists those of the piece. The drums
-go together, all six of them, and the arpeggiator is the `sequence`. A
-sound left out plays on unheard, and its echo and its share of the
+a player of the lofi band or `place`; `solo` by itself lists those of the
+piece. The band's players are `keys`, its piano, which plays the chords
+and the melody, `bass`, and `drums` with the hats; `band` is the three.
+`bass` and `drums` are the bass and the drums whoever plays them, the
+band or a machine. The drums go together, all six of them, and the
+arpeggiator is the `sequence`. A player of the band is left out before
+the tape: one heard alone is on a tape of its own, and the hiss and the
+crackle stay as long as one of them is heard. A sound left out plays on unheard, and its echo and its share of the
 reverberation go with it: let back in, it is where it would have been.
 
 With `--loop`, a section goes round while its file is changed and saved,

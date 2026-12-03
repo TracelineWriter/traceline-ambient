@@ -60,9 +60,15 @@ lecteur avec l'option du même nom :
 
 Un son est une machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
 `lead`, `lead2`, `drums`, `wind`), une partie générée par son nom, `drone`,
-`band` ou `place` ; `solo` tout seul donne la liste de ceux du morceau. Les
-tambours vont ensemble, tous les six, et l'arpégiateur est la `sequence`.
-Un son écarté continue de jouer sans être entendu, et son écho comme sa
+un joueur du groupe lofi ou `place` ; `solo` tout seul donne la liste de
+ceux du morceau. Les joueurs du groupe sont `keys`, son piano, qui joue
+les accords et la mélodie, `bass`, et `drums` avec les charlestons ;
+`band` désigne les trois. `bass` et `drums` sont la basse et la batterie,
+que ce soit le groupe ou une machine qui les joue. Les tambours vont
+ensemble, tous les six, et l'arpégiateur est la `sequence`. Un joueur du
+groupe est écarté avant la bande : entendu seul, il a la bande pour lui,
+et le souffle comme les craquements restent tant qu'un des trois est
+entendu. Un son écarté continue de jouer sans être entendu, et son écho comme sa
 part de réverbération partent avec lui : rappelé, il est là où il aurait
 été.
 

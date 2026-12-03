@@ -12,8 +12,10 @@ loop deepen           # the bare arpeggio is heard once
 
 # A rounder pluck than the default: the filter closes more slowly, and each
 # note is left to ring a little. It is the piece's main voice, so it is
-# brought forward by its level rather than by brightness.
+# brought forward by its level rather than by brightness. And being the
+# melody it stands in the middle, where a sequence leans to the left.
 [sound sequence]
+pan 0
 cutoff 600
 opening 2.6
 closing 0.2

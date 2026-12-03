@@ -600,7 +600,7 @@ pub struct AmbientEngine {
     /// let through as that changes: the drone, the band and the place,
     /// then each generated part.
     heard: Heard,
-    heard_rest: [f32; 3],
+    heard_rest: [f32; 5],
     heard_parts: Vec<f32>,
     /// Whether any of those is still on its way to where it should be.
     heard_moving: bool,
@@ -1000,7 +1000,7 @@ impl AmbientEngine {
             still_low: [0.0; 2],
             still_awake: false,
             heard: Heard::ALL,
-            heard_rest: [1.0; 3],
+            heard_rest: [1.0; 5],
             heard_parts: vec![1.0; score.parts.len()],
             heard_moving: false,
             heard_glide: (1.0 - (-1.0 / (HEARD_SECONDS * sample_rate)).exp()) as f32,
@@ -1252,7 +1252,13 @@ impl AmbientEngine {
                 moving = true;
             }
         };
-        let rest = [heard::DRONE, heard::BAND, heard::PLACE];
+        let rest = [
+            heard::DRONE,
+            heard::PLACE,
+            heard::KEYS,
+            heard::BAND_BASS,
+            heard::BAND_DRUMS,
+        ];
         for (now, place) in self.heard_rest.iter_mut().zip(rest) {
             step(now, self.heard.has(place));
         }
@@ -1498,7 +1504,7 @@ impl AmbientEngine {
         if self.heard_moving {
             self.glide_heard();
         }
-        let [heard_drone, heard_band, heard_place] = self.heard_rest;
+        let [heard_drone, heard_place, heard_band @ ..] = self.heard_rest;
         let line_glide = self.line_glide;
 
         for (now, target) in self.shading.iter_mut().zip(self.shading_target) {
@@ -1595,9 +1601,10 @@ impl AmbientEngine {
                 }
                 lofi.next_step += lofi.groove.step_seconds() * self.sample_rate;
             }
-            let frame = lofi.band.tick();
-            band = (heard_band * frame.direct.0, heard_band * frame.direct.1);
-            band_send = (heard_band * frame.send.0, heard_band * frame.send.1);
+            // Each player is turned down inside the band, before its tape.
+            let frame = lofi.band.tick(heard_band);
+            band = frame.direct;
+            band_send = frame.send;
         }
         if let Some(written) = &mut self.written {
             if self.frame as f64 >= written.next_step {
@@ -4150,12 +4157,23 @@ mod tests {
         assert!(loops > all / 50.0 && loops < 0.95 * all, "{loops} of {all}");
         assert!(nothing < all / 300.0, "{nothing} of {all}");
 
-        // A groove: its band is one sound.
+        // A groove: its band by one name.
         let all = play(Style::Lofi, Heard::ALL);
         let band = play(Style::Lofi, only(&["band"]));
         let without = play(Style::Lofi, Heard::ALL.without(only(&["band"])));
         assert!(band > all / 2.0, "{band} of {all}");
         assert!(without < all / 5.0, "{without} of {all}");
+
+        // And each of its players by its own: heard alone it is there
+        // and is less than the band, left out the band is less for it.
+        for player in ["keys", "bass", "drums"] {
+            let alone = play(Style::Lofi, only(&[player, "place"]));
+            let rest = play(Style::Lofi, Heard::ALL.without(only(&[player])));
+            assert!(alone > without * 1.5, "{player}: {alone} over {without}");
+            assert!(alone < 0.95 * all, "{player}: {alone} of {all}");
+            // The drums are strokes: they weigh little in the level.
+            assert!(rest < 0.995 * all, "without {player}: {rest} of {all}");
+        }
     }
 
     #[test]

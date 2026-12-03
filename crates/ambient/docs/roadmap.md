@@ -133,15 +133,24 @@ audio; that launch is not a listening check.
 A piece is still written in a text editor; a graphical score editor is
 left for later.
 
-Left, of the switches for sounds, and noticed by the author on Landing
-on 2026-12-01:
+Noticed by the author on Landing on 2026-12-01, of the switches for
+sounds, and built on 2026-12-02:
 
-- **The band of a groove is one sound.** In a lofi piece the piano, the
-  bass, the drums and the melody are all the band's, so its switch takes
-  out nearly everything, and nothing leaves the bass alone or the drums
-  out. Wanted: a name for each of the band's players, which `heard`
-  decides and the band's mix has to obey, with a render identical to the
-  bit when everything is heard.
+- **The band of a groove was one sound.** In a lofi piece the piano, the
+  bass, the drums and the melody are all the band's, so its switch took
+  out nearly everything, and nothing left the bass alone or the drums
+  out. Each player now has a name `heard` decides and the band's mix
+  obeys: `keys`, `bass` and `drums`, with `band` for the three. `bass`
+  and `drums` are also the machines of those names, so one switch is
+  the bass whoever plays it. A player is turned down before the tape,
+  and the hiss and the crackle stay while one of them is heard. With
+  everything heard the render is identical to the bit: thirty-four
+  renders, every shipped piece, Attic whole and for headphones, and the
+  lofi style on two seeds. Tests pin the names and that each player is
+  heard alone and left out. Measured and tested, not heard: no one has
+  listened to a player alone. Left: the melody apart from the chords,
+  both being the piano's, and the hats apart from the kick and the
+  snare.
 
 Done since, on 2026-12-01: the window has a switch only for the sounds
 the piece gives something to play, which `heard` says: Landing, which
@@ -1896,7 +1905,14 @@ write it: its two sequences, which weave one figure, stand at -0.5 and
 0.5 where two lines of a kind stand at 0.22 either side. The author
 chose that on 2026-12-02 from twenty seconds of the piece as it was
 and with them apart; measured there, what its two sides do not share
-went from 13.4 dB under what they share to 8.3. Left: the bass, the pad, the strings, the drums and
+went from 13.4 dB under what they share to 8.3. Lantern is the second:
+its arpeggio, which is its melody, stands in the middle, at 0. The
+author chose that the same day from twenty seconds of the piece as it
+was and with the arpeggio there. Measured: alone, the arpeggio no longer
+leans left by 3.5 dB, and is narrower for it, its echo answering from
+the middle too, what the two sides do not share going from 6.9 dB under
+what they share to 12.3; once the bass and the strings are in, nothing
+measured moves. Left: the bass, the pad, the strings, the drums and
 the echo are not placed by the piece, nor a line given an instrument;
 and a second line stays where it was when its first is moved.
 
