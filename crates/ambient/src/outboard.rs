@@ -21,7 +21,7 @@ use crate::instrument::Outboard;
 use crate::machines::{PartSynth, StringMachine};
 use crate::modal::Modal;
 use crate::piano::Piano;
-use crate::piece::{Layer, Patch, Sounds, Vowel};
+use crate::piece::{Like, Patch, Sounds, Vowel};
 use crate::sample::{Hit, Sampler};
 use crate::score::LoopVoiceSpec;
 use crate::soundfont::SoundBank;
@@ -173,7 +173,7 @@ impl PartPlayer {
     /// instrument: a synthesiser of its own, the one it says it is like,
     /// set as its block sets it. Whoever plays the line gives it its
     /// level and its place between the two sides.
-    pub(crate) fn own(patch: &Patch, like: Layer, sample_rate: f64) -> Self {
+    pub(crate) fn own(patch: &Patch, like: Like, sample_rate: f64) -> Self {
         Self {
             sound: Sound::Synth(Box::new(PartSynth::line(*patch, like, sample_rate))),
             tilt: [0, 1].map(|_| Filter::new(TILT_HERTZ, 0.7, sample_rate as f32)),

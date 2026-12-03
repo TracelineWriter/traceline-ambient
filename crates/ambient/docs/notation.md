@@ -557,10 +557,15 @@ Three synthesisers, none of them one of the five, each in its place.
   declares up to eight, and a section may write them all beside the
   thirteen tracks of the cast.
 - **`like`** says which synthesiser the line is made as: `sequence`,
-  `bass` or `lead`, a lead if it is not said. It comes first in the
-  block. The line starts from the usual settings of that machine, not
-  from what the piece makes of it in a `[sound …]` block, has its
-  length of note, and is as loud as it is with the same notes.
+  `bass`, `lead` or `pad`, a lead if it is not said. It comes first in
+  the block. The line starts from the usual settings of that machine,
+  not from what the piece makes of it in a `[sound …]` block, has its
+  length of note, and is as loud as it is with the same notes. A line
+  `like pad` is a second pad: its chords swell in and die slowly, and
+  it gives way under the kick unless told. It stands in one place, the
+  one its `pan` says, where the pad spreads its notes over the two
+  sides. For a second string machine, give a line `instrument
+  ensemble`.
 - **The rest of the block** is what a synthesiser's
   [`[sound …]` block](#sounds) takes: the filter, the wave, the
   envelopes, the slow oscillator, `drive`, `crush`, `downsample`, the
@@ -576,7 +581,7 @@ Three synthesisers, none of them one of the five, each in its place.
 - **Its place in the mix** is set as a machine's is: `eq` and `eq_gain`
   are its equaliser, and `pump` is the share it takes of what the
   `pump` of `[sound drums]` asks. A line `like bass` takes all of it
-  unless told, as the bass does, and the two others none. Both hold
+  unless told, as the bass and the pad do, and the two others none. Both hold
   when an instrument plays the line. A `delay` gives it an echo of its
   own time, counted in steps as a machine's is, heard with the other
   echoes and shut with them.
@@ -586,7 +591,8 @@ Three synthesisers, none of them one of the five, each in its place.
 - **It has a few notes to itself**, where a machine has one. A note
   rings on through its release under the next, and the line may write
   a [chord](#chords-on-a-line) of up to four notes; a fifth takes the
-  place of the first.
+  place of the first. A line `like pad` has eight, so that a chord of
+  six keeps a note each while the chord before dies away.
 - **A slide**, `~`, carries the note before to the next, in the seconds
   its `glide` says: the one note travels, as a machine's does, and the
   others the line has ringing stay as they are. A line `like lead`
@@ -3342,10 +3348,10 @@ are not forgotten and so that a writer does not look for what is not there.
 
 - The machines are two sequences, two leads, one bass, one pad and one
   string machine. A piece declares up to eight lines beside them, each
-  a synthesiser like a sequence, a bass or a lead: none like the pad or
-  the strings, and what such a line lacks is said
-  [where it is declared](#lines-of-the-pieces-own). The pad cannot play
-  a motif, and no note of it slides.
+  a synthesiser like a sequence, a bass, a lead or the pad: none is a
+  string machine unless an instrument plays it, and what such a line
+  lacks is said [where it is declared](#lines-of-the-pieces-own). The
+  pad cannot play a motif, and no note of it slides.
 - There is one reverberation, which the machines share: a machine says
   how much of itself goes into it, not how long it lasts. A synthesiser
   may send its share to a room that holds still, `still`; the strings,

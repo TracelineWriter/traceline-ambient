@@ -17,7 +17,7 @@ use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
 use crate::machines::{equalised, Echo, Machines, ECHO_RINGS_SECONDS, EQ_WIDTH, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
-use crate::piece::{Aim, Event, Home, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
+use crate::piece::{Aim, Event, Home, Layer, Like, Patch, Piece, Played, Playhead, Sounds, CHORD};
 use crate::piece::{DULLS, THINS};
 use crate::place::PlaceSound;
 use crate::reverb::{Early, Reverb, Shimmer};
@@ -381,6 +381,9 @@ struct LinePlayer {
     /// feeds the machines' echo.
     echo: Option<Echo>,
     delay: f32,
+    /// How much of such a line reaches the reverberation at a `reverb`
+    /// of `1`: what a machine like it sends.
+    send: f32,
     /// How many frames that echo is still run once it is no longer
     /// asked for: see [`ECHO_RINGS_SECONDS`].
     ringing: u32,
@@ -1057,6 +1060,11 @@ impl AmbientEngine {
                         own: own.then_some(((0.0, 0.0), 0.0)),
                         echo: own.then(|| Echo::new(sample_rate as f32)),
                         delay: 0.0,
+                        send: if piece.sounds.like(layer) == Like::Pad {
+                            crate::machines::PAD_SEND
+                        } else {
+                            crate::machines::NOTES_SEND
+                        },
                         ringing: 0,
                         mixed: matches!(layer, Layer::Named(_))
                             .then(|| Mixed::new(patch, sample_rate as f32)),
@@ -1116,6 +1124,7 @@ impl AmbientEngine {
                         own: None,
                         echo: None,
                         delay: 0.0,
+                        send: 1.0,
                         ringing: 0,
                         mixed: None,
                         declared: false,
@@ -2467,7 +2476,7 @@ impl AmbientEngine {
                 // Its share of the room: an instrument's as its block
                 // says, and a synthesiser's as much as a machine sends.
                 let room = if line.own.is_some() {
-                    crate::machines::NOTES_SEND * line.reverb
+                    line.send * line.reverb
                 } else {
                     line.reverb
                 };
@@ -5537,6 +5546,79 @@ mod tests {
             97,
         );
         assert_eq!(three, again);
+    }
+
+    #[test]
+    fn a_line_of_the_piece_s_own_is_like_the_pad() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let rate = RATE as usize;
+        // Twelve seconds of a chord a bar, on the pad or on a line of
+        // the piece's own, heard alone and dry, with no air under it.
+        let play = |block: &str, track: &str, notes: &str, block_frames: usize| {
+            let text = format!(
+                "tempo 120\nair 0\n{block}\nreverb 0\necho 0\n[a]\nbars 2\n{track}: {notes}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+            let heard =
+                Heard::only(Some(&piece), &[track]).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(heard);
+            let mut out = vec![0.0f32; 2 * rate * 12];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud the two sides are together from so many seconds in,
+        // for so many.
+        let loud = |out: &[f32], from: usize, seconds: usize| {
+            out[2 * from * rate..2 * (from + seconds) * rate]
+                .iter()
+                .map(|sample| f64::from(sample * sample))
+                .sum::<f64>()
+                .sqrt()
+        };
+        const CHORDS: &str = "[a3 c4 e4]:16 [f3 a3 c4]:16";
+        let pad = play("[sound pad]\nlevel 1", "pad", CHORDS, 512);
+        let own = play("[line own]\nlike pad", "own", CHORDS, 512);
+        // With the same chords it is as loud as the pad, to a decibel
+        // and a half.
+        let ratio = loud(&own, 4, 8) / loud(&pad, 4, 8);
+        assert!((0.84..1.19).contains(&ratio), "{ratio}");
+        // It swells in as the pad does, where a line like the sequence
+        // is there at once: the first twentieth of a second of a note
+        // after a silence, against the same half a second later.
+        let onset = |block: &str| {
+            let out = play(block, "own", "a3:8 -:24", 512);
+            let window = |from: usize| {
+                out[2 * from..2 * from + rate / 10]
+                    .iter()
+                    .map(|sample| f64::from(sample * sample))
+                    .sum::<f64>()
+                    .sqrt()
+            };
+            window(8 * rate) / window(8 * rate + rate / 2)
+        };
+        let swelled = onset("[line own]\nlike pad");
+        let struck = onset("[line own]\nlike sequence");
+        assert!(
+            swelled < 0.3 && struck > 2.0 * swelled,
+            "{swelled} {struck}"
+        );
+        // Whatever the size of the blocks asked for.
+        assert_eq!(own, play("[line own]\nlike pad", "own", CHORDS, 97));
+        // A chord of six has a note each, and the chord before rings on.
+        let six = play(
+            "[line own]\nlike pad",
+            "own",
+            "[a2 e3 a3 c4 e4 a4]:16 -:16",
+            512,
+        );
+        assert!(six.iter().all(|sample| sample.is_finite()));
     }
 
     #[test]
