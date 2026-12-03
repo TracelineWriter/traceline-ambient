@@ -2384,6 +2384,7 @@ given, the smaller first; one number alone means every loop gets that value.
 | `grid 4` | beside written sections only: the steps a note waits for before it starts, 1 to 64. `4` puts every note on a beat, `2` on a half beat | none: the loop is free |
 | `instrument flute` | what the part is played on: one of the fifteen instruments below, or `sampled` and the name of a recorded one | `pad` |
 | `squeeze -30 3` | a compressor on the part as a whole: what passes the first number, a level in decibels from -60 to 0, comes out as many times less above it as the second says, from 1 to 20. It evens the notes of a recorded instrument, or two loops of which one plays lower than the other. A third number gives the part back that many decibels, 0 to 24, once evened. The `check` example says where each part stands in those decibels | none: the part is left as played |
+| `touch 0.3` | how unevenly the notes are struck: each is softer or firmer than the part's level by up to that share of it, by chance, from 0 to 0.9. On a recorded instrument a softer note is also a darker one, as it is under a hand | 0: every note is struck alike |
 
 **Instruments.** A part plays one instrument, named on its `instrument`
 line. The first six are made by the engine for the part; the others are

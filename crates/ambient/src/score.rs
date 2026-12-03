@@ -101,6 +101,10 @@ pub(crate) struct Part {
     /// the decibels the part is given back after. `None` leaves the part
     /// as it is played.
     pub squeeze: Option<(f32, f32, f32)>,
+    /// How unevenly its notes are struck: each is softer or firmer than
+    /// the part's level by up to this share of it, by chance. `0` strikes
+    /// them all alike.
+    pub touch: f32,
     /// In a piece with a tempo, the steps a note waits for before it
     /// starts: `4` puts every note on a beat. `0` leaves the loop free.
     pub grid: usize,
