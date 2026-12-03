@@ -2103,6 +2103,7 @@ struct PartDraft {
     brightness: f32,
     breath: f32,
     vibrato: Option<(f32, Option<f32>)>,
+    squeeze: Option<(f32, f32, f32)>,
 }
 
 /// The most loops one part, and a whole generated piece, may call for.
@@ -2248,6 +2249,23 @@ fn set_part(part: &mut PartDraft, key: &str, value: &str) -> Read<()> {
                 }
             }
         }
+        "squeeze" => {
+            let mut numbers = value.split_whitespace().map(|text| text.parse::<f32>().ok());
+            let within = |number: Option<f32>, low: f32, high: f32| {
+                number.filter(|number| (low..=high).contains(number))
+            };
+            let decibels = within(numbers.next().flatten(), -60.0, 0.0);
+            let ratio = within(numbers.next().flatten(), 1.0, 20.0);
+            let back = numbers.next().map_or(Some(0.0), |back| within(back, 0.0, 24.0));
+            let (Some(decibels), Some(ratio), Some(back), None) =
+                (decibels, ratio, back, numbers.next())
+            else {
+                return Err(format!(
+                    "« {value} »: a squeeze is the level the part is evened above, from -60 to 0 decibels, how many times less it passes it, from 1 to 20, and if wanted the decibels it is given back, from 0 to 24, as in « squeeze -30 3 » or « squeeze -30 3 2 »"
+                ));
+            };
+            part.squeeze = Some((decibels, ratio, back));
+        }
         "contour" => {
             part.contour = match value {
                 "wander" => Contour::Wander,
@@ -2257,7 +2275,7 @@ fn set_part(part: &mut PartDraft, key: &str, value: &str) -> Read<()> {
         }
         _ => {
             return Err(format!(
-                "« {key} » means nothing in a part: expected loops, register, notes, level, shyness, loop, hold, attack, release, figure, contour, spacing, grid, instrument, brightness, breath or vibrato"
+                "« {key} » means nothing in a part: expected loops, register, notes, level, shyness, loop, hold, attack, release, figure, contour, spacing, grid, instrument, brightness, breath, vibrato or squeeze"
             ))
         }
     }
@@ -2313,6 +2331,7 @@ fn finish_part(draft: PartDraft) -> Result<Part, PieceError> {
         brightness: draft.brightness,
         breath: draft.breath,
         vibrato: draft.vibrato,
+        squeeze: draft.squeeze,
         name: draft.name.clone(),
     };
     // A loop must outlast its own music, or it starts on top of itself.
@@ -3452,6 +3471,7 @@ impl Piece {
                         brightness: 1.0,
                         breath: 1.0,
                         vibrato: None,
+                        squeeze: None,
                     });
                     block = Block::Part;
                 } else if let Some(motif) = name.strip_prefix("motif ") {
@@ -7384,6 +7404,28 @@ kick: as floor
         assert_eq!(body.vibrato, Some((8.0, Some(5.5))));
         assert_eq!(score.parts[1].vibrato, None);
         assert_eq!(score.drone_instrument, Instrument::Reed);
+        // A part is evened only if it says so, and is given nothing back
+        // unless it says how much.
+        assert_eq!(body.squeeze, None);
+        let squeezed = |line: &str| {
+            Piece::parse(&text.replace("breath 1.5", &format!("breath 1.5\n{line}")))
+                .map(|piece| piece.score.expect("a score").parts[0].squeeze)
+        };
+        assert_eq!(squeezed("squeeze -30 3"), Ok(Some((-30.0, 3.0, 0.0))));
+        assert_eq!(squeezed("squeeze -30 3 2.5"), Ok(Some((-30.0, 3.0, 2.5))));
+        for wrong in [
+            "squeeze -30",
+            "squeeze 3 3",
+            "squeeze -30 0.5",
+            "squeeze -30 3 -2",
+            "squeeze -30 3 2 1",
+        ] {
+            let error = squeezed(wrong).expect_err(wrong);
+            assert!(
+                error.to_string().contains("as in « squeeze -30 3 »"),
+                "{error}"
+            );
+        }
         for (wrong, said) in [
             (
                 text.replace("brightness 0.5", "brightness 5"),

@@ -10,7 +10,7 @@ use crate::atmosphere::{Atmosphere, Place};
 use crate::band::Band;
 use crate::cloud::{self, Cloud};
 use crate::conductor::{nearest_to_hold, rubbing, Conductor, Notes};
-use crate::dsp::{flatten, Filter, Pink};
+use crate::dsp::{flatten, Filter, Pink, Squeeze};
 use crate::events::Events;
 use crate::groove::{self, Groove, Keyboard, Rules};
 use crate::heard::{self, Heard};
@@ -659,6 +659,13 @@ pub struct AmbientEngine {
     heard: Heard,
     heard_rest: [f32; 5],
     heard_parts: Vec<f32>,
+    /// The compressor of each part that asks for one, and what the part
+    /// has played in the frame being made, which it is given whole.
+    squeezes: Vec<Option<Squeeze>>,
+    squeezed: Vec<(f32, f32)>,
+    /// What each part measures where its compressor sits, once
+    /// [`AmbientEngine::measure_parts`] asked for it; empty until then.
+    part_meters: Vec<PartMeter>,
     /// Whether any of those is still on its way to where it should be.
     heard_moving: bool,
     heard_glide: f32,
@@ -671,6 +678,44 @@ pub struct AmbientEngine {
     arrive_frames: u32,
     /// How many frames a piece takes to rise from silence when it starts.
     fade_in_frames: f64,
+}
+
+/// Under this a part is not playing, as far as its level goes: 60 dB
+/// under the engine's full level.
+const PART_SOUNDS_ABOVE: f32 = 0.001;
+
+/// The level of one part as it goes, before anything is done to it.
+#[derive(Clone, Default)]
+struct PartMeter {
+    loudest: f32,
+    /// The energy and the count of the frames in which it sounded.
+    energy: f64,
+    frames: u64,
+}
+
+impl PartMeter {
+    fn hear(&mut self, level: f32) {
+        self.loudest = self.loudest.max(level);
+        if level > PART_SOUNDS_ABOVE {
+            self.energy += f64::from(level * level);
+            self.frames += 1;
+        }
+    }
+}
+
+/// How loud one generated part is where a `squeeze` sits: all its loops
+/// together, before its compressor and before the mix. In decibels under
+/// the engine's full level, which is what a `squeeze` counts its
+/// threshold in.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartLevel {
+    /// The highest it reached.
+    pub loudest: f64,
+    /// What it is while it sounds, taken together; minus infinity for a
+    /// part that never played.
+    pub usual: f64,
+    /// For a part that has a compressor, the most it was turned down.
+    pub taken: Option<f64>,
 }
 
 impl AmbientEngine {
@@ -1108,6 +1153,17 @@ impl AmbientEngine {
             heard: Heard::ALL,
             heard_rest: [1.0; 5],
             heard_parts: vec![1.0; score.parts.len()],
+            squeezes: score
+                .parts
+                .iter()
+                .map(|part| {
+                    part.squeeze.map(|(decibels, ratio, back)| {
+                        Squeeze::new(decibels, ratio, back, sample_rate as f32)
+                    })
+                })
+                .collect(),
+            squeezed: vec![(0.0, 0.0); score.parts.len()],
+            part_meters: Vec::new(),
             heard_moving: false,
             heard_glide: (1.0 - (-1.0 / (HEARD_SECONDS * sample_rate)).exp()) as f32,
             line_glide: (1.0 - (-1.0 / (f64::from(MIX_GLIDE_SECONDS) * sample_rate)).exp()) as f32,
@@ -1395,9 +1451,7 @@ impl AmbientEngine {
             .as_mut()
             .is_some_and(|written| written.playhead.go_to(&written.piece, section));
         if gone && self.frame == 0 {
-            self.fade_in_frames = self
-                .fade_in_frames
-                .min(ARRIVE_SECONDS * self.sample_rate);
+            self.fade_in_frames = self.fade_in_frames.min(ARRIVE_SECONDS * self.sample_rate);
         }
         gone
     }
@@ -1430,6 +1484,29 @@ impl AmbientEngine {
         if let Some(written) = &mut self.written {
             written.machines.set_heard(heard);
         }
+    }
+
+    /// Has the engine measure each generated part from now on, where its
+    /// compressor sits: see [`AmbientEngine::part_levels`]. It changes
+    /// nothing of what is rendered. Allocates: call it before rendering.
+    pub fn measure_parts(&mut self) {
+        self.part_meters = vec![PartMeter::default(); self.squeezed.len()];
+    }
+
+    /// What each generated part has measured since
+    /// [`AmbientEngine::measure_parts`], in the order the piece writes
+    /// them; empty if it was never asked. Allocates.
+    pub fn part_levels(&self) -> Vec<PartLevel> {
+        let decibels = |level: f64| 20.0 * level.log10();
+        self.part_meters
+            .iter()
+            .zip(&self.squeezes)
+            .map(|(meter, squeeze)| PartLevel {
+                loudest: decibels(f64::from(meter.loudest)),
+                usual: decibels((meter.energy / meter.frames.max(1) as f64).sqrt()),
+                taken: squeeze.as_ref().map(Squeeze::taken),
+            })
+            .collect()
     }
 
     /// Which of the piece's sounds are heard.
@@ -1845,16 +1922,62 @@ impl AmbientEngine {
             let voice = &mut self.voices[index];
             let heard = self.heard_parts[voice.part];
             let (l, r) = voice.tick();
-            left += heard * l;
-            right += heard * r;
+            if self.squeezes[voice.part].is_some() {
+                // A part that is evened is evened as a whole: its loops
+                // are gathered first.
+                let whole = &mut self.squeezed[voice.part];
+                whole.0 += l;
+                whole.1 += r;
+            } else {
+                left += heard * l;
+                right += heard * r;
+                if !self.part_meters.is_empty() {
+                    let whole = &mut self.squeezed[voice.part];
+                    whole.0 += l;
+                    whole.1 += r;
+                }
+            }
         }
+        let metered = !self.part_meters.is_empty();
         let sounding = (!self.skimming).then_some(&mut self.players);
-        for (player, heard) in sounding.into_iter().flatten().zip(&self.heard_parts) {
+        for (part, (player, heard)) in sounding
+            .into_iter()
+            .flatten()
+            .zip(&self.heard_parts)
+            .enumerate()
+        {
             if let Some(player) = player {
                 let (l, r) = player.tick();
+                if self.squeezes[part].is_some() {
+                    let whole = &mut self.squeezed[part];
+                    whole.0 += l;
+                    whole.1 += r;
+                } else {
+                    left += heard * l;
+                    right += heard * r;
+                    if metered {
+                        let whole = &mut self.squeezed[part];
+                        whole.0 += l;
+                        whole.1 += r;
+                    }
+                }
+            }
+        }
+        for (meter, whole) in self.part_meters.iter_mut().zip(&mut self.squeezed) {
+            meter.hear(whole.0.abs().max(whole.1.abs()));
+        }
+        for ((squeeze, whole), heard) in self
+            .squeezes
+            .iter_mut()
+            .zip(&mut self.squeezed)
+            .zip(&self.heard_parts)
+        {
+            if let Some(squeeze) = squeeze {
+                let (l, r) = squeeze.tick(whole.0, whole.1);
                 left += heard * l;
                 right += heard * r;
             }
+            *whole = (0.0, 0.0);
         }
 
         // A band has a bass of its own: the drone stays out of it, unless
@@ -3026,6 +3149,9 @@ mod tests {
             "instrument flute\nvibrato 20 6",
             "instrument flute\nbreath 2",
             "instrument pad\ndrone:",
+            // A compressor on the part as a whole, loops or player.
+            "instrument pad\nsqueeze -40 4",
+            "instrument keys\nsqueeze -40 4",
         ] {
             let out = render(other);
             assert_ne!(out, pad, "{other} changed nothing");
@@ -3033,6 +3159,40 @@ mod tests {
             // Each keeps the part's place in the mix, within 6 dB.
             let ratio = rms(&out) / rms(&pad);
             assert!((0.5..2.0).contains(&ratio), "{other}: {ratio}");
+        }
+        // An evened part is quieter where it was loud, and given back
+        // what it asks for.
+        let squeezed = rms(&render("instrument keys\nsqueeze -40 4"));
+        assert!(squeezed < rms(&render("instrument keys")));
+        assert!(squeezed < rms(&render("instrument keys\nsqueeze -40 4 6")));
+        // A part is measured where its compressor sits, which changes
+        // nothing of what is heard, and only a part that has one says
+        // how far it was turned down.
+        for lines in ["instrument keys", "instrument pad\nsqueeze -40 4"] {
+            let piece = Piece::parse(&piece(lines)).unwrap();
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            assert!(engine.part_levels().is_empty());
+            engine.measure_parts();
+            let mut out = vec![0.0f32; 2 * 40 * RATE as usize];
+            engine.render(&mut out);
+            assert_eq!(out, render(lines), "{lines}");
+            let [level] = &engine.part_levels()[..] else {
+                panic!("one part");
+            };
+            assert!(
+                level.usual < level.loudest && level.loudest < 0.0,
+                "{level:?}"
+            );
+            assert!(level.usual > -60.0, "{level:?}");
+            match level.taken {
+                // Four times less above -40 dB: three quarters of what
+                // the part's loudest passes it by, or a little less.
+                Some(taken) => {
+                    let most = 0.75 * (level.loudest + 40.0);
+                    assert!(taken > 0.5 * most && taken <= most + 0.01, "{level:?}");
+                }
+                None => assert!(!lines.contains("squeeze")),
+            }
         }
         // The same setting on the same instrument is not a rounding: dark
         // and bright are two renders.
