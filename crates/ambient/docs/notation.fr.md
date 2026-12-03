@@ -1974,9 +1974,12 @@ note que la pédale tient, et la pédale remonte pour le dernier temps.
   la nappe, la batterie et les parties générées.
 - Elle ne dépasse pas sa section : elle remonte là où la section finit.
 - Elle tombe sur le pas : `late`, `loose` et `uneven` ne la déplacent pas.
-- Elle laisse sonner les notes et ne fait rien d'autre. Étouffoirs levés,
-  les cordes qui n'ont pas été frappées répondent à celles qui l'ont été :
-  cela n'y est pas, ni une demi-pédale.
+- Sur le `piano` du moteur, les cordes qui n'ont pas été frappées
+  répondent à celles qui l'ont été tant que la pédale est enfoncée, comme
+  celles d'un piano dont les étouffoirs sont levés : doucement, et elles
+  se taisent là où la pédale change ou remonte. Le piano d'une banque et
+  `keys` laissent sonner leurs notes et ne font rien d'autre. Il n'y a pas
+  de demi-pédale.
 
 ### Un enregistrement venu de l'extérieur
 

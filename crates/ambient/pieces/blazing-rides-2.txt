@@ -111,6 +111,9 @@ lead2.level: 0.5 > 0.5
 # these are sent to a room that holds still.
 lead2.still: 1 > 1
 sequence2: a2:16? -:80 | -:16 | roll down 7 faster e2:2! e2:2! e2:2! e2:2! |
+# The roll is held under the charge it leads to: at the timpani's own
+# level it was the loudest second of the part.
+sequence2.level: 0.5 > 0.5
 kick: X............... ................
 
 # The theme in full: the trumpet, the trombones an octave under it, the
@@ -140,4 +143,7 @@ lead: a3:44 -:84
 # this one is sent to a room that holds still.
 lead.still: 1 > 1
 lead.strike: 0.6 > 0.6
+# And it is let through at half: the part is leaving, and its last note
+# stood above the theme it had just played.
+lead.level: 0.5 > 0.5
 lead.reverb: 2 > 2

@@ -3026,6 +3026,8 @@ impl Machines {
             }
             Event::Wind { level } => self.set_wind(level),
             Event::Echo { seconds } => self.echo.set_frames(seconds as f32 * self.sample_rate),
+            // No machine has a pedal: the engine hands it to an instrument.
+            Event::Pedal { .. } => {}
             Event::Step { seconds, into } => {
                 self.step_seconds = seconds as f32;
                 self.step_turn = 1.0 / (seconds * f64::from(self.sample_rate));

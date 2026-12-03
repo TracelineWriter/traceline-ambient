@@ -413,6 +413,10 @@ struct Written {
     /// The instrument that plays the strings' chords in place of the
     /// string machine, if the piece names one that can be played here.
     chords: Option<LinePlayer>,
+    /// The free strings of the engine's piano, which answer under the
+    /// pedal to every line that plays it: one piano, whatever the number
+    /// of hands. None where no line is played by it.
+    answer: Option<crate::piano::Answer>,
     events: Events<crate::piece::Event>,
     next_step: f64,
     /// How many frames the step being sounded lasts; `0` before the first.
@@ -888,6 +892,7 @@ impl AmbientEngine {
                     }
                     machines
                 },
+                answer: None,
                 playhead: Playhead::cast_from(config.seed),
                 events: Events::new(),
                 next_step: 0.0,
@@ -897,6 +902,14 @@ impl AmbientEngine {
             })
             .map(|mut written| {
                 written.playhead.begin(&written.piece);
+                // One set of free strings for every line on the engine's
+                // piano, told from the table that piano plays.
+                written.answer = written
+                    .lines
+                    .iter()
+                    .flatten()
+                    .find_map(|line| line.player.piano_table())
+                    .map(|table| crate::piano::Answer::new(table, sample_rate));
                 written
             });
         let root = score::drone_root(conductor.root());
@@ -1674,6 +1687,14 @@ impl AmbientEngine {
                             continue;
                         }
                     }
+                    // The pedal is for the piano's free strings, which
+                    // answer under it: no machine has one.
+                    if let Event::Pedal { seconds } = *event {
+                        if let Some(answer) = &mut written.answer {
+                            answer.press(seconds, self.sample_rate);
+                        }
+                        continue;
+                    }
                     // A chord of the strings goes to the instrument
                     // that plays them, if there is one, and the string
                     // machine is not told: struck at the usual strength,
@@ -1766,6 +1787,11 @@ impl AmbientEngine {
             band = (band.0 + frame.direct.0, band.1 + frame.direct.1);
             band_send = (band_send.0 + frame.send.0, band_send.1 + frame.send.1);
             still_send = frame.still;
+            // What the lines on the engine's piano sound together, for
+            // its free strings to answer; and of those lines, the share
+            // of the rooms of the one that sends most.
+            let mut piano = (0.0f32, 0.0f32);
+            let mut piano_rooms = (0.0f32, 0.0f32);
             for line in written
                 .lines
                 .iter_mut()
@@ -1799,6 +1825,12 @@ impl AmbientEngine {
                 let through = line.heard * line.gain * line.trim;
                 let (l, r) = (through * l, through * r);
                 band = (band.0 + l, band.1 + r);
+                if line.player.piano_table().is_some() {
+                    piano = (piano.0 + l, piano.1 + r);
+                    if line.reverb >= piano_rooms.0 {
+                        piano_rooms = (line.reverb, line.still);
+                    }
+                }
                 if line.still > 0.0 {
                     let moving = line.reverb * (1.0 - line.still);
                     let held = line.reverb * line.still;
@@ -1816,6 +1848,21 @@ impl AmbientEngine {
                     let grains = (line.clouding * grains.0, line.clouding * grains.1);
                     band = (band.0 + grains.0, band.1 + grains.1);
                     band_send = (band_send.0 + grains.0, band_send.1 + grains.1);
+                }
+            }
+            // Under the pedal the piano's free strings answer what its
+            // lines sound, and are heard and sent to the rooms as they
+            // are. With the pedal up nothing is added, and a piece that
+            // writes none is what it was, to the bit.
+            if let Some(answer) = &mut written.answer {
+                let (l, r) = answer.tick(piano.0, piano.1);
+                if (l, r) != (0.0, 0.0) {
+                    let (reverb, still) = piano_rooms;
+                    let moving = reverb * (1.0 - still);
+                    let held = reverb * still;
+                    band = (band.0 + l, band.1 + r);
+                    band_send = (band_send.0 + moving * l, band_send.1 + moving * r);
+                    still_send = (still_send.0 + held * l, still_send.1 + held * r);
                 }
             }
         }
@@ -4441,8 +4488,17 @@ mod tests {
         let held = render(PIANO, "a3:2 -:30", PEDAL, 512);
         assert!(loud(&held, 1.0, 1.5) > 20.0 * loud(&dry, 1.0, 1.5));
         assert!(loud(&held, 2.8, 3.3) < 0.05 * loud(&held, 1.0, 1.5));
-        // Until the key is let go the two are one note.
-        assert_eq!(held[..frames(0.2)], dry[..frames(0.2)]);
+        // While the key is down the two are the same note, but for the
+        // piano's free strings, which answer under the pedal from the
+        // strike on, far under the note.
+        let answer: Vec<f32> = held[frames(0.0)..frames(0.2)]
+            .iter()
+            .zip(&dry[frames(0.0)..frames(0.2)])
+            .map(|(held, dry)| held - dry)
+            .collect();
+        assert!(level_of(&answer) > 0.0);
+        assert!(level_of(&answer) < 0.2 * loud(&dry, 0.0, 0.2));
+        assert_eq!(held[..frames(0.0)], dry[..frames(0.0)]);
         assert_eq!(held, render(PIANO, "a3:2 -:30", PEDAL, 64));
 
         // A synthesiser has no pedal: the line is what it was, to the bit.
