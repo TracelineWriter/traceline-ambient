@@ -12,7 +12,9 @@
 //!
 //! `--from 1:35` starts the render at that time in the piece, which is
 //! then exactly what it is there: with `--minutes 0.25`, the fifteen
-//! seconds around a moment marked while listening. `--solo lead,bass`
+//! seconds around a moment marked while listening. `--near 190:00` goes
+//! there quickly instead, for a piece of hours: the same place in the
+//! piece, but not the same sound to the bit. `--solo lead,bass`
 //! renders those sounds alone and `--mute drums` the piece without them,
 //! by the names the player's `solo` lists: one sound of a piece in a file
 //! of its own, to be measured or mixed elsewhere.
@@ -79,6 +81,27 @@ fn sounds(piece: Option<&Piece>, flag: &str, list: &str) -> Heard {
     })
 }
 
+/// How long a piece that ends is heard for, from where the engine stands:
+/// the seconds until it is over and a whole second has gone by with
+/// nothing above a ten-thousandth of full scale, two minutes after its
+/// end at most. The engine is played that far.
+fn dies_after(engine: &mut AmbientEngine) -> f64 {
+    let rate = engine.sample_rate() as usize;
+    let mut second = vec![0.0f32; 2 * rate];
+    let (mut seconds, mut since) = (0u32, 0u32);
+    loop {
+        let over = engine.over();
+        engine.render(&mut second);
+        seconds += 1;
+        if over {
+            since += 1;
+            if since > 120 || second.iter().all(|sample| sample.abs() < 1e-4) {
+                return f64::from(seconds);
+            }
+        }
+    }
+}
+
 fn main() -> std::io::Result<()> {
     let mut seed = 1u64;
     let mut minutes: Option<f64> = None;
@@ -96,6 +119,7 @@ fn main() -> std::io::Result<()> {
     let mut playlist: Option<Playlist> = None;
     let mut finishing: Option<Finish> = None;
     let mut from = 0.0f64;
+    let mut near: Option<f64> = None;
     // The sounds to hear alone and those to leave out, as they are
     // written: they are read against the piece once all flags are.
     let mut solo: Option<String> = None;
@@ -222,6 +246,7 @@ fn main() -> std::io::Result<()> {
                 !value.is_empty()
             }
             "--from" => time(&value).map(|seconds| from = seconds).is_some(),
+            "--near" => time(&value).map(|seconds| near = Some(seconds)).is_some(),
             "--solo" => {
                 solo = Some(value.clone());
                 !value.is_empty()
@@ -237,7 +262,7 @@ fn main() -> std::io::Result<()> {
             eprintln!(
                 "usage: render [--seed N] [--minutes M] [--rate HZ] [--binaural] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--recording NAME=FILE.wav]... [--playlist FILE] \
                  [--atmosphere {}] [--intensity 0..1] [--density 0..1] \
-                 [--from TIME] [--solo NAMES] [--mute NAMES] \
+                 [--from TIME] [--near TIME] [--solo NAMES] [--mute NAMES] \
                  [--finish] [--loudness LUFS] [--ceiling DB] [--glue 0..1] [--clip DB] [--bits 16|32] [--out FILE]",
                 names.join("|")
             );
@@ -256,8 +281,8 @@ fn main() -> std::io::Result<()> {
     };
     // A playlist is rendered through: a place to start from and a choice
     // of sounds are for one piece.
-    if playlist.is_some() && (from > 0.0 || solo.is_some() || mute.is_some()) {
-        eprintln!("--from, --solo and --mute are for a piece, not for a playlist");
+    if playlist.is_some() && (from > 0.0 || near.is_some() || solo.is_some() || mute.is_some()) {
+        eprintln!("--from, --near, --solo and --mute are for a piece, not for a playlist");
         std::process::exit(2);
     }
     let mut heard = Heard::ALL;
@@ -270,20 +295,29 @@ fn main() -> std::io::Result<()> {
     // What is rendered: a playlist, moving from entry to entry by the
     // clock, or one piece. Finishing hears it more than once, so this
     // starts it again from its first frame each time it is asked.
-    let open = || -> (u32, Source<'_>) {
-        if let Some(playlist) = &playlist {
-            let mut run = PlaylistRun::new(playlist, config, bank.as_ref());
-            return (run.sample_rate(), Box::new(move |out| run.render(out)));
-        }
+    let bare = || -> AmbientEngine {
         let mut engine = match (piece.clone(), &bank) {
             (piece, Some(bank)) => AmbientEngine::with_bank(config, piece, bank),
             (Some(piece), None) => AmbientEngine::with_piece(config, piece),
             (None, None) => AmbientEngine::new(config),
         };
         engine.set_heard(heard);
-        if from > 0.0 {
-            engine.start_from(from);
+        engine
+    };
+    let one = || -> AmbientEngine {
+        let mut engine = bare();
+        match near {
+            Some(near) => engine.start_near(near),
+            None => engine.start_from(from),
         }
+        engine
+    };
+    let open = || -> (u32, Source<'_>) {
+        if let Some(playlist) = &playlist {
+            let mut run = PlaylistRun::new(playlist, config, bank.as_ref());
+            return (run.sample_rate(), Box::new(move |out| run.render(out)));
+        }
+        let mut engine = one();
         (
             engine.sample_rate(),
             Box::new(move |out| engine.render(out)),
@@ -291,8 +325,24 @@ fn main() -> std::io::Result<()> {
     };
     let sample_rate = open().0;
     // A playlist that ends is rendered to its end, with a moment of
-    // silence after it; anything else for the minutes asked, or three.
-    let whole = playlist.as_ref().and_then(Playlist::whole_seconds);
+    // silence after it, and so is a piece that ends, which is first
+    // played through unheard to find where its sound has died; anything
+    // else for the minutes asked, or three.
+    let ends = playlist.is_none() && piece.as_ref().is_some_and(Piece::ends);
+    let whole = match &playlist {
+        Some(playlist) => playlist.whole_seconds(),
+        None if ends && minutes.is_none() => {
+            // Where its last step falls is found without sounding it,
+            // and only its last minutes are played to hear it die.
+            let end = bare().ends_after().unwrap_or(0.0);
+            let begins = near.unwrap_or(from);
+            let mut engine = bare();
+            engine.start_near(end.max(begins));
+            let reached = engine.frames_rendered() as f64 / f64::from(engine.sample_rate());
+            Some(reached + dies_after(&mut engine) - begins)
+        }
+        None => None,
+    };
     let minutes = match (minutes, whole) {
         (Some(minutes), _) => minutes,
         (None, Some(whole)) => (whole + 1.5) / 60.0,

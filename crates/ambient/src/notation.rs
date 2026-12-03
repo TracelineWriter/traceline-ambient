@@ -3219,6 +3219,8 @@ impl Piece {
         let mut tempo = 100.0f64;
         let mut loop_name: Option<(usize, String)> = None;
         let mut play: Option<(usize, String)> = None;
+        // Whether the piece comes round, if it says, and the line that does.
+        let mut repeats: Option<(usize, bool)> = None;
         let mut sounds = Sounds::default();
         let mut seconds: Vec<(String, String, String, usize)> = Vec::new();
         let mut sections: Vec<Section> = Vec::new();
@@ -3716,6 +3718,20 @@ impl Piece {
                 (Block::Top, "tempo") => tempo = tempo_of(value).map_err(fail)?,
                 (Block::Top, "loop") => loop_name = Some((line, value.to_string())),
                 (Block::Top, "play") => play = Some((line, value.to_string())),
+                (Block::Top, "repeat") => {
+                    repeats = Some((
+                        line,
+                        match value {
+                            "yes" => true,
+                            "no" => false,
+                            _ => {
+                                return Err(fail(format!(
+                                    "« repeat {value} »: write « repeat no » for a piece that ends after its last section, or « repeat yes », which is what a piece does unless told"
+                                )))
+                            }
+                        },
+                    ));
+                }
                 (Block::Top, "key") => {
                     piece_key = Some(key_of(value).map_err(fail)?);
                     motifs.key = piece_key;
@@ -3939,7 +3955,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, dip, air, rise, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, dip, air, rise, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, repeat, or a section such as [intro]"
                     )))
                 }
             }
@@ -3983,6 +3999,23 @@ impl Piece {
             let key = draft.degrees_in(piece_key);
             sections.push(finish(draft, tempo, key)?);
         }
+        if let Some((line, false)) = repeats {
+            if sections.is_empty() {
+                return Err(PieceError {
+                    line,
+                    message: "« repeat no » ends a piece after its last section, and this one has none: add a section such as [intro], or remove the line".into(),
+                });
+            }
+            if let Some((_, name)) = &loop_name {
+                return Err(PieceError {
+                    line,
+                    message: format!(
+                        "the piece says both « repeat no » and « loop {name} »: one that ends does not come back, keep one of the two lines"
+                    ),
+                });
+            }
+        }
+        let repeats = repeats.is_none_or(|(_, repeats)| repeats);
         if let Some((line, _)) = wind_profile {
             if sections.is_empty() {
                 return Err(PieceError {
@@ -4366,6 +4399,7 @@ impl Piece {
             sections,
             order,
             loop_from,
+            repeats,
             sounds,
             score,
             rules,
@@ -8144,6 +8178,32 @@ kick: as floor
         let order: Vec<&[usize]> = plain.order.iter().map(|slot| &slot.choices[..]).collect();
         assert_eq!(order, [&[0][..], &[1]]);
         assert_eq!(plain.loop_from, 1);
+    }
+
+    #[test]
+    fn a_piece_says_that_it_ends_after_its_last_section() {
+        let piece = |top: &str| Piece::parse(&format!("{top}\n[a]\nbars 1\n[b]\nbars 1"));
+        assert!(piece("repeat no").unwrap().ends());
+        // What a piece does unless told, and may say.
+        assert!(!piece("repeat yes").unwrap().ends());
+        assert!(!piece("").unwrap().ends());
+
+        for (text, said) in [
+            (piece("repeat never").err(), "write « repeat no »"),
+            // One that ends does not come back to a section.
+            (
+                piece("repeat no\nloop b").err(),
+                "keep one of the two lines",
+            ),
+            // And loops alone have no last section to end after.
+            (
+                Piece::parse("repeat no\n[part body]\nloops 2").err(),
+                "this one has none",
+            ),
+        ] {
+            let error = text.expect("refused").to_string();
+            assert!(error.contains(said), "{error}");
+        }
     }
 
     #[test]

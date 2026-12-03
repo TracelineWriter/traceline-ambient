@@ -120,6 +120,8 @@ pub(crate) struct PlaceSound {
     sample_rate: f32,
     /// Where each level is heading, and where it is now.
     target: Place,
+    /// Set by `hush`: no drip nor bird starts while the place goes.
+    hushed: bool,
     now: Place,
 
     rain: [Pink; 2],
@@ -157,6 +159,7 @@ impl PlaceSound {
         Self {
             sample_rate: rate,
             target: place,
+            hushed: false,
             now: place,
             rain: pair(&mut rng),
             rain_high: filters(600.0, 0.7),
@@ -187,6 +190,17 @@ impl PlaceSound {
     /// seconds.
     pub(crate) fn set(&mut self, place: Place) {
         self.target = place.held();
+        self.hushed = false;
+    }
+
+    /// Sends the place away for good, as when a piece is over: its
+    /// textures fade as they do for any change, and no drip nor bird
+    /// starts meanwhile. Without this a bird sang at full voice seconds
+    /// after the last note, the level it is drawn against being still on
+    /// its way down. `set` brings the place back.
+    pub(crate) fn hush(&mut self) {
+        self.target = Place::NONE.held();
+        self.hushed = true;
     }
 
     fn seconds(&self, seconds: f64) -> u32 {
@@ -302,14 +316,14 @@ impl PlaceSound {
                 self.crackle_decay = (-1.0 / (milliseconds * 0.001 * self.sample_rate)).exp();
             }
         }
-        if now.drips > 0.0 && self.happens(0.3 * now.drips, dt) {
+        if now.drips > 0.0 && !self.hushed && self.happens(0.3 * now.drips, dt) {
             self.drip(1.0, 0.0);
             if self.rng.unit() < 0.3 {
                 let later = self.rng.range(0.15, 0.4);
                 self.drip(0.5, later);
             }
         }
-        if now.birds > 0.0 && self.happens(0.13 * now.birds, dt) {
+        if now.birds > 0.0 && !self.hushed && self.happens(0.13 * now.birds, dt) {
             self.birdsong(1.0);
         }
     }

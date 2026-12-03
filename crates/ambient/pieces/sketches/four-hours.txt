@@ -8,17 +8,21 @@
 # heard a few times an hour at most. Behind them a pad gives the piece a
 # far plane, in the seasons that are not bare.
 #
-# Kept as a sketch. Play it, or go straight to a season:
+# It ends: after the last season, which thins out, nothing starts again
+# and what rings dies away.
+#
+# Kept as a sketch. Play it, or go quickly near a time with `--near`:
 #   cargo run -p traceline-ambient --release --features playback \
 #       --example play -- \
-#       --piece crates/ambient/pieces/sketches/four-hours.txt
+#       --piece crates/ambient/pieces/sketches/four-hours.txt \
+#       --near 190:00
 
 format 1
 title Four hours
 tempo 60
 key d dorian
 play dawn wood clearing rain street late hollow embers far home
-loop dawn
+repeat no
 
 # The texture itself: long notes in the middle of the keyboard, on the
 # notes that never clash.
@@ -281,5 +285,5 @@ minutes 43
 key d
 atmosphere neutral
 intensity 0.3
-density: 0.7 > 0.6 > 0.3
+density: 0.7 > 0.6 > 0.15
 parts body colour shimmer phrase arpeggio flute far:0.7

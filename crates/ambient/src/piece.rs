@@ -2302,6 +2302,9 @@ pub struct Piece {
     /// The place in `order` played after the last one: the piece never
     /// ends.
     pub(crate) loop_from: usize,
+    /// Whether the piece comes round after its last section, as every
+    /// piece does unless it says `repeat no`: it then ends there.
+    pub(crate) repeats: bool,
     pub(crate) sounds: Sounds,
     /// Its generated parts and its drone, whose notes are not written but
     /// cast when the piece starts. A piece with these and no sections is a
@@ -2349,6 +2352,13 @@ pub struct Piece {
 }
 
 impl Piece {
+    /// Whether the piece ends after its last section, having said
+    /// `repeat no`, where every other piece comes round for ever. It then
+    /// lasts what [`Piece::pass_seconds`] says of one pass.
+    pub fn ends(&self) -> bool {
+        !self.repeats
+    }
+
     /// How long the piece lasts when it is played through `passes` times:
     /// its sections in order once, and what comes after its loop point
     /// each time after that. `None` for a piece with no sections, which
@@ -2453,6 +2463,7 @@ impl Piece {
             }];
             piece.order = vec![Slot { choices: vec![0] }];
             piece.loop_from = 0;
+            piece.repeats = true;
             piece.score = None;
             piece.rules = None;
             piece.swing = None;
@@ -3064,6 +3075,10 @@ pub(crate) struct Playhead {
     /// Whether the next step opens a section gone to from elsewhere: what
     /// the section left was holding is then let go first.
     arrived: bool,
+    /// Whether a piece that ends has played its last step, and whether
+    /// what it was holding has been let go since.
+    over: bool,
+    let_go: bool,
 }
 
 /// How much of its written length a note joined to the next sounds for:
@@ -3133,7 +3148,15 @@ impl Playhead {
             touch: Rng::new(seed ^ 0x7_0C8E_D0FF),
             stays: false,
             arrived: false,
+            over: false,
+            let_go: false,
         }
+    }
+
+    /// Whether a piece that ends has played its last step: nothing more
+    /// is written, and the playhead stays where it is.
+    pub(crate) fn over(&self) -> bool {
+        self.over
     }
 
     /// Picks the section for the first place of the piece. Call it once
@@ -3208,6 +3231,9 @@ impl Playhead {
         self.section = section;
         self.step = 0;
         self.arrived = true;
+        // Gone back into a piece that had ended, it plays on to its end.
+        self.over = false;
+        self.let_go = false;
         true
     }
 
@@ -3253,6 +3279,18 @@ impl Playhead {
     pub(crate) fn advance(&mut self, piece: &Piece, out: &mut Events<Event>) {
         out.clear();
         self.begin(piece);
+        if self.over {
+            // The piece has ended: a chord held until the next one is
+            // let go, once, and nothing else is said.
+            if !std::mem::replace(&mut self.let_go, true) {
+                out.push(Event::Chord {
+                    notes: [0; CHORD],
+                    count: 0,
+                    seconds: 0.0,
+                });
+            }
+            return;
+        }
         if self.arrived {
             // A chord is held until the next one: nothing in a section
             // gone to from elsewhere says when the one before should end.
@@ -3505,7 +3543,14 @@ impl Playhead {
             // versions picked afresh.
             self.step = 0;
         } else if self.step >= section.steps {
-            self.enter(piece, self.slot_after(piece));
+            if !piece.repeats && self.slot + 1 >= piece.order.len() {
+                // The last section of a piece that ends: the playhead
+                // stays on its last step, and plays no more.
+                self.step = section.steps - 1;
+                self.over = true;
+            } else {
+                self.enter(piece, self.slot_after(piece));
+            }
         }
     }
 
