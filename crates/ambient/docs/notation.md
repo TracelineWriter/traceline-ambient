@@ -322,11 +322,16 @@ start with the word `sound`, `motif`, `part` or `lofi`, nor be `drone`. Its sett
 | Setting | Meaning | Range | If absent |
 | --- | --- | --- | --- |
 | `bars 8` | The section's length. Required | 1 to 4096 | refused |
+| `minutes 9` | The section's length in minutes, in place of `bars`: it is rounded to a whole number of bars at the section's tempo, which must then hold still. See [A long piece](#a-long-piece) | 0.05 to 600, and 4096 bars at most | its `bars` |
 | `tempo 110` | Beats per minute for this section | 20 to 300 | the piece's `tempo`, or 100 |
 | `tempo: 104 > 80` | The tempo moves through the section, slowing or quickening: see [A tempo that moves](#a-tempo-that-moves) | 20 to 300 | the tempo holds still |
 | `wind 0.6` | Level of the wind. `wind: 0.9 > 0.2` makes it move: see [Curves](#curves) | 0 to 1 | 0 |
 | `echo 3` | Time of the tape echo, in steps | 0.25 to 16 | 3 |
 | `higher 2` | The section sounds that many semitones above where it is written, and with `lower 7` that many below: see [Another key for a passage](#another-key-for-a-passage) | 1 to 24 | where it is written |
+| `key a minor` | The key what the engine makes up is in here, the loops, the drone and the band: see [A long piece](#a-long-piece). The note alone, `key a`, holds the tonic and lets the mode drift. It comes before the section's tracks | a note and a scale, or a note | the key of the piece |
+| `atmosphere cave` | The mood the section is entered in: `neutral`, `noir`, `thriller`, `scifi`, `forest`, `cave` or `fireside` | | as it was |
+| `intensity 0.7` | How dark it leans, set as the section is entered. `intensity: 0.3 > 0.8` makes it move | 0 to 1 | as it was |
+| `density 0.4` | How full it is, set as the section is entered. `density: 0.2 > 0.7` makes it move | 0 to 1 | as it was |
 
 The header chooses the colour, not the level. `classic`, or no
 `wind-profile` line, keeps the original sweeping wind exactly. `breeze` is
@@ -2069,6 +2074,8 @@ wind: 0.9 > 0.2
   section's wind, `tempo` its [tempo](#a-tempo-that-moves), `dull` and
   `thin` what the whole piece is heard through, and `room` and `echoes`
   what comes back to it: [see below](#the-whole-piece-dulled-or-thinned).
+  `intensity` and `density` move the mood of a piece that has loops or
+  a band: see [A long piece](#a-long-piece).
 - **Where it goes** is two or more values separated by `>`. The first is
   where the setting stands when the section starts, the last where it
   stands when the section ends, and it moves between them in straight
@@ -2549,7 +2556,8 @@ notes are in a key, and loops left to find their own would be in another.
 The key is a note and a scale, as in `key a minor` or `key f# dorian`; the
 scales are listed under *Scales* below.
 With a key, the harmony no longer drifts: the loops stay in that scale for
-the whole piece, and the drone holds that root. A piece of loops alone may
+the whole piece, and the drone holds that root, unless a section names a
+key of its own: see [A long piece](#a-long-piece). A piece of loops alone may
 name its key too; it then stops drifting as well.
 
 **Scales.** A key names one of these:
@@ -2642,6 +2650,122 @@ which keeps a long section short to write.
 When the file is saved while it plays, the sections are reloaded as for any
 written piece. A change to the parts, the drone or the key is not: the
 player says so and carries on, and the piece must be played again.
+
+### A long piece
+
+An hour of loops in one key and one mood is known to the ear long before
+it ends: no detail comes back, and yet nothing changes. What makes a long
+piece is a slower level above the loops, seasons of ten minutes or an
+hour, each with its tonic, its mood and its voices. A section says all
+three, and its length in minutes:
+
+```piece
+format 1
+title Four seasons
+tempo 60
+key d dorian
+play morning rain night back
+loop morning
+
+[part body]
+loops 5
+register c3 c6
+loop 22 41
+hold 2.5 6
+
+[part glint]
+loops 3
+register c6 e7
+shyness 0.15
+loop 23 37
+hold 0.8 2
+release 1.8 3
+
+# Heard a few times in the piece, and never on a beat of its own: a long
+# loop that the tides often leave silent.
+[part bowl]
+loops 1
+instrument bowl
+register c2 c3
+shyness 0.5
+loop 700 1100
+hold 30
+release 3 4
+
+[drone]
+layer -12 2 0.1
+layer 0 3 0.12
+
+# The tonic is held and the mode drifts, as in a piece of loops alone.
+[morning]
+minutes 50
+key d
+atmosphere forest
+density: 0.3 > 0.6 > 0.5
+parts body glint
+
+# A fifth up, darker, without the glint.
+[rain]
+minutes 70
+key a
+atmosphere noir
+intensity: 0.4 > 0.8
+parts body bowl
+
+# One scale and no drift, for a stretch that stands still.
+[night]
+minutes 45
+key f lydian
+atmosphere cave
+density 0.25
+parts body:0.7 bowl
+
+[back]
+minutes 75
+key d
+atmosphere neutral
+density: 0.3 > 0.7
+```
+
+**A key of its own.** `key a minor` in a section moves the harmony there
+for as long as the section plays: the loops take their notes from that
+scale as they come round, and a chord written as a degree is a degree of
+that key. Nothing sounding is moved: a note held across the change rings
+on, and the drone goes down, is moved to the new tonic once it is silent
+and comes back, which takes some twenty seconds. A section that names no
+key is in the key of the piece.
+
+The note alone, `key a`, holds the tonic and gives the mode back to the
+drift: the harmony then moves among the six modes as the atmosphere and
+the intensity have it, as it does in a piece of loops with no key at all.
+It is what a long season wants. A section that holds a tonic alone cannot
+write degrees, which need a scale.
+
+The `key` line comes before the section's tracks, which are read in it. A
+motif written in degrees is read in that key too; a section taken with
+`like` keeps the key it was written in. What is spelled note by note
+stays where it is written, and a `tuning` stays built on the note it
+names. Neighbouring keys make the gentlest change: a fifth apart, or
+sharing most of their notes.
+
+**A mood of its own.** `atmosphere`, `intensity` and `density` are what
+the player is asked from the keyboard, said by the piece: the atmosphere
+brings its modes, its shading and its place, rain or a fire; the
+intensity leans the harmony darker; the density says how many loops play.
+They are taken up once, as the section is entered, and what is left
+unsaid stays as it was, so a mood asked from the keyboard stands until
+the next section that names one. `intensity` and `density` may also be
+[curves](#curves), and then move for the whole section: the slow tide of
+a season.
+
+**A length in minutes.** `minutes 50` takes the place of `bars`: the
+section is that long, to the nearest bar at its tempo. A section is 4096
+bars at most, which is four and a half hours at sixty beats a minute.
+
+**A voice heard a few times.** A loop may last an hour. A part of one
+long loop comes back on its own period; give it some `shyness` and the
+tides leave it silent now and then, so that it does not come back like a
+clock.
 
 ## A groove: the lofi style
 
@@ -3251,9 +3375,12 @@ are not forgotten and so that a writer does not look for what is not there.
   may pass over a note that the section played would have left alone.
 - A grid delays a note to a step; it does not swing it, and it cannot ask
   for a place in the bar, such as the second beat.
-- The harmony of such a piece cannot drift or change key from one section
-  to the next. The drone holds the tonic throughout: a section sets its
-  level, not its note.
+- A change of key from one section to the next is not prepared: a loop
+  reads the chords it will be held over, and not the key that comes, so
+  a note started just before the change rings on over the new key. The
+  key at the top of such a piece must name a scale; only a section holds
+  a tonic alone. A section's mood is taken up as it is entered, at once
+  for the density and the intensity: only a curve makes them move slowly.
 - A drone cannot be the only generated thing under written sections: a
   piece that has a drone must have a part, or it is refused.
 - A section sets the level of a part, not its register or its density, and

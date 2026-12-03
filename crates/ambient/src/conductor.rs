@@ -159,17 +159,25 @@ impl Held {
     /// two of them may sound together. The rest are the colours.
     fn of(root: i32, steps: &'static [i32]) -> Self {
         let has = |step: i32| steps.contains(&step);
-        let mut taken: Vec<i32> = vec![0];
-        taken.extend([4, 3].into_iter().find(|third| has(*third)));
-        taken.extend(has(7).then_some(7));
+        // Kept in place, without a list of its own: a section may ask
+        // for another scale while the piece plays.
+        let mut taken = [0; 12];
+        let mut count = 1;
+        let third = [4, 3].into_iter().find(|third| has(*third));
+        for step in third.into_iter().chain(has(7).then_some(7)) {
+            taken[count] = step;
+            count += 1;
+        }
         for step in steps {
-            let clashes = taken
+            let clashes = taken[..count]
                 .iter()
                 .any(|other| matches!((step - other).rem_euclid(12), 0 | 1 | 11));
             if !clashes {
-                taken.push(*step);
+                taken[count] = *step;
+                count += 1;
             }
         }
+        let taken = &taken[..count];
         let set = |keep: &dyn Fn(i32) -> bool| -> Set {
             let mut notes = [0; 7];
             let mut count = 0;
@@ -305,11 +313,24 @@ impl Conductor {
     /// and no drift, so that written notes and generated ones agree for
     /// the whole piece. To be called before anything is cast.
     pub(crate) fn pin(&mut self, root: i32, scale: Scale) {
+        self.settle(root, Some(scale));
+    }
+
+    /// Moves the harmony while the piece plays: to this root, and to this
+    /// scale if one is given, where it then stays. With no scale the root
+    /// alone is held: the mode is kept as it stands and drifts again, as
+    /// the mood has it. Nothing sounding is moved; the loops take their
+    /// notes from the new harmony as they come round. Allocation-free.
+    pub(crate) fn settle(&mut self, root: i32, scale: Option<Scale>) {
         self.root = root.rem_euclid(12);
-        self.pinned = true;
+        self.held = None;
+        self.pinned = scale.is_some();
         match scale {
-            Scale::Mode(mode) => self.mode = mode.clamp(MODE_MIN, MODE_MAX),
-            other => self.held = Some(Held::of(self.root, other.steps())),
+            Some(Scale::Mode(mode)) => self.mode = mode.clamp(MODE_MIN, MODE_MAX),
+            Some(other) => self.held = Some(Held::of(self.root, other.steps())),
+            // Held a long while, the harmony was due a step long ago:
+            // it is given a moment in the new place first.
+            None => self.drift_in = self.drift_in.max(LEAVING_INTERVAL.0),
         }
     }
 
@@ -909,5 +930,29 @@ mod tests {
         assert_eq!(nearest_note(71.0, &allowed), 72);
         // F sharp sits between E and G: the lower one wins.
         assert_eq!(nearest_note(65.5, &allowed), 64);
+    }
+
+    #[test]
+    fn a_harmony_moved_to_a_tonic_alone_drifts_and_one_given_a_scale_stays() {
+        let mut conductor = Conductor::new(Rng::new(5), 4, Atmosphere::NEUTRAL, 0.5);
+        conductor.settle(9, Some(Scale::named("minor-pentatonic").unwrap()));
+        let held = conductor.harmony();
+        for _ in 0..3_600 {
+            conductor.advance(1.0);
+        }
+        assert_eq!(conductor.harmony(), held);
+        assert_eq!(conductor.allowed(Notes::Consonant).len(), 5);
+        // The tonic alone: one of the six modes on it, and it moves.
+        conductor.settle(2, None);
+        assert_eq!(conductor.root(), 2);
+        assert_eq!(conductor.allowed(Notes::Consonant).len(), 5);
+        assert_eq!(conductor.allowed(Notes::Colour).len(), 2);
+        let mut modes = std::collections::BTreeSet::new();
+        for _ in 0..3_600 {
+            conductor.advance(1.0);
+            modes.insert(conductor.harmony().scale);
+            assert_eq!(conductor.root(), 2);
+        }
+        assert!(modes.len() > 1, "{modes:?}");
     }
 }
