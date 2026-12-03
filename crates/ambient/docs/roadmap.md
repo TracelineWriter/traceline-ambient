@@ -1932,6 +1932,19 @@ What is left, by what the sketches ran into:
   the drive, and the same notes an octave under them on a square, a
   line of the piece's own. It is level with the rest from 2 to 3 kHz
   and has a body from 250 to 500 Hz.
+  The riff then: a bass and a sequence an octave over it, measured as
+  nearly all under 120 Hz, each band from 250 Hz to 4 kHz 18 to 23 dB
+  under the whole, and the sides 10.6 dB under the middle from 250 Hz
+  to 2 kHz. Three ways of giving it more layers were proposed: the
+  sequence said twice more far to each side, a driven square near
+  900 Hz, and a pluck an octave over. **The author chose the first by
+  ear** (`foundry-riff-wide.txt`), **and heard its two sides as too
+  loud.** They could not give way under the kick: a line of the
+  piece's own had no `pump`, and now has one. In the piece the two
+  take all of it and are 3 dB lower: measured, the
+  sides are 7.4 dB under the middle and the whole 0.3 dB louder than
+  it was. **Heard by the author**, the riff three ways: that balance
+  is kept.
   Not said: whether the piece through holds with its new theme and
   its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`

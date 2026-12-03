@@ -88,6 +88,16 @@
 # under them the same notes an octave lower on a swaying square, a line
 # of the piece's own, « under ».
 #
+# The riff was a bass and a sequence an octave over it: nearly all of
+# it under 120 Hz, and its middle almost in the centre. Three ways of
+# giving it more layers were made, and the author chose by ear
+# « foundry-riff-wide.txt »: the sequence said twice more, far to each
+# side. There the two sounded too loud, and could not give way under
+# the kick. Here they do, as the sequence does, and are 3 dB lower:
+# the sides are 3 dB nearer the middle than they were, and the whole
+# 0.3 dB louder. The author heard that balance beside the two others,
+# and kept it.
+#
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
 #       --example play -- \
@@ -200,6 +210,46 @@ echo 0.4
 reverb 0.9
 level 0.8
 
+# The riff said twice more, far to each side: the sequence's sound,
+# each tuned a little apart.
+[line left]
+like sequence
+wave saw
+bite fuzz
+pump 1
+voices 3
+detune 14
+cutoff 800
+opening 4
+closing 0.09
+resonance 2.4
+drive 1
+echo 0
+reverb 0.3
+release 0.04
+length 0.6
+pan -0.75
+level 0.8
+
+[line right]
+like sequence
+wave saw
+bite fuzz
+pump 1
+voices 3
+detune 24
+cutoff 800
+opening 4
+closing 0.09
+resonance 2.4
+drive 1
+echo 0
+reverb 0.3
+release 0.04
+length 0.6
+pan 0.75
+level 0.8
+
 [alone]
 bars 4
 bass: e1:2! e1 e1 f1:2! e1 e1 e1 g1:2! e1 f1:2 e1:2 |
@@ -218,9 +268,17 @@ bass: e1:2! e1 e1 f1:2! e1 e1 e1 a1:2! g1:2 f1:2 e1 |
 bass: e2:2! e1 e1 f2:2! e1 e1 e1 g2:2! e1 f2:2 e2:2 |
 bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
 sequence: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+left: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+right: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
 sequence: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+left: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+right: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
 sequence: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+left: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+right: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
 sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+left: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+right: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
 sequence2: -:4 f#3:4! -:4 f#3:4!
 crash: o...............................................................................................................................
 kick: x...x...x...x...
@@ -230,6 +288,8 @@ hat: ..x...x...x...x.
 like riff
 pad: [e3 b3 e4 g4]:16 [f3 a3 c4 e4]:16 [e3 b3 e4 g4]:16 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8
 sequence.cutoff: 800 > 3200
+left.cutoff: 800 > 3200
+right.cutoff: 800 > 3200
 hat: x.x.x.x.x.x.x.xx
 
 [hold]
@@ -250,15 +310,29 @@ bass: e1:2! e1 e1 f1:2! e1 e1 e1 a1:2! g1:2 f1:2 e1 |
 bass: e2:2! e1 e1 f2:2! e1 e1 e1 g2:2! e1 f2:2 e2:2 |
 bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
 sequence: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+left: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+right: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
 sequence: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+left: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+right: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
 sequence: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+left: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+right: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
 sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+left: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+right: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
 pad: [e3 b3 e4 g4]:16 [f3 a3 c4 e4]:16 [e3 b3 e4 g4]:16 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8
 sequence2: -:4 f#3:4! -:4 f#3:4!
 # Under the theme the sequence loses its top: see the head of the file.
 sequence.cutoff: 300 > 300
+left.cutoff: 300 > 300
+right.cutoff: 300 > 300
 sequence.opening: 2 > 2
+left.opening: 2 > 2
+right.opening: 2 > 2
 sequence.resonance: 0.7 > 0.7
+left.resonance: 0.7 > 0.7
+right.resonance: 0.7 > 0.7
 lead: b4:6 e5:6 g5:4 | a5:8 e5:4 c5:4 | b4:6 e5:6 a5:4 | a5:4 f5:4 g5:8 |
 under: b3:6 e4:6 g4:4 | a4:8 e4:4 c4:4 | b3:6 e4:6 a4:4 | a4:4 f4:4 g4:8 |
 lead: g5:2 a5:2 d6:4 -:4 a5:2 g5:2 | a5:2 c6:2 a5:4 -:4 a5:4 | g5:2 a5:2 d6:4 -:4 a5:2 d6:2 | c6:2 a5:2 -:4 d6:2 b5:2 -:4 |
@@ -286,11 +360,23 @@ bass: e2:2! e1 e1 f2:2! e1 e1 e1 g2:2! e1 f2:2 e2:2 |
 bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
 bass.cutoff: 200 > 420 > 420
 sequence: -:64 |
+left: -:64 |
+right: -:64 |
 sequence: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+left: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
+right: e2:2! e2 e2 f2:2! e2 e2 e2 g2:2! e2 f2:2 e2:2 |
 sequence: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+left: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
+right: e2:2! e2 e2 f2:2! e2 e2 e2 a2:2! g2:2 f2:2 e2 |
 sequence: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+left: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
+right: e3:2! e2 e2 f3:2! e2 e2 e2 g3:2! e2 f3:2 e3:2 |
 sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+left: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+right: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
 sequence.cutoff: 3200 > 3200
+left.cutoff: 3200 > 3200
+right.cutoff: 3200 > 3200
 pad: -:64 [e3 b3 e4 g4]:16 [f3 a3 c4 e4]:16 [e3 b3 e4 g4]:16 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8
 sequence2: -:64 | -:4 f#3:4! -:4 f#3:4! | -:4 f#3:4! -:4 f#3:4! | -:4 f#3:4! -:4 f#3:4! | -:4 f#3:4! -:4 f#3:4! |
 lead2: -:120 f3! f3 c3! c3 g2! g2 e2:2! |
@@ -307,9 +393,17 @@ bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! -:2 |
 bass: f1:2! f1 f1 f1:2! -:2 g1:2! g1 g1 g1:2! f1 g1 |
 bass: e1:16! | -:32 |
 sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+left: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+right: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
 sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+left: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
+right: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! -:2 |
 sequence: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! f2 g2 |
+left: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! f2 g2 |
+right: f2:2! f2 f2 f2:2! -:2 g2:2! g2 g2 g2:2! f2 g2 |
 sequence: e2:16! | -:32 |
+left: e2:16! | -:32 |
+right: e2:16! | -:32 |
 pad: [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8 [e3 b3 e4 b4]:16 -:32
 lead2: -:44 f3! c3 g2 e2! -:48 |
 crash: ................................................X...............................................
