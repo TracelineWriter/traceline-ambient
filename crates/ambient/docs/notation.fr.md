@@ -2181,8 +2181,9 @@ wind: 0.9 > 0.2
   un point : n'importe quel réglage d'un bloc `[sound …]`, comme
   `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`. `wind`
   seul déplace le vent de la section, `tempo` son
-  [tempo](#un-tempo-qui-bouge), et `dull` et `thin` ce à travers quoi
-  [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci).
+  [tempo](#un-tempo-qui-bouge), `dull` et `thin` ce à travers quoi
+  [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci), et
+  `room` et `echoes` ce qui lui [revient](#la-salle-et-les-échos-coupés).
 - **Où elle va** : deux valeurs ou plus, séparées par `>`. La première est
   celle du début de la section, la dernière celle de la fin, et le réglage
   va de l'une à l'autre en ligne droite.
@@ -2255,6 +2256,31 @@ courbe entend le morceau entier, quoi qu'ait fait la section d'avant : le
 filtre lâche en quelques centièmes de seconde, et le changement est un
 balayage rapide, pas un clic. Pour en tenir une immobile pendant une
 section, écrivez sa valeur deux fois : `dull: 800 > 800`.
+
+### La salle et les échos, coupés
+
+Deux autres courbes n'ont pas de machine devant elles. Elles disent
+combien revient au morceau de sa réverbération et de ses échos, celui de
+la bande et celui de chaque synthétiseur, de 1, tout et par défaut, à 0,
+rien :
+
+```text
+[stop]
+bars 1
+room: 0 > 0
+echoes: 0 > 0
+```
+
+Ce que chaque son y envoie ne change pas : elles coupent ce qui en
+revient, queues comprises, pour tout le morceau à la fois. Une mesure
+avec les deux à 0, c'est le groupe tout près et sec, là où la mesure
+d'avant résonnait ; une courbe de 0 à 1 laisse revenir la salle. Le
+changement prend quelques millièmes de seconde, et ne claque pas.
+
+Coupée, la salle continue sans s'entendre : rendue, elle est ce qu'elle
+aurait été. Les échos aussi, mais ce qu'ils auraient envoyé à la salle
+pendant qu'ils étaient coupés n'a pas été envoyé. Une section qui n'a
+pas de telle courbe entend tout des deux.
 
 ### Ce qui vient d'être entendu, redit
 

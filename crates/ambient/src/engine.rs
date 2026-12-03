@@ -89,6 +89,10 @@ const WHOLE_WIDTH: f32 = 0.707;
 const AGAIN_KEPT_SECONDS: f64 = 8.0;
 const AGAIN_EASES: u32 = 64;
 const WHOLE_SECONDS: f64 = 0.02;
+
+/// The seconds what comes back from the room and from the echoes takes
+/// to get a third of the way to where a section asks it to be.
+const BACK_SECONDS: f64 = 0.004;
 const SCOOP_WIDTH: f32 = 0.8;
 const SCOOP_DEPTH: f32 = 0.44;
 
@@ -551,6 +555,11 @@ pub struct AmbientEngine {
     whole: (f32, f32),
     whole_dull: [Filter; 2],
     whole_thin: [Filter; 2],
+    /// How much comes back from the reverberation and from the echoes
+    /// where a section asks, and where each is now on its way there: all
+    /// of both unless one does.
+    back_asked: (f32, f32),
+    back: (f32, f32),
     /// What was just heard, kept so that a section may say a slice of it
     /// again: the last seconds of each side, and where the next frame is
     /// written. Empty for a piece that never asks.
@@ -957,6 +966,8 @@ impl AmbientEngine {
             whole: (DULLS.1, THINS.0),
             whole_dull: [0, 1].map(|_| Filter::new(DULLS.1, WHOLE_WIDTH, sample_rate as f32)),
             whole_thin: [0, 1].map(|_| Filter::new(THINS.0, WHOLE_WIDTH, sample_rate as f32)),
+            back_asked: (1.0, 1.0),
+            back: (1.0, 1.0),
             kept: [0, 1].map(|_| vec![0.0; kept_frames].into_boxed_slice()),
             kept_at: 0,
             again_asked: None,
@@ -1309,6 +1320,8 @@ impl AmbientEngine {
             let curves = &written.piece.sections[section].curves;
             // A section that says nothing of it hears the piece whole.
             self.whole_asked = (DULLS.1, THINS.0);
+            // And all that comes back from its room and its echoes.
+            self.back_asked = (1.0, 1.0);
             if !curves.is_empty() || written.curved {
                 let mut sounds = written.piece.sounds;
                 for curve in curves {
@@ -1317,6 +1330,8 @@ impl AmbientEngine {
                         Aim::Wind => written.machines.set_wind(value),
                         Aim::Dull => self.whole_asked.0 = value,
                         Aim::Thin => self.whole_asked.1 = value,
+                        Aim::Room => self.back_asked.0 = value,
+                        Aim::Echoes => self.back_asked.1 = value,
                         // The playhead counts its steps by it; no
                         // machine has a tempo to set.
                         Aim::Tempo => {}
@@ -1344,6 +1359,26 @@ impl AmbientEngine {
         // The whole piece's filters follow what is asked, by ratio, so
         // that a jump from one section to the next is a quick sweep and
         // not a click.
+        // What comes back follows what is asked over a few thousandths
+        // of a second: shut at once it would click.
+        if self.back != self.back_asked {
+            let follow = (dt / BACK_SECONDS).min(1.0) as f32;
+            let near = |now: f32, asked: f32| {
+                let next = now + follow * (asked - now);
+                if (next - asked).abs() < 1e-4 {
+                    asked
+                } else {
+                    next
+                }
+            };
+            self.back = (
+                near(self.back.0, self.back_asked.0),
+                near(self.back.1, self.back_asked.1),
+            );
+            if let Some(written) = &mut self.written {
+                written.machines.set_echoes(self.back.1);
+            }
+        }
         if self.whole != self.whole_asked {
             let follow = (dt / WHOLE_SECONDS).min(1.0) as f32;
             let near = |now: f32, asked: f32| {
@@ -1873,6 +1908,19 @@ impl AmbientEngine {
         {
             self.probe[3] += f64::from(DRY * DRY * (left * left + right * right));
         }
+        // A section may shut the room: what comes back from the
+        // reverberation is then turned down, its first walls with it. A
+        // piece that never does is the same sum as it always was.
+        let (wet_left, wet_right, early) = if self.back.0 < 1.0 {
+            let back = self.back.0;
+            (
+                back * wet_left,
+                back * wet_right,
+                (back * early.0, back * early.1),
+            )
+        } else {
+            (wet_left, wet_right, early)
+        };
         let mut left = fade * (DRY * left + WET * space * wet_left + place_direct.0);
         let mut right = fade * (DRY * right + WET * space * wet_right + place_direct.1);
         // Added apart, so that a piece without them is the same sum as
@@ -4436,6 +4484,75 @@ mod tests {
         assert!(said == render("again: -:8 x:4 x:2 x:2", 64));
         assert!(said == render("again: -:8 x:4 x:2 x:2", 477));
         assert!(said.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_section_shuts_the_room_and_the_echoes() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // Two sections of a bar of two seconds each: a short note far in
+        // the room and in the echo, then nothing but what comes back.
+        let render = |curves: &str, block_frames: usize| {
+            let text = format!(
+                "format 1\ntempo 120\nplay a b\n[sound lead]\necho 1\nreverb 2\n\
+                 [a]\nbars 1\necho 3\nlead: a4:2 -:14\n{curves}\n\
+                 [b]\nbars 1\necho 3\nlead: e5:2 -:14"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{curves}: {error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0; 12 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out.chunks(2).map(|frame| frame[0]).collect::<Vec<f32>>()
+        };
+        let frames = |seconds: f64| (seconds * f64::from(RATE)) as usize;
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        let whole = render("", 512);
+        // The third pass of the first section starts eight seconds in:
+        // its note has died away a second later, and the rest is what
+        // comes back.
+        let (note, tail) = (frames(8.0)..frames(8.2), frames(9.2)..frames(9.9));
+        let second = frames(10.3)..frames(11.9);
+        let both = render("room: 0 > 0\nechoes: 0 > 0", 512);
+        let dry = render("room: 0 > 0", 512);
+        let unrepeated = render("echoes: 0 > 0", 512);
+        // What the piece sounds with no lead at all: its air, which
+        // what is left once both are shut is no louder than.
+        let air = render("room: 0 > 0\nechoes: 0 > 0\nlead.level: 0 > 0", 512);
+        // With both shut the note is still there, and a second after it
+        // nothing follows it; each alone leaves the other's share.
+        assert!(loud(&both[note.clone()]) > 0.7 * loud(&whole[note.clone()]));
+        assert!(loud(&whole[tail.clone()]) > 3.0 * loud(&air[tail.clone()]));
+        assert!(loud(&both[tail.clone()]) < 1.1 * loud(&air[tail.clone()]));
+        for one in [&dry, &unrepeated] {
+            assert!(loud(&one[tail.clone()]) < 0.95 * loud(&whole[tail.clone()]));
+            assert!(loud(&one[tail.clone()]) > 1.5 * loud(&both[tail.clone()]));
+        }
+        // A curve brings the room back through the section.
+        let back = render("room: 0 > 0 > 1\nechoes: 0 > 0", 512);
+        assert!(
+            loud(&back[frames(9.4)..frames(9.9)]) > 1.5 * loud(&both[frames(9.4)..frames(9.9)])
+        );
+        // Shut, the room went on unheard: the section after says nothing,
+        // and hears what the piece would have had there, to the sample.
+        // The echoes went on too, but what they would have sent to the
+        // room was not sent: the room after them is not what it was.
+        assert!(dry[second.clone()] == whole[second.clone()]);
+        assert!(unrepeated[second.clone()] != whole[second.clone()]);
+        // Left whole, nothing is changed: to the sample.
+        assert!(render("room: 1 > 1\nechoes: 1 > 1", 512) == whole);
+        // Whatever the size of the blocks it is asked for.
+        let moved = "room: 1 > 0\nechoes: 0 > 1";
+        let blocks = render(moved, 512);
+        assert!(blocks == render(moved, 64));
+        assert!(blocks == render(moved, 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
     }
 
     #[test]

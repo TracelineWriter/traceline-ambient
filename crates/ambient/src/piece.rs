@@ -1199,6 +1199,10 @@ pub(crate) enum Aim {
     /// dulled, and the hertz under which it is thinned.
     Dull,
     Thin,
+    /// How much comes back from the reverberation, and from the echoes,
+    /// the tape's and each synthesiser's own: `1` all of it, `0` none.
+    Room,
+    Echoes,
     /// A setting of a machine.
     Sound(Machine, Setting),
 }
