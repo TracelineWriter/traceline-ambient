@@ -1832,8 +1832,19 @@ What is left, by what the sketches ran into:
   0.3 dB and the piece is half a decibel louder; `clip 4` and
   `clip 6` measure the same. **Heard by the author**, eight bars of
   the theme with and without it at one loudness: the piece keeps
-  `clip 3`. Not said: whether the piece through holds with its new
-  theme and its new return.
+  `clip 3`. The riff's fourth bar stops twice, and measured on the
+  same day those stops were not silent: the room behind the snare
+  drum, struck half a beat before each, filled them, their second
+  half 11 to 13 dB under the bar's first beat. A `room` curve now
+  shuts the room in each stop, in « riff », « open », « back » and
+  « out ». **Heard by the author** on « riff », beside what it was
+  (`foundry-stops-shut.txt`): the stops are kept shut. Measured, they
+  are then 18 to 19 dB under the first beat in « riff », and hardly
+  lower than before wherever the pad plays, since it holds its chord
+  through them: 1 to 3 dB. Under the theme the room is left open: the
+  theme holds a note through the stops of its fourth bar, and nothing
+  was heard there. Not said: whether the piece through holds with its
+  new theme and its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
