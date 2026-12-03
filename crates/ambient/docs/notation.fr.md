@@ -59,9 +59,9 @@ lecteur avec l'option du même nom :
 | `where` | | Dit où en est la musique : l'instant, la section et la mesure |
 
 Un son est une machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
-`lead`, `lead2`, `drums`, `wind`), une partie générée par son nom, `drone`,
-un joueur du groupe lofi ou `place` ; `solo` tout seul donne la liste de
-ceux du morceau. Les joueurs du groupe sont `keys`, son piano, qui joue
+`lead`, `lead2`, `drums`, `wind`), une ligne que le morceau déclare ou
+une partie générée par son nom, `drone`, un joueur du groupe lofi ou
+`place` ; `solo` tout seul donne la liste de ceux du morceau. Les joueurs du groupe sont `keys`, son piano, qui joue
 les accords et la mélodie, `bass`, et `drums` avec les charlestons ;
 `band` désigne les trois. `bass` et `drums` sont la basse et la batterie,
 que ce soit le groupe ou une machine qui les joue. Les tambours vont
@@ -501,6 +501,9 @@ sont jouées telles qu'elles sont écrites :
 | `open` | Son charleston frappé ouvert, jusqu'à ce que `hat` le referme | Grille |
 | `crash` | Sa cymbale | Grille |
 
+Un morceau peut déclarer d'autres lignes de notes, chacune sous un nom à
+elle : voir [Des lignes propres au morceau](#des-lignes-propres-au-morceau).
+
 Deux autres servent à [l'arpégiateur](#larpégiateur), qui en tire ses
 notes : `arp`, son motif, et `chords`, une harmonie qu'il lit.
 Et une ne porte aucune note : `pedal`, la pédale de ce qui en a une, écrite
@@ -543,6 +546,74 @@ celles du premier.
 sequence: d4:2! a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 lead: a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |
 ```
+
+### Des lignes propres au morceau
+
+Les pistes ci-dessus sont une distribution fixe : deux séquences, deux
+solistes, une basse. Un morceau qui a besoin d'une autre ligne la déclare,
+sous le nom qu'il choisit, dans un bloc à elle avant ses sections. C'est
+alors une piste de plus, écrite en notes :
+
+```piece
+format 1
+tempo 100
+key a minor
+
+[line low]
+like bass
+
+[line weave]
+like sequence
+pan -0.6
+cutoff 1400
+
+[line hook]
+pan 0.5
+echo 0.6
+
+[only]
+bars 2
+low: a1:8 a1:8 | f1:8 g1:8 |
+weave: a3:2 c4:2 e4:2 a4:2 a3:2 c4:2 e4:2 a4:2 |
+weave: f3:2 a3:2 c4:2 f4:2 g3:2 b3:2 d4:2 g4:2 |
+hook: e5:6 d5:2 c5:8 | a4:8 b4:8 |
+```
+
+Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
+
+- **Son nom** est un mot de lettres sans accents, de chiffres et de
+  tirets, 24 au plus, qui ne commence pas par un chiffre et n'est pas
+  déjà une piste, une machine ou un son du moteur. Un morceau en déclare
+  jusqu'à huit.
+- **`like`** dit comme quel synthétiseur la ligne est faite : `sequence`,
+  `bass` ou `lead`, un soliste si rien n'est dit. Il vient en premier
+  dans le bloc. La ligne part des réglages habituels de cette machine,
+  et non de ce que le morceau en fait dans un bloc `[sound …]`, elle a
+  sa longueur de note, et elle est aussi forte qu'elle avec les mêmes
+  notes.
+- **Le reste du bloc** est ce que prend le
+  [bloc `[sound …]`](#les-sons) d'un synthétiseur : le filtre, l'onde,
+  les enveloppes, l'oscillateur lent, `drive`, `crush`, `downsample`, le
+  chorus, un `cloud`, `level`, `echo`, `reverb`, `still`. Son `pan` est
+  le milieu, `0`, tant que le bloc ne dit pas où elle se tient. Un
+  `instrument` donne la ligne à un instrument, comme à
+  [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) : elle se
+  tient alors là où l'instrument la met, hors de l'écho.
+- **Une courbe** déplace n'importe lequel, écrite avec le nom de la
+  ligne : `hook.cutoff: 400 > 1600`. Et la ligne s'écoute seule ou se
+  laisse de côté sous ce nom : `solo hook`.
+- **Elle a quelques notes à elle**, là où une machine en a une. Une
+  note sonne encore pendant sa retombée sous la suivante, et la ligne
+  peut écrire un [accord](#des-accords-sur-une-ligne) de quatre notes au
+  plus ; une cinquième prend la place de la première.
+
+Ce qu'une telle ligne n'a pas encore : un glissé, `~`, est joué comme
+une note simple ; elle n'a ni `pump`, ni `delay`, ni `eq`, ni voix enregistrée
+à travers laquelle l'entendre, qui sont aux cinq machines ; un `turn` ne
+reçoit pas les pas, et son oscillateur lent garde son `rate` ; `late`,
+`loose` et `uneven` ne peuvent pas la nommer ; et au casque elle se tient
+entre les deux côtés, comme pour des enceintes, et non autour de
+l'auditeur.
 
 ### Accords : `strings`
 
@@ -2194,7 +2265,8 @@ wind: 0.9 > 0.2
 
 - **Ce qu'elle déplace** est une machine et un de ses réglages, reliés par
   un point : n'importe quel réglage d'un bloc `[sound …]`, comme
-  `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`. `wind`
+  `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`, ou d'un
+  bloc `[line …]`, sous le nom de la ligne. `wind`
   seul déplace le vent de la section, `tempo` son
   [tempo](#un-tempo-qui-bouge), `dull` et `thin` ce à travers quoi
   [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci), et
@@ -3430,9 +3502,13 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 **Son**
 
-- Deux séquences et deux solistes au plus, et une seule basse, une seule
-  nappe et une seule machine à cordes. La nappe ne peut pas jouer un
-  motif, et aucune de ses notes ne glisse.
+- Les machines sont deux séquences, deux solistes, une basse, une nappe
+  et une machine à cordes. Un morceau déclare jusqu'à huit lignes à côté
+  d'elles, chacune un synthétiseur fait comme une séquence, une basse ou
+  un soliste : aucune comme la nappe ou les cordes, et ce qui manque à
+  une telle ligne est dit
+  [là où elle se déclare](#des-lignes-propres-au-morceau). La nappe ne
+  peut pas jouer un motif, et aucune de ses notes ne glisse.
 - Il y a une seule réverbération, que les machines se partagent : une
   machine dit combien d'elle-même y va, pas combien de temps elle dure.
   Un synthétiseur peut envoyer sa part dans une salle immobile,

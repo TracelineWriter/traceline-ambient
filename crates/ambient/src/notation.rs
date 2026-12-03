@@ -74,8 +74,8 @@ use crate::groove::{
 use crate::instrument::{Instrument, Label};
 use crate::piece::{
     note_name, Aim, Arp, Bite, Curve, DrumKit, Home, Layer, Lfo, LfoShape, Line, Machine, Mark,
-    Pass, Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave,
-    What, WindProfile, BAR, CHORD, LINES,
+    Named, Pass, Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel,
+    Wave, What, WindProfile, BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2441,6 +2441,113 @@ fn line_instrument(machine: &str, value: &str) -> Read<Option<Played>> {
     }))
 }
 
+/// The settings of a line of single notes, by the name a piece gives
+/// it: one of the five, or a line the piece declares for itself.
+fn line_patch<'a>(sounds: &'a mut Sounds, machine: &str) -> Option<&'a mut Patch> {
+    let layer = Layer::ALL
+        .into_iter()
+        .find(|layer| layer.name() == machine)
+        .or_else(|| sounds.line(machine))?;
+    sounds.patch_mut(layer)
+}
+
+/// The settings of a synthesiser: a line of single notes, or the pad.
+fn synth_patch<'a>(sounds: &'a mut Sounds, machine: &str) -> Option<&'a mut Patch> {
+    if machine == "pad" {
+        Some(&mut sounds.pad)
+    } else {
+        line_patch(sounds, machine)
+    }
+}
+
+/// Declares a line of the piece's own, from the name its `[line …]`
+/// block gives it: a lead until the block says what it is like, in the
+/// middle, and one more track the sections may write.
+fn declare_line(sounds: &mut Sounds, name: &str) -> Read<()> {
+    let taken = kind(name).is_some()
+        || Machine::named(name).is_some()
+        || matches!(
+            name,
+            "wind"
+                | "tempo"
+                | "dull"
+                | "thin"
+                | "room"
+                | "echoes"
+                | "drone"
+                | "keys"
+                | "band"
+                | "place"
+        );
+    if taken {
+        return Err(format!(
+            "« {name} » is already the name of a track, a machine or a sound of the engine's: a line of the piece's own takes another, as in [line hook]"
+        ));
+    }
+    let label = Label::new(name)
+        .filter(|_| !name.starts_with(|first: char| first.is_ascii_digit()))
+        .ok_or_else(|| {
+            format!(
+                "« {name} » cannot name a line: write one word of letters without accents, digits and dashes, {} at most, that does not start with a digit, as in [line hook]",
+                Label::MOST
+            )
+        })?;
+    if sounds.line(name).is_some() {
+        return Err(format!("there are two lines called « {name} »"));
+    }
+    let Some(free) = sounds.named.iter_mut().find(|line| line.is_none()) else {
+        return Err(format!(
+            "a piece declares {} lines of its own at most, and « {name} » is one more",
+            Layer::NAMED
+        ));
+    };
+    *free = Some(Named {
+        name: label,
+        like: Layer::Lead,
+        patch: Patch {
+            pan: 0.0,
+            ..Sounds::default().lead
+        },
+    });
+    Ok(())
+}
+
+/// What a `like` line of a `[line …]` block says: which of the three
+/// synthesisers the line is made as. It takes that machine's usual
+/// settings, which is why it comes before any other of the block.
+fn make_like(sounds: &mut Sounds, name: &str, value: &str) -> Read<()> {
+    let usual = Sounds::default();
+    let (like, patch) = match value {
+        "sequence" => (Layer::Sequence, usual.sequence),
+        "bass" => (Layer::Bass, usual.bass),
+        "lead" => (Layer::Lead, usual.lead),
+        _ => {
+            return Err(format!(
+                "« {value} » is not what a line can be like: write « like sequence », « like bass » or « like lead », the three synthesisers a line is made as"
+            ))
+        }
+    };
+    let Some(Some(line)) = sounds
+        .named
+        .iter_mut()
+        .find(|line| line.is_some_and(|line| line.name.as_str() == name))
+    else {
+        return Ok(());
+    };
+    let fresh = Patch {
+        pan: 0.0,
+        ..Sounds::default().lead
+    };
+    if line.patch != fresh || line.like != Layer::Lead {
+        return Err(format!(
+            "« like » comes first in [line {name}], and once: it gives the line the usual settings of the synthesiser it names, which the lines after it then change"
+        ));
+    }
+    line.like = like;
+    line.patch = Patch { pan: 0.0, ..patch };
+    Ok(())
+}
+
 fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Read<()> {
     // What plays a line in place of its synthesiser is a choice too, and
     // so is what plays the strings' chords in place of the string machine.
@@ -2449,13 +2556,9 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             sounds.strings_played = line_instrument(machine, value)?;
             return Ok(());
         }
-        let patch = match machine {
-            "sequence" => &mut sounds.sequence,
-            "bass" => &mut sounds.bass,
-            "lead" => &mut sounds.lead,
-            "sequence2" => &mut sounds.sequence2,
-            "lead2" => &mut sounds.lead2,
-            _ => {
+        let patch = match line_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => {
                 return Err(format!(
                     "the {machine} has no setting called « instrument »: only a line of single notes is given one, the sequence, the bass, the lead, sequence2 or lead2, and the strings for their chords"
                 ))
@@ -2467,14 +2570,15 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     // A recorded voice that shapes the line is called by a word of the
     // piece's own, as a recording a line plays is, and its file is given
     // to whoever plays the piece: the piece is read without it.
+    if name == "spoken" && sounds.line(machine).is_some() {
+        return Err(format!(
+            "the {machine} has no « spoken »: a line the piece declares for itself has no voice to be heard through. A recorded voice shapes the sequence, the bass, the lead, sequence2 or lead2"
+        ));
+    }
     if name == "spoken" {
-        let patch = match machine {
-            "sequence" => &mut sounds.sequence,
-            "bass" => &mut sounds.bass,
-            "lead" => &mut sounds.lead,
-            "sequence2" => &mut sounds.sequence2,
-            "lead2" => &mut sounds.lead2,
-            _ => {
+        let patch = match line_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => {
                 return Err(format!(
                     "the {machine} has no setting called « spoken »: only a line of single notes is shaped by a recorded voice, the sequence, the bass, the lead, sequence2 or lead2"
                 ))
@@ -2513,23 +2617,16 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     };
     // The strings are struck too, where an instrument plays their chords.
     let struck = machine == "strings" && name == "strike";
-    if let Some(what) =
-        of_a_line.filter(|_| !struck && !Layer::ALL.iter().any(|layer| layer.name() == machine))
-    {
+    if let Some(what) = of_a_line.filter(|_| !struck && line_patch(sounds, machine).is_none()) {
         return Err(format!(
             "the {machine} has no setting called « {name} »: only a line of single notes {what}, the sequence, the bass, the lead, sequence2 or lead2"
         ));
     }
     // So is what its filter lets through.
     if name == "filter" {
-        let patch = match machine {
-            "sequence" => &mut sounds.sequence,
-            "bass" => &mut sounds.bass,
-            "lead" => &mut sounds.lead,
-            "sequence2" => &mut sounds.sequence2,
-            "lead2" => &mut sounds.lead2,
-            "pad" => &mut sounds.pad,
-            _ => return Err(format!("the {machine} has no setting called « filter »")),
+        let patch = match synth_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => return Err(format!("the {machine} has no setting called « filter »")),
         };
         patch.filter = Pass::NAMED
             .iter()
@@ -2542,14 +2639,9 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     }
     // And what its drive does to the sound.
     if name == "bite" {
-        let patch = match machine {
-            "sequence" => &mut sounds.sequence,
-            "bass" => &mut sounds.bass,
-            "lead" => &mut sounds.lead,
-            "sequence2" => &mut sounds.sequence2,
-            "lead2" => &mut sounds.lead2,
-            "pad" => &mut sounds.pad,
-            _ => return Err(format!("the {machine} has no setting called « bite »")),
+        let patch = match synth_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => return Err(format!("the {machine} has no setting called « bite »")),
         };
         patch.bite = Bite::NAMED
             .iter()
@@ -2564,14 +2656,9 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     }
     // And what its slow oscillator moves.
     if name == "lfo" {
-        let patch = match machine {
-            "sequence" => &mut sounds.sequence,
-            "bass" => &mut sounds.bass,
-            "lead" => &mut sounds.lead,
-            "sequence2" => &mut sounds.sequence2,
-            "lead2" => &mut sounds.lead2,
-            "pad" => &mut sounds.pad,
-            _ => return Err(format!("the {machine} has no setting called « lfo »")),
+        let patch = match synth_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => return Err(format!("the {machine} has no setting called « lfo »")),
         };
         patch.lfo = Lfo::NAMED
             .iter()
@@ -2586,14 +2673,9 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     }
     // And the path it takes as it goes round.
     if name == "lfo_shape" {
-        let patch = match machine {
-            "sequence" => &mut sounds.sequence,
-            "bass" => &mut sounds.bass,
-            "lead" => &mut sounds.lead,
-            "sequence2" => &mut sounds.sequence2,
-            "lead2" => &mut sounds.lead2,
-            "pad" => &mut sounds.pad,
-            _ => return Err(format!("the {machine} has no setting called « lfo_shape »")),
+        let patch = match synth_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => return Err(format!("the {machine} has no setting called « lfo_shape »")),
         };
         patch.lfo_shape = LfoShape::NAMED
             .iter()
@@ -2617,7 +2699,10 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             "lead2" => &mut sounds.lead2.vowel,
             "pad" => &mut sounds.pad.vowel,
             "strings" => &mut sounds.strings_vowel,
-            _ => return Err(format!("the {machine} has no setting called « vowel »")),
+            _ => match line_patch(sounds, machine) {
+                Some(patch) => &mut patch.vowel,
+                None => return Err(format!("the {machine} has no setting called « vowel »")),
+            },
         };
         *vowel = Vowel::NAMED
             .iter()
@@ -2628,14 +2713,9 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     }
     // A synthesiser's shape is a choice, not a number.
     if name == "wave" {
-        let patch = match machine {
-            "sequence" => &mut sounds.sequence,
-            "bass" => &mut sounds.bass,
-            "lead" => &mut sounds.lead,
-            "sequence2" => &mut sounds.sequence2,
-            "lead2" => &mut sounds.lead2,
-            "pad" => &mut sounds.pad,
-            _ => return Err(format!("the {machine} has no setting called « wave »")),
+        let patch = match synth_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => return Err(format!("the {machine} has no setting called « wave »")),
         };
         patch.wave = Wave::NAMED
             .iter()
@@ -2650,14 +2730,9 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     }
     // Which table the `table` wave is read from is a choice as well.
     if name == "table" {
-        let patch = match machine {
-            "sequence" => &mut sounds.sequence,
-            "bass" => &mut sounds.bass,
-            "lead" => &mut sounds.lead,
-            "sequence2" => &mut sounds.sequence2,
-            "lead2" => &mut sounds.lead2,
-            "pad" => &mut sounds.pad,
-            _ => return Err(format!("the {machine} has no setting called « table »")),
+        let patch = match synth_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => return Err(format!("the {machine} has no setting called « table »")),
         };
         patch.table = Table::NAMED
             .iter()
@@ -2672,7 +2747,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     }
     // The other setting that is a choice rather than a number: the kit
     // of the drums, or of one drum taken from another kit than theirs.
-    let drummed = Machine::named(machine);
+    let drummed = sounds.machine(machine);
     if let (Some(Machine::Drums | Machine::Drum(_)), "kit") = (drummed, name) {
         let kit = match value {
             "box" => DrumKit::Box,
@@ -2709,11 +2784,16 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         Some(Machine::Drum(_)) => format!(
             "the {machine} has no setting called « {name} »: a drum has a level and a kit of its own, and the rest is set for all the drums, in [sound drums]"
         ),
+        // What the five machines have and a line of the piece's own
+        // has not, said as such where it is a setting there is.
+        Some(Machine::Named(_)) if Setting::named(name).is_some() => format!(
+            "the {machine} has no « {name} »: a line the piece declares for itself has no voice to be heard through, does not give way under the kick, and has no echo of its own time and no equaliser. Those are for the sequence, the bass, the lead, sequence2 and lead2"
+        ),
         _ => format!("the {machine} has no setting called « {name} »"),
     }
     };
     let setting = Setting::named(name).ok_or_else(unknown)?;
-    let machine_id = Machine::named(machine).ok_or_else(unknown)?;
+    let machine_id = drummed.ok_or_else(unknown)?;
     if setting == Setting::Pan && matches!(machine_id, Machine::Bass | Machine::Pad) {
         return Err(format!(
             "the {machine} has no « pan »: the bass is in the middle and the pad on both sides. Write it under a sequence or a lead, as in [sound lead]"
@@ -2735,7 +2815,7 @@ fn arp_fill(written: &str) -> Read<f32> {
     Ok(fill)
 }
 
-fn curve(name: &str, written: &str) -> Read<Curve> {
+fn curve(name: &str, written: &str, sounds: &Sounds) -> Read<Curve> {
     let (aim, range, label) = if name == "wind" {
         (Aim::Wind, (0.0, 1.0), "the wind".to_string())
     } else if name == "tempo" {
@@ -2754,9 +2834,9 @@ fn curve(name: &str, written: &str) -> Read<Curve> {
         (Aim::Echoes, (0.0, 1.0), "echoes".to_string())
     } else {
         let (machine_name, setting_name) = name.split_once('.').unwrap_or((name, ""));
-        let machine = Machine::named(machine_name).ok_or_else(|| {
+        let machine = sounds.machine(machine_name).ok_or_else(|| {
             format!(
-                "there is no machine called « {machine_name} »: a curve is written machine.setting, with sequence, bass, lead, sequence2, lead2, pad, strings or drums, or a drum, kick, snare, hat, clap, open or crash"
+                "there is no machine called « {machine_name} »: a curve is written machine.setting, with sequence, bass, lead, sequence2, lead2, pad, strings or drums, a drum, kick, snare, hat, clap, open or crash, or a line the piece declares before its sections"
             )
         })?;
         let unknown = || {
@@ -2769,9 +2849,8 @@ fn curve(name: &str, written: &str) -> Read<Curve> {
         };
         let setting = Setting::named(setting_name).ok_or_else(unknown)?;
         // Asked of a scratch copy: only whether the machine has it.
-        Sounds::default()
-            .slot(machine, setting)
-            .ok_or_else(unknown)?;
+        let mut scratch = *sounds;
+        scratch.slot(machine, setting).ok_or_else(unknown)?;
         (
             Aim::Sound(machine, setting),
             setting.range(),
@@ -3332,12 +3411,21 @@ impl Piece {
                 }
                 if let Some(machine) = name.strip_prefix("sound ") {
                     let machine = machine.trim();
+                    if sounds.line(machine).is_some() {
+                        return Err(fail(format!(
+                            "« {machine} » is a line the piece declares for itself: what sets it goes in its own block, [line {machine}]"
+                        )));
+                    }
                     if Machine::named(machine).is_none() {
                         return Err(fail(format!(
                             "there is no machine called « {machine} »: the sounds are sequence, bass, lead, sequence2, lead2, pad, strings and drums, and a drum has its own, kick, snare, hat, clap, open or crash"
                         )));
                     }
                     block = Block::Sound(machine.to_string());
+                } else if let Some(own) = name.strip_prefix("line ") {
+                    let own = own.trim();
+                    declare_line(&mut sounds, own).map_err(fail)?;
+                    block = Block::Sound(own.to_string());
                 } else if let Some(part) = name.strip_prefix("part ") {
                     let part = part.trim();
                     if parts.iter().any(|other| other.name == part) {
@@ -3507,7 +3595,7 @@ impl Piece {
                         | "echoes"
                 ) || name.contains('.')
                 {
-                    let curve = curve(name, written).map_err(fail)?;
+                    let curve = curve(name, written, &sounds).map_err(fail)?;
                     if let Some(at) = draft.taken_curves.iter().position(|aim| *aim == curve.aim) {
                         // The one taken with a « like » line gives way.
                         draft.taken_curves.remove(at);
@@ -3566,11 +3654,13 @@ impl Piece {
                     track.written_on(line);
                     continue;
                 }
-                let kind = kind(name).ok_or_else(|| {
-                    fail(format!(
-                        "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp, chords, pedal and again"
-                    ))
-                })?;
+                let kind = kind(name)
+                    .or_else(|| sounds.line(name).map(Kind::Notes))
+                    .ok_or_else(|| {
+                        fail(format!(
+                            "there is no track called « {name} »: the tracks are strings, pad, sequence, sequence2, bass, lead, lead2, kick, snare, hat, clap, open, crash, arp, chords, pedal and again, and the lines the piece declares before its sections, as in [line {name}]"
+                        ))
+                    })?;
                 let fresh = || Draft {
                     name: name.to_string(),
                     kind,
@@ -3648,7 +3738,14 @@ impl Piece {
                 // A second sequence or lead starts from what the piece
                 // makes of the first, wherever its block stands: it is
                 // set once the whole piece has been read.
-                (Block::Sound(machine), _) if machine.ends_with('2') => {
+                // Which synthesiser a line of the piece's own is made
+                // as: said first, since it is where the line starts from.
+                (Block::Sound(machine), "like") if sounds.line(machine).is_some() => {
+                    make_like(&mut sounds, machine, value).map_err(fail)?;
+                }
+                (Block::Sound(machine), _)
+                    if matches!(machine.as_str(), "sequence2" | "lead2") =>
+                {
                     seconds.push((machine.clone(), key.to_string(), value.to_string(), line));
                 }
                 (Block::Sound(machine), _) => {
@@ -4371,6 +4468,10 @@ impl Piece {
             let plays = sounds.patch(layer).played.is_some_and(|played| {
                 !matches!(played.instrument, Instrument::Sampled(_)) || played.stand_in.is_some()
             });
+            // A line of the piece's own has a few notes to itself on
+            // its synthesiser, where a machine has one.
+            let own = matches!(layer, Layer::Named(_)) && sounds.patch(layer).played.is_none();
+            let plays = plays || own;
             if !plays {
                 let said = match sounds.patch(layer).played {
                     None => format!("the {name} is played by its synthesiser, which plays one note at a time"),
@@ -4945,7 +5046,7 @@ kick: as floor
             ("hat.level: 0 > 3", "level must be between"),
             (
                 "tom.level: 0 > 1",
-                "or a drum, kick, snare, hat, clap, open or crash",
+                "a drum, kick, snare, hat, clap, open or crash",
             ),
         ] {
             let error = error(&format!("[a]\nbars 1\nkick: x...\n{curve}"));
@@ -5349,7 +5450,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 21);
+        assert_eq!(english.len(), 22);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -8568,6 +8669,141 @@ kick: as floor
             let error = section(lines).unwrap_err();
             assert!(error.message.contains(said), "{lines}: {error}");
         }
+    }
+
+    #[test]
+    fn a_piece_declares_a_line_of_its_own() {
+        let piece = Piece::parse(
+            "format 1\ntempo 100\n\
+             [line low]\nlike bass\nlevel 0.8\n\
+             [line hook]\npan 0.5\nwave square\nvowel a\n\
+             [a]\nbars 1\nlow: a1:16\nhook: [a4 c5 e5]:8 e5:8\nhook.cutoff: 400 > 1600\nlow.level: 1 > 0.5",
+        )
+        .unwrap_or_else(|error| panic!("{error}"));
+        // Each is the synthesiser it says it is like, a lead if it says
+        // nothing, in the middle, and set as its block sets it.
+        let usual = Sounds::default();
+        let low = piece.sounds.named[0].expect("the first line");
+        assert_eq!((low.name.as_str(), low.like), ("low", Layer::Bass));
+        assert_eq!(
+            low.patch,
+            Patch {
+                pan: 0.0,
+                level: 0.8,
+                ..usual.bass
+            }
+        );
+        let hook = piece.sounds.named[1].expect("the second line");
+        assert_eq!((hook.name.as_str(), hook.like), ("hook", Layer::Lead));
+        assert_eq!(
+            hook.patch,
+            Patch {
+                pan: 0.5,
+                wave: Wave::Square,
+                vowel: Vowel::A,
+                ..usual.lead
+            }
+        );
+        assert_eq!(piece.sounds.named[2], None);
+        // Its notes are its own, a chord among them, and a curve names
+        // it as it names a machine.
+        let layers: Vec<Layer> = piece.sections[0]
+            .tracks
+            .iter()
+            .flat_map(|track| &track.versions)
+            .flat_map(|version| &version.marks)
+            .filter_map(|mark| match mark.what {
+                What::Note { layer, .. } => Some(layer),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            layers
+                .iter()
+                .filter(|layer| **layer == Layer::Named(0))
+                .count(),
+            1
+        );
+        assert_eq!(
+            layers
+                .iter()
+                .filter(|layer| **layer == Layer::Named(1))
+                .count(),
+            4
+        );
+        let aims: Vec<Aim> = piece.sections[0]
+            .curves
+            .iter()
+            .map(|curve| curve.aim)
+            .collect();
+        assert_eq!(
+            aims,
+            [
+                Aim::Sound(Machine::Named(1), Setting::Cutoff),
+                Aim::Sound(Machine::Named(0), Setting::Level)
+            ]
+        );
+        // The five lines are what they were.
+        assert_eq!(
+            Piece::parse("[a]\nbars 1\nlead: a4:16").unwrap().sounds,
+            usual
+        );
+        assert_eq!(usual.named, [None; Layer::NAMED]);
+
+        // What is wrong is said with its line.
+        let lines = |count: usize| {
+            (0..count)
+                .map(|place| format!("[line own{place}]\n"))
+                .collect::<String>()
+        };
+        for (text, line, said) in [
+            ("[line lead]", 1, "already the name"),
+            ("[line kick]", 1, "already the name"),
+            ("[line wind]", 1, "already the name"),
+            ("[line 2nd]", 1, "cannot name a line"),
+            ("[line my line]", 1, "cannot name a line"),
+            ("[line hook]\n[line hook]", 2, "two lines called « hook »"),
+            ("[line hook]\nlike pad", 2, "like sequence"),
+            ("[line hook]\npan 0.5\nlike bass", 3, "comes first"),
+            (
+                "[line hook]\npump 0.5",
+                2,
+                "does not give way under the kick",
+            ),
+            ("[line hook]\ndelay 3", 2, "no echo of its own time"),
+            ("[line hook]\neq 200", 2, "no equaliser"),
+            ("[line hook]\nvocoder 1", 2, "no voice to be heard through"),
+            (
+                "[line hook]\nspoken recording lala",
+                2,
+                "no voice to be heard through",
+            ),
+            ("[line hook]\nwarmth 3", 2, "no setting called « warmth »"),
+            ("[line hook]\nkit box", 2, "no setting called « kit »"),
+            ("[line hook]\n[sound hook]", 2, "[line hook]"),
+            ("[a]\nbars 1\nhook: a4:16", 3, "[line hook]"),
+            (
+                "[a]\nbars 1\nlead: a4:16\nhook.cutoff: 400 > 800",
+                4,
+                "declares before its sections",
+            ),
+            (
+                "[line hook]\n[a]\nbars 1\nhook: a4:16\nhook.pump: 0 > 1",
+                5,
+                "no setting called « pump »",
+            ),
+        ] {
+            let error = Piece::parse(text).expect_err(text);
+            assert_eq!(error.line, line, "{text}: {error}");
+            assert!(error.message.contains(said), "{text}: {error}");
+        }
+        let error = Piece::parse(&lines(Layer::NAMED + 1)).expect_err("nine lines");
+        assert_eq!(error.line, Layer::NAMED + 1);
+        assert!(
+            error.message.contains("8 lines of its own at most"),
+            "{error}"
+        );
+        assert!(Piece::parse(&format!("{}[a]\nbars 1\nown0: a4:16", lines(Layer::NAMED))).is_ok());
     }
 
     #[test]

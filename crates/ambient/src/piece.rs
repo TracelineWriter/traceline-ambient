@@ -43,6 +43,9 @@ pub(crate) enum Layer {
     /// two lines of a kind.
     Sequence2,
     Lead2,
+    /// A line the piece declares for itself, under a name of its own: by
+    /// its place among them, in the order the piece declares them.
+    Named(u8),
 }
 
 /// How a track sits against the grid, in shares of a step: how late each
@@ -58,13 +61,18 @@ pub(crate) struct Sits {
 }
 
 impl Sits {
-    /// How many tracks sit on their own: the five lines, the pad and the
-    /// six drums. The strings change chord on the step, always.
-    pub(crate) const TRACKS: usize = 12;
+    /// How many tracks sit on their own: the five lines, the pad, the
+    /// six drums, and the lines a piece declares for itself. The strings
+    /// change chord on the step, always.
+    pub(crate) const TRACKS: usize = 12 + Layer::NAMED;
 
-    /// The place of a line of notes among the tracks.
+    /// The place of a line of notes among the tracks: the five first,
+    /// and a piece's own after the drums.
     pub(crate) fn of_layer(layer: Layer) -> usize {
-        layer as usize
+        match layer {
+            Layer::Named(place) => 12 + usize::from(place),
+            fixed => fixed.place(),
+        }
     }
 
     /// The place of the pad.
@@ -682,6 +690,42 @@ impl Layer {
         Self::Lead2,
     ];
 
+    /// The most lines a piece may declare for itself, beside the five.
+    pub(crate) const NAMED: usize = 8;
+
+    /// How many lines there are at most: the five and a piece's own.
+    pub(crate) const MOST: usize = Self::ALL.len() + Self::NAMED;
+
+    /// Every line a piece may have, in the order of their place: the
+    /// five, then its own.
+    pub(crate) const EVERY: [Self; Self::MOST] = [
+        Self::Sequence,
+        Self::Bass,
+        Self::Lead,
+        Self::Sequence2,
+        Self::Lead2,
+        Self::Named(0),
+        Self::Named(1),
+        Self::Named(2),
+        Self::Named(3),
+        Self::Named(4),
+        Self::Named(5),
+        Self::Named(6),
+        Self::Named(7),
+    ];
+
+    /// The place of the line in a list of [`Layer::MOST`].
+    pub(crate) fn place(self) -> usize {
+        match self {
+            Self::Sequence => 0,
+            Self::Bass => 1,
+            Self::Lead => 2,
+            Self::Sequence2 => 3,
+            Self::Lead2 => 4,
+            Self::Named(place) => Self::ALL.len() + usize::from(place),
+        }
+    }
+
     /// The machine whose settings are the line's.
     pub(crate) fn machine(self) -> Machine {
         match self {
@@ -690,10 +734,13 @@ impl Layer {
             Self::Lead => Machine::Lead,
             Self::Sequence2 => Machine::Sequence2,
             Self::Lead2 => Machine::Lead2,
+            Self::Named(place) => Machine::Named(usize::from(place)),
         }
     }
 
-    /// The line as a piece names it.
+    /// One of the five as a piece names it. A line of a piece's own has
+    /// the name the piece gives it, which [`Sounds::name`] knows: here
+    /// it is only « line ».
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Sequence => "sequence",
@@ -701,8 +748,18 @@ impl Layer {
             Self::Lead => "lead",
             Self::Sequence2 => "sequence2",
             Self::Lead2 => "lead2",
+            Self::Named(_) => "line",
         }
     }
+}
+
+/// A line a piece declares for itself: the name it goes by, which of the
+/// three synthesisers it is made as, and how it is set.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Named {
+    pub(crate) name: Label,
+    pub(crate) like: Layer,
+    pub(crate) patch: Patch,
 }
 
 /// How the machines are set for a piece.
@@ -715,6 +772,8 @@ pub struct Sounds {
     /// them has them as it has the first.
     pub sequence2: Patch,
     pub lead2: Patch,
+    /// The lines the piece declares for itself, in the order it does.
+    pub(crate) named: [Option<Named>; Layer::NAMED],
     /// The pad: the synthesiser that plays chords.
     pub pad: Patch,
     /// Where the strings' filter sits at middle brightness, in hertz.
@@ -803,6 +862,8 @@ pub(crate) enum Machine {
     Lead,
     Sequence2,
     Lead2,
+    /// A line of the piece's own, by its place among them.
+    Named(usize),
     Pad,
     Strings,
     Drums,
@@ -1070,7 +1131,75 @@ impl Sounds {
             Layer::Lead => &self.lead,
             Layer::Sequence2 => &self.sequence2,
             Layer::Lead2 => &self.lead2,
+            // One the piece did not declare is never asked for.
+            Layer::Named(place) => self.named[usize::from(place)]
+                .as_ref()
+                .map_or(&self.lead, |line| &line.patch),
         }
+    }
+
+    /// The same, to set it.
+    pub(crate) fn patch_mut(&mut self, layer: Layer) -> Option<&mut Patch> {
+        Some(match layer {
+            Layer::Sequence => &mut self.sequence,
+            Layer::Bass => &mut self.bass,
+            Layer::Lead => &mut self.lead,
+            Layer::Sequence2 => &mut self.sequence2,
+            Layer::Lead2 => &mut self.lead2,
+            Layer::Named(place) => &mut self.named[usize::from(place)].as_mut()?.patch,
+        })
+    }
+
+    /// Which of the three synthesisers a line is made as: itself for
+    /// one of the five, and for a line of the piece's own the one it
+    /// says it is like.
+    pub(crate) fn like(&self, layer: Layer) -> Layer {
+        match layer {
+            Layer::Named(place) => {
+                self.named[usize::from(place)].map_or(Layer::Lead, |line| line.like)
+            }
+            fixed => fixed,
+        }
+    }
+
+    /// The name a line goes by in the piece.
+    pub(crate) fn name(&self, layer: Layer) -> &str {
+        match layer {
+            Layer::Named(place) => self.named[usize::from(place)]
+                .as_ref()
+                .map_or("", |line| line.name.as_str()),
+            fixed => fixed.name(),
+        }
+    }
+
+    /// Whether the piece has a line: each of the five always, and one
+    /// of its own once it has declared it.
+    pub(crate) fn has(&self, layer: Layer) -> bool {
+        match layer {
+            Layer::Named(place) => self.named[usize::from(place)].is_some(),
+            _ => true,
+        }
+    }
+
+    /// The lines the piece declares for itself.
+    pub(crate) fn own(&self) -> impl Iterator<Item = (Layer, &Named)> {
+        self.named
+            .iter()
+            .zip(0u8..)
+            .filter_map(|(line, place)| Some((Layer::Named(place), line.as_ref()?)))
+    }
+
+    /// The line of the piece's own that goes by a name.
+    pub(crate) fn line(&self, name: &str) -> Option<Layer> {
+        self.own()
+            .find(|(_, line)| line.name.as_str() == name)
+            .map(|(layer, _)| layer)
+    }
+
+    /// The machine a `[sound …]` block or a curve names: one of the
+    /// eight, a drum, or a line of the piece's own.
+    pub(crate) fn machine(&self, name: &str) -> Option<Machine> {
+        Machine::named(name).or_else(|| self.line(name).map(Layer::machine))
     }
 
     /// Where a machine keeps a setting, if it has it. This is the one
@@ -1110,6 +1239,25 @@ impl Sounds {
             Machine::Lead => &mut self.lead,
             Machine::Sequence2 => &mut self.sequence2,
             Machine::Lead2 => &mut self.lead2,
+            Machine::Named(place) => {
+                // What only the five machines have: a voice to speak
+                // through, a kick to give way under, an echo of its own,
+                // and an equaliser, which is of the machines' mix.
+                if matches!(
+                    setting,
+                    Setting::Vocoder
+                        | Setting::Bands
+                        | Setting::Follow
+                        | Setting::Consonants
+                        | Setting::Pump
+                        | Setting::Delay
+                        | Setting::Eq
+                        | Setting::EqGain
+                ) {
+                    return None;
+                }
+                &mut self.named.get_mut(place)?.as_mut()?.patch
+            }
             Machine::Pad => &mut self.pad,
             Machine::Strings => {
                 return match setting {
@@ -1421,6 +1569,7 @@ impl Default for Sounds {
                 pan: PAN_LEAD2,
                 ..lead
             },
+            named: [None; Layer::NAMED],
             // Round and dark.
             bass: Patch {
                 cutoff: 210.0,
@@ -2896,10 +3045,14 @@ impl Piece {
         self.score == playing.score
             && self.key == playing.key
             && self.rules == playing.rules
-            // A line's player is made once too, with the engine.
-            && Layer::ALL
-                .iter()
-                .all(|layer| self.sounds.patch(*layer).played == playing.sounds.patch(*layer).played)
+            // A line's player is made once too, with the engine: what
+            // plays it, and for a line of the piece's own, that it is
+            // there and which synthesiser it is like.
+            && Layer::EVERY.iter().all(|layer| {
+                self.sounds.patch(*layer).played == playing.sounds.patch(*layer).played
+                    && self.sounds.name(*layer) == playing.sounds.name(*layer)
+                    && self.sounds.like(*layer) == playing.sounds.like(*layer)
+            })
     }
 
     /// The generated parts of the piece: name and number of loops. Empty
@@ -2937,8 +3090,12 @@ impl Piece {
                 (part.name.as_str(), part.instrument.name(), playing.name())
             })
             // Then the written lines that name an instrument.
-            .chain(Layer::ALL.into_iter().filter_map(|layer| {
-                let played = self.sounds.patch(layer).played?;
+            .chain(Layer::EVERY.into_iter().filter_map(|layer| {
+                let played = self
+                    .sounds
+                    .patch(layer)
+                    .played
+                    .filter(|_| self.sounds.has(layer))?;
                 let playing = match played.instrument {
                     Instrument::Recording(label)
                         if !bank.is_some_and(|bank| bank.recorded(label).is_some()) =>
@@ -2948,7 +3105,7 @@ impl Piece {
                     _ => crate::soundfont::line_played_by(played, bank, f64::from(sample_rate))
                         .map_or_else(|| "its synthesiser".to_string(), Instrument::name),
                 };
-                Some((layer.name(), played.instrument.name(), playing))
+                Some((self.sounds.name(layer), played.instrument.name(), playing))
             }))
             // And the strings, if an instrument is to play their chords.
             .chain(self.sounds.strings_played.map(|played| {
@@ -2983,11 +3140,14 @@ impl Piece {
     /// The recordings from outside the piece asks for: the line that
     /// plays each, and the name it calls it by. Whoever plays the piece
     /// gives each its file; see [`SoundBank::recording`].
-    pub fn recordings(&self) -> Vec<(&'static str, String)> {
-        Layer::ALL
+    pub fn recordings(&self) -> Vec<(&str, String)> {
+        Layer::EVERY
             .into_iter()
+            .filter(|layer| self.sounds.has(*layer))
             .filter_map(|layer| match self.sounds.patch(layer).played?.instrument {
-                Instrument::Recording(label) => Some((layer.name(), label.as_str().to_string())),
+                Instrument::Recording(label) => {
+                    Some((self.sounds.name(layer), label.as_str().to_string()))
+                }
                 _ => None,
             })
             .collect()
@@ -3111,7 +3271,7 @@ fn held(layer: Layer, said: f32, recorded: bool) -> f64 {
         match layer {
             Layer::Sequence | Layer::Sequence2 => 0.75,
             Layer::Bass => 0.9,
-            Layer::Lead | Layer::Lead2 => JOINED,
+            Layer::Lead | Layer::Lead2 | Layer::Named(_) => JOINED,
         }
     }
 }
@@ -3412,7 +3572,11 @@ impl Playhead {
                 let written = lasting(mark.steps);
                 out.push(match mark.what {
                     What::Note { layer, note, slide } => {
-                        let share = held(layer, said(layer), piece.sounds.recorded(layer));
+                        let share = held(
+                            piece.sounds.like(layer),
+                            said(layer),
+                            piece.sounds.recorded(layer),
+                        );
                         Event::Note {
                             layer,
                             note,
@@ -4891,7 +5055,7 @@ mod tests {
     fn the_lines_are_listed_in_the_order_they_are_counted_in() {
         // The engine keeps a line's player at the place of its layer.
         for (place, layer) in Layer::ALL.into_iter().enumerate() {
-            assert_eq!(layer as usize, place, "{}", layer.name());
+            assert_eq!(layer.place(), place, "{}", layer.name());
         }
     }
 
