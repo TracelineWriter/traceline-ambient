@@ -2938,6 +2938,40 @@ author on 2026-12-02: one piece with a kick on every beat, at `level 1.25` with
 `clip 3`, finished at -9.5 LUFS with `--clip 3`. From how many decibels
 a flattened kick sounds crushed has not been heard: the « 3 or 4 » of
 the notation is an estimate.
+
+Measured on 2026-12-03, on Foundry, how loud a master this chain gives:
+asked for -10 LUFS with the limiter alone it comes out at -10.8, the
+limiter down by 4.6 dB; with `--clip 3` at -9.3 for -9, with `--clip 5`
+at -8.2 for -8, and with `--clip 6` at -7.3 for -7, the limiter down by
+1.3 dB. Two things it does not do: it stops a few tenths short of the
+loudness asked, having one try at the gain that makes up for what it
+took, and with `--clip 5` and more its highest peak stands 0.1 to
+0.2 dB over the ceiling. Tried the same day and not kept, both ahead of
+the compressor: the low end made one under 120 Hz, and three bands each
+held where a stroke stands out. Foundry's low end is in the middle
+already, what its sides do not share standing 26 dB and more under what
+they share below 120 Hz, and either stage asked more of the limiter
+than the chain without it, 4.4 to 5 dB against 3.1 at -8 LUFS with
+`--clip 3`: a piece leaves the engine with its peaks already flattened,
+and a filter after that turns them in time and stands them up again.
+What shapes the tone of a master belongs before the engine's last
+stage, not after it. Measured on the same piece: 40% of its energy is
+between 40 and 50 Hz, where its bass, the line under it and its kick
+have the same note, and 6% is the bass's `sub` at 20 Hz. Heard on
+2026-12-03, the same 35 seconds of the three masters brought to one
+level: the author thinks the loudest, at -7.3, holds beside the one at
+-10.8. Not heard: the low end, and the two stages that were not kept.
+Built the same day, for the two things the chain did not do: a render
+is heard through it up to four times before it is written, again while
+a try falls a quarter of a decibel or more from the loudness asked, and
+a peak found over the ceiling lowers what the next try lets peaks
+reach. Measured on Foundry: -8.0 for -8 with `--clip 5` and -7.1 for -7
+with `--clip 6`, the highest peak at -1.0 in both, the limiter down by
+1.3 and 1.9 dB; with the limiter alone, -10.2 for -10 and the limiter
+down by 5.9 dB where it was 4.6, which is what the last half decibel
+costs without flattening. A master that asks little is tried once, as
+before: Shore and Lantern at -14 come out identical to the bit, Chapel
+one thousandth of a decibel louder. None of these is heard.
 The engine's own flattening is done on the samples, with no finer curve:
 what it adds above half the sample rate folds back, which the soft stage
 of a piece without `clip` does too.
