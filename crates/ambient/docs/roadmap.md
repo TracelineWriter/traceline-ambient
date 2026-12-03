@@ -2970,7 +2970,12 @@ as the soprano on one vowel holds them. A fourth sketch,
 `voice-soprano-mix.txt`, mixes the two: fewer and longer notes, « u »
 and « o » in turn low down, and the C and the D at the top held two
 bars each on « a ». **The author heard it the same day and said it
-was good.** It stays a sketch.
+was good.** It stays a sketch. Two more play it a fourth lower, from
+A4 to A5, after the author asked whether a voice a little lower would
+still be a soprano: `voice-low-soprano.txt`, the same singer in the
+middle of her voice, and `voice-low-alto.txt`, alike but for an alto's
+mouth. **The author heard them the same day and said: rather the
+soprano.**
 
 Left: the mouth has three bands of one sharpness, and no ring of a
 trained voice near 3 kHz; the cords are a sawtooth, whose top is as
