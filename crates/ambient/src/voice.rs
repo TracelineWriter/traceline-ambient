@@ -253,6 +253,13 @@ impl Sustained {
         Self { tone, timbre }
     }
 
+    /// Moves it to another pitch, at once: for a layer that is silent
+    /// when it is asked. Allocation-free.
+    pub(crate) fn retune(&mut self, hz: f64, sample_rate: f64) {
+        self.tone.set_frequency(hz, sample_rate);
+        self.timbre.tune(hz, sample_rate);
+    }
+
     pub(crate) fn control(&mut self, dt: f32, brightness: f32) {
         let ratio = self.timbre.control(dt, brightness, true);
         self.tone.float(ratio);
