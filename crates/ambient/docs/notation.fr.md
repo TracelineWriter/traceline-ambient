@@ -339,11 +339,16 @@ commencer par le mot `sound`, `motif`, `part` ou `lofi`, ni être `drone`. Ses r
 | Réglage | Sens | Bornes | S'il manque |
 | --- | --- | --- | --- |
 | `bars 8` | La longueur de la section. Obligatoire | 1 à 4096 | refus |
+| `minutes 9` | La longueur de la section en minutes, à la place de `bars` : elle est arrondie à un nombre entier de mesures au tempo de la section, qui doit alors rester fixe. Voir [Un long morceau](#un-long-morceau) | 0,05 à 600, et 4096 mesures au plus | son `bars` |
 | `tempo 110` | Battements par minute pour cette section | 20 à 300 | le `tempo` du morceau, ou 100 |
 | `tempo: 104 > 80` | Le tempo bouge pendant la section, en ralentissant ou en pressant : voir [Un tempo qui bouge](#un-tempo-qui-bouge) | 20 à 300 | le tempo reste fixe |
 | `wind 0.6` | Niveau du vent. `wind: 0.9 > 0.2` le fait bouger : voir [Les courbes](#les-courbes) | 0 à 1 | 0 |
 | `echo 3` | Durée de l'écho à bande, en pas | 0,25 à 16 | 3 |
 | `higher 2` | La section sonne autant de demi-tons au-dessus de là où elle est écrite, et avec `lower 7` autant en dessous : voir [Une autre tonalité pour un passage](#une-autre-tonalité-pour-un-passage) | 1 à 24 | là où elle est écrite |
+| `key a minor` | La tonalité de ce que le moteur invente ici, les boucles, le bourdon et le groupe : voir [Un long morceau](#un-long-morceau). La note seule, `key a`, tient la tonique et laisse le mode dériver. La ligne vient avant les pistes de la section | une note et une gamme, ou une note | la tonalité du morceau |
+| `atmosphere cave` | L'humeur dans laquelle on entre dans la section : `neutral`, `noir`, `thriller`, `scifi`, `forest`, `cave` ou `fireside` | | comme elle était |
+| `intensity 0.7` | À quel point elle penche vers le sombre, réglé à l'entrée dans la section. `intensity: 0.3 > 0.8` la fait bouger | 0 à 1 | comme elle était |
+| `density 0.4` | À quel point elle est pleine, réglé à l'entrée dans la section. `density: 0.2 > 0.7` la fait bouger | 0 à 1 | comme elle était |
 
 L’en-tête choisit la couleur, pas le niveau. `classic`, ou l’absence de
 ligne `wind-profile`, garde exactement le vent balayé d’origine. `breeze`
@@ -601,8 +606,8 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   plus ; une cinquième prend la place de la première.
 
 Ce qu'une telle ligne n'a pas encore : un glissé, `~`, est joué comme
-une note simple ; elle n'a ni `pump`, ni `delay`, ni voix enregistrée à
-travers laquelle l'entendre, qui sont aux cinq machines ; un `turn` ne
+une note simple ; elle n'a ni `pump`, ni `delay`, ni `eq`, ni voix enregistrée
+à travers laquelle l'entendre, qui sont aux cinq machines ; un `turn` ne
 reçoit pas les pas, et son oscillateur lent garde son `rate` ; `late`,
 `loose` et `uneven` ne peuvent pas la nommer ; et au casque elle se tient
 entre les deux côtés, comme pour des enceintes, et non autour de
@@ -1256,6 +1261,8 @@ qu'elle s'éteint.
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
 | `pump` | Combien il cède sous la grosse caisse, comme part de ce que demande le `pump` de `[sound drums]`. 1 le prend entier, 0 joue au travers | 0 à 1 | 0 | 1 | 0 |
 | `pan` | Sa place entre la gauche et la droite : -1 est tout à gauche, 0 le milieu, 1 tout à droite. Une séquence ou un solo en a un ; la basse est au milieu et la nappe des deux côtés, et ni l'une ni l'autre ne se déplace. Sans rien dire, chaque ligne est là où elle a toujours été : le solo presque au milieu, la séquence penchée à gauche, et une seconde ligne en face de sa première (`sequence2` à 0.22, `lead2` à -0.22). Où qu'elle soit, une ligne est aussi forte. Au casque, c'est une place autour de l'auditeur, 1 à hauteur de l'oreille droite | -1 à 1 | -0.22 | aucun | 0.05 |
+| `eq` | Position de son égaliseur, en hertz : le milieu d'une cloche, large d'une octave et demie environ, que `eq_gain` monte ou creuse. Elle fait de la place à une autre ligne là où deux s'entassent, ou fait ressortir ce qu'une ligne a là. La nappe en a une aussi. Seul, il ne change rien | 40 à 12000 | 300 | 300 | 300 |
+| `eq_gain` | Les décibels que la cloche ajoute autour de `eq`, ou retire s'il est négatif. À 0 le son n'est pas touché. Le niveau de la ligne n'est pas rattrapé : une ligne creusée est un peu moins forte | -12 à 12 | 0 | 0 | 0 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 | `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
@@ -1349,7 +1356,7 @@ courbe ne la déplace. Elle s'entend surtout sur un son riche en
 harmoniques : une dent de scie, plusieurs `voices`, une note grave ou
 médium ; une note aiguë a trop peu d'harmoniques pour remplir une bouche.
 
-`[sound strings]` a trois réglages, et prend aussi une `vowel` : avec
+`[sound strings]` a cinq réglages, et prend aussi une `vowel` : avec
 elle, la machine à cordes est un chœur. Il peut aussi nommer un instrument
 qui joue ses accords à la place de la machine : voir
 [Les cordes sur un instrument](#les-cordes-sur-un-instrument).
@@ -1359,6 +1366,8 @@ qui joue ses accords à la place de la machine : voir
 | `tone` | Position du filtre des cordes, en hertz. Plus haut, c'est plus brillant | 40 à 12000 | 2500 |
 | `phaser` | Balayages du phaser par seconde. Plus bas, c'est plus lent et plus profond | 0.01 à 5 | 0.14 |
 | `level` | Niveau des cordes dans le mixage. 1 est leur niveau habituel | 0 à 2 | 1 |
+| `eq` | Position de l'égaliseur des cordes, en hertz : le milieu d'une cloche, comme en a un synthétiseur | 40 à 12000 | 300 |
+| `eq_gain` | Les décibels que la cloche ajoute autour de `eq`, ou retire s'il est négatif. À 0 les cordes ne sont pas touchées | -12 à 12 | 0 |
 
 Un synthétiseur a aussi une **forme d'onde**, qui fait l'essentiel de ce
 qu'il sonne avant tout traitement. `wave` la choisit :
@@ -2260,6 +2269,8 @@ wind: 0.9 > 0.2
   [tempo](#un-tempo-qui-bouge), `dull` et `thin` ce à travers quoi
   [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci), et
   `room` et `echoes` ce qui lui [revient](#la-salle-et-les-échos-coupés).
+  `intensity` et `density` déplacent l'humeur d'un morceau qui a des
+  boucles ou un groupe : voir [Un long morceau](#un-long-morceau).
 - **Où elle va** : deux valeurs ou plus, séparées par `>`. La première est
   celle du début de la section, la dernière celle de la fin, et le réglage
   va de l'une à l'autre en ligne droite.
@@ -2765,7 +2776,9 @@ trouver la leur seraient dans une autre. La tonalité est une note et une
 gamme, comme dans `key a minor` ou `key f# dorian` ; les gammes sont
 données plus bas, sous *Les gammes*. Avec une tonalité,
 l'harmonie ne dérive plus : les boucles restent dans cette gamme pendant
-tout le morceau, et le bourdon tient cette fondamentale. Un morceau fait de
+tout le morceau, et le bourdon tient cette fondamentale, sauf si une
+section nomme sa propre tonalité : voir [Un long morceau](#un-long-morceau).
+Un morceau fait de
 boucles seules peut aussi nommer sa tonalité ; il cesse alors de dériver lui
 aussi.
 
@@ -2866,6 +2879,126 @@ Quand le fichier est enregistré pendant la lecture, les sections sont
 rechargées comme pour tout morceau écrit. Un changement des parties, du
 bourdon ou de la tonalité ne l'est pas : le lecteur le dit et continue, et
 il faut relancer le morceau.
+
+### Un long morceau
+
+Une heure de boucles dans une seule tonalité et une seule humeur est
+connue de l'oreille bien avant sa fin : aucun détail ne revient, et
+pourtant rien ne change. Ce qui fait un long morceau est un étage plus
+lent au-dessus des boucles, des saisons de dix minutes ou d'une heure,
+chacune avec sa tonique, son humeur et ses voix. Une section dit les
+trois, et sa longueur en minutes :
+
+```piece
+format 1
+title Four seasons
+tempo 60
+key d dorian
+play morning rain night back
+loop morning
+
+[part body]
+loops 5
+register c3 c6
+loop 22 41
+hold 2.5 6
+
+[part glint]
+loops 3
+register c6 e7
+shyness 0.15
+loop 23 37
+hold 0.8 2
+release 1.8 3
+
+# Heard a few times in the piece, and never on a beat of its own: a long
+# loop that the tides often leave silent.
+[part bowl]
+loops 1
+instrument bowl
+register c2 c3
+shyness 0.5
+loop 700 1100
+hold 30
+release 3 4
+
+[drone]
+layer -12 2 0.1
+layer 0 3 0.12
+
+# The tonic is held and the mode drifts, as in a piece of loops alone.
+[morning]
+minutes 50
+key d
+atmosphere forest
+density: 0.3 > 0.6 > 0.5
+parts body glint
+
+# A fifth up, darker, without the glint.
+[rain]
+minutes 70
+key a
+atmosphere noir
+intensity: 0.4 > 0.8
+parts body bowl
+
+# One scale and no drift, for a stretch that stands still.
+[night]
+minutes 45
+key f lydian
+atmosphere cave
+density 0.25
+parts body:0.7 bowl
+
+[back]
+minutes 75
+key d
+atmosphere neutral
+density: 0.3 > 0.7
+```
+
+**Une tonalité à elle.** `key a minor` dans une section y porte
+l'harmonie tant que la section joue : les boucles prennent leurs notes
+dans cette gamme à mesure qu'elles reviennent, et un accord écrit comme
+un degré est un degré de cette tonalité. Rien de ce qui sonne n'est
+déplacé : une note tenue par-dessus le changement continue de sonner, et
+le bourdon descend, est porté sur la nouvelle tonique une fois muet, puis
+revient, ce qui prend une vingtaine de secondes. Une section qui ne nomme
+pas de tonalité est dans celle du morceau.
+
+La note seule, `key a`, tient la tonique et rend le mode à la dérive :
+l'harmonie bouge alors entre les six modes selon l'atmosphère et
+l'intensité, comme dans un morceau de boucles sans tonalité. C'est ce que
+veut une longue saison. Une section qui ne tient qu'une tonique ne peut
+pas écrire de degrés, qui demandent une gamme.
+
+La ligne `key` vient avant les pistes de la section, qui sont lues dans
+cette tonalité. Un motif écrit en degrés y est lu aussi ; une section
+prise par `like` garde la tonalité dans laquelle elle a été écrite. Ce
+qui est écrit note par note reste où il est écrit, et un `tuning` reste
+bâti sur la note qu'il nomme. Les tonalités voisines font le changement
+le plus doux : à une quinte, ou qui partagent la plupart de leurs notes.
+
+**Une humeur à elle.** `atmosphere`, `intensity` et `density` sont ce
+qu'on demande au lecteur depuis le clavier, dit par le morceau :
+l'atmosphère apporte ses modes, sa teinte et son lieu, la pluie ou un
+feu ; l'intensité fait pencher l'harmonie vers le sombre ; la densité dit
+combien de boucles jouent. Elles sont prises une fois, à l'entrée dans la
+section, et ce qui n'est pas dit reste comme il était : une humeur
+demandée au clavier tient donc jusqu'à la prochaine section qui en nomme
+une. `intensity` et `density` peuvent aussi être des
+[courbes](#les-courbes), et bougent alors pendant toute la section : la
+marée lente d'une saison.
+
+**Une longueur en minutes.** `minutes 50` prend la place de `bars` : la
+section dure cela, à la mesure près à son tempo. Une section fait 4096
+mesures au plus, soit quatre heures et demie à soixante battements par
+minute.
+
+**Une voix entendue quelques fois.** Une boucle peut durer une heure. Une
+partie d'une seule longue boucle revient sur sa propre période ;
+donnez-lui un peu de `shyness` et les marées la laissent muette de temps
+en temps, pour qu'elle ne revienne pas comme une horloge.
 
 ## Un groove : le style lofi
 
@@ -3199,7 +3332,8 @@ Quelques choix du moteur, utiles à connaître quand on écrit :
   autour de 450 Hz, là où les synthétiseurs tenus s'accumulent, pour que la
   basse sonne profonde et l'aigu dégagé. Un morceau dit ce qu'il en garde
   avec `dip`, dans son en-tête ; où il est taillé, et sur quelle largeur,
-  reste au moteur.
+  reste au moteur. Une ligne se creuse ou se monte seule avec `eq` et
+  `eq_gain`.
 - **Un morceau étroit est élargi, pour les enceintes.** Un morceau porté par
   une basse et un battement a l'essentiel de son son au centre. Le moteur
   écoute la part du son que les deux côtés n'ont pas en commun et, là où
@@ -3515,9 +3649,14 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   aurait laissée en paix.
 - Une grille retarde une note jusqu'à un pas ; elle ne la fait pas swinguer
   et ne peut pas demander une place dans la mesure, comme le deuxième temps.
-- L'harmonie d'un tel morceau ne peut ni dériver ni changer de tonalité
-  d'une section à l'autre. Le bourdon tient la tonique d'un bout à
-  l'autre : une section règle son niveau, pas sa note.
+- Un changement de tonalité d'une section à l'autre n'est pas préparé :
+  une boucle lit les accords sur lesquels elle sera tenue, pas la
+  tonalité qui vient, et une note lancée juste avant le changement
+  continue donc de sonner sur la nouvelle tonalité. La tonalité en tête
+  d'un tel morceau doit nommer une gamme ; seule une section tient une
+  tonique seule. L'humeur d'une section est prise à l'entrée, d'un coup
+  pour la densité et l'intensité : seule une courbe les fait bouger
+  lentement.
 - Un bourdon ne peut pas être seul sous des sections écrites : un morceau
   qui a un bourdon doit avoir une partie, sinon il est refusé.
 - Une section règle le niveau d'une partie, pas son registre ni sa densité,

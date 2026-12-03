@@ -1543,6 +1543,19 @@ not tried, and no ear asked for it.
   sound's own `reverb` and `echo` already do; and a curve moves in
   straight lines, so shut at once is another section.
 
+- **A piece of cinematic electronic rock, « Daemon Eleison ».** Set
+  down on 2026-12-02 from a draft the author wrote as a MIDI file, and
+  worked on by ear from sketches, `pieces/sketches/daemon-*.txt`: what
+  is under the refrain, what the voice sings in it, the two themes, a
+  riff on a driven guitar the engine stands in for, and three passages
+  for the bank's choir. The author chose among each set, and kept the
+  three of the choir. `pieces/daemon-eleison.txt` says at its top what
+  was heard and what was not: the whole piece has not been heard since
+  the riff and the choir's passages went into it, where each went is
+  not the author's choice yet, and its levels are a measure's. The
+  author means the refrain for a classical soprano and the wall for a
+  real driven guitar: both are synthesisers here.
+
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and
 of the cast, what the entry on the desk leaves, now that a piece
@@ -1983,6 +1996,25 @@ that stand in for a bank. No other piece writes it: Solstice and the
 other pieces for recorded instruments were not tried. Left: where the
 dip is cut and how wide are the engine's.
 
+Built on 2026-12-02, of how a line is mixed: `eq` and `eq_gain`, an
+equaliser of one bell on each synthesiser, the pad and the strings,
+about an octave and a half wide, up to 12 dB either way. Measured first,
+on six pieces, each line alone against the whole: under 120 Hz the bass
+is alone, the other lines 13 dB under the whole or far more, so that
+nothing useless is there to cut; between 120 and 600 Hz the sequence,
+the strings and the bass stand within a few decibels of each other, and
+the dip at 450 Hz is cut into all of them at once. Measured on Lantern
+with its strings dug by 6 dB at 200 Hz: alone they lose 5.4 dB between
+170 and 240 Hz, and the whole 1.4 dB there and 0.4 dB in all. With no
+depth asked, thirty-seven renders are the same to the bit. The author
+played that passage of Lantern on 2026-12-03, as it is and then with
+its strings dug, at the same loudness, and chose them dug: Lantern is
+the first piece to use it, and is 0.4 dB quieter for it there, the
+level not being made up in the piece. A sketch is in
+`pieces/sketches/eq.txt`.
+Left: more than one bell, a shelf for the top or the bottom, and the
+drums, which have none.
+
 Decided on 2026-12-03, of what was to be decided before any of it: the
 fixed cast stays the engine's, and a piece declares lines of its own
 beside it, each under a name it chooses. The author chose that over
@@ -2014,13 +2046,72 @@ seconds: it holds. Nothing was said of one line against another, nor
 of where each stands; and nothing was heard on headphones.
 
 Left, of such a line: a slide is a plain note; it has no `pump`, no
-echo of its own time and no recorded voice; a `turn` is not told the
+echo of its own time, no equaliser and no recorded voice; a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones it
 stands between the two sides and not around the listener; none is like
 the pad or the strings; an album cannot hold one for its pieces; and
 where `check` names the track of a note it calls it « line », and does
 not look for a held note of it that falls and comes back. Of the desk:
 more than one room.
+
+## A piece that lasts for hours
+
+An hour of loops in one key and one mood never repeats a detail and yet
+is known to the ear after ten minutes: the same voices, the same
+register, the same fullness. What a long piece needs is a slower level
+above the loops, and a way to write it in one file.
+
+Built on 2026-12-02: a section of a piece with loops says a key of its
+own, `key a minor`, or its tonic alone, `key a`, under which the mode
+drifts again; the loops take the new harmony as they come round and the
+drone goes down, is moved once silent and comes back. A section says the
+mood it is entered in, `atmosphere`, `intensity` and `density`, the last
+two as curves if wanted, and its length in `minutes`. A loop may last an
+hour, for a voice heard a few times. See
+[`notation.md`](notation.md) § *A long piece*.
+
+Four sketches came with it, none of them shipped: `hour-seasons`, an hour
+as a playlist of one piece in six moods, `hour-written`, an hour in five
+written seasons, `hour-events`, an hour of one texture crossed by rare
+voices, all three written before the engine was touched, and
+`four-hours`, four chapters on D, A, F and D in ten seasons, written
+with the new settings.
+
+Heard: `four-hours` has a far plane, four slow loops handed to the pad
+of the written pieces, deep in the room with a cloud beside it. The
+author found it good on 2026-12-03, from two passages rendered without
+it and with it. That is the pad alone: the changes of tonic and the
+length of the piece have not been judged.
+
+Measured, not heard: tests hold that the loops and the drone reach the
+new key, that a key which is the piece's own changes nothing, and that
+the render is the same whatever the size of the blocks; short renders of
+nine pieces, the two styles and a playlist are identical to the bit
+before and after. No ear has yet said that a change of tonic by a drone
+that leaves and returns is the right one, nor that any of the four
+sketches holds its length.
+
+What is left:
+
+- **A change of key is not prepared.** A loop reads the chords it will
+  be held over, and not the key that comes: a note started just before
+  the change rings on over the new key.
+- **The key at the top must still name a scale** when a piece has
+  sections; only a section holds a tonic alone.
+- **A mood is taken up at once** as a section is entered. A curve moves
+  the intensity and the density through a section, and nothing moves an
+  atmosphere slowly but the engine's own glide of its shading.
+- **A rare voice still comes back on its period**, thinned by `shyness`
+  and the tides. Nothing says « three times in the hour, never evenly ».
+- **Loops are cast once**: a part keeps its lengths, its register and its
+  phrases for the whole piece. A chapter changes who plays, not what a
+  part is; a piece has sixty-four loops in all.
+- **Nothing brings a phrase back changed** on the generated side: motifs
+  are for written lines.
+- **A long piece has no written end**: it comes round, and a render is
+  cut at the minutes asked.
+- **Going to a time far into a piece takes minutes**, worked out as it is
+  at thirty times the speed of the music.
 
 ## A live side: the music follows events
 
