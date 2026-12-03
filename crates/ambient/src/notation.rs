@@ -64,6 +64,7 @@
 //! one character a step: `x` a hit, `X` an accent, `o` a soft one, `.` a
 //! rest. Spaces in a grid are ignored.
 
+use crate::atmosphere::Atmosphere;
 use crate::conductor::{Harmony, Notes, Scale};
 use crate::groove::Drum;
 use crate::groove::{
@@ -72,9 +73,9 @@ use crate::groove::{
 };
 use crate::instrument::{Instrument, Label};
 use crate::piece::{
-    note_name, Aim, Arp, Bite, Curve, DrumKit, Layer, Lfo, LfoShape, Line, Machine, Mark, Pass,
-    Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave, What,
-    WindProfile, BAR, CHORD, LINES,
+    note_name, Aim, Arp, Bite, Curve, DrumKit, Home, Layer, Lfo, LfoShape, Line, Machine, Mark,
+    Pass, Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel, Wave,
+    What, WindProfile, BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -1486,6 +1487,25 @@ struct SectionDraft {
     moved: i32,
     /// The line of that `higher` or `lower`: a section says it once.
     moved_at: Option<usize>,
+    /// Its length in minutes, where it says that and not its bars.
+    minutes: Option<f64>,
+    /// The key of its own, and the line that says so.
+    key: Option<(usize, Home)>,
+    /// The mood it is entered in, where it says.
+    atmosphere: Option<Atmosphere>,
+    intensity: Option<f32>,
+    density: Option<f32>,
+}
+
+impl SectionDraft {
+    /// The key its degrees are read in: its own if it names a scale, the
+    /// piece's if it says nothing, and none where it holds a tonic alone.
+    fn degrees_in(&self, piece: Option<(i32, Scale)>) -> Option<(i32, Scale)> {
+        match self.key {
+            Some((_, home)) => home.scale.map(|scale| (home.root, scale)),
+            None => piece,
+        }
+    }
 }
 
 /// A name with an optional level after a colon, as in `bass:0.8`.
@@ -1551,6 +1571,27 @@ fn key_of(value: &str) -> Read<(i32, Scale)> {
     let root = note(&format!("{root}4")).map_err(|_| wrong())?;
     let scale = Scale::named(scale.trim()).ok_or_else(wrong)?;
     Ok((root.rem_euclid(12), scale))
+}
+
+/// A key as a section says its own: a note and a scale, or the note
+/// alone, which holds the tonic and leaves the mode to drift.
+fn home_of(value: &str) -> Read<Home> {
+    if value.split_whitespace().count() > 1 {
+        let (root, scale) = key_of(value)?;
+        return Ok(Home {
+            root,
+            scale: Some(scale),
+        });
+    }
+    let root = note(&format!("{value}4")).map_err(|_| {
+        format!(
+            "« {value} » is not a key: write a note and a scale, as in « key a minor », or the note alone, as in « key a », to hold the tonic and let the mode drift"
+        )
+    })?;
+    Ok(Home {
+        root: root.rem_euclid(12),
+        scale: None,
+    })
 }
 
 /// A tuning: its name, and the note it is built on unless the piece has
@@ -2065,6 +2106,9 @@ struct PartDraft {
 }
 
 /// The most loops one part, and a whole generated piece, may call for.
+/// The longest a loop may be, in seconds: an hour, for a voice heard a
+/// few times in a long piece.
+const MOST_LOOP_SECONDS: f64 = 3_600.0;
 const MOST_LOOPS: usize = 32;
 const MOST_LOOPS_IN_ALL: usize = 64;
 
@@ -2124,7 +2168,7 @@ fn set_part(part: &mut PartDraft, key: &str, value: &str) -> Read<()> {
         }
         "level" => part.level = range(value, "a level", 0.0, 1.0)?.0,
         "shyness" => part.shyness = range(value, "a shyness", -1.0, 2.0)?.0,
-        "loop" => part.loop_seconds = Some(range(value, "a loop length in seconds", 1.0, 600.0)?),
+        "loop" => part.loop_seconds = Some(range(value, "a loop length in seconds", 1.0, MOST_LOOP_SECONDS)?),
         "hold" => part.hold_seconds = Some(range(value, "a hold in seconds", 0.05, 120.0)?),
         "attack" => part.attack_seconds = range(value, "an attack in seconds", 0.005, 30.0)?,
         "release" => part.release_seconds = range(value, "a release in seconds", 0.02, 60.0)?,
@@ -2696,6 +2740,10 @@ fn curve(name: &str, written: &str) -> Read<Curve> {
         (Aim::Wind, (0.0, 1.0), "the wind".to_string())
     } else if name == "tempo" {
         (Aim::Tempo, TEMPOS, "the tempo".to_string())
+    } else if name == "intensity" {
+        (Aim::Intensity, (0.0, 1.0), "the intensity".to_string())
+    } else if name == "density" {
+        (Aim::Density, (0.0, 1.0), "the density".to_string())
     } else if name == "dull" {
         (Aim::Dull, crate::piece::DULLS, "dull".to_string())
     } else if name == "thin" {
@@ -2877,12 +2925,35 @@ fn finish(
         line: draft.line,
         message,
     };
-    let bars = draft.bars.ok_or_else(|| {
-        fail(format!(
-            "section « {} » does not say how long it is: add a line such as « bars 8 »",
-            draft.name
-        ))
-    })?;
+    let bars = match (draft.bars, draft.minutes) {
+        (Some(bars), _) => bars,
+        (None, Some(minutes)) => {
+            // A length in minutes is a whole number of bars at the
+            // section's tempo, which must then hold still.
+            if draft.curves.iter().any(|curve| curve.aim == Aim::Tempo) {
+                return Err(fail(format!(
+                    "« {} » is counted in minutes and its tempo moves, so its bars cannot be counted: say its length in bars",
+                    draft.name
+                )));
+            }
+            let bars = (minutes * draft.tempo.unwrap_or(tempo) / 4.0)
+                .round()
+                .max(1.0) as usize;
+            if bars > MOST_BARS {
+                return Err(fail(format!(
+                    "« {} » would last {bars} bars, and a section has {MOST_BARS} at most: slow the tempo, or cut the section in two",
+                    draft.name
+                )));
+            }
+            bars
+        }
+        (None, None) => {
+            return Err(fail(format!(
+                "section « {} » does not say how long it is: add a line such as « bars 8 »",
+                draft.name
+            )))
+        }
+    };
     // The section is counted as finely as the finest of its tracks, and
     // every track with it: in steps, unless a note is shorter than one.
     for track in &mut draft.tracks {
@@ -3046,6 +3117,10 @@ fn finish(
         parts: Vec::new(),
         drone: draft.drone.map_or(1.0, |(_, level)| level),
         band: draft.band.map_or([1.0; PLAYERS], |(_, band)| band),
+        key: draft.key.map(|(_, home)| home),
+        atmosphere: draft.atmosphere,
+        intensity: draft.intensity,
+        density: draft.density,
     };
     // A section that is moved sounds so many semitones from where it is
     // written, every pitch of it: its lines, and the chords its
@@ -3364,7 +3439,14 @@ impl Piece {
                         band: None,
                         moved: 0,
                         moved_at: None,
+                        minutes: None,
+                        key: None,
+                        atmosphere: None,
+                        intensity: None,
+                        density: None,
                     });
+                    // Degrees are read in the key of the piece again.
+                    motifs.key = piece_key;
                     block = Block::Section;
                 }
                 continue;
@@ -3411,8 +3493,17 @@ impl Piece {
                 }
                 // A name with a dot, the wind or the tempo, is a curve and
                 // not a track.
-                if matches!(name, "wind" | "tempo" | "dull" | "thin" | "room" | "echoes")
-                    || name.contains('.')
+                if matches!(
+                    name,
+                    "wind"
+                        | "tempo"
+                        | "intensity"
+                        | "density"
+                        | "dull"
+                        | "thin"
+                        | "room"
+                        | "echoes"
+                ) || name.contains('.')
                 {
                     let curve = curve(name, written).map_err(fail)?;
                     if let Some(at) = draft.taken_curves.iter().position(|aim| *aim == curve.aim) {
@@ -3700,6 +3791,8 @@ impl Piece {
                         taken.tracks.remove(at);
                     }
                     *draft = taken;
+                    // A key of its own comes with the section taken.
+                    motifs.key = draft.degrees_in(piece_key);
                 }
                 (Block::Section, _) => {
                     let draft = drafts.last_mut().expect("a section block has a section");
@@ -3713,6 +3806,44 @@ impl Piece {
                                 )));
                             }
                             draft.bars = Some(bars);
+                            draft.minutes = None;
+                        }
+                        "minutes" => {
+                            let minutes = range(value, "a number of minutes", 0.05, 600.0)
+                                .map_err(fail)?
+                                .0;
+                            draft.minutes = Some(minutes);
+                            draft.bars = None;
+                        }
+                        "key" => {
+                            // Degrees are read as they are written, in
+                            // the key that stands on their line.
+                            if draft.tracks.iter().any(|track| !track.taken) {
+                                return Err(fail(format!(
+                                    "the key of « {} » comes before its tracks, which are read in it: move this line up, under the section's name",
+                                    draft.name
+                                )));
+                            }
+                            draft.key = Some((line, home_of(value).map_err(fail)?));
+                            motifs.key = draft.degrees_in(piece_key);
+                        }
+                        "atmosphere" => {
+                            draft.atmosphere = Some(Atmosphere::named(value).ok_or_else(|| {
+                                let names: Vec<&str> =
+                                    Atmosphere::NAMED.iter().map(|(name, _)| *name).collect();
+                                fail(format!(
+                                    "« {value} » is not an atmosphere: they are {}",
+                                    names.join(", ")
+                                ))
+                            })?);
+                        }
+                        "intensity" => {
+                            draft.intensity =
+                                Some(range(value, "an intensity", 0.0, 1.0).map_err(fail)?.0 as f32);
+                        }
+                        "density" => {
+                            draft.density =
+                                Some(range(value, "a density", 0.0, 1.0).map_err(fail)?.0 as f32);
                         }
                         "tempo" => {
                             // A tempo said plainly takes the place of one
@@ -3801,7 +3932,7 @@ impl Piece {
                         }
                         _ => {
                             return Err(fail(format!(
-                                "« {key} » means nothing in a section: expected bars, tempo, wind, echo, like, higher, lower, arp.octave, arp.vary, arp.fill, arp.turn, or a track such as « lead: a4:4 »"
+                                "« {key} » means nothing in a section: expected bars, minutes, tempo, wind, echo, key, atmosphere, intensity, density, like, higher, lower, arp.octave, arp.vary, arp.fill, arp.turn, or a track such as « lead: a4:4 »"
                             )))
                         }
                     }
@@ -3825,6 +3956,8 @@ impl Piece {
         let mut chorded: Vec<(Layer, String, usize)> = Vec::new();
         // For each section, how far it is moved and the line that says so.
         let mut moved: Vec<(i32, usize)> = Vec::new();
+        // For each section, the key of its own and the line that says so.
+        let mut keyed: Vec<Option<(usize, Home)>> = Vec::new();
         // The first section to ask something of a band, if any does.
         let band_line = drafts
             .iter()
@@ -3846,7 +3979,9 @@ impl Piece {
                     _ => None,
                 }
             }));
-            sections.push(finish(draft, tempo, piece_key)?);
+            keyed.push(draft.key);
+            let key = draft.degrees_in(piece_key);
+            sections.push(finish(draft, tempo, key)?);
         }
         if let Some((line, _)) = wind_profile {
             if sections.is_empty() {
@@ -3977,6 +4112,15 @@ impl Piece {
                         return Err(PieceError {
                             line: draft.line,
                             message: "the band builds its chords on a scale of seven notes, and the key of the piece has fewer: keep the band for a seven-note key, or leave the harmony to parts, which play any scale"
+                                .into(),
+                        });
+                    }
+                }
+                for (line, home) in keyed.iter().flatten() {
+                    if home.scale.is_some_and(|scale| scale.steps().len() != 7) {
+                        return Err(PieceError {
+                            line: *line,
+                            message: "the band builds its chords on a scale of seven notes, and the key of this section has fewer: give it a seven-note key, or the note alone, as in « key a »"
                                 .into(),
                         });
                     }
@@ -5171,7 +5315,7 @@ kick: as floor
     fn every_example_of_the_reference_is_a_piece_the_engine_accepts() {
         let english = examples(include_str!("../docs/notation.md"));
         let french = examples(include_str!("../docs/notation.fr.md"));
-        assert_eq!(english.len(), 20);
+        assert_eq!(english.len(), 21);
         // The two languages show the same music.
         assert_eq!(english, french);
         for example in english {
@@ -8631,5 +8775,116 @@ kick: as floor
                 .contains("the pad has no setting called « strike »"),
             "{error}"
         );
+    }
+
+    /// Loops and a drone under two sections, the second with what a
+    /// long piece asks of a section.
+    const SEASONS: &str = "format 1
+        tempo 60
+        key d dorian
+        [part body]
+        loops 3
+        register c3 c6
+        loop 22 41
+        hold 2.5 6
+        [drone]
+        layer -12 2 0.1
+        [still]
+        minutes 9
+        [away]
+        key a minor
+        minutes 0.5
+        atmosphere cave
+        intensity 0.7
+        density: 0.2 > 0.6
+        chords: 1:32";
+
+    #[test]
+    fn a_section_says_its_key_its_mood_and_its_minutes() {
+        let piece = Piece::parse(SEASONS).unwrap_or_else(|error| panic!("{error}"));
+        let (still, away) = (section(&piece, "still"), section(&piece, "away"));
+        // Nine minutes at sixty are 135 bars of four seconds.
+        assert_eq!(still.steps, 135 * BAR);
+        assert_eq!(
+            (still.key, still.atmosphere, still.intensity),
+            (None, None, None)
+        );
+        assert_eq!(away.steps, 8 * BAR);
+        assert_eq!(
+            away.key,
+            Some(Home {
+                root: 9,
+                scale: Scale::named("minor"),
+            })
+        );
+        assert_eq!(away.atmosphere, Some(Atmosphere::CAVE));
+        assert_eq!(away.intensity, Some(0.7));
+        assert!(away.curves.iter().any(|curve| curve.aim == Aim::Density));
+        // Its chord on the first degree is A minor's, not D dorian's.
+        let chord = &away.harmony.as_ref().expect("chords").marks[0];
+        let What::Chord { notes, count, .. } = &chord.what else {
+            panic!("a chord");
+        };
+        let classes: Vec<i32> = notes[..*count]
+            .iter()
+            .map(|note| note.rem_euclid(12))
+            .collect();
+        assert_eq!(classes, [9, 0, 4, 7]);
+        // The note alone holds the tonic and names no scale.
+        let drifting = Piece::parse(
+            &SEASONS
+                .replace("key a minor", "key a")
+                .replace("chords: 1:32", ""),
+        )
+        .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(
+            section(&drifting, "away").key,
+            Some(Home {
+                root: 9,
+                scale: None,
+            })
+        );
+        // A loop may last an hour.
+        Piece::parse(&SEASONS.replace("loop 22 41", "loop 22 3600"))
+            .unwrap_or_else(|error| panic!("{error}"));
+
+        for (text, line, told) in [
+            (
+                SEASONS.replace("key a minor", "key a minot"),
+                14,
+                "is not a key",
+            ),
+            (
+                SEASONS.replace("key a minor", "key h"),
+                14,
+                "the note alone",
+            ),
+            (
+                SEASONS.replace("atmosphere cave", "atmosphere cellar"),
+                16,
+                "is not an atmosphere",
+            ),
+            (
+                SEASONS.replace("intensity 0.7", "intensity 1.7"),
+                17,
+                "intensity",
+            ),
+            (
+                SEASONS.replace("chords: 1:32", "chords: 1:32\nkey a minor"),
+                20,
+                "comes before its tracks",
+            ),
+            (
+                SEASONS.replace("minutes 0.5", "minutes 0.5\ntempo: 60 > 80"),
+                13,
+                "its tempo moves",
+            ),
+            (SEASONS.replace("minutes 9", "minutes 500"), 11, "at most"),
+            (SEASONS.replace("loop 22 41", "loop 22 3601"), 7, "loop"),
+        ] {
+            let error = Piece::parse(&text).expect_err(told);
+            assert!(error.message.contains(told), "{error}");
+            assert_eq!(error.line, line, "{error}");
+        }
     }
 }

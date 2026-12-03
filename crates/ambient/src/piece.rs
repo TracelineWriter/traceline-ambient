@@ -15,6 +15,7 @@
 //! Like the other composing modules this one makes no sound: it hands the
 //! engine [`Event`]s and the machines play them.
 
+use crate::atmosphere::Atmosphere;
 use crate::conductor::Scale;
 use crate::events::Events;
 use crate::groove::Drum;
@@ -1224,6 +1225,10 @@ pub(crate) enum Aim {
     /// The section's tempo: the playhead reads it, step by step, and no
     /// machine is told.
     Tempo,
+    /// How dark the piece leans, as the conductor hears it.
+    Intensity,
+    /// How full the piece is, as the conductor hears it.
+    Density,
     /// What the whole piece is heard through: the hertz above which it is
     /// dulled, and the hertz under which it is thinned.
     Dull,
@@ -1820,9 +1825,27 @@ pub(crate) struct Slot {
 /// be played.
 pub(crate) const LINES: usize = 13;
 
+/// Where the harmony of what the engine makes up sits: a tonic, and a
+/// scale it is held in. With no scale the tonic alone is held, and the
+/// harmony drifts among the six modes as the mood has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Home {
+    /// The tonic's pitch class, `0` for C.
+    pub root: i32,
+    pub scale: Option<Scale>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Section {
     pub name: String,
+    /// The key what the engine makes up is in here, if the section says
+    /// one of its own: the piece's otherwise.
+    pub key: Option<Home>,
+    /// The mood the section is entered in, where it says: an atmosphere,
+    /// an intensity and a density, each left as it was found otherwise.
+    pub atmosphere: Option<Atmosphere>,
+    pub intensity: Option<f32>,
+    pub density: Option<f32>,
     /// Its length, in the steps it is counted in: see `fine`.
     pub steps: usize,
     /// How many of the steps it is counted in make a sixteenth note: 1,
@@ -2423,6 +2446,10 @@ impl Piece {
                 parts: Vec::new(),
                 drone: 0.0,
                 band: [0.0; PLAYERS],
+                key: None,
+                atmosphere: None,
+                intensity: None,
+                density: None,
             }];
             piece.order = vec![Slot { choices: vec![0] }];
             piece.loop_from = 0;
