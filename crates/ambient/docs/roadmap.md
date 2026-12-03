@@ -394,17 +394,19 @@ What is left:
   with them 14 dB under, the author kept the 24 (2026-12-02). That file
   was made outside the engine, from its render; the engine's own answer
   is as loud within half a decibel, and differs from the one heard by a
-  sound 14 dB under the answer itself. The engine's answer was not
-  heard. Only the engine's piano has it: a bank's piano is its notes one
-  by one. A piece that writes no pedal renders as it did, to the bit;
-  the five sketches that write one on the engine's piano change, as
-  meant. Left: the strings are given the piano's sound and not the keys
-  struck, so a string that is struck answers itself too, which a
-  piano's does not; it was heard dry, and not under the reverberation
-  a piece has; no half pedal. And it costs: some five hundred strings a
-  side are worked out for every frame the pedal is down, and a piece
-  for piano alone that pedals throughout takes nearly twice the
-  processor it took, measured on a machine busy with other work.
+  sound 14 dB under the answer itself. Then given
+  `sketches/piano-rocking.txt` as the engine plays it with them, under
+  the reverberation the piece has, the author said that it holds
+  (2026-12-03). Only the engine's piano has it: a bank's piano is its
+  notes one by one. A piece that writes no pedal renders as it did, to
+  the bit; the five sketches that write one on the engine's piano
+  change, as meant. Left: the strings are given the piano's sound and
+  not the keys struck, so a string that is struck answers itself too,
+  which a piano's does not; no half pedal. And it costs: some five
+  hundred strings a side are worked out for every frame the pedal is
+  down, and a piece for piano alone that pedals throughout takes nearly
+  twice the processor it took, measured on a machine busy with other
+  work.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there. Measured on 2026-11-30 in the three
