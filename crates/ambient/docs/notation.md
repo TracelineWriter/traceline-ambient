@@ -137,6 +137,7 @@ A piece is read line by line. Each line is one of:
 | `air 0.3` | How much of the bed of air is laid under the piece, from 0, none, to 1, the default. The air is a faint noise between 400 Hz and 8 kHz that keeps held tones from sounding too clean. Under soft, dark instruments, sampled ones above all, nothing else is up there and it is heard as hiss: turn it down |
 | `shimmer 0.5` | How much of the reverberation's tail climbs an octave and goes round again, from 0 to 1; 0, the default, is none. A tail then brightens as it dies instead of darkening: the glow over a slow chord. What is under 250 Hz does not climb. It is for the whole piece, and best under few, slow notes: over a busy passage it is a haze |
 | `walls 1` | How much of the room's first echoes is heard, those of the walls nearest the sound, from 0 to 2; 0, the default, is none. The reverberation answers a sound a tenth of a second after it, with nothing before: a long tail behind an instrument that stands nowhere. The walls answer in between, and the instrument is then heard standing in the room, a few steps back. Every sound has them by its share of the `reverb`. It is for the whole piece |
+| `dip 0` | How much the piece keeps of the dip the engine cuts in the low middle of the mix, about 5 dB around 450 Hz: from 0, none, to 1, all of it. Sustained synthesisers pile up there, and the dip is what lets the bass sound deep under them; left unsaid, a piece has all of it, and a piece with a band none, its recorded piano living there. Recorded instruments, cellos, a string section, have their body there too: a piece written for them may ask for less |
 | `key a minor` | The key, for a piece with generated parts or a band: see [Generated pieces](#generated-pieces) |
 | `album file.txt` | The file this piece shares its motifs and its sounds with, beside it: see [An album](#an-album) |
 | `tuning just d` | Where the twelve notes sit, and the note that is built on. Without it, the keyboard's equal steps: see [Tuning](#tuning) |
@@ -1931,9 +1932,11 @@ the pedal is holding, and the pedal comes up for the last beat.
   drums and the generated parts.
 - It does not reach past its section: it comes up where the section ends.
 - It falls on the step: `late`, `loose` and `uneven` do not move it.
-- It lets notes ring and does nothing else. With the dampers off, the
-  strings that were not struck answer those that were: that is not there,
-  nor a half pedal.
+- On the engine's `piano`, the strings that were not struck answer those
+  that were for as long as the pedal is down, as a piano's do with its
+  dampers off: quietly, and they stop where the pedal changes or comes
+  up. A bank's piano and `keys` let their notes ring and do nothing else.
+  There is no half pedal.
 
 ### A recording from outside
 
@@ -3028,7 +3031,9 @@ writing:
 - **Tempo changes at section boundaries** only.
 - **The low middle of the mix is thinned.** The engine takes about 5 dB out
   around 450 Hz, where sustained synthesisers pile up, so that the bass
-  sounds deep and the top open. A piece cannot change this.
+  sounds deep and the top open. A piece says how much of it it keeps
+  with `dip`, in its header; where and how wide it is cut is the
+  engine's.
 - **A narrow piece is widened, for loudspeakers.** A piece carried by a
   bass and a beat has most of its sound in the middle. The engine listens
   to how much of the sound the two sides do not share and, where that

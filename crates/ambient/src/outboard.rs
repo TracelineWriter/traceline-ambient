@@ -360,6 +360,17 @@ impl PartPlayer {
         }
     }
 
+    /// The table of the measured piano, if that is what this plays: its
+    /// free strings answer under the pedal, and are told from it. Nothing
+    /// else has strings to answer: a bank's piano is the recording of its
+    /// notes one by one.
+    pub(crate) fn piano_table(&self) -> Option<&std::sync::Arc<crate::piano::Table>> {
+        match &self.sound {
+            Sound::Piano(piano) => Some(piano.table()),
+            _ => None,
+        }
+    }
+
     /// Starts a note. `level` is the part's level as the section leaves
     /// it; the times are the loop's own, in seconds.
     pub(crate) fn play(&mut self, note: i32, level: f32, hold: f64, attack: f64, release: f64) {

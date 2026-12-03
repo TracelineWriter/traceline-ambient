@@ -729,6 +729,196 @@ fn over(velocity: f32) -> f32 {
     (velocity.min(127.0) - FIRMEST).max(0.0) / STEP
 }
 
+/// The last key that has a damper, 60 being middle C: the strings above
+/// it ring whether the pedal is down or not, and the table has them so.
+const LAST_DAMPED: i32 = 89;
+
+/// How many partials of a string answer under the pedal, from its first,
+/// and the frequency above which none does, in hertz.
+const ANSWERING: usize = 8;
+const ANSWERS_UP_TO: f32 = 8000.0;
+
+/// A partial that falls faster than this, in decibels a second, does not
+/// answer: it would only say again what it is given.
+const ANSWERS_UNDER: f32 = 20.0;
+
+/// How loud the strings that answer are. It is not measured: the
+/// recording the table is drawn from has no note played with the pedal
+/// down. It was chosen by ear among none, this and 10 dB more, on four
+/// bars of `pieces/sketches/piano-song-pedal.txt` with no reverberation:
+/// there the answer is 24 dB under the piano.
+const ANSWER: f32 = 0.166;
+
+/// Seconds over which the answer dies as the pedal comes up, or changes.
+const DAMPED_IN: f64 = 0.08;
+
+/// A string's answer under this is nothing: numbers this small are slow
+/// to work with.
+const ANSWER_GONE: f32 = 1e-30;
+
+/// How many of the answering strings are worked out side by side: their
+/// number is made a multiple of this, with strings that say nothing.
+const ABREAST: usize = 8;
+
+/// The strings that answer while the pedal is down. With the dampers
+/// off, every string is free, and the sound of the notes played sets
+/// ringing those that have a partial where it has one. Each partial of
+/// each damped string is a point that turns at its frequency and closes
+/// in on the centre as fast as the table says that partial falls; what
+/// the piano sounds pushes it. They are given the piano's sound and not
+/// the keys struck, so a string struck answers itself too, which a
+/// piano's does not. A piano has one set of strings, whatever the number
+/// of lines that play it: the engine keeps one of these for a piece and
+/// gives it what all of them sound. There are some five hundred of them
+/// for each side, so they are kept in the smaller numbers: a note's own
+/// tones are told to the sample, and these are an answer far under it.
+pub(crate) struct Answer {
+    /// What a frame turns each point by, and shrinks it by.
+    cos: Vec<f32>,
+    sin: Vec<f32>,
+    /// How loud each is once it rings as loud as what pushes it.
+    gain: Vec<f32>,
+    /// Where each point is, for the left side and for the right.
+    re: [Vec<f32>; 2],
+    im: [Vec<f32>; 2],
+    /// Whether any string of a side holds anything: strings that are
+    /// given nothing under the pedal have nothing to work out.
+    ringing: [bool; 2],
+    /// Frames the pedal stays down for, and those over which the answer
+    /// dies as it comes up.
+    down: usize,
+    damped_in: usize,
+    /// Frames since the strings were last looked over for those that
+    /// have died away.
+    since: usize,
+}
+
+impl Answer {
+    pub(crate) fn new(table: &Table, sample_rate: f64) -> Self {
+        let mut answer = Self {
+            cos: Vec::new(),
+            sin: Vec::new(),
+            gain: Vec::new(),
+            re: [Vec::new(), Vec::new()],
+            im: [Vec::new(), Vec::new()],
+            ringing: [false; 2],
+            down: 0,
+            damped_in: ((DAMPED_IN * sample_rate) as usize).max(1),
+            since: 0,
+        };
+        let damped = (LAST_DAMPED - LOWEST + 1) as usize;
+        for key in table.keys.iter().take(damped) {
+            for (index, partial) in key.partials.iter().take(ANSWERING).enumerate() {
+                // A free string rings for as long as its partial lingers.
+                let pace = partial.linger.map_or(partial.pace, |linger| linger.pace);
+                let hertz = f64::from(partial.hertz);
+                if partial.hertz >= ANSWERS_UP_TO
+                    || hertz >= 0.45 * sample_rate
+                    || hertz <= 0.0
+                    || pace > ANSWERS_UNDER
+                {
+                    continue;
+                }
+                let shrink = (-NEPER * f64::from(pace.max(SLOWEST)) / sample_rate).exp();
+                let turn = TAU * hertz / sample_rate;
+                answer.cos.push((shrink * turn.cos()) as f32);
+                answer.sin.push((shrink * turn.sin()) as f32);
+                // A steady tone at the partial's own frequency is answered
+                // as loud as it is, and the higher partials of a string
+                // answer less than its first.
+                answer
+                    .gain
+                    .push((2.0 * (1.0 - shrink) / (shrink * (index + 1) as f64)) as f32);
+            }
+        }
+        // Filled up with strings that turn nothing and say nothing.
+        let count = answer.gain.len().next_multiple_of(ABREAST);
+        answer.cos.resize(count, 0.0);
+        answer.sin.resize(count, 0.0);
+        answer.gain.resize(count, 0.0);
+        for side in 0..2 {
+            answer.re[side] = vec![0.0; count];
+            answer.im[side] = vec![0.0; count];
+        }
+        answer
+    }
+
+    /// The pedal goes down, or is changed, and stays down for `seconds`:
+    /// the dampers fall on what was ringing, and for that long the
+    /// strings that are not struck answer those that are.
+    pub(crate) fn press(&mut self, seconds: f64, sample_rate: f64) {
+        self.still();
+        self.down = (seconds.max(0.0) * sample_rate) as usize;
+    }
+
+    /// What the free strings answer to a frame of the piano, on its two
+    /// sides: to be added to it. Nothing while the pedal is up.
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        if self.down == 0 {
+            return (0.0, 0.0);
+        }
+        // The answer dies over the last of the pedal's time.
+        let loud = ANSWER * (self.down as f32 / self.damped_in as f32).min(1.0);
+        let mut answered = [0.0f32; 2];
+        for (side, given) in [left, right].into_iter().enumerate() {
+            // Nothing given and nothing ringing: nothing to answer.
+            if !self.ringing[side] && given == 0.0 {
+                continue;
+            }
+            self.ringing[side] = true;
+            // The strings side by side: none waits for another, so
+            // several are worked out at once.
+            let mut sums = [0.0f32; ABREAST];
+            let (re, _) = self.re[side].as_chunks_mut::<ABREAST>();
+            let (im, _) = self.im[side].as_chunks_mut::<ABREAST>();
+            let (cos, _) = self.cos.as_chunks::<ABREAST>();
+            let (sin, _) = self.sin.as_chunks::<ABREAST>();
+            let (gain, _) = self.gain.as_chunks::<ABREAST>();
+            let points = re.iter_mut().zip(im);
+            let turns = cos.iter().zip(sin).zip(gain);
+            for ((re, im), ((cos, sin), gain)) in points.zip(turns) {
+                for at in 0..ABREAST {
+                    let turned = re[at] * cos[at] - im[at] * sin[at] + given;
+                    im[at] = re[at] * sin[at] + im[at] * cos[at];
+                    re[at] = turned;
+                    sums[at] += gain[at] * im[at];
+                }
+            }
+            answered[side] = loud * sums.iter().sum::<f32>();
+        }
+        // Now and then, the strings that have died away are put at rest.
+        self.since += 1;
+        if self.since >= BLOCK {
+            self.since = 0;
+            for side in 0..2 {
+                let mut ringing = false;
+                for (re, im) in self.re[side].iter_mut().zip(&mut self.im[side]) {
+                    if re.abs() + im.abs() < ANSWER_GONE {
+                        (*re, *im) = (0.0, 0.0);
+                    } else {
+                        ringing = true;
+                    }
+                }
+                self.ringing[side] = ringing;
+            }
+        }
+        self.down -= 1;
+        if self.down == 0 {
+            self.still();
+        }
+        (answered[0], answered[1])
+    }
+
+    /// The dampers are on every string: none rings.
+    fn still(&mut self) {
+        for side in 0..2 {
+            self.re[side].fill(0.0);
+            self.im[side].fill(0.0);
+            self.ringing[side] = false;
+        }
+    }
+}
+
 /// One part played on the measured piano.
 pub(crate) struct Piano {
     table: Arc<Table>,
@@ -875,6 +1065,11 @@ impl Piano {
         place.let_go = 10f32.powf(-told.let_go / 20.0 / rate as f32);
         place.remains = 1.0;
         place.live = true;
+    }
+
+    /// The table this piano plays: what its free strings are told from.
+    pub(crate) fn table(&self) -> &Arc<Table> {
+        &self.table
     }
 
     /// Renders the next block. To be called once every [`BLOCK`] frames.
@@ -1306,6 +1501,36 @@ mod tests {
         assert!(next(&mut piano, 4_800)
             .iter()
             .all(|value| value.is_finite()));
+    }
+
+    #[test]
+    fn the_free_strings_answer_under_the_pedal_and_stop_as_it_comes_up() {
+        let table = Arc::new(Table::read(&small_table()).expect("a table"));
+        // Two seconds of a note let go after a quarter of one.
+        let (left, right) = both(&small_table(), 57, 60.0, 0.25, 2.0);
+        let answered = |seconds: Option<f64>| -> Vec<f32> {
+            let mut answer = Answer::new(&table, RATE);
+            if let Some(seconds) = seconds {
+                answer.press(seconds, RATE);
+            }
+            left.iter()
+                .zip(&right)
+                .map(|(left, right)| answer.tick(*left, *right).0)
+                .collect()
+        };
+        // The pedal put down for a second as the note is struck: the
+        // strings answer, well under the note.
+        let answer = answered(Some(1.0));
+        let under = decibels(&answer[..12_000]) - decibels(&left[..12_000]);
+        assert!((-40.0..-10.0).contains(&under), "{under} dB");
+        // They ring on once the key is let go and the note is gone: by
+        // then they are most of what is heard.
+        assert!(decibels(&answer[36_000..43_000]) > decibels(&left[36_000..43_000]));
+        // The pedal up, the dampers are on them: nothing at all.
+        assert!(answer[48_000..].iter().all(|value| *value == 0.0));
+        // Nor with a pedal that is never down, or down for no time.
+        assert!(answered(None).iter().all(|value| *value == 0.0));
+        assert!(answered(Some(0.0)).iter().all(|value| *value == 0.0));
     }
 
     /// A measurement, run by hand: how loud a few notes of the table on

@@ -373,10 +373,40 @@ What is left:
   byte. Against it the song with a pedal is as loud, within 0.2 dB.
   Given the two in one file, the song as first written and then with the
   pedal, the author kept the one with the pedal (2026-12-02).
-  Left: the pedal lets notes ring and nothing more, and the strings that
-  answer when the dampers are off are not there; a chord has one
-  strength, and nothing spreads one from the bottom; one pedal for both
-  hands, which comes up where its section ends; no chord in a motif.
+  Left: a chord has one strength, and nothing spreads one from the
+  bottom; one pedal for both hands, which comes up where its section
+  ends; no chord in a motif. The strings that answer when the dampers
+  are off came after: see the next entry.
+- **Under the pedal, the piano's free strings answer.** Built on
+  2026-12-02. With the dampers off, the strings that are not struck ring
+  with those that are, where they have a partial in common. It could
+  not be measured: the recording the piano's table is drawn from holds
+  its notes one by one and none with the pedal down. So it is a model:
+  each partial of each string that has a damper, its first eight up to
+  8 kHz, is a resonator at the frequency the table gives it, ringing as
+  long as the table says that partial lingers, and what the piano sounds
+  drives them while the pedal is down. A change of pedal stops them.
+  A piano has one set of strings: the engine keeps one for a piece, and
+  gives it what every line on its piano sounds.
+  How loud they are was chosen by ear and by nothing else: given four
+  bars of `sketches/piano-song-pedal.txt` with no reverberation, three
+  times in one file, without them, with them 24 dB under the piano and
+  with them 14 dB under, the author kept the 24 (2026-12-02). That file
+  was made outside the engine, from its render; the engine's own answer
+  is as loud within half a decibel, and differs from the one heard by a
+  sound 14 dB under the answer itself. Then given
+  `sketches/piano-rocking.txt` as the engine plays it with them, under
+  the reverberation the piece has, the author said that it holds
+  (2026-12-03). Only the engine's piano has it: a bank's piano is its
+  notes one by one. A piece that writes no pedal renders as it did, to
+  the bit; the five sketches that write one on the engine's piano
+  change, as meant. Left: the strings are given the piano's sound and
+  not the keys struck, so a string that is struck answers itself too,
+  which a piano's does not; no half pedal. And it costs: some five
+  hundred strings a side are worked out for every frame the pedal is
+  down, and a piece for piano alone that pedals throughout takes nearly
+  twice the processor it took, measured on a machine busy with other
+  work.
 - **The drone stays on the tonic.** A section sets how loud it is, not
   its note. Where the bass of Solstice leaves A for C the drone can only
   be silenced, not carried there. Measured on 2026-11-30 in the three
@@ -772,6 +802,21 @@ heard only where a line says so:
   Moving it among the shipped pieces changed nothing in its sound: the
   playlist renders as it did, to the bit. Its ending was then lifted a
   tone, at the author's word, which is the next entry.
+  Its balance was looked at on 2026-12-03, each line alone with both
+  banks. Two places of the second part stood out and were put to the
+  author in one file, the passage as it was and then corrected, at the
+  level each has: the timpani's roll at the end of `ford` was the
+  loudest second of the part, 3 to 5 dB above the charge it leads to,
+  and the trumpet's last note, in `leave`, 4 dB above the theme it had
+  just played while everything else went. The roll is 4 dB lower and
+  the note 6: **the author heard both and kept them**. By `check`, the
+  timpani are level with the trombones in `ford`, -21 LUFS for both,
+  where they stood 4 dB above, and the trumpet goes from -21 in
+  `charge` to -23 in `leave`, where it rose to -17. Left as it is: the
+  figure, the short strings of the bank, 6 to 10 dB under the theme
+  with its level as high as a level goes, which a harder strike
+  brings up by 2 dB and no more; and the rolls of the other parts,
+  none of which stands above what it leads to.
 - **A section in another key.** Asked for on 2026-12-01, once the piece
   above had been heard. A key is said once, for the piece, and a motif
   moves by degrees: the lift a theme is given the last time it comes
@@ -1759,8 +1804,15 @@ What is left, by what the sketches ran into:
   four bars of the bass and the kick alone, then the rest at once;
   `foundry-back-echo.txt`, the theme's second idea under the last
   four bars. **The author chose the second by ear**, each heard from
-  the close of the theme to the end. Not said: whether the piece
-  through holds with its new theme and its new return.
+  the close of the theme to the end. Measured on 2026-12-03, under
+  the theme: the piece sits at its ceiling, and the limiter turns the
+  whole of it down by up to 2.2 dB on its loudest strokes, by more
+  than 0.4 dB a tenth of the time. With `clip 3` the deepest dip is
+  0.3 dB and the piece is half a decibel louder; `clip 4` and
+  `clip 6` measure the same. **Heard by the author**, eight bars of
+  the theme with and without it at one loudness: the piece keeps
+  `clip 3`. Not said: whether the piece through holds with its new
+  theme and its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
@@ -1851,7 +1903,7 @@ string machine, and three drums that share a level. A piece sets how
 loud each is and how much of it goes into the echo and into the room.
 It does not set where one stands between left and right, there is one
 reverberation for all of them, and the dip the engine cuts in the low
-middle cannot be changed. Each of these is a line of
+middle is kept or given up, not moved. Each of these is a line of
 [`notation.md`](notation.md) § *What the format cannot do yet*. Together
 they are one thing a piece cannot do: say what its band is.
 
@@ -1917,6 +1969,20 @@ measured moves. Left: the bass, the pad, the strings, the drums and
 the echo are not placed by the piece, nor a line given an instrument;
 and a second line stays where it was when its first is moved.
 
+Built on 2026-12-02, one of the engine's own choices as a setting:
+`dip`, in a piece's header, says how much the piece keeps of the dip cut
+in the low middle, from none to all of it. Left unsaid it is what it
+was, all of it under synthesisers and none under a band. Heard: the
+author listened on 2026-12-02 to 25 seconds of Chapel on its recorded
+instruments, from 1:12, with the dip and without it at the same level,
+and chose it without: Chapel now writes `dip 0`. Measured on that
+passage: what the dip took out stood 12 dB under the piece, which has
+2.7 dB more of itself between 250 and 700 Hz without it and is 1 dB
+louder. Chapel was not heard whole without it, nor on the instruments
+that stand in for a bank. No other piece writes it: Solstice and the
+other pieces for recorded instruments were not tried. Left: where the
+dip is cut and how wide are the engine's.
+
 Decided on 2026-12-03, of what was to be decided before any of it: the
 fixed cast stays the engine's, and a piece declares lines of its own
 beside it, each under a name it chooses. The author chose that over
@@ -1954,7 +2020,7 @@ stands between the two sides and not around the listener; none is like
 the pad or the strings; an album cannot hold one for its pieces; and
 where `check` names the track of a note it calls it « line », and does
 not look for a held note of it that falls and comes back. Of the desk:
-more than one room, and the engine's own choices as settings.
+more than one room.
 
 ## A live side: the music follows events
 
@@ -3123,8 +3189,7 @@ line plays are still what this row asks for.
   0.3 dB, and nothing was changed for that. Every key changes for it.
   Left: a partial too faint to be kept at the firm blow is
   not brought in for a hard one, and a hard note falls as the firm one
-  does; the pedal's
-  strings that answer one another and the sound of a key let go are not
+  does; the sound of a key let go is not
   there; some of its notes fall and come back, as often as those of the
   recording do and not always the same ones; from G#5 to G6, measured,
   a note is still 3 to 5 dB under the recording between one second and

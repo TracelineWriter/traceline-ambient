@@ -75,7 +75,8 @@ const RETURN_CEILING: f32 = 28.0;
 /// this music are far leaner there than a plain sum of the voices; taking
 /// some of it out is what lets the bass sound deep and the mix open. The
 /// lofi band, built on a recorded piano that lives in that range, is left
-/// alone.
+/// alone. A piece may say how much of it it keeps, with `dip`: recorded
+/// instruments have their body there too.
 const SCOOP_HERTZ: f32 = 450.0;
 
 /// How sharp the filters are that a section hears the whole piece
@@ -428,6 +429,10 @@ struct Written {
     /// The instrument that plays the strings' chords in place of the
     /// string machine, if the piece names one that can be played here.
     chords: Option<Box<LinePlayer>>,
+    /// The free strings of the engine's piano, which answer under the
+    /// pedal to every line that plays it: one piano, whatever the number
+    /// of hands. None where no line is played by it.
+    answer: Option<crate::piano::Answer>,
     events: Events<crate::piece::Event>,
     next_step: f64,
     /// How many frames the step being sounded lasts; `0` before the first.
@@ -563,6 +568,9 @@ pub struct AmbientEngine {
     return_follow: f32,
     scoop: [Filter; 2],
     scoop_depth: f32,
+    /// What it is for a piece that says nothing of it: all of it under
+    /// synthesisers, none under a band.
+    scoop_usual: f32,
     /// What the whole piece is heard through where a section asks: the
     /// hertz it is dulled above and thinned under, where each is now on
     /// its way there, and a filter a side for each. At rest at the far
@@ -675,6 +683,7 @@ impl AmbientEngine {
             0
         };
         let walls = piece.as_ref().map_or(0.0, |piece| piece.walls);
+        let dip = piece.as_ref().and_then(|piece| piece.dip);
         let tuning = piece.as_ref().map_or(Tuning::EQUAL, |piece| piece.tuning);
         let air_asked = piece.as_ref().map_or(1.0, |piece| piece.air);
         // The patches a part's synthesiser takes, if a part plays one.
@@ -917,6 +926,7 @@ impl AmbientEngine {
                     }
                     machines
                 },
+                answer: None,
                 playhead: Playhead::cast_from(config.seed),
                 events: Events::new(),
                 next_step: 0.0,
@@ -926,6 +936,14 @@ impl AmbientEngine {
             })
             .map(|mut written| {
                 written.playhead.begin(&written.piece);
+                // One set of free strings for every line on the engine's
+                // piano, told from the table that piano plays.
+                written.answer = written
+                    .lines
+                    .iter()
+                    .flatten()
+                    .find_map(|line| line.player.piano_table())
+                    .map(|table| crate::piano::Answer::new(table, sample_rate));
                 written
             });
         let root = score::drone_root(conductor.root());
@@ -955,6 +973,13 @@ impl AmbientEngine {
         let air_high = [400.0, 400.0].map(|hz| Filter::new(hz, 0.7, sample_rate as f32));
         let air_low = [8_000.0, 8_000.0].map(|hz| Filter::new(hz, 0.6, sample_rate as f32));
 
+        // The dip is for sustained synthesisers: a band, built on a recorded
+        // piano that lives where it is cut, is left whole.
+        let scoop_usual = if generated == Some(Style::Lofi) || banded {
+            0.0
+        } else {
+            SCOOP_DEPTH
+        };
         Self {
             sample_rate,
             frame: 0,
@@ -1010,11 +1035,8 @@ impl AmbientEngine {
             again_eased: AGAIN_EASES,
             again_last: (0.0, 0.0),
             // The electric piano lives where the scoop digs.
-            scoop_depth: if generated == Some(Style::Lofi) || banded {
-                0.0
-            } else {
-                SCOOP_DEPTH
-            },
+            scoop_depth: dip.map_or(scoop_usual, |dip| SCOOP_DEPTH * dip),
+            scoop_usual,
             crest: 0.0,
             level,
             reach: reach(clip),
@@ -1081,6 +1103,10 @@ impl AmbientEngine {
         self.flattens = written.piece.clip > 0.0;
         self.shimmer = written.piece.shimmer;
         self.walls = written.piece.walls;
+        self.scoop_depth = written
+            .piece
+            .dip
+            .map_or(self.scoop_usual, |dip| SCOOP_DEPTH * dip);
         self.air_asked = written.piece.air;
         written.playhead.rebase(&written.piece);
         written.machines.set_sounds(&written.piece.sounds);
@@ -1695,6 +1721,14 @@ impl AmbientEngine {
                             continue;
                         }
                     }
+                    // The pedal is for the piano's free strings, which
+                    // answer under it: no machine has one.
+                    if let Event::Pedal { seconds } = *event {
+                        if let Some(answer) = &mut written.answer {
+                            answer.press(seconds, self.sample_rate);
+                        }
+                        continue;
+                    }
                     // A chord of the strings goes to the instrument
                     // that plays them, if there is one, and the string
                     // machine is not told: struck at the usual strength,
@@ -1790,6 +1824,11 @@ impl AmbientEngine {
             // What the lines of the piece's own feed the echo, which is
             // the machines': it takes it with the next frame.
             let mut fed: Option<(f32, f32)> = None;
+            // What the lines on the engine's piano sound together, for
+            // its free strings to answer; and of those lines, the share
+            // of the rooms of the one that sends most.
+            let mut piano = (0.0f32, 0.0f32);
+            let mut piano_rooms = (0.0f32, 0.0f32);
             for line in written
                 .lines
                 .iter_mut()
@@ -1842,6 +1881,12 @@ impl AmbientEngine {
                     None => (l, r),
                 };
                 band = (band.0 + l, band.1 + r);
+                if line.player.piano_table().is_some() {
+                    piano = (piano.0 + l, piano.1 + r);
+                    if line.reverb >= piano_rooms.0 {
+                        piano_rooms = (line.reverb, line.still);
+                    }
+                }
                 // Its share of the room: an instrument's as its block
                 // says, and a synthesiser's as much as a machine sends.
                 let room = if line.own.is_some() {
@@ -1870,6 +1915,21 @@ impl AmbientEngine {
             }
             if let Some((left, right)) = fed {
                 written.machines.feed_echo(left, right);
+            }
+            // Under the pedal the piano's free strings answer what its
+            // lines sound, and are heard and sent to the rooms as they
+            // are. With the pedal up nothing is added, and a piece that
+            // writes none is what it was, to the bit.
+            if let Some(answer) = &mut written.answer {
+                let (l, r) = answer.tick(piano.0, piano.1);
+                if (l, r) != (0.0, 0.0) {
+                    let (reverb, still) = piano_rooms;
+                    let moving = reverb * (1.0 - still);
+                    let held = reverb * still;
+                    band = (band.0 + l, band.1 + r);
+                    band_send = (band_send.0 + moving * l, band_send.1 + moving * r);
+                    still_send = (still_send.0 + held * l, still_send.1 + held * r);
+                }
             }
         }
 
@@ -3281,6 +3341,35 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_keeps_as_much_of_the_dip_as_it_says() {
+        // A held note of the pad on A4, 440 Hz, where the dip is cut.
+        const HELD: &str = "tempo 60\n[sound pad]\nreverb 0\n[a]\nbars 4\npad: [a4]:64";
+        let heard = |text: &str| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(AmbientConfig::default(), piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 10];
+            engine.render(&mut out);
+            out
+        };
+        let loud = |out: &[f32]| out.iter().map(|s| f64::from(s * s)).sum::<f64>();
+        let plain = heard(HELD);
+        // Unsaid, and said in full, it is the dip a piece always had.
+        assert_eq!(plain, heard(&format!("dip 1\n{HELD}")));
+        // With none of it the note is louder, and half of it is between.
+        let (none, half) = (
+            loud(&heard(&format!("dip 0\n{HELD}"))),
+            loud(&heard(&format!("dip 0.5\n{HELD}"))),
+        );
+        let plain = loud(&plain);
+        println!("dip 1 {plain:.3}, 0.5 {half:.3}, 0 {none:.3}");
+        assert!(none > 1.5 * plain, "{plain} {none}");
+        assert!(
+            half > 1.15 * plain && none > 1.15 * half,
+            "{plain} {half} {none}"
+        );
+    }
+
+    #[test]
     fn walls_change_what_is_heard_and_do_not_make_a_piece_louder() {
         const SHORT: &str = "tempo 120\n[sound lead]\nrelease 0.01\nreverb 1\n\
                              echo 0\n[a]\nbars 2\nlead: a3:1 -:31";
@@ -4408,8 +4497,17 @@ mod tests {
         let held = render(PIANO, "a3:2 -:30", PEDAL, 512);
         assert!(loud(&held, 1.0, 1.5) > 20.0 * loud(&dry, 1.0, 1.5));
         assert!(loud(&held, 2.8, 3.3) < 0.05 * loud(&held, 1.0, 1.5));
-        // Until the key is let go the two are one note.
-        assert_eq!(held[..frames(0.2)], dry[..frames(0.2)]);
+        // While the key is down the two are the same note, but for the
+        // piano's free strings, which answer under the pedal from the
+        // strike on, far under the note.
+        let answer: Vec<f32> = held[frames(0.0)..frames(0.2)]
+            .iter()
+            .zip(&dry[frames(0.0)..frames(0.2)])
+            .map(|(held, dry)| held - dry)
+            .collect();
+        assert!(level_of(&answer) > 0.0);
+        assert!(level_of(&answer) < 0.2 * loud(&dry, 0.0, 0.2));
+        assert_eq!(held[..frames(0.0)], dry[..frames(0.0)]);
         assert_eq!(held, render(PIANO, "a3:2 -:30", PEDAL, 64));
 
         // A synthesiser has no pedal: the line is what it was, to the bit.
