@@ -2330,8 +2330,13 @@ twenty-five minutes.
 Heard: `four-hours` has a far plane, four slow loops handed to the pad
 of the written pieces, deep in the room with a cloud beside it. The
 author found it good on 2026-12-03, from two passages rendered without
-it and with it. That is the pad alone: the changes of tonic and the
-length of the piece have not been judged.
+it and with it. The drone held from one end of the piece to the other
+and became too present over its length: the entry into `hollow` was
+rendered with it and without, and the author found it better without on
+2026-12-03. One season in each chapter is now without the drone, `wood`,
+`street`, `hollow` and `far`, eighty minutes of the four hours; of the
+four only `hollow` was heard. The changes of tonic and the length of the
+piece have not been judged.
 
 Measured, not heard: tests hold that the loops and the drone reach the
 new key, that a key which is the piece's own changes nothing, and that

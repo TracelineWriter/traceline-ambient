@@ -8,6 +8,10 @@
 # heard a few times an hour at most. Behind them a pad gives the piece a
 # far plane, in the seasons that are not bare.
 #
+# The drone does not hold from one end to the other: one season in each
+# chapter is without it, so that the ground is heard to leave and to
+# come back, and is not what the ear ends up hearing after an hour.
+#
 # It ends: after the last season, which thins out, nothing starts again
 # and what rings dies away.
 #
@@ -210,9 +214,10 @@ intensity 0.3
 density: 0.3 > 0.5
 parts body shimmer:0.6
 
-# Birds, the phrases and the flute.
+# Birds, the phrases and the flute, and no drone under them.
 [wood]
 minutes 27
+drone 0
 key d
 atmosphere forest
 density: 0.5 > 0.7 > 0.55
@@ -236,9 +241,10 @@ intensity: 0.5 > 0.75
 density 0.5
 parts low body colour phrase far
 
-# The barest stretch of the chapter: the strings and a piano.
+# The barest stretch of the chapter: the strings and a piano, alone.
 [street]
 minutes 12
+drone 0
 key a
 density 0.3
 parts low piano
@@ -251,9 +257,11 @@ parts low body piano bowl far
 
 # --- Third chapter, on F, whose bright scale is A minor's: 49 minutes. ---
 
-# A large empty space: the bowl, the bells, a string now and then.
+# A large empty space: the bowl, the bells, a string now and then, and
+# nothing held under them.
 [hollow]
 minutes 17
+drone 0
 key f
 atmosphere cave
 intensity 0.6
@@ -270,9 +278,11 @@ parts body reed phrase bowl far:0.8
 
 # --- Fourth chapter, home on D: 67 minutes. ---
 
-# Wide and bright: the glint is back after more than two hours.
+# Wide and bright: the glint is back after more than two hours, over
+# the pad and no drone.
 [far]
 minutes 24
+drone 0
 key d
 atmosphere scifi
 intensity 0.2
