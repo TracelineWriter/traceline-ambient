@@ -96,6 +96,11 @@ pub(crate) struct Part {
     /// A vibrato of the part's own: its depth in cents, and its rate in
     /// hertz if the part gives one. `None` leaves the instrument's.
     pub vibrato: Option<(f32, Option<f32>)>,
+    /// A compressor on the part as a whole: the level its notes are
+    /// evened above, in decibels, how many times less they pass it, and
+    /// the decibels the part is given back after. `None` leaves the part
+    /// as it is played.
+    pub squeeze: Option<(f32, f32, f32)>,
     /// In a piece with a tempo, the steps a note waits for before it
     /// starts: `4` puts every note on a beat. `0` leaves the loop free.
     pub grid: usize,

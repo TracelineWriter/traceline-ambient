@@ -57,9 +57,9 @@ name:
 | `where` | | Says where the music is: the time, the section and the bar |
 
 A sound is a machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
-`lead`, `lead2`, `drums`, `wind`), a generated part by its name, `drone`,
-a player of the lofi band or `place`; `solo` by itself lists those of the
-piece. The band's players are `keys`, its piano, which plays the chords
+`lead`, `lead2`, `drums`, `wind`), a line the piece declares or a
+generated part by its name, `drone`, a player of the lofi band or
+`place`; `solo` by itself lists those of the piece. The band's players are `keys`, its piano, which plays the chords
 and the melody, `bass`, and `drums` with the hats; `band` is the three.
 `bass` and `drums` are the bass and the drums whoever plays them, the
 band or a machine. The drums go together, all six of them, and the
@@ -475,6 +475,9 @@ as they are written:
 | `open` | Its hi-hat struck open, until the `hat` closes it | A grid |
 | `crash` | Its cymbal | A grid |
 
+A piece may declare more lines of notes, each under a name of its own:
+see [Lines of the piece's own](#lines-of-the-pieces-own).
+
 Two more are for the [arpeggiator](#the-arpeggiator), which works out its
 notes from them: `arp`, its motif, and `chords`, a harmony for it to read.
 And one holds no note: `pedal`, the pedal of whatever has one, written in
@@ -513,6 +516,72 @@ is a synthesiser of its own: its notes do not cut the first's.
 sequence: d4:2! a4:2 d5:2 a4:2 f4:2 a4:2 d5:2 a4:2
 lead: a4:6 d5:2 f5:4 e5:4 | ~d5:12 -:4 |
 ```
+
+### Lines of the piece's own
+
+The tracks above are a fixed cast: two sequences, two leads, one bass. A
+piece that needs another line declares it, under a name it chooses, in a
+block of its own before its sections. It is then one more track, written
+as notes:
+
+```piece
+format 1
+tempo 100
+key a minor
+
+[line low]
+like bass
+
+[line weave]
+like sequence
+pan -0.6
+cutoff 1400
+
+[line hook]
+pan 0.5
+echo 0.6
+
+[only]
+bars 2
+low: a1:8 a1:8 | f1:8 g1:8 |
+weave: a3:2 c4:2 e4:2 a4:2 a3:2 c4:2 e4:2 a4:2 |
+weave: f3:2 a3:2 c4:2 f4:2 g3:2 b3:2 d4:2 g4:2 |
+hook: e5:6 d5:2 c5:8 | a4:8 b4:8 |
+```
+
+Three synthesisers, none of them one of the five, each in its place.
+
+- **Its name** is one word of letters without accents, digits and
+  dashes, 24 at most, that does not start with a digit and is not
+  already a track, a machine or a sound of the engine's. A piece
+  declares up to eight.
+- **`like`** says which synthesiser the line is made as: `sequence`,
+  `bass` or `lead`, a lead if it is not said. It comes first in the
+  block. The line starts from the usual settings of that machine, not
+  from what the piece makes of it in a `[sound …]` block, has its
+  length of note, and is as loud as it is with the same notes.
+- **The rest of the block** is what a synthesiser's
+  [`[sound …]` block](#sounds) takes: the filter, the wave, the
+  envelopes, the slow oscillator, `drive`, `crush`, `downsample`, the
+  chorus, a `cloud`, `level`, `echo`, `reverb`, `still`. Its `pan` is
+  the middle, `0`, unless the block says where it stands. An
+  `instrument` gives the line to an instrument, as it does
+  [one of the five](#an-instrument-in-place-of-a-synthesiser): it then
+  stands where the instrument puts it, out of the echo.
+- **A curve** moves any of them, written with the line's name:
+  `hook.cutoff: 400 > 1600`. And the line is heard alone or left out by
+  that name: `solo hook`.
+- **It has a few notes to itself**, where a machine has one. A note
+  rings on through its release under the next, and the line may write
+  a [chord](#chords-on-a-line) of up to four notes; a fifth takes the
+  place of the first.
+
+What such a line does not have yet: a slide, `~`, is played as a plain
+note; it has no `pump`, no `delay`, no `eq` and no recorded voice to be
+heard through, which are the five machines'; a `turn` is not told the steps,
+and its slow oscillator keeps to its `rate`; `late`, `loose` and `uneven`
+cannot name it; and for headphones it stands between the two sides, as
+for loudspeakers, and not around the listener.
 
 ### Chords: `strings`
 
@@ -2073,7 +2142,8 @@ wind: 0.9 > 0.2
 
 - **What it moves** is a machine and one of its settings, joined by a dot:
   any setting of any `[sound …]` block, such as `lead.cutoff`,
-  `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
+  `bass.level`, `strings.tone` or `drums.level`, or of a `[line …]`
+  block, by the line's name. `wind` alone moves the
   section's wind, `tempo` its [tempo](#a-tempo-that-moves), `dull` and
   `thin` what the whole piece is heard through, and `room` and `echoes`
   what comes back to it: [see below](#the-whole-piece-dulled-or-thinned).
@@ -2310,6 +2380,7 @@ given, the smaller first; one number alone means every loop gets that value.
 | `contour wander` | the shape of a phrase: `wander` moves by small steps, `arpeggio` runs up or down the chord | `wander` |
 | `grid 4` | beside written sections only: the steps a note waits for before it starts, 1 to 64. `4` puts every note on a beat, `2` on a half beat | none: the loop is free |
 | `instrument flute` | what the part is played on: one of the fifteen instruments below, or `sampled` and the name of a recorded one | `pad` |
+| `squeeze -30 3` | a compressor on the part as a whole: what passes the first number, a level in decibels from -60 to 0, comes out as many times less above it as the second says, from 1 to 20. It evens the notes of a recorded instrument, or two loops of which one plays lower than the other. A third number gives the part back that many decibels, 0 to 24, once evened. The `check` example says where each part stands in those decibels | none: the part is left as played |
 
 **Instruments.** A part plays one instrument, named on its `instrument`
 line. The first six are made by the engine for the part; the others are
@@ -3247,8 +3318,12 @@ are not forgotten and so that a writer does not look for what is not there.
 
 **Sound**
 
-- Two sequences and two leads at most, and one bass, one pad and one
-  string machine. The pad cannot play a motif, and no note of it slides.
+- The machines are two sequences, two leads, one bass, one pad and one
+  string machine. A piece declares up to eight lines beside them, each
+  a synthesiser like a sequence, a bass or a lead: none like the pad or
+  the strings, and what such a line lacks is said
+  [where it is declared](#lines-of-the-pieces-own). The pad cannot play
+  a motif, and no note of it slides.
 - There is one reverberation, which the machines share: a machine says
   how much of itself goes into it, not how long it lasts. A synthesiser
   may send its share to a room that holds still, `still`; the strings,
