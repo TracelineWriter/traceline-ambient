@@ -197,6 +197,8 @@ pub(crate) struct Squeeze {
     level: f32,
     attack: f32,
     release: f32,
+    /// The least it let through of what passed the threshold so far.
+    least: f32,
 }
 
 impl Squeeze {
@@ -212,7 +214,14 @@ impl Squeeze {
             level: 0.0,
             attack: rate(SQUEEZE_ATTACK_SECONDS),
             release: rate(SQUEEZE_RELEASE_SECONDS),
+            least: 1.0,
         }
+    }
+
+    /// The most it has turned the line down so far, in decibels, what it
+    /// gives back left aside.
+    pub(crate) fn taken(&self) -> f64 {
+        -20.0 * f64::from(self.least).log10()
     }
 
     pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
@@ -226,7 +235,9 @@ impl Squeeze {
         if self.level <= self.threshold {
             return (left * self.back, right * self.back);
         }
-        let gain = self.back * (self.threshold / self.level).powf(self.slope);
+        let kept = (self.threshold / self.level).powf(self.slope);
+        self.least = self.least.min(kept);
+        let gain = self.back * kept;
         (left * gain, right * gain)
     }
 }

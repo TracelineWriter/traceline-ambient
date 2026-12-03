@@ -128,7 +128,7 @@ mod wavetable;
 mod wear;
 
 pub use atmosphere::{Atmosphere, Place};
-pub use engine::{AmbientConfig, AmbientEngine, Spatial, Style};
+pub use engine::{AmbientConfig, AmbientEngine, PartLevel, Spatial, Style};
 pub use heard::Heard;
 pub use notation::PieceError;
 pub use piece::{

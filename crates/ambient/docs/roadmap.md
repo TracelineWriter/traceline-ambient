@@ -2048,9 +2048,12 @@ same loudness, and chose them evened: Chapel is the first piece to use
 it. Measured and not heard: without a bank the stand-ins, louder than
 the recorded instruments, pass the same thresholds further, and the
 harp's is 5 dB quieter for it, the flute's 2 dB. Left: the machines,
-the band and the written lines, which have none; and `check` does not
-say where a part's level stands against a threshold, which had to be
-measured by hand.
+the band and the written lines, which have none. `check` says where
+each generated part stands, in the decibels a threshold is counted in:
+the highest it reached, what it is while it sounds, and the most its
+`squeeze` turned it down. On Chapel with the bank it gives the harp at
+-14.4 dB and the flute at -25.2 dB at their loudest, as measured by
+hand before.
 
 ## A piece that lasts for hours
 

@@ -2437,7 +2437,7 @@ donne cette valeur à toutes les boucles.
 | `contour wander` | la forme d'une phrase : `wander` avance par petits pas, `arpeggio` monte ou descend l'accord | `wander` |
 | `grid 4` | à côté de sections écrites seulement : les pas qu'une note attend avant de commencer, de 1 à 64. `4` pose chaque note sur un temps, `2` sur un demi-temps | aucune : la boucle est libre |
 | `instrument flute` | ce sur quoi la partie est jouée : l'un des quinze instruments ci-dessous, ou `sampled` et le nom d'un instrument enregistré | `pad` |
-| `squeeze -30 3` | un compresseur sur la partie entière : ce qui passe le premier nombre, un niveau en décibels de -60 à 0, en ressort autant de fois moins au-dessus que le dit le second, de 1 à 20. Il égalise les notes d'un instrument enregistré, ou deux boucles dont l'une joue plus bas que l'autre. Un troisième nombre rend à la partie autant de décibels, de 0 à 24, une fois égalisée | aucun : la partie est laissée comme elle est jouée |
+| `squeeze -30 3` | un compresseur sur la partie entière : ce qui passe le premier nombre, un niveau en décibels de -60 à 0, en ressort autant de fois moins au-dessus que le dit le second, de 1 à 20. Il égalise les notes d'un instrument enregistré, ou deux boucles dont l'une joue plus bas que l'autre. Un troisième nombre rend à la partie autant de décibels, de 0 à 24, une fois égalisée. L'exemple `check` dit où chaque partie se situe dans ces décibels | aucun : la partie est laissée comme elle est jouée |
 
 **Les instruments.** Une partie joue un instrument, nommé par sa ligne
 `instrument`. Les six premiers sont fabriqués par le moteur pour la partie ;

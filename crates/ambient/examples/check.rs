@@ -93,6 +93,15 @@
 //! ear to say, of one piece at a time. Like the rest, it is heard on the
 //! stand-ins of the sampled instruments.
 //!
+//! Before the last, it says how loud each generated part is where its
+//! compressor sits: all the loops of the part together, before a
+//! `squeeze` and before the mix, over `--minutes` of the default seed.
+//! The numbers are decibels under the engine's full level, which is what
+//! a `squeeze` counts its threshold in and what nothing else here says:
+//! the highest the part reached, what it is while it sounds, and for a
+//! part that has a `squeeze`, the most it was turned down. They are
+//! numbers and no marks, and never fail the command.
+//!
 //! Last of all it hears each line of a written piece alone, section by
 //! section. The piece is played through once by the default seed, as it
 //! is for its ending: once whole, and once for each of its sounds with
@@ -166,8 +175,8 @@ use traceline_ambient::finish::Meter;
 use traceline_ambient::levels::Levels;
 use traceline_ambient::levels::{comes_back, falls, rings, under, Clicks, RUNG_OUT};
 use traceline_ambient::{
-    AmbientConfig, AmbientEngine, Ending, Heard, Held, Passage, Piece, Playlist, PlaylistRun,
-    Round, SoundBank, Spatial, Style,
+    AmbientConfig, AmbientEngine, Ending, Heard, Held, PartLevel, Passage, Piece, Playlist,
+    PlaylistRun, Round, SoundBank, Spatial, Style,
 };
 
 /// An engine for a piece, or for a style left to it, with the bank of
@@ -283,6 +292,21 @@ fn ringing(
     // the piece, and what is still sounding there is not heard to die.
     let seconds = rings(&meter, ending.starts, died);
     Some((ending, seconds))
+}
+
+/// How loud each generated part of a piece is where a `squeeze` sits,
+/// over so many minutes of the default seed.
+fn parts(piece: &Piece, minutes: f64, bank: Option<&SoundBank>) -> Vec<PartLevel> {
+    let mut engine = engine(AmbientConfig::default(), Some(piece.clone()), bank);
+    engine.measure_parts();
+    let mut left = (minutes * 60.0 * f64::from(engine.sample_rate())) as usize;
+    let mut block = vec![0.0f32; 2 * 4096];
+    while left > 0 {
+        let frames = left.min(4096);
+        engine.render(&mut block[..2 * frames]);
+        left -= frames;
+    }
+    engine.part_levels()
 }
 
 /// What one sound of a piece measures, played through once: how loud it
@@ -808,6 +832,77 @@ fn main() -> ExitCode {
         }
         println!(
             "\nA « - » is a sound still above that at its end: a piece alone is cut there, where a playlist that ends takes its last piece down to silence. These are numbers and no marks: how long an ending should ring is for an ear to say."
+        );
+    }
+
+    // The generated parts, each where its compressor sits: one render
+    // of each piece that has some.
+    let cast: Vec<(&str, &Piece)> = subjects
+        .iter()
+        .filter_map(|subject| Some((subject.name.as_str(), subject.piece.as_ref()?)))
+        .filter(|(_, piece)| !piece.parts().is_empty())
+        .collect();
+    let next = AtomicUsize::new(0);
+    let levels = Mutex::new(vec![Vec::new(); cast.len()]);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(cast.len()) {
+            scope.spawn(|| loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                let Some((_, piece)) = cast.get(at) else {
+                    break;
+                };
+                let found = parts(piece, minutes, bank.as_ref());
+                levels.lock().unwrap()[at] = found;
+            });
+        }
+    });
+    if !cast.is_empty() {
+        println!(
+            "\nEach generated part where a `squeeze` sits, all its loops together, over {minutes} minutes of the default seed. In decibels under the engine's full level, as a `squeeze` counts its threshold: the highest the part reached, and what it is while it sounds. « taken » is the most a part's `squeeze` turned it down."
+        );
+    }
+    for ((name, piece), levels) in cast.iter().zip(levels.into_inner().unwrap()) {
+        let named = piece.parts();
+        let wide = named.iter().map(|(part, _)| part.len());
+        let wide = wide.max().unwrap_or(0).max(12);
+        println!(
+            "\n{name}\n\n{:<wide$} {:>8} {:>7} {:>7}",
+            "part", "loudest", "usual", "taken"
+        );
+        let said = |level: f64| {
+            if level.is_finite() {
+                format!("{level:.1}")
+            } else {
+                ".".to_string()
+            }
+        };
+        for ((part, _), level) in named.iter().zip(levels) {
+            println!(
+                "{part:<wide$} {:>8} {:>7} {:>7}",
+                said(level.loudest),
+                said(level.usual),
+                level.taken.map_or_else(String::new, said)
+            );
+        }
+        let rate = AmbientConfig::default().sample_rate;
+        let stood: Vec<String> = piece
+            .players(bank.as_ref(), rate)
+            .into_iter()
+            .filter(|(part, asks, heard)| {
+                asks != heard && named.iter().any(|(name, _)| name == part)
+            })
+            .map(|(part, asks, heard)| format!("{part} ({asks}, as {heard})"))
+            .collect();
+        if !stood.is_empty() {
+            println!(
+                "\n  Heard as what stands in for them, and measured as that: {}.",
+                stood.join(", ")
+            );
+        }
+    }
+    if !cast.is_empty() {
+        println!(
+            "\nThese are numbers and no marks. A `squeeze` set a few decibels under a part's loudest evens its loudest notes only; one set near its usual level evens all of it. A stand-in is not as loud as the recorded instrument: set a threshold on what a listener with the bank hears."
         );
     }
 

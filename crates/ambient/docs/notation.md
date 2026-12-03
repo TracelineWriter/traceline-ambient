@@ -2310,7 +2310,7 @@ given, the smaller first; one number alone means every loop gets that value.
 | `contour wander` | the shape of a phrase: `wander` moves by small steps, `arpeggio` runs up or down the chord | `wander` |
 | `grid 4` | beside written sections only: the steps a note waits for before it starts, 1 to 64. `4` puts every note on a beat, `2` on a half beat | none: the loop is free |
 | `instrument flute` | what the part is played on: one of the fifteen instruments below, or `sampled` and the name of a recorded one | `pad` |
-| `squeeze -30 3` | a compressor on the part as a whole: what passes the first number, a level in decibels from -60 to 0, comes out as many times less above it as the second says, from 1 to 20. It evens the notes of a recorded instrument, or two loops of which one plays lower than the other. A third number gives the part back that many decibels, 0 to 24, once evened | none: the part is left as played |
+| `squeeze -30 3` | a compressor on the part as a whole: what passes the first number, a level in decibels from -60 to 0, comes out as many times less above it as the second says, from 1 to 20. It evens the notes of a recorded instrument, or two loops of which one plays lower than the other. A third number gives the part back that many decibels, 0 to 24, once evened. The `check` example says where each part stands in those decibels | none: the part is left as played |
 
 **Instruments.** A part plays one instrument, named on its `instrument`
 line. The first six are made by the engine for the part; the others are
