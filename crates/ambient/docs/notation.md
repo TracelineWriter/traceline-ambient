@@ -147,6 +147,7 @@ A piece is read line by line. Each line is one of:
 | `uneven 0.15` | By what share of its written strength a note may be struck harder or softer, by chance: a hand, which never strikes twice alike. For every track, or for the one named, as in `uneven hat 0.3` |
 | `play a b*2 c|d` | The order the sections are played in. Without it, each is played once, as written |
 | `loop name` | The section to return to after the last one. Without it, the piece returns to its first section |
+| `repeat no` | The piece ends after its last section, and what rings dies away: see [A long piece](#a-long-piece). `repeat yes` is what a piece does unless told |
 | `[name]` | Starts a section |
 | `[sound machine]` | Starts the settings of a machine |
 | `[motif name]` | Starts a motif, a figure named to be played again: see [Motifs](#motifs) |
@@ -291,7 +292,8 @@ piece is started again.
 ## Sections
 
 A piece is a list of sections, played in the order they are written. After
-the last one it returns to the section named by `loop`, and so never ends.
+the last one it returns to the section named by `loop`, and so never ends,
+unless it says `repeat no`.
 Sections before the loop point are heard once: use them for an introduction.
 
 ```piece
@@ -2766,6 +2768,24 @@ bars at most, which is four and a half hours at sixty beats a minute.
 long loop comes back on its own period; give it some `shyness` and the
 tides leave it silent now and then, so that it does not come back like a
 clock.
+
+**An end.** A piece comes round for ever unless its header says `repeat
+no`. It then ends after the last section of its order: no loop starts
+again, the band stops, and the drone, the wind, the place and the air go
+down over some twenty seconds while the last notes and the room die away.
+Write the last section as an ending, its `density` falling to little, for
+the piece to have thinned out before it lets go. `render` then makes the
+whole piece, to the second its sound has died, without being told its
+`--minutes`. A piece that ends has sections, and no `loop` line.
+
+**Going far into it.** `--from 190:00` works out the piece as it is
+there to the last bit, by playing all that comes before unheard: minutes
+of waiting, three hours in. `--near 190:00` goes through it without
+sounding anything, and plays only the last two minutes before the place:
+the same section, the same key and mood, every loop as far into its turn,
+in under a minute. It is not the same sound to the bit: a note held from
+before those two minutes is missing, and a loop may take another note
+than it would have.
 
 ## A groove: the lofi style
 

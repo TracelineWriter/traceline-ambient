@@ -397,6 +397,18 @@ impl LoopVoice {
         }
     }
 
+    /// The frames to count before the loop comes round: none on the
+    /// frame it does.
+    pub(crate) fn frames_to_loop_point(&self) -> u64 {
+        self.countdown
+    }
+
+    /// Counts `frames` at once, as `at_loop_point` does one by one; never
+    /// more than `frames_to_loop_point` says, so that no turn is missed.
+    pub(crate) fn count(&mut self, frames: u64) {
+        self.countdown -= frames.min(self.countdown);
+    }
+
     /// Moves the voice's slow parts forward by `dt` seconds: its timbre,
     /// the float of its pitch, and its orbit if it has one.
     pub(crate) fn control(&mut self, dt: f64, brightness: f32) {
