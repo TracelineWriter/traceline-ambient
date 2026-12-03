@@ -584,7 +584,8 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
 - **Son nom** est un mot de lettres sans accents, de chiffres et de
   tirets, 24 au plus, qui ne commence pas par un chiffre et n'est pas
   déjà une piste, une machine ou un son du moteur. Un morceau en déclare
-  jusqu'à huit.
+  jusqu'à huit, et une section peut les écrire toutes à côté des treize
+  pistes de la distribution.
 - **`like`** dit comme quel synthétiseur la ligne est faite : `sequence`,
   `bass` ou `lead`, un soliste si rien n'est dit. Il vient en premier
   dans le bloc. La ligne part des réglages habituels de cette machine,
@@ -597,8 +598,12 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   chorus, un `cloud`, `level`, `echo`, `reverb`, `still`. Son `pan` est
   le milieu, `0`, tant que le bloc ne dit pas où elle se tient. Un
   `instrument` donne la ligne à un instrument, comme à
-  [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) : elle se
-  tient alors là où l'instrument la met, hors de l'écho.
+  [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) : elle est
+  alors hors de l'écho, et se tient là où l'instrument la met tant que
+  le bloc ne dit pas de `pan`, qui la déplace d'un côté : ce que ses
+  deux côtés ont en commun y va, et ce qui les distingue se resserre en
+  chemin. Deux lignes sur un même instrument, une de chaque côté, sont
+  une partie jouée deux fois, comme une guitare rythmique.
 - **Sa place dans le mixage** se règle comme celle d'une machine : `eq`
   et `eq_gain` sont son égaliseur, et `pump` est la part qu'elle prend
   de ce que demande le `pump` de `[sound drums]`. Une ligne `like bass`

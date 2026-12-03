@@ -6110,7 +6110,9 @@ kick: as floor
             .iter()
             .filter(|name| !matches!(kind(name), Some(Kind::Harmony | Kind::Ranks)))
             .count();
-        assert_eq!(played, LINES);
+        // A line the piece declares takes one too, under a name of its
+        // own, and there is a place for each it may declare.
+        assert_eq!(played + Layer::NAMED, LINES);
         // All of them in one section: read, and none left unplayed.
         let piece = Piece::parse(
             "[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\nsequence2: e3:16\n\
@@ -6120,7 +6122,7 @@ kick: as floor
         )
         .expect("every kind of track at once");
         // The arpeggiator plays on the sequence, which is then not written.
-        assert_eq!(piece.sections[0].tracks.len(), LINES - 1);
+        assert_eq!(piece.sections[0].tracks.len(), LINES - 1 - Layer::NAMED);
         assert!(piece.sections[0].arp.is_some());
     }
 

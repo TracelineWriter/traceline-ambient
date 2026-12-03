@@ -66,7 +66,9 @@
 # sketches/daemon-guitar-*.txt: one through a distortion laid over the
 # wall, which a synthesiser still makes under it, and one muted by the
 # palm on the low string. The author took the two together, heard in
-# the first refrain and the riff. They are recorded one note at a time,
+# the first refrain and the riff; then, from sketches/daemon-wide-*.txt,
+# the guitar on the wall set to the sides, a distortion and an
+# overdrive on each. They are recorded one note at a time,
 # already driven: a real guitar played for this piece is still wanted. The
 # voice here is the bank's voice recorded alone, standing in for her:
 # chosen by the author on 2026-12-03 among three, the others being
@@ -76,8 +78,9 @@
 #
 #   voice               lead, a recorded voice or sawtooths through a mouth
 #   choir               strings, the bank's choir or the string machine
-#   the wall            pad, sawtooths driven together, and wall, a
-#                       recorded guitar or sawtooths through a fuzz
+#   the wall            pad, sawtooths driven together, and four
+#                       lines of its own, two recorded guitars each
+#                       side or sawtooths through a fuzz
 #   the low string      sequence2, a guitar muted by the palm or
 #                       sawtooths through a fuzz
 #   piano               sequence, the bank's piano or the engine's own
@@ -203,8 +206,8 @@ level 0.4
 # The wall: seven sawtooths a note, each driven, and the chord driven
 # again as one sound, as the strings of a guitar are in an amplifier.
 # It is dry, let go at once, and does not give way under the kick it is
-# struck with. A recorded guitar is laid over it, the line « wall »
-# below, and it is turned down to leave it room.
+# struck with. Recorded guitars are laid over it, the lines « left »
+# and « right » below, and it is turned down to leave them room.
 [sound pad]
 wave saw
 voices 7
@@ -304,12 +307,15 @@ level 0.7
 [sound open]
 level 0.6
 
-# The guitar on the wall: a guitar through a distortion, recorded one
-# note at a time, laid over the wall on the same chords. The wall gives
-# the weight of strings driven together, the guitar the pick and the
-# grain. Without the bank, two sawtooths through a fuzz.
-[line wall]
+# The guitar on the wall, on two guitars each side: the one through a
+# distortion and one driven less, an overdrive. Each side has both, so
+# that neither is the dark one nor the bright one; and each guitar
+# plays the chord as written on one side and turned over on the other,
+# its fifth at the bottom, so that the two sides are not one sound.
+# Without the bank, two sawtooths through a fuzz each.
+[line left]
 instrument sampled 30
+pan -0.8
 wave saw
 bite fuzz
 voices 2
@@ -320,7 +326,52 @@ release 0.08
 drive 0.9
 echo 0
 reverb 0.3
-level 0.64
+level 0.41
+
+[line right]
+instrument sampled 29
+pan 0.8
+wave saw
+bite fuzz
+voices 2
+detune 8
+cutoff 1500
+attack 0.004
+release 0.08
+drive 0.9
+echo 0
+reverb 0.3
+level 0.44
+
+[line left2]
+instrument sampled 29
+pan -0.8
+wave saw
+bite fuzz
+voices 2
+detune 8
+cutoff 1500
+attack 0.004
+release 0.08
+drive 0.9
+echo 0
+reverb 0.3
+level 0.44
+
+[line right2]
+instrument sampled 30
+pan 0.8
+wave saw
+bite fuzz
+voices 2
+detune 8
+cutoff 1500
+attack 0.004
+release 0.08
+drive 0.9
+echo 0
+reverb 0.3
+level 0.41
 
 # The piano alone: the first theme over the bass note, which takes the
 # place of the breath before each line.
@@ -388,13 +439,25 @@ strings: -:10 [e3 g#3 c#4]:2 [e3 g#3 c#4]:2 [g#3 c#4 e4]:2 | [g3 b3 e4]:4 -:12 |
 strings: [g#3 c#4 e4 g#4]:4 -:12 | -:2 [g3 b3 e4]:2 [g3 b3 e4]:2 [b3 e4 g4]:4 -:6 | -:8 [f#3 a#3 c#4]:2 [f#3 a#3 c#4]:2 [a#3 c#4 f#4]:4 | -:8 [g#3 c4 d#4]:2 [g#3 c4 d#4]:2 [g#3 c4 d#4 g#4]:4 |
 strings.level: 1.8 > 1.8
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
-wall: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
+left: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
+right: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
+left2: [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:3 -:1 | [b2 e3 b3]:3 -:1 [b2 e3 b3]:3 -:1 [b2 e3 b3]:1 -:1 [b2 e3 b3]:1 -:1 [b2 e3 b3]:3 -:1 |
+right2: [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:3 -:1 | [b2 e3 b3]:3 -:1 [b2 e3 b3]:3 -:1 [b2 e3 b3]:1 -:1 [b2 e3 b3]:1 -:1 [b2 e3 b3]:3 -:1 |
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [a1 e2 a2]:3 -:1 [a1 e2 a2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
-wall: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [a1 e2 a2]:3 -:1 [a1 e2 a2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
+left: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [a1 e2 a2]:3 -:1 [a1 e2 a2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
+right: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [a1 e2 a2]:3 -:1 [a1 e2 a2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
+left2: [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:3 -:1 | [e2 a2 e3]:3 -:1 [e2 a2 e3]:3 -:1 [d#2 g#2 d#3]:1 -:1 [d#2 g#2 d#3]:1 -:1 [d#2 g#2 d#3]:3 -:1 |
+right2: [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:3 -:1 | [e2 a2 e3]:3 -:1 [e2 a2 e3]:3 -:1 [d#2 g#2 d#3]:1 -:1 [d#2 g#2 d#3]:1 -:1 [d#2 g#2 d#3]:3 -:1 |
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
-wall: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
+left: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
+right: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
+left2: [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:3 -:1 | [b2 e3 b3]:3 -:1 [b2 e3 b3]:3 -:1 [b2 e3 b3]:1 -:1 [b2 e3 b3]:1 -:1 [b2 e3 b3]:3 -:1 |
+right2: [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:3 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [g#2 c#3 g#3]:3 -:1 | [b2 e3 b3]:3 -:1 [b2 e3 b3]:3 -:1 [b2 e3 b3]:1 -:1 [b2 e3 b3]:1 -:1 [b2 e3 b3]:3 -:1 |
 pad: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
-wall: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
+left: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
+right: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
+left2: [c#3 f#3 c#4]:3 -:1 [c#3 f#3 c#4]:3 -:1 [c#3 f#3 c#4]:1 -:1 [c#3 f#3 c#4]:1 -:1 [c#3 f#3 c#4]:3 -:1 | [d#2 g#2 d#3]:3 -:1 [d#2 g#2 d#3]:3 -:1 [d#2 g#2 d#3]:1 -:1 [d#2 g#2 d#3]:1 -:1 [d#2 g#2 d#3]:3 -:1 |
+right2: [c#3 f#3 c#4]:3 -:1 [c#3 f#3 c#4]:3 -:1 [c#3 f#3 c#4]:1 -:1 [c#3 f#3 c#4]:1 -:1 [c#3 f#3 c#4]:3 -:1 | [d#2 g#2 d#3]:3 -:1 [d#2 g#2 d#3]:3 -:1 [d#2 g#2 d#3]:1 -:1 [d#2 g#2 d#3]:1 -:1 [d#2 g#2 d#3]:3 -:1 |
 sequence2: c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2 c#4:2 | e3:2! e3 e3 e3:2! e3 e3 e3:2! e3 e3 e3:2 e4:2 | c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2 c#4:2 | a2:2! a2 a2 a2:2! a2 a2 g#2:2! g#2 g#2 g#2:2 g#3:2 |
 sequence2: c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2 c#4:2 | e3:2! e3 e3 e3:2! e3 e3 e3:2! e3 e3 e3:2 e4:2 | f#3:2! f#3 f#3 f#3:2! f#3 f#3 f#3:2! f#3 f#3 f#3:2 f#4:2 | g#2:2! g#2 g#2 g#2:2! g#2 g#2 g#2:2! g#2 g#2 g#2:2 g#3:2 |
 bass: c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2 c#3:2 | e2:2! e2 e2 e2:2! e2 e2 e2:2! e2 e2 e2:2 e3:2 | c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2 c#3:2 | a1:2! a1 a1 a1:2! a1 a1 g#1:2! g#1 g#1 g#1:2 g#2:2 |
@@ -434,9 +497,15 @@ sequence2: c#3:2! c#3 c#3 e3:2 c#3:2 g3:2! f#3:2 e3:2 d3:2 | c#3:2! c#3 c#3 e3:2
 sequence2: c#3:2! c#3 c#3 e3:2 c#3:2 g3:2! f#3:2 e3:2 d3:2 | c#3:2! c#3 c#3 e3:2 c#3:2 -:2 b2:2 c#3:4 | f#2:2! f#2 f#2 f#2:2 f#3:2 f#2:2! f#2 f#2 a2:2 b2:2 | g#2:2! g#2 g#2 g#2:2 g#3:2 g#2:4! -:4 |
 sequence2.length: 0.7 > 0.7
 pad: [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 | [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 |
-wall: [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 | [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 |
+left: [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 | [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 |
+right: [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 | [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 |
+left2: [g#2 c#3 g#3]:3 -:5 [d3 g3 d4]:2 -:6 | [g#2 c#3 g#3]:3 -:13 | [g#2 c#3 g#3]:3 -:5 [d3 g3 d4]:2 -:6 | [g#2 c#3 g#3]:3 -:13 |
+right2: [g#2 c#3 g#3]:3 -:5 [d3 g3 d4]:2 -:6 | [g#2 c#3 g#3]:3 -:13 | [g#2 c#3 g#3]:3 -:5 [d3 g3 d4]:2 -:6 | [g#2 c#3 g#3]:3 -:13 |
 pad: [c#2 g#2 c#3]:14 -:2 | [e2 b2 e3]:14 -:2 | [f#2 c#3 f#3]:14 -:2 | [g#1 d#2 g#2]:8 [g#1 d#2 g#2]:4 -:4 |
-wall: [c#2 g#2 c#3]:14 -:2 | [e2 b2 e3]:14 -:2 | [f#2 c#3 f#3]:14 -:2 | [g#1 d#2 g#2]:8 [g#1 d#2 g#2]:4 -:4 |
+left: [c#2 g#2 c#3]:14 -:2 | [e2 b2 e3]:14 -:2 | [f#2 c#3 f#3]:14 -:2 | [g#1 d#2 g#2]:8 [g#1 d#2 g#2]:4 -:4 |
+right: [c#2 g#2 c#3]:14 -:2 | [e2 b2 e3]:14 -:2 | [f#2 c#3 f#3]:14 -:2 | [g#1 d#2 g#2]:8 [g#1 d#2 g#2]:4 -:4 |
+left2: [g#2 c#3 g#3]:14 -:2 | [b2 e3 b3]:14 -:2 | [c#3 f#3 c#4]:14 -:2 | [d#2 g#2 d#3]:8 [d#2 g#2 d#3]:4 -:4 |
+right2: [g#2 c#3 g#3]:14 -:2 | [b2 e3 b3]:14 -:2 | [c#3 f#3 c#4]:14 -:2 | [d#2 g#2 d#3]:8 [d#2 g#2 d#3]:4 -:4 |
 kick:  x.....x...x..... x.....x...x..... x.....x...x..... x.....x...x.x.x. x...x.x...x..... x...x.x...x..... x...x.x...x..... x...x.x.x.......
 snare: ........X....... ........X....... ........X....... ........X....... ........X....... ........X....... ........X....... ........X...{<xxxxxxxx}
 clap:  ................ ................ ................ ................ ........X....... ........X....... ........X....... ........X.......
