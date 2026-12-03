@@ -2331,6 +2331,9 @@ pub struct Piece {
     /// How many decibels of a peak are flattened rather than answered by
     /// turning the whole mix down: `0`, none, unless the piece says so.
     pub(crate) clip: f32,
+    /// How many seconds the piece takes to rise from silence when it
+    /// starts, if it says: the engine's own otherwise.
+    pub(crate) rise: Option<f32>,
     /// How much of the reverberation's tail climbs an octave and goes
     /// round again, from `0` to `1`: the shimmer.
     pub(crate) shimmer: f32,

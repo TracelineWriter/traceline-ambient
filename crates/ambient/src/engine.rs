@@ -44,6 +44,9 @@ const AIR_LEVEL: f32 = 0.075;
 const DRY: f32 = 0.7;
 const WET: f32 = 0.28;
 
+/// How long a piece takes to rise from silence when it starts, unless it
+/// says with `rise`: long enough that a pad or a drone is not heard to
+/// begin. A piece that opens on a stroke says `rise 0`.
 const FADE_IN_SECONDS: f64 = 4.0;
 
 /// How much of the bed of air is kept under a band.
@@ -686,6 +689,10 @@ impl AmbientEngine {
         let key = piece.as_ref().and_then(|piece| piece.key);
         let level = piece.as_ref().map_or(1.0, |piece| piece.level);
         let clip = piece.as_ref().map_or(0.0, |piece| piece.clip);
+        let rise = piece
+            .as_ref()
+            .and_then(|piece| piece.rise)
+            .map_or(FADE_IN_SECONDS, f64::from);
         let shimmer = piece.as_ref().map_or(0.0, |piece| piece.shimmer);
         // What was just heard is kept only for a piece that says some of
         // it again: every other is left exactly as it was.
@@ -1076,7 +1083,9 @@ impl AmbientEngine {
             line_glide: (1.0 - (-1.0 / (f64::from(MIX_GLIDE_SECONDS) * sample_rate)).exp()) as f32,
             arriving: 0,
             arrive_frames: (ARRIVE_SECONDS * sample_rate) as u32,
-            fade_in_frames: FADE_IN_SECONDS * sample_rate,
+            // Never none: a piece that asks for no rise is whole from
+            // its second frame.
+            fade_in_frames: (rise * sample_rate).max(1.0),
         }
     }
 
@@ -2384,6 +2393,45 @@ mod tests {
         // It is a number of decibels, from none to nine.
         let wrong = Piece::parse(&format!("clip 20\n{LOUD}")).unwrap_err();
         assert!(wrong.message.contains("clip"), "{wrong}");
+    }
+
+    #[test]
+    fn a_piece_says_how_long_it_takes_to_rise() {
+        const STRUCK: &str = "format 1\ntempo 120\n\n[a]\nbars 2\nkick: x...x...x...x...\n";
+        let render = |text: &str| {
+            let piece = Piece::parse(text).unwrap();
+            let config = AmbientConfig {
+                sample_rate: 48_000,
+                ..AmbientConfig::default()
+            };
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 5];
+            engine.render(&mut out);
+            out
+        };
+        let peak = |out: &[f32]| out.iter().fold(0.0f32, |peak, v| peak.max(v.abs()));
+        let slow = render(STRUCK);
+        let at_once = render(&format!("rise 0\n{STRUCK}"));
+        // The first stroke is whole where it was all but silent, and
+        // past the four seconds a piece takes by itself both are as loud.
+        let first = 0..2 * 4_800;
+        assert!(
+            peak(&at_once[first.clone()]) > 20.0 * peak(&slow[first]),
+            "{} {}",
+            peak(&at_once[..9_600]),
+            peak(&slow[..9_600])
+        );
+        let after = 2 * 48_000 * 4..;
+        let (late, late_at_once) = (peak(&slow[after.clone()]), peak(&at_once[after]));
+        assert!(
+            (late / late_at_once - 1.0).abs() < 0.02,
+            "{late} {late_at_once}"
+        );
+        // Saying the engine's own is saying nothing.
+        assert!(slow == render(&format!("rise 4\n{STRUCK}")));
+        // It is a number of seconds, from none to thirty.
+        let wrong = Piece::parse(&format!("rise 60\n{STRUCK}")).unwrap_err();
+        assert!(wrong.message.contains("rise"), "{wrong}");
     }
 
     #[test]

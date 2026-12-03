@@ -1834,8 +1834,13 @@ What is left, by what the sketches ran into:
   lower than before wherever the pad plays, since it holds its chord
   through them: 1 to 3 dB. Under the theme the room is left open: the
   theme holds a note through the stops of its fourth bar, and nothing
-  was heard there. Not said: whether the piece through holds with its
-  new theme and its new return.
+  was heard there. The author then asked that the piece not fade in:
+  every piece rose from silence over four seconds, which swallowed the
+  riff's first bars. `rise`, in a piece's header, now says how long,
+  and the piece says `rise 0`; measured, its first stroke is whole,
+  and every other piece renders as it did, to the bit. Not heard yet.
+  Not said: whether the piece through holds with its new theme and
+  its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
