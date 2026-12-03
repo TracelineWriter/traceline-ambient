@@ -1555,6 +1555,15 @@ not tried, and no ear asked for it.
   not the author's choice yet, and its levels are a measure's. The
   author means the refrain for a classical soprano and the wall for a
   real driven guitar: both are synthesisers here.
+- **A piece says how long it takes to rise from silence.** Asked by
+  the author on 2026-12-03, hearing « Daemon Eleison » through: its
+  piano alone came in under the four seconds every piece takes to rise
+  as it starts. `rise`, a line of the piece, gives those seconds, from
+  0 to 30; left unsaid they are four, and every other piece renders as
+  it did. The piece has `rise 0`. Measured on it: its first second is
+  30 dB louder than it was, and from its sixth second on the render is
+  identical to the bit. **Heard by the author that day**, the piece
+  through: the start holds.
 
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and
