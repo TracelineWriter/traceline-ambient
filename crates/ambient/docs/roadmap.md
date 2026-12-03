@@ -1543,6 +1543,19 @@ not tried, and no ear asked for it.
   sound's own `reverb` and `echo` already do; and a curve moves in
   straight lines, so shut at once is another section.
 
+- **A piece of cinematic electronic rock, « Daemon Eleison ».** Set
+  down on 2026-12-02 from a draft the author wrote as a MIDI file, and
+  worked on by ear from sketches, `pieces/sketches/daemon-*.txt`: what
+  is under the refrain, what the voice sings in it, the two themes, a
+  riff on a driven guitar the engine stands in for, and three passages
+  for the bank's choir. The author chose among each set, and kept the
+  three of the choir. `pieces/daemon-eleison.txt` says at its top what
+  was heard and what was not: the whole piece has not been heard since
+  the riff and the choir's passages went into it, where each went is
+  not the author's choice yet, and its levels are a measure's. The
+  author means the refrain for a classical soprano and the wall for a
+  real driven guitar: both are synthesisers here.
+
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and
 the cast, which is the entry on the desk.
