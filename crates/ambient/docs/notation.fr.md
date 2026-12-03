@@ -1965,7 +1965,11 @@ lignes.
   jouerait là où il n'y a pas de banque. La ligne nomme un instrument du
   moteur, ou un instrument échantillonné et ce qui le remplace, comme dans
   `instrument sampled piano or piano`. C'est sur la nappe et sur les cordes
-  qu'un synthétiseur joue des accords.
+  qu'un synthétiseur joue des accords, et sur une
+  [ligne propre au morceau](#des-lignes-propres-au-morceau), qui a
+  quelques notes à elle : un instrument échantillonné sur une telle ligne
+  n'a pas besoin de `or`, et ses accords retombent sur le synthétiseur de
+  la ligne là où il n'y a pas de banque.
 
 ### Les cordes sur un instrument
 

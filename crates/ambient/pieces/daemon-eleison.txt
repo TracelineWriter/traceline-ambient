@@ -61,8 +61,13 @@
 #
 # Where it is going, as the author said it: the broad melody of the
 # refrain is for a classical soprano; there are to be passages of
-# electronic rock, on a driven guitar that the wall and the low string
-# stand in for as well as they can; and there are to be choirs. The
+# electronic rock, on a driven guitar; and there are to be choirs. The
+# guitar is the bank's since 2026-12-03, from two rounds of sketches,
+# sketches/daemon-guitar-*.txt: one through a distortion laid over the
+# wall, which a synthesiser still makes under it, and one muted by the
+# palm on the low string. The author took the two together, heard in
+# the first refrain and the riff. They are recorded one note at a time,
+# already driven: a real guitar played for this piece is still wanted. The
 # voice here is the bank's voice recorded alone, standing in for her:
 # chosen by the author on 2026-12-03 among three, the others being
 # sketches/daemon-soprano-oohs.txt and daemon-soprano-singer.txt.
@@ -71,8 +76,10 @@
 #
 #   voice               lead, a recorded voice or sawtooths through a mouth
 #   choir               strings, the bank's choir or the string machine
-#   the wall            pad, sawtooths driven together
-#   the low string      sequence2, sawtooths through a fuzz
+#   the wall            pad, sawtooths driven together, and wall, a
+#                       recorded guitar or sawtooths through a fuzz
+#   the low string      sequence2, a guitar muted by the palm or
+#                       sawtooths through a fuzz
 #   piano               sequence, the bank's piano or the engine's own
 #   bass                bass, a sawtooth through a fuzz
 #   timpani             lead2, the bank's timpani
@@ -196,7 +203,8 @@ level 0.4
 # The wall: seven sawtooths a note, each driven, and the chord driven
 # again as one sound, as the strings of a guitar are in an amplifier.
 # It is dry, let go at once, and does not give way under the kick it is
-# struck with.
+# struck with. A recorded guitar is laid over it, the line « wall »
+# below, and it is turned down to leave it room.
 [sound pad]
 wave saw
 voices 7
@@ -213,7 +221,7 @@ drive 0.8
 chorus 0.3
 reverb 0.3
 pump 0
-level 1.3
+level 0.9
 
 # The piano: struck a little under its usual strength, so that the
 # soft notes of its figure stay soft, and set in its place by its
@@ -225,10 +233,11 @@ reverb 0.8
 strike 0.9
 level 0.4
 
-# The low string struck short: two sawtooths through a fuzz, let go at
-# half their length.
+# The low string struck short: a guitar muted by the palm. Without the
+# bank, two sawtooths through a fuzz, let go at half their length. Its
+# level is the guitar's, set by measure to where the synthesiser stood.
 [sound sequence2]
-instrument synthesiser
+instrument sampled 28
 wave saw
 bite fuzz
 voices 2
@@ -244,7 +253,7 @@ drive 0.9
 echo 0
 reverb 0.25
 length 0.5
-level 1.1
+level 0.66
 
 # The bass: a sawtooth through a fuzz, over a pure tone an octave under
 # it.
@@ -294,6 +303,24 @@ level 0.7
 
 [sound open]
 level 0.6
+
+# The guitar on the wall: a guitar through a distortion, recorded one
+# note at a time, laid over the wall on the same chords. The wall gives
+# the weight of strings driven together, the guitar the pick and the
+# grain. Without the bank, two sawtooths through a fuzz.
+[line wall]
+instrument sampled 30
+wave saw
+bite fuzz
+voices 2
+detune 8
+cutoff 1500
+attack 0.004
+release 0.08
+drive 0.9
+echo 0
+reverb 0.3
+level 0.64
 
 # The piano alone: the first theme over the bass note, which takes the
 # place of the breath before each line.
@@ -361,9 +388,13 @@ strings: -:10 [e3 g#3 c#4]:2 [e3 g#3 c#4]:2 [g#3 c#4 e4]:2 | [g3 b3 e4]:4 -:12 |
 strings: [g#3 c#4 e4 g#4]:4 -:12 | -:2 [g3 b3 e4]:2 [g3 b3 e4]:2 [b3 e4 g4]:4 -:6 | -:8 [f#3 a#3 c#4]:2 [f#3 a#3 c#4]:2 [a#3 c#4 f#4]:4 | -:8 [g#3 c4 d#4]:2 [g#3 c4 d#4]:2 [g#3 c4 d#4 g#4]:4 |
 strings.level: 1.8 > 1.8
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
+wall: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [a1 e2 a2]:3 -:1 [a1 e2 a2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
+wall: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [a1 e2 a2]:3 -:1 [a1 e2 a2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
+wall: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
 pad: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
+wall: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
 sequence2: c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2 c#4:2 | e3:2! e3 e3 e3:2! e3 e3 e3:2! e3 e3 e3:2 e4:2 | c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2 c#4:2 | a2:2! a2 a2 a2:2! a2 a2 g#2:2! g#2 g#2 g#2:2 g#3:2 |
 sequence2: c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2 c#4:2 | e3:2! e3 e3 e3:2! e3 e3 e3:2! e3 e3 e3:2 e4:2 | f#3:2! f#3 f#3 f#3:2! f#3 f#3 f#3:2! f#3 f#3 f#3:2 f#4:2 | g#2:2! g#2 g#2 g#2:2! g#2 g#2 g#2:2! g#2 g#2 g#2:2 g#3:2 |
 bass: c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2 c#3:2 | e2:2! e2 e2 e2:2! e2 e2 e2:2! e2 e2 e2:2 e3:2 | c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2 c#3:2 | a1:2! a1 a1 a1:2! a1 a1 g#1:2! g#1 g#1 g#1:2 g#2:2 |
@@ -403,7 +434,9 @@ sequence2: c#3:2! c#3 c#3 e3:2 c#3:2 g3:2! f#3:2 e3:2 d3:2 | c#3:2! c#3 c#3 e3:2
 sequence2: c#3:2! c#3 c#3 e3:2 c#3:2 g3:2! f#3:2 e3:2 d3:2 | c#3:2! c#3 c#3 e3:2 c#3:2 -:2 b2:2 c#3:4 | f#2:2! f#2 f#2 f#2:2 f#3:2 f#2:2! f#2 f#2 a2:2 b2:2 | g#2:2! g#2 g#2 g#2:2 g#3:2 g#2:4! -:4 |
 sequence2.length: 0.7 > 0.7
 pad: [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 | [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 |
+wall: [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 | [c#2 g#2 c#3]:3 -:5 [g2 d3 g3]:2 -:6 | [c#2 g#2 c#3]:3 -:13 |
 pad: [c#2 g#2 c#3]:14 -:2 | [e2 b2 e3]:14 -:2 | [f#2 c#3 f#3]:14 -:2 | [g#1 d#2 g#2]:8 [g#1 d#2 g#2]:4 -:4 |
+wall: [c#2 g#2 c#3]:14 -:2 | [e2 b2 e3]:14 -:2 | [f#2 c#3 f#3]:14 -:2 | [g#1 d#2 g#2]:8 [g#1 d#2 g#2]:4 -:4 |
 kick:  x.....x...x..... x.....x...x..... x.....x...x..... x.....x...x.x.x. x...x.x...x..... x...x.x...x..... x...x.x...x..... x...x.x.x.......
 snare: ........X....... ........X....... ........X....... ........X....... ........X....... ........X....... ........X....... ........X...{<xxxxxxxx}
 clap:  ................ ................ ................ ................ ........X....... ........X....... ........X....... ........X.......

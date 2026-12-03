@@ -114,6 +114,17 @@ take tremolo-strings
 # no name: a piece asks for it by its number.
 take 85
 
+# Two driven guitars, recorded already driven, one note at a time: one
+# through a distortion, its notes held, and one muted by the palm, its
+# notes short. For the wall and the low string of
+# pieces/daemon-eleison.txt: the first laid over the synthesiser's wall,
+# the second in place of the low string. Chosen by ear on 2026-12-03 in
+# two rounds, pieces/sketches/daemon-guitar-*.txt; the bank that still
+# makes them and an overdrive is sketches/guitars.txt beside this file.
+# They have no name: a piece asks for each by its number.
+take 30
+take 28
+
 # The string section made to speak on a short note: its notes start where
 # the recording has risen to half its level, rise in a fiftieth of a
 # second and die away in three tenths. Chosen by ear on 2026-11-30, among

@@ -1862,7 +1862,10 @@ Two hands of a piano, each on a line: four voices in two lines.
   where there is no bank. The line names one of the engine's own
   instruments, or a sampled one and what stands in for it, as in
   `instrument sampled piano or piano`. The pad and the strings are where a
-  synthesiser plays chords.
+  synthesiser plays chords, and so is a
+  [line of the piece's own](#lines-of-the-pieces-own), which has a few
+  notes to itself: a sampled instrument on such a line needs no `or`,
+  and its chords fall on the line's synthesiser where there is no bank.
 
 ### The strings on an instrument
 
