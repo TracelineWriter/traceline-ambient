@@ -153,6 +153,7 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `uneven 0.15` | De quelle part de sa force écrite une note peut être frappée plus fort ou plus doucement, au hasard : une main, qui ne frappe jamais deux fois pareil. Pour toutes les pistes, ou pour celle qu'on nomme, comme dans `uneven hat 0.3` |
 | `play a b*2 c|d` | L'ordre dans lequel les sections sont jouées. Sans cette ligne, chacune est jouée une fois, dans l'ordre d'écriture |
 | `loop nom` | La section où revenir après la dernière. Sans cette ligne, le morceau revient à sa première section |
+| `repeat no` | Le morceau finit après sa dernière section, et ce qui sonne s'éteint : voir [Un long morceau](#un-long-morceau). `repeat yes` est ce que fait un morceau si on ne lui dit rien |
 | `[nom]` | Ouvre une section |
 | `[sound machine]` | Ouvre les réglages d'une machine |
 | `[motif nom]` | Ouvre un motif, une figure nommée pour être rejouée : voir [Les motifs](#les-motifs) |
@@ -308,7 +309,7 @@ des machines et du groupe ; les boucles gardent celui dans lequel elles ont
 
 Un morceau est une suite de sections, jouées dans l'ordre où elles sont
 écrites. Après la dernière, il revient à la section nommée par `loop` et ne
-s'arrête donc jamais. Les sections placées avant ce point de retour ne
+s'arrête donc jamais, sauf s'il dit `repeat no`. Les sections placées avant ce point de retour ne
 s'entendent qu'une fois : elles servent d'introduction.
 
 ```piece
@@ -2928,6 +2929,26 @@ minute.
 partie d'une seule longue boucle revient sur sa propre période ;
 donnez-lui un peu de `shyness` et les marées la laissent muette de temps
 en temps, pour qu'elle ne revienne pas comme une horloge.
+
+**Une fin.** Un morceau tourne sans fin, sauf si son en-tête dit `repeat
+no`. Il finit alors après la dernière section de son ordre : aucune boucle
+ne repart, le groupe s'arrête, et le bourdon, le vent, le lieu et l'air
+descendent en une vingtaine de secondes pendant que les dernières notes et
+la salle s'éteignent. Écrivez la dernière section comme une fin, sa
+`density` tombant à presque rien, pour que le morceau se soit éclairci
+avant de lâcher. `render` fait alors le morceau entier, à la seconde où
+son dernier son s'est éteint, sans qu'on lui dise ses `--minutes`. Un
+morceau qui finit a des sections, et pas de ligne `loop`.
+
+**Aller loin dedans.** `--from 190:00` calcule le morceau tel qu'il est
+là au bit près, en jouant sans le faire entendre tout ce qui précède :
+des minutes d'attente, à trois heures du début. `--near 190:00` le
+parcourt sans rien faire sonner, et ne joue que les deux dernières minutes
+avant l'endroit : la même section, la même tonalité et la même humeur,
+chaque boucle au même point de son tour, en moins d'une minute. Ce n'est
+pas le même son au bit près : une note tenue depuis plus de deux minutes
+manque, et une boucle peut prendre une autre note que celle qu'elle
+aurait prise.
 
 ## Un groove : le style lofi
 

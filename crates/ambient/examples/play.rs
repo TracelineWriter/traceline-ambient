@@ -39,7 +39,9 @@
 //! - `where` says where the music is: the time, the section and the bar.
 //!
 //! The same from the start, as flags: `--from theme` or `--from 1:35`,
-//! `--loop theme`, `--solo lead,bass`, `--mute drums`. With a file that is
+//! `--loop theme`, `--solo lead,bass`, `--mute drums`. `--near 190:00`
+//! goes near a time quickly, for a piece of hours: the same place in the
+//! piece, without the sound being the same to the bit. With a file that is
 //! read again each time it is saved, `--loop` is how a section is written:
 //! it goes round while it is changed.
 //!
@@ -336,6 +338,8 @@ fn place_in_words(player: &Player, sections: &[(String, f64)]) -> String {
 #[derive(Clone, Copy)]
 struct Opening {
     seconds: Option<f64>,
+    /// Gone to quickly, and so nearly: see `AmbientEngine::start_near`.
+    near: bool,
     section: Option<usize>,
     stays: bool,
     heard: Heard,
@@ -344,8 +348,10 @@ struct Opening {
 impl Opening {
     fn set(&self, engine: &mut AmbientEngine) {
         engine.set_heard(self.heard);
-        if let Some(seconds) = self.seconds {
-            engine.start_from(seconds);
+        match self.seconds {
+            Some(seconds) if self.near => engine.start_near(seconds),
+            Some(seconds) => engine.start_from(seconds),
+            None => {}
         }
         if let Some(section) = self.section {
             engine.go_to(section);
@@ -448,6 +454,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Where to start, the section to stay in, and what to hear, as they
     // were typed: they are read against the piece once it is known.
     let mut from: Option<String> = None;
+    let mut near: Option<String> = None;
     let mut looped: Option<String> = None;
     let mut solo: Option<String> = None;
     let mut mute: Option<String> = None;
@@ -540,6 +547,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 from = Some(value.clone());
                 !value.is_empty()
             }
+            "--near" => {
+                near = Some(value.clone());
+                !value.is_empty()
+            }
             "--loop" => {
                 looped = Some(value.clone());
                 !value.is_empty()
@@ -558,7 +569,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             eprintln!(
                 "usage: play [--seed N] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--recording NAME=FILE.wav]... [--playlist FILE] [--binaural | --stereo] [--atmosphere NAME] \
                  [--intensity 0..1] [--density 0..1] [--volume 0..1] [--finish] [--loudness LUFS] [--notes FILE] [--seconds S] \
-                 [--from SECTION|TIME] [--loop SECTION] [--solo NAMES] [--mute NAMES]\n\
+                 [--from SECTION|TIME] [--near TIME] [--loop SECTION] [--solo NAMES] [--mute NAMES]\n\
                  atmospheres: {}",
                 names()
             );
@@ -628,6 +639,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let opening_sections = piece.as_ref().map(sections_of).unwrap_or_default();
     let mut opening = Opening {
         seconds: None,
+        near: false,
         section: None,
         stays: false,
         heard: Heard::ALL,
@@ -636,6 +648,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match place_asked(&opening_sections, text).map_err(|error| format!("--from: {error}"))? {
             Where::Section(section) => opening.section = Some(section),
             Where::Time(seconds) => opening.seconds = Some(seconds),
+        }
+    }
+    if let Some(text) = &near {
+        match place_asked(&opening_sections, text).map_err(|error| format!("--near: {error}"))? {
+            Where::Time(seconds) => (opening.seconds, opening.near) = (Some(seconds), true),
+            Where::Section(_) => {
+                return Err(format!("--near {text}: a time is expected, such as 190:00").into())
+            }
         }
     }
     if let Some(text) = &looped {
@@ -1070,6 +1090,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 // nowhere: it moves on in its order.
                                 Opening {
                                     seconds: Some(seconds),
+                                    near: false,
                                     section: None,
                                     stays: false,
                                     heard: player.heard(),

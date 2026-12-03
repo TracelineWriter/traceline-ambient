@@ -2066,6 +2066,14 @@ voices, all three written before the engine was touched, and
 `four-hours`, four chapters on D, A, F and D in ten seasons, written
 with the new settings.
 
+A piece may end: `repeat no` in its header, and after its last section
+nothing starts again, the drone, the wind, the place and the air go down,
+and `render` makes it to the second it has died. And a place far into a
+piece is reached quickly: `--near` in `render` and `play` goes through
+the piece without sounding it and plays only the last two minutes,
+fifty seconds for a place three hours in where going there exactly took
+twenty-five minutes.
+
 Heard: `four-hours` has a far plane, four slow loops handed to the pad
 of the written pieces, deep in the room with a cloud beside it. The
 author found it good on 2026-12-03, from two passages rendered without
@@ -2076,7 +2084,13 @@ Measured, not heard: tests hold that the loops and the drone reach the
 new key, that a key which is the piece's own changes nothing, and that
 the render is the same whatever the size of the blocks; short renders of
 nine pieces, the two styles and a playlist are identical to the bit
-before and after. No ear has yet said that a change of tonic by a drone
+before and after. Of the end: a test holds that a piece which ends falls
+without a bump to nothing, and that one which does not is never over;
+the end of `four-hours` has not been heard. Of the quick way: a test
+holds that it reaches the same frame, section, tonic and turn of every
+loop as the exact way, and is as loud there; at three hours ten into
+`four-hours` each ten seconds is within half a decibel of the exact
+render's. No ear has compared the two. No ear has yet said that a change of tonic by a drone
 that leaves and returns is the right one, nor that any of the four
 sketches holds its length.
 
@@ -2097,10 +2111,13 @@ What is left:
   part is; a piece has sixty-four loops in all.
 - **Nothing brings a phrase back changed** on the generated side: motifs
   are for written lines.
-- **A long piece has no written end**: it comes round, and a render is
-  cut at the minutes asked.
-- **Going to a time far into a piece takes minutes**, worked out as it is
-  at thirty times the speed of the music.
+- **A piece that ends is not yet told to the players**: `play` and the
+  desktop player go on in silence once it is over, where they could stop
+  or move on. In a playlist a piece is still cut by the clock, and
+  `repeat no` changes nothing there.
+- **Going near a time is not going to it**: `--near` gives the place, the
+  key, the mood and the turns of the loops, and not the sound to the bit.
+  A chord held for more than two minutes is missing on arrival.
 
 ## A live side: the music follows events
 
