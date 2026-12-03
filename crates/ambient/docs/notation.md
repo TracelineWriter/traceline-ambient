@@ -577,7 +577,9 @@ Three synthesisers, none of them one of the five, each in its place.
   are its equaliser, and `pump` is the share it takes of what the
   `pump` of `[sound drums]` asks. A line `like bass` takes all of it
   unless told, as the bass does, and the two others none. Both hold
-  when an instrument plays the line.
+  when an instrument plays the line. A `delay` gives it an echo of its
+  own time, counted in steps as a machine's is, heard with the other
+  echoes and shut with them.
 - **A curve** moves any of them, written with the line's name:
   `hook.cutoff: 400 > 1600`. And the line is heard alone or left out by
   that name: `solo hook`.
@@ -585,11 +587,15 @@ Three synthesisers, none of them one of the five, each in its place.
   rings on through its release under the next, and the line may write
   a [chord](#chords-on-a-line) of up to four notes; a fifth takes the
   place of the first.
+- **A slide**, `~`, carries the note before to the next, in the seconds
+  its `glide` says: the one note travels, as a machine's does, and the
+  others the line has ringing stay as they are. A line `like lead`
+  glides unless told; the two others strike the note until given a
+  `glide`.
 
-What such a line does not have yet: a slide, `~`, is played as a plain
-note; it has no `delay` and no recorded voice to be heard through,
-which are the five machines'; a `turn` is not told the steps,
-and its slow oscillator keeps to its `rate`; `late`, `loose` and `uneven`
+What such a line does not have yet: it has no recorded voice to be
+heard through, which is the five machines'; a `turn` is not told the
+steps, and its slow oscillator keeps to its `rate`; `late`, `loose` and `uneven`
 cannot name it; and for headphones it stands between the two sides, as
 for loudspeakers, and not around the listener.
 

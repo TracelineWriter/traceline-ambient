@@ -197,9 +197,13 @@ impl PartPlayer {
     /// Starts a note of a line on its own synthesiser, as strong as it
     /// is written: the line's level is not spent on how hard it is
     /// played, as an instrument's is.
-    pub(crate) fn play_written(&mut self, note: i32, velocity: f32, hold: f64) {
+    pub(crate) fn play_written(&mut self, note: i32, velocity: f32, hold: f64, slide: bool) {
         if let Sound::Synth(synth) = &mut self.sound {
-            synth.play(note, velocity, hold);
+            if slide {
+                synth.slide(note, velocity, hold);
+            } else {
+                synth.play(note, velocity, hold);
+            }
         }
     }
 

@@ -2227,8 +2227,39 @@ difference. With the bass, the chords and the drums alone: the
 difference is heard. Nothing was said of whether it is better, nor of
 the pump apart from the equaliser.
 
-Left, of such a line: a slide is a plain note; it has no echo of its
-own time and no recorded voice; a `turn` is not told the
+Built on 2026-12-03 after that, its slide and its echo of its own
+time. A note marked `~` goes to the synthesiser that played the note
+before, of the four the line has, and travels there in the seconds of
+its `glide`; the others ring as they were. A `delay` gives the line an
+echo to itself, kept where the line is played and timed in steps by the
+machines' tempo; its repeats go back to the machines, a frame late, to
+be heard at the level of their echoes and shut with them. An echo no
+longer asked for, where a curve gave it for one section, is run on with
+nothing fed to it until what is on its tape has died away: left as it
+was, it gave that back when the line next asked for its own time. A
+machine's own echo is still left so, and no piece yet takes it away
+from a machine with a curve.
+
+Measured: thirty thousandths of a second into a note slid an octave up,
+a line like the lead is as far on its way as the lead is, and told
+`glide 0` it is on the note at once; the first repeat of a `delay 3`
+falls three steps after the note and that of a `delay 6` six, as late
+and as loud as the lead's own, to a fifth. Measured too, what was owed
+since the lines were built: a sketch of five such lines told `repeat
+no` dies away to silence after its last section, and one started
+thirty seconds in is, past the second every excerpt rises over, what
+the whole render is there, as a piece with none is. A sketch,
+`cast-slide`, plays the melody of `cast` over its bass and its drums
+twice, struck on the shared echo and then slid on an echo two steps
+late: there the melody's echo follows it best 0.45 s behind, three
+steps, the first time and 0.30 s behind the second.
+
+Heard by the author on 2026-12-03, the two one after the other, twice:
+it holds. Nothing was said of the slide apart from the echo, nor of
+one version against the other. The piece that ends and the one started
+far in were measured and not heard.
+
+Left, of such a line: it has no recorded voice; a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones it
 stands between the two sides and not around the listener; none is like
 the pad or the strings; an album cannot hold one for its pieces; and

@@ -609,7 +609,9 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   de ce que demande le `pump` de `[sound drums]`. Une ligne `like bass`
   le prend entier sauf mention contraire, comme la basse, et les deux
   autres n'en prennent rien. Les deux valent aussi quand un instrument
-  joue la ligne.
+  joue la ligne. Un `delay` lui donne un écho à son propre temps,
+  compté en pas comme celui d'une machine, entendu avec les autres
+  échos et fermé avec eux.
 - **Une courbe** déplace n'importe lequel, écrite avec le nom de la
   ligne : `hook.cutoff: 400 > 1600`. Et la ligne s'écoute seule ou se
   laisse de côté sous ce nom : `solo hook`.
@@ -617,10 +619,15 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   note sonne encore pendant sa retombée sous la suivante, et la ligne
   peut écrire un [accord](#des-accords-sur-une-ligne) de quatre notes au
   plus ; une cinquième prend la place de la première.
+- **Un glissé**, `~`, porte la note d'avant jusqu'à la suivante, dans
+  les secondes que dit son `glide` : cette note-là voyage, comme celle
+  d'une machine, et les autres que la ligne laisse sonner restent
+  telles quelles. Une ligne `like lead` glisse sauf mention contraire ;
+  les deux autres frappent la note tant qu'on ne leur donne pas de
+  `glide`.
 
-Ce qu'une telle ligne n'a pas encore : un glissé, `~`, est joué comme
-une note simple ; elle n'a ni `delay`, ni voix enregistrée à travers
-laquelle l'entendre, qui sont aux cinq machines ; un `turn` ne
+Ce qu'une telle ligne n'a pas encore : elle n'a pas de voix enregistrée
+à travers laquelle l'entendre, qui est aux cinq machines ; un `turn` ne
 reçoit pas les pas, et son oscillateur lent garde son `rate` ; `late`,
 `loose` et `uneven` ne peuvent pas la nommer ; et au casque elle se tient
 entre les deux côtés, comme pour des enceintes, et non autour de

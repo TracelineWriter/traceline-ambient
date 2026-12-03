@@ -2809,7 +2809,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         // What the five machines have and a line of the piece's own
         // has not, said as such where it is a setting there is.
         Some(Machine::Named(_)) if Setting::named(name).is_some() => format!(
-            "the {machine} has no « {name} »: a line the piece declares for itself has no voice to be heard through and no echo of its own time. Those are for the sequence, the bass, the lead, sequence2 and lead2"
+            "the {machine} has no « {name} »: a line the piece declares for itself has no voice to be heard through. That is for the sequence, the bass, the lead, sequence2 and lead2"
         ),
         _ => format!("the {machine} has no setting called « {name} »"),
     }
@@ -8837,7 +8837,6 @@ kick: as floor
             ("[line hook]\n[line hook]", 2, "two lines called « hook »"),
             ("[line hook]\nlike pad", 2, "like sequence"),
             ("[line hook]\npan 0.5\nlike bass", 3, "comes first"),
-            ("[line hook]\ndelay 3", 2, "no echo of its own time"),
             ("[line hook]\nvocoder 1", 2, "no voice to be heard through"),
             (
                 "[line hook]\nspoken recording lala",
@@ -8854,9 +8853,9 @@ kick: as floor
                 "declares before its sections",
             ),
             (
-                "[line hook]\n[a]\nbars 1\nhook: a4:16\nhook.delay: 1 > 3",
+                "[line hook]\n[a]\nbars 1\nhook: a4:16\nhook.vocoder: 0 > 1",
                 5,
-                "no setting called « delay »",
+                "no setting called « vocoder »",
             ),
         ] {
             let error = Piece::parse(text).expect_err(text);
