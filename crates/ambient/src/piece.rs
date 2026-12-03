@@ -1241,14 +1241,10 @@ impl Sounds {
             Machine::Lead2 => &mut self.lead2,
             Machine::Named(place) => {
                 // What only the five machines have: a voice to speak
-                // through and an echo of its own time.
+                // through.
                 if matches!(
                     setting,
-                    Setting::Vocoder
-                        | Setting::Bands
-                        | Setting::Follow
-                        | Setting::Consonants
-                        | Setting::Delay
+                    Setting::Vocoder | Setting::Bands | Setting::Follow | Setting::Consonants
                 ) {
                     return None;
                 }

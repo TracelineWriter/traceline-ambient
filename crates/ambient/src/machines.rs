@@ -515,7 +515,7 @@ impl Phaser {
 /// A tape echo: each repeat a little duller than the last, bouncing from
 /// one side to the other. Changing its time bends the pitch of what is
 /// already on the tape, as on the machine.
-struct Echo {
+pub(crate) struct Echo {
     lines: [Box<[f32]>; 2],
     write: usize,
     delay: f32,
@@ -525,7 +525,7 @@ struct Echo {
 }
 
 impl Echo {
-    fn new(sample_rate: f32) -> Self {
+    pub(crate) fn new(sample_rate: f32) -> Self {
         let size = (1.5 * sample_rate) as usize + 4;
         Self {
             lines: [0, 1].map(|_| vec![0.0; size].into_boxed_slice()),
@@ -537,13 +537,13 @@ impl Echo {
         }
     }
 
-    fn set_frames(&mut self, frames: f32) {
+    pub(crate) fn set_frames(&mut self, frames: f32) {
         self.goal = frames.clamp(16.0, self.lines[0].len() as f32 - 4.0);
     }
 
     // Left and right run the same chain on parallel arrays.
     #[allow(clippy::needless_range_loop, clippy::manual_memcpy)]
-    fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
         self.delay += (self.goal - self.delay) * 0.000_05;
         let size = self.lines[0].len();
         let whole = self.delay as usize;
@@ -2402,6 +2402,14 @@ impl PartSynth {
         self.next = (self.next + 1) % self.notes.len();
     }
 
+    /// Slides into a note from the one before: on the synthesiser that
+    /// played last, whose pitch travels there if it still sounds, as a
+    /// machine's does. The others ring on as they were.
+    pub(crate) fn slide(&mut self, note: i32, velocity: f32, seconds: f64) {
+        let last = (self.next + self.notes.len() - 1) % self.notes.len();
+        self.notes[last].play(note, velocity, seconds, 0.0, true);
+    }
+
     /// One frame, for each side. `tone`, around `1`, opens or closes
     /// the filters.
     pub(crate) fn tick(&mut self, tone: f32) -> (f32, f32) {
@@ -2683,6 +2691,9 @@ pub(crate) struct Machines {
     /// What a sound that is not one of the machines feeds the echo, for
     /// the next frame: a line the piece declares for itself.
     fed: Option<(f32, f32)>,
+    /// And what such a line's echo of its own time gives back, kept
+    /// where the line is played: heard with the machines' echoes.
+    repeats: Option<(f32, f32)>,
     mix: Mix,
     mix_goal: Mix,
     mix_glide: f32,
@@ -2773,6 +2784,7 @@ impl Machines {
             wind_gain: 0.0,
             echoes: 1.0,
             fed: None,
+            repeats: None,
             mix: Mix::of(sounds),
             mix_goal: Mix::of(sounds),
             mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
@@ -2959,6 +2971,19 @@ impl Machines {
     /// machines and through the same tape.
     pub(crate) fn feed_echo(&mut self, left: f32, right: f32) {
         self.fed = Some((left, right));
+    }
+
+    /// Takes the repeats of an echo kept outside the machines, one a
+    /// line has in its own time: heard from the next frame on with the
+    /// machines' echoes, at their level and shut with them.
+    pub(crate) fn feed_repeats(&mut self, left: f32, right: f32) {
+        self.repeats = Some((left, right));
+    }
+
+    /// How many frames an echo of so many steps is late by, at the
+    /// tempo the machines are played at.
+    pub(crate) fn echo_frames(&self, steps: f32) -> f32 {
+        steps * self.step_frames()
     }
 
     /// Says how much of the echoes comes back, from `0` to `1`. What is
@@ -3552,6 +3577,10 @@ impl Machines {
             None => fed,
         };
         let echo = self.echo.tick(fed.1, fed.0);
+        let echo = match self.repeats.take() {
+            Some(outside) => (echo.0 + outside.0, echo.1 + outside.1),
+            None => echo,
+        };
         let echo = if self.effects {
             (
                 ECHO_LEVEL * (echo.0 + apart.0),
