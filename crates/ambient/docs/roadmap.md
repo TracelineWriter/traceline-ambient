@@ -2014,6 +2014,24 @@ level not being made up in the piece. A sketch is in
 Left: more than one bell, a shelf for the top or the bottom, and the
 drums, which have none.
 
+Built on 2026-12-03, of how a line is mixed: `squeeze`, a compressor on
+one generated part as a whole, off unless the part asks for it. Measured
+first, each line alone, the spread between its loud moments: 0.5 to
+1 dB on a synthesiser's bass and 3 to 5 dB on the other lines of the
+machines, which a compressor has nothing to even; 9 to 21 dB on Chapel's
+recorded instruments. Chapel's harp has two loops, one 9 to 10 dB under
+the other: with `squeeze -34.3 4 5.5` they stand 2 dB apart, the harp
+alone as loud as it was within a decibel. A piece without the setting
+renders the same to the bit. The author played a passage of Chapel on
+2026-12-03, as it is and then with its harp and flute evened, at the
+same loudness, and chose them evened: Chapel is the first piece to use
+it. Measured and not heard: without a bank the stand-ins, louder than
+the recorded instruments, pass the same thresholds further, and the
+harp's is 5 dB quieter for it, the flute's 2 dB. Left: the machines,
+the band and the written lines, which have none; and `check` does not
+say where a part's level stands against a threshold, which had to be
+measured by hand.
+
 ## A live side: the music follows events
 
 Today a piece changes with time alone, section after section, and from

@@ -68,6 +68,8 @@ contour wander
 spacing 1.6 3
 register c5 c6
 level 0.09
+# Evened: a recorded flute swells within its notes.
+squeeze -39.7 4 5
 shyness 0.2
 loop 33 51
 hold 1.2 2.4
@@ -82,6 +84,8 @@ contour arpeggio
 spacing 0.3 0.55
 register c3 e6
 level 0.1
+# Evened: one of its two loops plays low, and was 9 dB under the other.
+squeeze -34.3 4 5.5
 shyness 0.3
 loop 27 39
 hold 1.5 2.5

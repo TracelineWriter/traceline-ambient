@@ -10,7 +10,7 @@ use crate::atmosphere::Atmosphere;
 use crate::band::Band;
 use crate::cloud::{self, Cloud};
 use crate::conductor::{nearest_to_hold, rubbing, Conductor, Notes};
-use crate::dsp::{flatten, Filter, Pink};
+use crate::dsp::{flatten, Filter, Pink, Squeeze};
 use crate::events::Events;
 use crate::groove::{self, Groove, Keyboard, Rules};
 use crate::heard::{self, Heard};
@@ -610,6 +610,10 @@ pub struct AmbientEngine {
     heard: Heard,
     heard_rest: [f32; 5],
     heard_parts: Vec<f32>,
+    /// The compressor of each part that asks for one, and what the part
+    /// has played in the frame being made, which it is given whole.
+    squeezes: Vec<Option<Squeeze>>,
+    squeezed: Vec<(f32, f32)>,
     /// Whether any of those is still on its way to where it should be.
     heard_moving: bool,
     heard_glide: f32,
@@ -1024,6 +1028,16 @@ impl AmbientEngine {
             heard: Heard::ALL,
             heard_rest: [1.0; 5],
             heard_parts: vec![1.0; score.parts.len()],
+            squeezes: score
+                .parts
+                .iter()
+                .map(|part| {
+                    part.squeeze.map(|(decibels, ratio, back)| {
+                        Squeeze::new(decibels, ratio, back, sample_rate as f32)
+                    })
+                })
+                .collect(),
+            squeezed: vec![(0.0, 0.0); score.parts.len()],
             heard_moving: false,
             heard_glide: (1.0 - (-1.0 / (HEARD_SECONDS * sample_rate)).exp()) as f32,
             line_glide: (1.0 - (-1.0 / (f64::from(MIX_GLIDE_SECONDS) * sample_rate)).exp()) as f32,
@@ -1580,14 +1594,41 @@ impl AmbientEngine {
             let voice = &mut self.voices[index];
             let heard = self.heard_parts[voice.part];
             let (l, r) = voice.tick();
-            left += heard * l;
-            right += heard * r;
-        }
-        for (player, heard) in self.players.iter_mut().zip(&self.heard_parts) {
-            if let Some(player) = player {
-                let (l, r) = player.tick();
+            if self.squeezes[voice.part].is_some() {
+                // A part that is evened is evened as a whole: its loops
+                // are gathered first.
+                let whole = &mut self.squeezed[voice.part];
+                whole.0 += l;
+                whole.1 += r;
+            } else {
                 left += heard * l;
                 right += heard * r;
+            }
+        }
+        for (part, (player, heard)) in self.players.iter_mut().zip(&self.heard_parts).enumerate() {
+            if let Some(player) = player {
+                let (l, r) = player.tick();
+                if self.squeezes[part].is_some() {
+                    let whole = &mut self.squeezed[part];
+                    whole.0 += l;
+                    whole.1 += r;
+                } else {
+                    left += heard * l;
+                    right += heard * r;
+                }
+            }
+        }
+        for ((squeeze, whole), heard) in self
+            .squeezes
+            .iter_mut()
+            .zip(&mut self.squeezed)
+            .zip(&self.heard_parts)
+        {
+            if let Some(squeeze) = squeeze {
+                let (l, r) = squeeze.tick(whole.0, whole.1);
+                left += heard * l;
+                right += heard * r;
+                *whole = (0.0, 0.0);
             }
         }
 
@@ -2704,6 +2745,9 @@ mod tests {
             "instrument flute\nvibrato 20 6",
             "instrument flute\nbreath 2",
             "instrument pad\ndrone:",
+            // A compressor on the part as a whole, loops or player.
+            "instrument pad\nsqueeze -40 4",
+            "instrument keys\nsqueeze -40 4",
         ] {
             let out = render(other);
             assert_ne!(out, pad, "{other} changed nothing");
@@ -2712,6 +2756,11 @@ mod tests {
             let ratio = rms(&out) / rms(&pad);
             assert!((0.5..2.0).contains(&ratio), "{other}: {ratio}");
         }
+        // An evened part is quieter where it was loud, and given back
+        // what it asks for.
+        let squeezed = rms(&render("instrument keys\nsqueeze -40 4"));
+        assert!(squeezed < rms(&render("instrument keys")));
+        assert!(squeezed < rms(&render("instrument keys\nsqueeze -40 4 6")));
         // The same setting on the same instrument is not a rounding: dark
         // and bright are two renders.
         assert_ne!(

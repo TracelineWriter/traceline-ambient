@@ -174,6 +174,63 @@ impl Filter {
     }
 }
 
+/// Seconds a line's compressor takes to answer a note that starts, and
+/// to let go once it has passed. Slow enough to leave the start of a
+/// plucked note as it is, fast enough to be back before the next one.
+const SQUEEZE_ATTACK_SECONDS: f32 = 0.01;
+const SQUEEZE_RELEASE_SECONDS: f32 = 0.25;
+
+/// A compressor for one line: what passes its threshold comes out so
+/// many times less above it, and what stays under it is left exactly as
+/// it is. It evens the notes of a recorded instrument, which are not all
+/// as loud as each other.
+///
+/// It follows the louder of the two sides, so the line does not lean to
+/// one side when it is turned down.
+pub(crate) struct Squeeze {
+    threshold: f32,
+    /// What is taken from each decibel above the threshold.
+    slope: f32,
+    /// What the line is given back once evened, its loud notes being
+    /// lower than they were.
+    back: f32,
+    level: f32,
+    attack: f32,
+    release: f32,
+}
+
+impl Squeeze {
+    /// `decibels` is the threshold, under the engine's full level,
+    /// `ratio` how many times less the line passes it, and `back` the
+    /// decibels it is given once evened.
+    pub(crate) fn new(decibels: f32, ratio: f32, back: f32, sample_rate: f32) -> Self {
+        let rate = |seconds: f32| 1.0 - (-1.0 / (seconds * sample_rate)).exp();
+        Self {
+            threshold: 10f32.powf(decibels / 20.0),
+            slope: 1.0 - 1.0 / ratio,
+            back: 10f32.powf(back / 20.0),
+            level: 0.0,
+            attack: rate(SQUEEZE_ATTACK_SECONDS),
+            release: rate(SQUEEZE_RELEASE_SECONDS),
+        }
+    }
+
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let peak = left.abs().max(right.abs());
+        let rate = if peak > self.level {
+            self.attack
+        } else {
+            self.release
+        };
+        self.level += (peak - self.level) * rate;
+        if self.level <= self.threshold {
+            return (left * self.back, right * self.back);
+        }
+        let gain = self.back * (self.threshold / self.level).powf(self.slope);
+        (left * gain, right * gain)
+    }
+}
+
 /// Flattens what passes `knee` so that nothing passes `ceiling`, and
 /// leaves the rest exactly as it is.
 ///
@@ -267,6 +324,31 @@ mod tests {
     }
 
     /// How loud a sine of that pitch comes out of a dip, as a ratio.
+    #[test]
+    fn a_squeeze_evens_what_passes_its_threshold_and_leaves_the_rest() {
+        // A held level, long enough for the compressor to settle on it.
+        let settled = |squeeze: &mut Squeeze, level: f32| {
+            (0..48_000).fold(0.0, |_, _| squeeze.tick(level, -level).0)
+        };
+        let decibels = |ratio: f32| 20.0 * ratio.log10();
+        // Above -20 dB, three times less: 12 dB over come out 4 dB over.
+        let mut squeeze = Squeeze::new(-20.0, 3.0, 0.0, 48_000.0);
+        let quiet = 10f32.powf(-30.0 / 20.0);
+        assert_eq!(settled(&mut squeeze, quiet), quiet);
+        let loud = 10f32.powf(-8.0 / 20.0);
+        let out = decibels(settled(&mut squeeze, loud));
+        assert!((out + 16.0).abs() < 0.1, "{out}");
+        // The two sides are turned down alike.
+        let (left, right) = squeeze.tick(loud, -loud);
+        assert_eq!(left, -right);
+        // What it is given back is given to all of it, loud or not.
+        let mut back = Squeeze::new(-20.0, 3.0, 6.0, 48_000.0);
+        let raised = decibels(settled(&mut back, quiet) / quiet);
+        assert!((raised - 6.0).abs() < 0.01, "{raised}");
+        let out = decibels(settled(&mut back, loud));
+        assert!((out + 10.0).abs() < 0.1, "{out}");
+    }
+
     fn through_a_dip(hz: f32) -> f32 {
         let rate = 48_000.0;
         let mut filter = Filter::new(450.0, 0.8, rate);
