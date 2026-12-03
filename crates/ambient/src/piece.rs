@@ -164,6 +164,10 @@ pub(crate) enum Event {
     /// new length, in seconds. Nothing is counted again from it, as it
     /// is from a `Step`: a slow oscillator goes on from where it was.
     Pace { seconds: f64 },
+    /// The pedal goes down on this step, or is changed, and stays down
+    /// for `seconds`. A note already knows how long the pedal holds it;
+    /// this is for an instrument whose strings answer under the pedal.
+    Pedal { seconds: f64 },
 }
 
 /// The shape of a synthesiser's oscillators, which is most of what it
@@ -3310,6 +3314,20 @@ impl Playhead {
                 .pedalled(now, steps as f64 * share.min(1.0))
                 .map_or(0.0, |up| (lasting(up) - lasting(steps) * share).max(0.0))
         };
+        // The pedal put down on this step, for as long as it is written
+        // and no further than its section.
+        if let Some(pedal) = &section.pedal {
+            let at = self.step % pedal.length;
+            let down = pedal
+                .marks
+                .iter()
+                .find(|mark| mark.at == at && matches!(mark.what, What::Pedal));
+            if let Some(mark) = down {
+                out.push(Event::Pedal {
+                    seconds: lasting(mark.steps.min(section.steps - now)),
+                });
+            }
+        }
         for (line, picked) in section.tracks.iter().zip(self.picked) {
             let track = line.version(picked);
             let at = self.step % track.length;
@@ -3592,6 +3610,33 @@ mod tests {
         // They are notes of the line like any other, and the section
         // holds no more tracks for them.
         assert_eq!(piece.sections[0].tracks.len(), 1);
+    }
+
+    #[test]
+    fn the_playhead_says_when_the_pedal_goes_down_and_for_how_long() {
+        let piece = Piece::parse(
+            "tempo 120\n[sound lead]\ninstrument piano\n\
+             [a]\nbars 2\nlead: a4:16 | g4:16 |\npedal: ped:16 | ped:12 -:4 |\n\
+             [b]\nbars 1\nlead: a4:16\npedal: ped:12",
+        )
+        .expect("a piece with a pedal");
+        let mut playhead = Playhead::new();
+        let mut events = Events::new();
+        let mut downs = Vec::new();
+        for step in 0..48 {
+            playhead.advance(&piece, &mut events);
+            for event in events.iter() {
+                if let Event::Pedal { seconds } = event {
+                    downs.push((step, *seconds));
+                }
+            }
+        }
+        // A step is an eighth of a second. A change of pedal is said as
+        // the pedal going down again; a pedal up is not said, since the
+        // one before it said for how long it was down. In the second
+        // section the pedal's track comes round after twelve steps, and
+        // its second pass stops with the section.
+        assert_eq!(downs, [(0, 2.0), (16, 1.5), (32, 1.5), (44, 0.5)]);
     }
 
     #[test]
