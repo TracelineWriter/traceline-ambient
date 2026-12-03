@@ -772,6 +772,21 @@ heard only where a line says so:
   Moving it among the shipped pieces changed nothing in its sound: the
   playlist renders as it did, to the bit. Its ending was then lifted a
   tone, at the author's word, which is the next entry.
+  Its balance was looked at on 2026-12-03, each line alone with both
+  banks. Two places of the second part stood out and were put to the
+  author in one file, the passage as it was and then corrected, at the
+  level each has: the timpani's roll at the end of `ford` was the
+  loudest second of the part, 3 to 5 dB above the charge it leads to,
+  and the trumpet's last note, in `leave`, 4 dB above the theme it had
+  just played while everything else went. The roll is 4 dB lower and
+  the note 6: **the author heard both and kept them**. By `check`, the
+  timpani are level with the trombones in `ford`, -21 LUFS for both,
+  where they stood 4 dB above, and the trumpet goes from -21 in
+  `charge` to -23 in `leave`, where it rose to -17. Left as it is: the
+  figure, the short strings of the bank, 6 to 10 dB under the theme
+  with its level as high as a level goes, which a harder strike
+  brings up by 2 dB and no more; and the rolls of the other parts,
+  none of which stands above what it leads to.
 - **A section in another key.** Asked for on 2026-12-01, once the piece
   above had been heard. A key is said once, for the piece, and a motif
   moves by degrees: the lift a theme is given the last time it comes
