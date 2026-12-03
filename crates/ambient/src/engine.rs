@@ -74,7 +74,8 @@ const RETURN_CEILING: f32 = 28.0;
 /// this music are far leaner there than a plain sum of the voices; taking
 /// some of it out is what lets the bass sound deep and the mix open. The
 /// lofi band, built on a recorded piano that lives in that range, is left
-/// alone.
+/// alone. A piece may say how much of it it keeps, with `dip`: recorded
+/// instruments have their body there too.
 const SCOOP_HERTZ: f32 = 450.0;
 const SCOOP_WIDTH: f32 = 0.8;
 const SCOOP_DEPTH: f32 = 0.44;
@@ -511,6 +512,9 @@ pub struct AmbientEngine {
     return_follow: f32,
     scoop: [Filter; 2],
     scoop_depth: f32,
+    /// What it is for a piece that says nothing of it: all of it under
+    /// synthesisers, none under a band.
+    scoop_usual: f32,
     /// The limiter's memory of the latest peak, and how fast it forgets.
     crest: f32,
     crest_release: f32,
@@ -576,6 +580,7 @@ impl AmbientEngine {
         let level = piece.as_ref().map_or(1.0, |piece| piece.level);
         let shimmer = piece.as_ref().map_or(0.0, |piece| piece.shimmer);
         let walls = piece.as_ref().map_or(0.0, |piece| piece.walls);
+        let dip = piece.as_ref().and_then(|piece| piece.dip);
         let tuning = piece.as_ref().map_or(Tuning::EQUAL, |piece| piece.tuning);
         let air_asked = piece.as_ref().map_or(1.0, |piece| piece.air);
         // The patches a part's synthesiser takes, if a part plays one.
@@ -837,6 +842,13 @@ impl AmbientEngine {
         let air_high = [400.0, 400.0].map(|hz| Filter::new(hz, 0.7, sample_rate as f32));
         let air_low = [8_000.0, 8_000.0].map(|hz| Filter::new(hz, 0.6, sample_rate as f32));
 
+        // The dip is for sustained synthesisers: a band, built on a recorded
+        // piano that lives where it is cut, is left whole.
+        let scoop_usual = if generated == Some(Style::Lofi) || banded {
+            0.0
+        } else {
+            SCOOP_DEPTH
+        };
         Self {
             sample_rate,
             frame: 0,
@@ -879,11 +891,8 @@ impl AmbientEngine {
             walls,
             scoop: [0, 1].map(|_| Filter::new(SCOOP_HERTZ, SCOOP_WIDTH, sample_rate as f32)),
             // The electric piano lives where the scoop digs.
-            scoop_depth: if generated == Some(Style::Lofi) || banded {
-                0.0
-            } else {
-                SCOOP_DEPTH
-            },
+            scoop_depth: dip.map_or(scoop_usual, |dip| SCOOP_DEPTH * dip),
+            scoop_usual,
             crest: 0.0,
             level,
             shimmer,
@@ -933,6 +942,10 @@ impl AmbientEngine {
         self.level = written.piece.level;
         self.shimmer = written.piece.shimmer;
         self.walls = written.piece.walls;
+        self.scoop_depth = written
+            .piece
+            .dip
+            .map_or(self.scoop_usual, |dip| SCOOP_DEPTH * dip);
         self.air_asked = written.piece.air;
         written.playhead.rebase(&written.piece);
         written.machines.set_sounds(&written.piece.sounds);
@@ -2866,6 +2879,35 @@ mod tests {
         // And it is a setting of the piece, said where its level is.
         let error = Piece::parse(&format!("air 2\n{LOW}")).expect_err("refused");
         assert!(error.message.contains("air"), "{error}");
+    }
+
+    #[test]
+    fn a_piece_keeps_as_much_of_the_dip_as_it_says() {
+        // A held note of the pad on A4, 440 Hz, where the dip is cut.
+        const HELD: &str = "tempo 60\n[sound pad]\nreverb 0\n[a]\nbars 4\npad: [a4]:64";
+        let heard = |text: &str| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(AmbientConfig::default(), piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 10];
+            engine.render(&mut out);
+            out
+        };
+        let loud = |out: &[f32]| out.iter().map(|s| f64::from(s * s)).sum::<f64>();
+        let plain = heard(HELD);
+        // Unsaid, and said in full, it is the dip a piece always had.
+        assert_eq!(plain, heard(&format!("dip 1\n{HELD}")));
+        // With none of it the note is louder, and half of it is between.
+        let (none, half) = (
+            loud(&heard(&format!("dip 0\n{HELD}"))),
+            loud(&heard(&format!("dip 0.5\n{HELD}"))),
+        );
+        let plain = loud(&plain);
+        println!("dip 1 {plain:.3}, 0.5 {half:.3}, 0 {none:.3}");
+        assert!(none > 1.5 * plain, "{plain} {none}");
+        assert!(
+            half > 1.15 * plain && none > 1.15 * half,
+            "{plain} {half} {none}"
+        );
     }
 
     #[test]
