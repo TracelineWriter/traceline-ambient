@@ -2331,9 +2331,6 @@ pub struct Piece {
     /// How many decibels of a peak are flattened rather than answered by
     /// turning the whole mix down: `0`, none, unless the piece says so.
     pub(crate) clip: f32,
-    /// How many seconds the piece takes to rise from silence when it
-    /// starts, if it says: the engine's own otherwise.
-    pub(crate) rise: Option<f32>,
     /// How much of the reverberation's tail climbs an octave and goes
     /// round again, from `0` to `1`: the shimmer.
     pub(crate) shimmer: f32,
@@ -2348,6 +2345,10 @@ pub struct Piece {
     /// to `1`, the engine's usual. Soft, dark instruments leave the top of
     /// the sound empty, and the air is then heard alone there, as hiss.
     pub(crate) air: f32,
+    /// How many seconds the piece takes to rise from silence as it
+    /// starts; `None` where it says nothing, and the engine's usual
+    /// then holds. `0` is a piece that starts at once.
+    pub(crate) rise: Option<f32>,
 }
 
 impl Piece {

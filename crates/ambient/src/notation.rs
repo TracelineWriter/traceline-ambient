@@ -3234,13 +3234,13 @@ impl Piece {
         let mut swing: Option<f64> = None;
         let mut level = 1.0f32;
         let mut clip = 0.0f32;
-        let mut rise = None;
         let mut shimmer = 0.0f32;
         let mut walls = 0.0f32;
         let mut dip = None;
         let mut tuning: Option<(usize, String)> = None;
         let mut sits = [Sits::default(); Sits::TRACKS];
         let mut air = 1.0f32;
+        let mut rise = None;
         let mut block = Block::Top;
 
         let tempo_of = |value: &str| -> Read<f64> {
@@ -3742,9 +3742,6 @@ impl Piece {
                 (Block::Top, "clip") => {
                     clip = range(value, "a clip", 0.0, 9.0).map_err(fail)?.0 as f32;
                 }
-                (Block::Top, "rise") => {
-                    rise = Some(range(value, "a rise", 0.0, 30.0).map_err(fail)?.0 as f32);
-                }
                 (Block::Top, "shimmer") => {
                     shimmer = range(value, "a shimmer", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
@@ -3760,6 +3757,9 @@ impl Piece {
                 (Block::Top, "uneven") => uneven_of(value, &mut sits).map_err(fail)?,
                 (Block::Top, "air") => {
                     air = range(value, "an air", 0.0, 1.0).map_err(fail)?.0 as f32;
+                }
+                (Block::Top, "rise") => {
+                    rise = Some(range(value, "a rise", 0.0, 30.0).map_err(fail)?.0 as f32);
                 }
                 (Block::Top, "swing") => {
                     swing = Some(range(value, "a swing", 0.0, 0.5).map_err(fail)?.0);
@@ -3955,7 +3955,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, clip, rise, shimmer, walls, dip, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, repeat, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, dip, air, rise, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, repeat, or a section such as [intro]"
                     )))
                 }
             }
@@ -4409,11 +4409,11 @@ impl Piece {
             tuning,
             level,
             clip,
-            rise,
             shimmer,
             walls,
             dip,
             air,
+            rise,
         })
     }
 }

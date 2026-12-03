@@ -1555,6 +1555,15 @@ not tried, and no ear asked for it.
   not the author's choice yet, and its levels are a measure's. The
   author means the refrain for a classical soprano and the wall for a
   real driven guitar: both are synthesisers here.
+- **A piece says how long it takes to rise from silence.** Asked by
+  the author on 2026-12-03, hearing « Daemon Eleison » through: its
+  piano alone came in under the four seconds every piece takes to rise
+  as it starts. `rise`, a line of the piece, gives those seconds, from
+  0 to 30; left unsaid they are four, and every other piece renders as
+  it did. The piece has `rise 0`. Measured on it: its first second is
+  30 dB louder than it was, and from its sixth second on the render is
+  identical to the bit. **Heard by the author that day**, the piece
+  through: the start holds.
 
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and
@@ -1835,10 +1844,9 @@ What is left, by what the sketches ran into:
   through them: 1 to 3 dB. Under the theme the room is left open: the
   theme holds a note through the stops of its fourth bar, and nothing
   was heard there. The author then asked that the piece not fade in:
-  every piece rose from silence over four seconds, which swallowed the
-  riff's first bars. `rise`, in a piece's header, now says how long,
-  and the piece says `rise 0`; measured, its first stroke is whole,
-  and every other piece renders as it did, to the bit. Not heard yet.
+  it rose from silence over four seconds, as every piece does that
+  says nothing, which swallowed the riff's first bars. It now says
+  `rise 0`; measured, its first stroke is whole. Not heard yet.
   Not said: whether the piece through holds with its new theme and
   its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
