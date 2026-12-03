@@ -2809,7 +2809,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         // What the five machines have and a line of the piece's own
         // has not, said as such where it is a setting there is.
         Some(Machine::Named(_)) if Setting::named(name).is_some() => format!(
-            "the {machine} has no « {name} »: a line the piece declares for itself has no voice to be heard through, does not give way under the kick, and has no echo of its own time and no equaliser. Those are for the sequence, the bass, the lead, sequence2 and lead2"
+            "the {machine} has no « {name} »: a line the piece declares for itself has no voice to be heard through and no echo of its own time. Those are for the sequence, the bass, the lead, sequence2 and lead2"
         ),
         _ => format!("the {machine} has no setting called « {name} »"),
     }
@@ -4497,8 +4497,7 @@ impl Piece {
             // there, and where a sampled instrument falls back on it.
             let own = matches!(layer, Layer::Named(_))
                 && sounds.patch(layer).played.is_none_or(|played| {
-                    matches!(played.instrument, Instrument::Sampled(_))
-                        && played.stand_in.is_none()
+                    matches!(played.instrument, Instrument::Sampled(_)) && played.stand_in.is_none()
                 });
             let plays = plays || own;
             if !plays {
@@ -8521,7 +8520,11 @@ kick: as floor
         // A line of the piece's own holds a few notes on its
         // synthesiser: a sampled instrument falls back on it, chord and
         // all, and needs to name nothing to stand in.
-        read("[line wall]\ninstrument sampled harp", "wall: [a4 c5 e5]:16").unwrap();
+        read(
+            "[line wall]\ninstrument sampled harp",
+            "wall: [a4 c5 e5]:16",
+        )
+        .unwrap();
         // Refused, on the line that writes the chord, with what to write.
         for (blocks, lines, line, said) in [
             // A synthesiser plays one note at a time.
@@ -8832,13 +8835,7 @@ kick: as floor
             ("[line hook]\n[line hook]", 2, "two lines called « hook »"),
             ("[line hook]\nlike pad", 2, "like sequence"),
             ("[line hook]\npan 0.5\nlike bass", 3, "comes first"),
-            (
-                "[line hook]\npump 0.5",
-                2,
-                "does not give way under the kick",
-            ),
             ("[line hook]\ndelay 3", 2, "no echo of its own time"),
-            ("[line hook]\neq 200", 2, "no equaliser"),
             ("[line hook]\nvocoder 1", 2, "no voice to be heard through"),
             (
                 "[line hook]\nspoken recording lala",
@@ -8855,9 +8852,9 @@ kick: as floor
                 "declares before its sections",
             ),
             (
-                "[line hook]\n[a]\nbars 1\nhook: a4:16\nhook.pump: 0 > 1",
+                "[line hook]\n[a]\nbars 1\nhook: a4:16\nhook.delay: 1 > 3",
                 5,
-                "no setting called « pump »",
+                "no setting called « delay »",
             ),
         ] {
             let error = Piece::parse(text).expect_err(text);

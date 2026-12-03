@@ -599,6 +599,12 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   `instrument` donne la ligne à un instrument, comme à
   [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) : elle se
   tient alors là où l'instrument la met, hors de l'écho.
+- **Sa place dans le mixage** se règle comme celle d'une machine : `eq`
+  et `eq_gain` sont son égaliseur, et `pump` est la part qu'elle prend
+  de ce que demande le `pump` de `[sound drums]`. Une ligne `like bass`
+  le prend entier sauf mention contraire, comme la basse, et les deux
+  autres n'en prennent rien. Les deux valent aussi quand un instrument
+  joue la ligne.
 - **Une courbe** déplace n'importe lequel, écrite avec le nom de la
   ligne : `hook.cutoff: 400 > 1600`. Et la ligne s'écoute seule ou se
   laisse de côté sous ce nom : `solo hook`.
@@ -608,8 +614,8 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   plus ; une cinquième prend la place de la première.
 
 Ce qu'une telle ligne n'a pas encore : un glissé, `~`, est joué comme
-une note simple ; elle n'a ni `pump`, ni `delay`, ni `eq`, ni voix enregistrée
-à travers laquelle l'entendre, qui sont aux cinq machines ; un `turn` ne
+une note simple ; elle n'a ni `delay`, ni voix enregistrée à travers
+laquelle l'entendre, qui sont aux cinq machines ; un `turn` ne
 reçoit pas les pas, et son oscillateur lent garde son `rate` ; `late`,
 `loose` et `uneven` ne peuvent pas la nommer ; et au casque elle se tient
 entre les deux côtés, comme pour des enceintes, et non autour de
@@ -1792,7 +1798,9 @@ les séquences et les solistes, qui jouent au travers de la grosse caisse.
 dessous, et `pump 0` dans `[sound bass]` tient une basse immobile pendant
 que la nappe cède. Ce qu'une ligne a déjà envoyé à l'écho revient tel
 quel : ses répétitions ne cèdent pas. Les cordes le prennent toujours
-entier, et une ligne confiée à un instrument n'en prend rien.
+entier, et l'une des cinq lignes confiée à un instrument n'en prend
+rien. Une [ligne propre au morceau](#des-lignes-propres-au-morceau)
+prend la part que dit son bloc, qui que ce soit qui la joue.
 
 Chaque machine a ainsi un `level`, et ensemble ils forment le mixage du
 morceau : l'équilibre entre les cordes, la séquence, la basse, le soliste et

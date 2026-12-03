@@ -568,6 +568,11 @@ Three synthesisers, none of them one of the five, each in its place.
   `instrument` gives the line to an instrument, as it does
   [one of the five](#an-instrument-in-place-of-a-synthesiser): it then
   stands where the instrument puts it, out of the echo.
+- **Its place in the mix** is set as a machine's is: `eq` and `eq_gain`
+  are its equaliser, and `pump` is the share it takes of what the
+  `pump` of `[sound drums]` asks. A line `like bass` takes all of it
+  unless told, as the bass does, and the two others none. Both hold
+  when an instrument plays the line.
 - **A curve** moves any of them, written with the line's name:
   `hook.cutoff: 400 > 1600`. And the line is heard alone or left out by
   that name: `solo hook`.
@@ -577,8 +582,8 @@ Three synthesisers, none of them one of the five, each in its place.
   place of the first.
 
 What such a line does not have yet: a slide, `~`, is played as a plain
-note; it has no `pump`, no `delay`, no `eq` and no recorded voice to be
-heard through, which are the five machines'; a `turn` is not told the steps,
+note; it has no `delay` and no recorded voice to be heard through,
+which are the five machines'; a `turn` is not told the steps,
 and its slow oscillator keeps to its `rate`; `late`, `loose` and `uneven`
 cannot name it; and for headphones it stands between the two sides, as
 for loudspeakers, and not around the listener.
@@ -1700,8 +1705,10 @@ sequences and the leads, which play through the kick. `pump 1` in
 `[sound sequence]` makes a riff breathe with the bass under it, and
 `pump 0` in `[sound bass]` holds a bass still while the pad gives way.
 What a line has already sent to the echo comes back as it was: its
-repeats do not give way. The strings always take all of it, and a line
-given an instrument takes none.
+repeats do not give way. The strings always take all of it, and one of
+the five lines given an instrument takes none. A
+[line of the piece's own](#lines-of-the-pieces-own) takes the share its
+block says, whoever plays it.
 
 Every machine thus has a `level`, and together they are the mix of the piece:
 the balance between the strings, the sequence, the bass, the lead and the
