@@ -60,9 +60,15 @@ lecteur avec l'option du même nom :
 
 Un son est une machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
 `lead`, `lead2`, `drums`, `wind`), une partie générée par son nom, `drone`,
-`band` ou `place` ; `solo` tout seul donne la liste de ceux du morceau. Les
-tambours vont ensemble, tous les six, et l'arpégiateur est la `sequence`.
-Un son écarté continue de jouer sans être entendu, et son écho comme sa
+un joueur du groupe lofi ou `place` ; `solo` tout seul donne la liste de
+ceux du morceau. Les joueurs du groupe sont `keys`, son piano, qui joue
+les accords et la mélodie, `bass`, et `drums` avec les charlestons ;
+`band` désigne les trois. `bass` et `drums` sont la basse et la batterie,
+que ce soit le groupe ou une machine qui les joue. Les tambours vont
+ensemble, tous les six, et l'arpégiateur est la `sequence`. Un joueur du
+groupe est écarté avant la bande : entendu seul, il a la bande pour lui,
+et le souffle comme les craquements restent tant qu'un des trois est
+entendu. Un son écarté continue de jouer sans être entendu, et son écho comme sa
 part de réverbération partent avec lui : rappelé, il est là où il aurait
 été.
 
@@ -132,6 +138,7 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `title Quelques mots` | Le titre du morceau |
 | `tempo 96` | Battements par minute, pour toute section qui ne donne pas le sien |
 | `level 1.2` | Le niveau du morceau dans son ensemble, de 0,25 à 4 ; 1 le laisse tel qu'il est écrit. Pour des morceaux entendus l'un après l'autre, afin qu'un morceau calme ne se perde pas à côté d'un morceau fort. Il agit avant le limiteur, qui garde sous le plafond un morceau qu'on a monté |
+| `clip 4` | Le nombre de décibels d'une crête qui sont écrêtés au lieu de faire baisser tout le mixage, de 0 à 9 ; 0, la valeur par défaut, n'écrête rien. Pour un morceau avec batterie qu'on a monté : sans cela le limiteur baisse tout à chaque coup de batterie et relâche en une demi-seconde, et on entend la musique plonger sur chaque temps. Une crête écrêtée pendant les quelques millisecondes qu'elle dure ne s'entend pas comme une distorsion ; 3 ou 4 suffisent à la plupart des morceaux, et au-delà de 6 la batterie elle-même commence à sonner écrasée. Un morceau qui l'utilise est aussi fort à ses crêtes qu'un morceau qui s'en passe |
 | `wind-profile breeze` | Une couleur de vent pour un morceau avec sections : `classic` (par défaut), `breeze`, `gusts` ou `whistle`. Une seule ligne dans l’en-tête, avant tout bloc |
 | `air 0.3` | La part du lit d'air posé sous le morceau, de 0, aucun, à 1, la valeur par défaut. L'air est un bruit léger entre 400 Hz et 8 kHz, qui évite aux notes tenues de sonner trop propres. Sous des instruments doux et sombres, les échantillonnés surtout, rien d'autre n'occupe cette zone et on l'entend comme un souffle : le baisser |
 | `shimmer 0.5` | La part de la queue de la réverbération qui monte d'une octave et repasse par elle, de 0 à 1 ; 0, la valeur par défaut, n'en met pas. La queue s'éclaircit alors en mourant au lieu de s'assombrir : le halo au-dessus d'un accord lent. Ce qui est sous 250 Hz ne monte pas. Le réglage vaut pour tout le morceau, et sert mieux des notes rares et lentes : sur un passage chargé, c'est une brume |
@@ -2177,8 +2184,9 @@ wind: 0.9 > 0.2
   un point : n'importe quel réglage d'un bloc `[sound …]`, comme
   `lead.cutoff`, `bass.level`, `strings.tone` ou `drums.level`. `wind`
   seul déplace le vent de la section, `tempo` son
-  [tempo](#un-tempo-qui-bouge), et `dull` et `thin` ce à travers quoi
-  [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci).
+  [tempo](#un-tempo-qui-bouge), `dull` et `thin` ce à travers quoi
+  [tout le morceau s'entend](#tout-le-morceau-assourdi-ou-aminci), et
+  `room` et `echoes` ce qui lui [revient](#la-salle-et-les-échos-coupés).
 - **Où elle va** : deux valeurs ou plus, séparées par `>`. La première est
   celle du début de la section, la dernière celle de la fin, et le réglage
   va de l'une à l'autre en ligne droite.
@@ -2251,6 +2259,31 @@ courbe entend le morceau entier, quoi qu'ait fait la section d'avant : le
 filtre lâche en quelques centièmes de seconde, et le changement est un
 balayage rapide, pas un clic. Pour en tenir une immobile pendant une
 section, écrivez sa valeur deux fois : `dull: 800 > 800`.
+
+### La salle et les échos, coupés
+
+Deux autres courbes n'ont pas de machine devant elles. Elles disent
+combien revient au morceau de sa réverbération et de ses échos, celui de
+la bande et celui de chaque synthétiseur, de 1, tout et par défaut, à 0,
+rien :
+
+```text
+[stop]
+bars 1
+room: 0 > 0
+echoes: 0 > 0
+```
+
+Ce que chaque son y envoie ne change pas : elles coupent ce qui en
+revient, queues comprises, pour tout le morceau à la fois. Une mesure
+avec les deux à 0, c'est le groupe tout près et sec, là où la mesure
+d'avant résonnait ; une courbe de 0 à 1 laisse revenir la salle. Le
+changement prend quelques millièmes de seconde, et ne claque pas.
+
+Coupée, la salle continue sans s'entendre : rendue, elle est ce qu'elle
+aurait été. Les échos aussi, mais ce qu'ils auraient envoyé à la salle
+pendant qu'ils étaient coupés n'a pas été envoyé. Une section qui n'a
+pas de telle courbe entend tout des deux.
 
 ### Ce qui vient d'être entendu, redit
 

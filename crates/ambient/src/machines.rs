@@ -2587,6 +2587,9 @@ pub(crate) struct Machines {
     wind_level: f32,
     wind_goal: f32,
     wind_gain: f32,
+    /// How much of the echoes comes back, the tape's and each
+    /// synthesiser's own: `1` unless a section shuts them.
+    echoes: f32,
     mix: Mix,
     mix_goal: Mix,
     mix_glide: f32,
@@ -2670,6 +2673,7 @@ impl Machines {
             wind_level: 0.0,
             wind_goal: 0.0,
             wind_gain: 0.0,
+            echoes: 1.0,
             mix: Mix::of(sounds),
             mix_goal: Mix::of(sounds),
             mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
@@ -2837,6 +2841,15 @@ impl Machines {
                 echo.set_frames(delay * self.step_seconds * self.sample_rate);
             }
         }
+    }
+
+    /// Says how much of the echoes comes back, from `0` to `1`. What is
+    /// fed to them is not changed: shut, they go on unheard, and are
+    /// where they would have been when they are let back. What they
+    /// would have sent to the reverberation is not sent while they are
+    /// shut.
+    pub(crate) fn set_echoes(&mut self, share: f32) {
+        self.echoes = share;
     }
 
     /// Sets the level the wind rises or falls to, from `0` to `1`.
@@ -3394,6 +3407,12 @@ impl Machines {
             )
         } else {
             (ECHO_LEVEL * echo.0, ECHO_LEVEL * echo.1)
+        };
+        // A section may shut them: all of them come back unless it does.
+        let echo = if self.echoes < 1.0 {
+            (self.echoes * echo.0, self.echoes * echo.1)
+        } else {
+            echo
         };
 
         // A bounded per-frame crossfade can be redirected during another reload.

@@ -10,7 +10,7 @@ them and the six rules of the form, every shipped piece was written in one
 form and back by two scripts that know no piece: what that showed is in
 `notation-shore.md`, under *One form, passed over every piece*. The last
 table is what the shipped pieces write, counted, as the main branch has
-them at `0b99347`.
+them at `60d7ba4`.
 
 ## The words that open a block
 
@@ -49,8 +49,9 @@ has, and bears its name:
 ## What takes a line of music
 
 In a section or a lot, these words are given music. Every other word
-there is given a setting. No shipped piece writes the last four drums'
-lines nor the pedal: the sketches do, and the rows were added for them.
+there is given a setting. No shipped piece writes the last three drums'
+lines, the pedal nor `again`: the sketches do, and the rows were added for
+them.
 
 | Word | In format 1 | Whose line | It takes |
 | --- | --- | --- | --- |
@@ -70,6 +71,7 @@ lines nor the pedal: the sketches do, and the rows were added for them.
 | `drums.open` | `open:` | the drums' | hits |
 | `drums.crash` | `crash:` | the drums' | hits |
 | `pedal` | `pedal:` | the pedal of whatever has one | spans |
+| `again` | `again:` | what is said again | spans |
 | `or` | `or:` | the line above it | what that line takes |
 
 A setting that moves through a section is written with ` > ` between its
@@ -130,11 +132,11 @@ section.
 | `tuning` | the top of a piece | 3 | 3 | `tuning pythagorean` |
 | `late` | the top of a piece | 2 | 1 | `late snare 0.14` |
 | `swing` | the top of a piece | 1 | 1 | `swing 0.2` |
-| `bars` | a section | 114 | 27 | `bars 8` |
+| `bars` | a section | 115 | 27 | `bars 8` |
 | `echo` | a section | 79 | 20 | `echo 3` |
-| `wind` | a section | 63 | 21 | `wind 0.12` |
-| `parts` | a section | 52 | 9 | `parts` |
-| `drone` | a section | 33 | 7 | `drone 0.4` |
+| `wind` | a section | 64 | 21 | `wind 0.12` |
+| `parts` | a section | 53 | 9 | `parts` |
+| `drone` | a section | 34 | 7 | `drone 0.4` |
 | `like` | a section | 19 | 6 | `like ground` |
 | `arp.octave` | a section | 8 | 3 | `arp.octave 1` |
 | `tempo` | a section | 6 | 2 | `tempo 98` |
@@ -211,14 +213,14 @@ section.
 | `reverb` | a machine's sound | 13 | 5 | `reverb 1.3` |
 | `rising` | a machine's sound | 12 | 10 | `rising 0.07` |
 | `vibrato` | a machine's sound | 12 | 12 | `vibrato 0` |
-| `instrument` | a machine's sound | 10 | 6 | `instrument sampled trumpet` |
+| `instrument` | a machine's sound | 11 | 6 | `instrument sampled trumpet` |
 | `still` | a machine's sound | 9 | 6 | `still 1` |
 | `phaser` | a machine's sound | 8 | 8 | `phaser 0.09` |
+| `strike` | a machine's sound | 8 | 3 | `strike 1` |
 | `tone` | a machine's sound | 8 | 8 | `tone 1800` |
 | `echo` | a machine's sound | 7 | 5 | `echo 0.3` |
 | `glide` | a machine's sound | 7 | 7 | `glide 0.1` |
 | `kit` | a machine's sound | 7 | 7 | `kit deep` |
-| `strike` | a machine's sound | 7 | 3 | `strike 1` |
 | `depth` | a machine's sound | 6 | 4 | `depth 0.4` |
 | `lfo` | a machine's sound | 6 | 4 | `lfo scan` |
 | `rate` | a machine's sound | 6 | 4 | `rate 0.05` |
@@ -248,7 +250,9 @@ Ten words are written at more than one place: `attack`, `bars`, `echo`,
 Two words of a block are a setting as well, `drone` in a section and
 `notes` in a part of loops.
 
-The 128 sketches beside this file that are pieces write 46 rows more, and
+The 169 sketches beside this file that are pieces write 62 rows more, and
 the two scripts read them all without a change: `shimmer` at the top of a
-piece, sixteen settings of a sound, `arp.octave` in a lot, a `tempo` that
-moves, and 27 settings moved that the shipped pieces only set.
+piece, twenty settings of a sound and two of the lofi block, `arp.octave`
+and `like` in a lot, and 37 settings that move where the shipped pieces
+only set them or do not have them, a `tempo`, `dull` and `thin` among
+them.

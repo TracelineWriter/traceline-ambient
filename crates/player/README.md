@@ -173,15 +173,15 @@ section and no Loop row.
 
 **Heard** has one switch per sound the score gives something to play:
 the machines it writes for, the generated parts by their names, `drone`,
-`band` and `place`. A switch takes its sound out of what is heard or
+the players of a lofi band (`keys`, `bass`, `drums`) and `place`. A switch takes its sound out of what is heard or
 brings it back. **Solo**, at the head of the row, is for hearing one
 track quickly: while it is on, a sound asked for is heard alone, another
 takes its place, and turning Solo off brings everything back in one
 click. **Shift+click**, or **Shift+Enter** on the focused switch, does
 the same for one sound without Solo, and asked again brings everything
 back. The names are the engine's, the same as the command-line player's
-`solo`; the three drums go together, and the band of a lofi score is one
-sound. A track added to the text gets its switch at the next save.
+`solo`; the three drums go together, and so do a bass or drums the
+score writes and those of its band. A track added to the text gets its switch at the next save.
 Opening another score starts from everything heard and no loop, and
 leaves Solo as it was.
 

@@ -58,9 +58,14 @@ name:
 
 A sound is a machine (`strings`, `pad`, `sequence`, `sequence2`, `bass`,
 `lead`, `lead2`, `drums`, `wind`), a generated part by its name, `drone`,
-`band` or `place`; `solo` by itself lists those of the piece. The drums
-go together, all six of them, and the arpeggiator is the `sequence`. A
-sound left out plays on unheard, and its echo and its share of the
+a player of the lofi band or `place`; `solo` by itself lists those of the
+piece. The band's players are `keys`, its piano, which plays the chords
+and the melody, `bass`, and `drums` with the hats; `band` is the three.
+`bass` and `drums` are the bass and the drums whoever plays them, the
+band or a machine. The drums go together, all six of them, and the
+arpeggiator is the `sequence`. A player of the band is left out before
+the tape: one heard alone is on a tape of its own, and the hiss and the
+crackle stay as long as one of them is heard. A sound left out plays on unheard, and its echo and its share of the
 reverberation go with it: let back in, it is where it would have been.
 
 With `--loop`, a section goes round while its file is changed and saved,
@@ -127,6 +132,7 @@ A piece is read line by line. Each line is one of:
 | `title Some words` | The piece's title |
 | `tempo 96` | Beats per minute for every section that does not give its own |
 | `level 1.2` | How loud the piece is as a whole, from 0.25 to 4; 1 is as written. For pieces heard one after another, so that a quiet one is not lost beside a loud one. It comes before the limiter, which still keeps a piece turned up under the ceiling |
+| `clip 4` | How many decibels of a peak are flattened instead of being answered by turning the whole mix down, from 0 to 9; 0, the default, flattens none. For a piece with drums that is turned up: without it the limiter turns everything down on each drum and lets go over half a second, and the music is heard to dip on every beat. A peak flattened for the few milliseconds it lasts is not heard as distortion; 3 or 4 are enough for most pieces, and past 6 the drums themselves begin to sound crushed. A piece with it is as loud at its peaks as one without |
 | `wind-profile breeze` | One wind colour for a piece with sections: `classic` (the default), `breeze`, `gusts` or `whistle`. Write it once in the header, before any block |
 | `air 0.3` | How much of the bed of air is laid under the piece, from 0, none, to 1, the default. The air is a faint noise between 400 Hz and 8 kHz that keeps held tones from sounding too clean. Under soft, dark instruments, sampled ones above all, nothing else is up there and it is heard as hiss: turn it down |
 | `shimmer 0.5` | How much of the reverberation's tail climbs an octave and goes round again, from 0 to 1; 0, the default, is none. A tail then brightens as it dies instead of darkening: the glow over a slow chord. What is under 250 Hz does not climb. It is for the whole piece, and best under few, slow notes: over a busy passage it is a haze |
@@ -2055,9 +2061,9 @@ wind: 0.9 > 0.2
 - **What it moves** is a machine and one of its settings, joined by a dot:
   any setting of any `[sound …]` block, such as `lead.cutoff`,
   `bass.level`, `strings.tone` or `drums.level`. `wind` alone moves the
-  section's wind, `tempo` its [tempo](#a-tempo-that-moves), and `dull`
-  and `thin` what the whole piece is heard through:
-  [see below](#the-whole-piece-dulled-or-thinned).
+  section's wind, `tempo` its [tempo](#a-tempo-that-moves), `dull` and
+  `thin` what the whole piece is heard through, and `room` and `echoes`
+  what comes back to it: [see below](#the-whole-piece-dulled-or-thinned).
 - **Where it goes** is two or more values separated by `>`. The first is
   where the setting stands when the section starts, the last where it
   stands when the section ends, and it moves between them in straight
@@ -2130,6 +2136,31 @@ whatever the section before it did: the filter lets go over a few
 hundredths of a second, so the change is a quick sweep and not a click.
 To hold one still through a section, write its value twice:
 `dull: 800 > 800`.
+
+### The room and the echoes, shut
+
+Two more curves have no machine before them. They say how much comes
+back to the piece from its reverberation and from its echoes, the
+tape's and each synthesiser's own, from 1, all of it and the default, to
+0, none:
+
+```text
+[stop]
+bars 1
+room: 0 > 0
+echoes: 0 > 0
+```
+
+What each sound sends there is not changed: these shut what comes back,
+tails and all, for the whole piece at once. A bar with both at 0 is the
+band close by and dry, where the bar before it rang; a curve from 0 to 1
+lets the room back in. The change takes a few thousandths of a second,
+so it does not click.
+
+Shut, the room goes on unheard: let back, it is what it would have
+been. So do the echoes, but what they would have sent to the room while
+they were shut was not sent. A section that has no such curve hears all
+of both.
 
 ### What was just heard, said again
 
