@@ -40,6 +40,9 @@ pub(crate) const BAND_DRUMS: u32 = 13;
 pub(crate) const PLACE: u32 = 11;
 /// Where the generated parts start, in the order the piece writes them.
 const PARTS_FROM: u32 = 16;
+/// Where the lines a piece declares for itself start, in the order it
+/// declares them: the last places there are, after the parts.
+pub(crate) const LINES_FROM: u32 = u64::BITS - crate::piece::Layer::NAMED as u32;
 
 /// Other words for a sound: what a track is called where its machine has
 /// another name.
@@ -143,7 +146,7 @@ impl Heard {
     /// part past what a `Heard` can name is always heard.
     pub(crate) fn part(self, index: usize) -> bool {
         match u32::try_from(index) {
-            Ok(index) if index < u64::BITS - PARTS_FROM => self.has(PARTS_FROM + index),
+            Ok(index) if index < LINES_FROM - PARTS_FROM => self.has(PARTS_FROM + index),
             _ => true,
         }
     }
@@ -162,6 +165,21 @@ impl Heard {
         }
     }
 
+    /// The lines a piece declares for itself, each with its place.
+    fn lines(piece: Option<&Piece>) -> Vec<(u32, String)> {
+        piece
+            .into_iter()
+            .flat_map(|piece| piece.sounds.own())
+            .map(|(layer, line)| (Self::line(layer), line.name.as_str().to_string()))
+            .collect()
+    }
+
+    /// Where a line of a piece's own stands among the sounds that can be
+    /// left out. One of the five has a place of its own, by its name.
+    pub(crate) fn line(layer: crate::piece::Layer) -> u32 {
+        LINES_FROM + (layer.place() - crate::piece::Layer::ALL.len()) as u32
+    }
+
     /// Every name a listener can ask for in this piece, or in the styles
     /// the engine ships when there is no piece: the machines, the
     /// generated parts by the names the piece gives them, then `drone`,
@@ -172,6 +190,8 @@ impl Heard {
         if piece.is_some_and(|piece| !piece.is_generated()) {
             names.extend(MACHINES.iter().map(|name| (*name).to_string()));
         }
+        // The lines the piece declares for itself, after its machines.
+        names.extend(Self::lines(piece).into_iter().map(|(_, name)| name));
         // A part named like a machine, or like another part whatever the
         // case, is asked for with it: one name is enough.
         for part in Self::parts(piece) {
@@ -204,6 +224,10 @@ impl Heard {
                 }
             }
         }
+        // A line the piece declares for itself is one it means to play.
+        for (place, _) in Self::lines(Some(piece)) {
+            playing = playing.with(Self(1 << place));
+        }
         // A band plays alone, or where a section asks for a player. The
         // melody is the piano's and the hats are the kit's.
         let players = [
@@ -225,7 +249,7 @@ impl Heard {
         // groove, and beside written sections that let them in.
         let score = piece.score.as_ref();
         let parts = Self::parts(Some(piece)).len();
-        for (index, place) in (PARTS_FROM..u64::BITS).enumerate().take(parts) {
+        for (index, place) in (PARTS_FROM..LINES_FROM).enumerate().take(parts) {
             let let_in = |section: &crate::piece::Section| {
                 section.parts.get(index).is_none_or(|level| *level > 0.0)
             };
@@ -286,8 +310,13 @@ impl Heard {
                     found = found.with(Self(sounds));
                 }
             }
-            for (place, part) in (PARTS_FROM..u64::BITS).zip(&parts) {
+            for (place, part) in (PARTS_FROM..LINES_FROM).zip(&parts) {
                 if part.to_lowercase() == name {
+                    found = found.with(Self(1 << place));
+                }
+            }
+            for (place, line) in Self::lines(piece) {
+                if line.to_lowercase() == name {
                     found = found.with(Self(1 << place));
                 }
             }

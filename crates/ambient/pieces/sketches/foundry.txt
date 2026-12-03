@@ -89,6 +89,7 @@ format 1
 title Foundry
 tempo 110
 clip 3
+rise 0
 play alone riff open hold theme again back out
 
 [sound bass]
