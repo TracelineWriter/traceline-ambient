@@ -72,6 +72,13 @@ fn sides(index: usize, pan: f32) -> (f32, f32) {
     if pan == usual {
         return own;
     }
+    panned(pan)
+}
+
+/// How much of a line that stands at `pan` the left side and the right
+/// side take: shared between them at equal power, and as much in all as
+/// a line of the five has.
+pub(crate) fn panned(pan: f32) -> (f32, f32) {
     let angle = (pan.clamp(-1.0, 1.0) + 1.0) * PI / 4.0;
     let whole = PANNED_POWER.sqrt();
     (whole * angle.cos(), whole * angle.sin())
@@ -107,7 +114,7 @@ const HEARD_SECONDS: f32 = 0.03;
 
 /// How much of each reaches the reverberation.
 const PAD_SEND: f32 = 0.3;
-const NOTES_SEND: f32 = 0.22;
+pub(crate) const NOTES_SEND: f32 = 0.22;
 const WIND_SEND: f32 = 0.3;
 
 /// A sawtooth wave with its corners rounded just enough that it does not
@@ -2249,6 +2256,8 @@ impl PartSynth {
             Layer::Lead => (sounds.lead, PART_SYNTH_LEVEL[2] * LEAD_LEVEL),
             Layer::Sequence2 => (sounds.sequence2, PART_SYNTH_LEVEL[0] * SEQUENCE_LEVEL),
             Layer::Lead2 => (sounds.lead2, PART_SYNTH_LEVEL[2] * LEAD_LEVEL),
+            // No part names a line of the piece's own.
+            Layer::Named(_) => (*sounds.patch(layer), PART_SYNTH_LEVEL[2] * LEAD_LEVEL),
         };
         Self {
             notes: (0..PART_SYNTH_NOTES)
@@ -2262,6 +2271,44 @@ impl PartSynth {
             wear: (patch.crush, patch.downsample),
             sample_rate: rate,
         }
+    }
+
+    /// A line a piece declares for itself: the synthesiser it says it is
+    /// like, set as its own block sets it, with a few notes to itself.
+    /// It is as loud as that machine is before its level in the mix,
+    /// which whoever plays the line gives it, as it gives it its place.
+    pub(crate) fn line(patch: Patch, like: Layer, sample_rate: f64) -> Self {
+        let rate = sample_rate as f32;
+        let level = match like {
+            Layer::Sequence | Layer::Sequence2 => SEQUENCE_LEVEL,
+            // The bass is whole on each side, where a line that is
+            // placed shares [`PANNED_POWER`] between the two: a line
+            // like it, left in the middle, is as loud as it is.
+            Layer::Bass => BASS_LEVEL * (2.0 / PANNED_POWER).sqrt(),
+            Layer::Lead | Layer::Lead2 | Layer::Named(_) => LEAD_LEVEL,
+        };
+        Self {
+            notes: (0..PART_SYNTH_NOTES)
+                .map(|_| Mono::new(patch, rate))
+                .collect(),
+            next: 0,
+            level,
+            chorus: Chorus::new(rate),
+            copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
+            worn: Worn::default(),
+            wear: (patch.crush, patch.downsample),
+            sample_rate: rate,
+        }
+    }
+
+    /// Sets the line again as its block, or a curve, now has it. Its
+    /// level is not its own to keep.
+    pub(crate) fn set_patch(&mut self, patch: Patch) {
+        for note in &mut self.notes {
+            note.set_patch(patch);
+        }
+        self.copies = (patch.chorus, patch.chorus_rate, patch.chorus_depth);
+        self.wear = (patch.crush, patch.downsample);
     }
 
     /// The pad, for a generated part: the patch the piece gives it, and
@@ -2590,6 +2637,9 @@ pub(crate) struct Machines {
     /// How much of the echoes comes back, the tape's and each
     /// synthesiser's own: `1` unless a section shuts them.
     echoes: f32,
+    /// What a sound that is not one of the machines feeds the echo, for
+    /// the next frame: a line the piece declares for itself.
+    fed: Option<(f32, f32)>,
     mix: Mix,
     mix_goal: Mix,
     mix_glide: f32,
@@ -2674,6 +2724,7 @@ impl Machines {
             wind_goal: 0.0,
             wind_gain: 0.0,
             echoes: 1.0,
+            fed: None,
             mix: Mix::of(sounds),
             mix_goal: Mix::of(sounds),
             mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
@@ -2843,6 +2894,13 @@ impl Machines {
         }
     }
 
+    /// Feeds the echo what a sound outside the machines sends it, on
+    /// each side: heard from the next frame on, with the echoes of the
+    /// machines and through the same tape.
+    pub(crate) fn feed_echo(&mut self, left: f32, right: f32) {
+        self.fed = Some((left, right));
+    }
+
     /// Says how much of the echoes comes back, from `0` to `1`. What is
     /// fed to them is not changed: shut, they go on unheard, and are
     /// where they would have been when they are let back. What they
@@ -2944,6 +3002,9 @@ impl Machines {
                     self.wake_seconds();
                     self.lead2.play(note, velocity, seconds, late, slide);
                 }
+                // A line of the piece's own is not one of the machines:
+                // the engine plays it, and its notes do not come here.
+                Layer::Named(_) => {}
             },
             // Each drum is played by the kit it is taken from: the
             // drums' own, unless the piece gives it another.
@@ -3396,6 +3457,11 @@ impl Machines {
             )
         } else {
             (notes, notes, pad, pad, (0.0, 0.0))
+        };
+        // And what a line of the piece's own feeds it, a frame late.
+        let fed = match self.fed.take() {
+            Some(outside) => (fed.0 + outside.0, fed.1 + outside.1),
+            None => fed,
         };
         let echo = self.echo.tick(fed.1, fed.0);
         let echo = if self.effects {

@@ -1500,7 +1500,8 @@ not tried, and no ear asked for it.
 
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and
-the cast, which is the entry on the desk.
+of the cast, what the entry on the desk leaves, now that a piece
+declares lines of its own.
 
 ## Music that is dark and hard
 
@@ -1915,6 +1916,45 @@ what they share to 12.3; once the bass and the strings are in, nothing
 measured moves. Left: the bass, the pad, the strings, the drums and
 the echo are not placed by the piece, nor a line given an instrument;
 and a second line stays where it was when its first is moved.
+
+Decided on 2026-12-03, of what was to be decided before any of it: the
+fixed cast stays the engine's, and a piece declares lines of its own
+beside it, each under a name it chooses. The author chose that over
+more lines of the fixed kind, `lead3` and the like, and over placing
+first what is not placed.
+
+Built the same day, the first of it: `[line NAME]`, a block that
+declares a line and sets it. The line is a synthesiser like a sequence,
+a bass or a lead, which its `like` says, set as a `[sound …]` block sets
+one, with a `pan` that is the middle unless it says otherwise; a piece
+has up to eight. Its notes are a track under its name, a curve moves
+its settings under that name, and it is heard alone or left out by it.
+The five machines are not touched: such a line is played beside them,
+by what already played a line given an instrument, on a synthesiser of
+its own with four notes to itself, so that it may write a chord. What
+it feeds the echo goes on the machines' tape, a frame late.
+
+Measured: with the same notes a line is as loud as the machine it is
+like, to half a decibel, the lead, the bass and the sequence; and a
+piece that declares none renders as it did, to the bit: a hundred and
+ninety-eight renders of ten minutes, of every piece and sketch the
+renderer reads and of the two styles, before and after. 408 tests pass,
+and clippy says nothing. A sketch, `cast`,
+has five of them come in one after the other, each in its place: a bass
+in the middle, an arpeggio measured 5 dB to the left, a second figure
+4 dB to the right, a line of chords and a melody, then a kick and a hat
+under them. Heard by the author on 2026-12-03, in one file of fifty
+seconds: it holds. Nothing was said of one line against another, nor
+of where each stands; and nothing was heard on headphones.
+
+Left, of such a line: a slide is a plain note; it has no `pump`, no
+echo of its own time and no recorded voice; a `turn` is not told the
+steps; `late`, `loose` and `uneven` cannot name it; for headphones it
+stands between the two sides and not around the listener; none is like
+the pad or the strings; an album cannot hold one for its pieces; and
+where `check` names the track of a note it calls it « line », and does
+not look for a held note of it that falls and comes back. Of the desk:
+more than one room, and the engine's own choices as settings.
 
 ## A live side: the music follows events
 

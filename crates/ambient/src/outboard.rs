@@ -21,7 +21,7 @@ use crate::instrument::Outboard;
 use crate::machines::{PartSynth, StringMachine};
 use crate::modal::Modal;
 use crate::piano::Piano;
-use crate::piece::{Patch, Sounds, Vowel};
+use crate::piece::{Layer, Patch, Sounds, Vowel};
 use crate::sample::{Hit, Sampler};
 use crate::score::LoopVoiceSpec;
 use crate::soundfont::SoundBank;
@@ -167,6 +167,40 @@ impl PartPlayer {
             bank,
             sample_rate,
         )
+    }
+
+    /// The player of a line a piece declares for itself and gives no
+    /// instrument: a synthesiser of its own, the one it says it is like,
+    /// set as its block sets it. Whoever plays the line gives it its
+    /// level and its place between the two sides.
+    pub(crate) fn own(patch: &Patch, like: Layer, sample_rate: f64) -> Self {
+        Self {
+            sound: Sound::Synth(Box::new(PartSynth::line(*patch, like, sample_rate))),
+            tilt: [0, 1].map(|_| Filter::new(TILT_HERTZ, 0.7, sample_rate as f32)),
+            brightness: 1.0,
+            vibrato: None,
+            phase: 0.0,
+            bend: 1.0,
+            tone: 1.0,
+            orbit: None,
+        }
+    }
+
+    /// Sets a synthesiser again as its line's block, or a curve, now
+    /// has it. It says nothing to a player of anything else.
+    pub(crate) fn set_patch(&mut self, patch: &Patch) {
+        if let Sound::Synth(synth) = &mut self.sound {
+            synth.set_patch(*patch);
+        }
+    }
+
+    /// Starts a note of a line on its own synthesiser, as strong as it
+    /// is written: the line's level is not spent on how hard it is
+    /// played, as an instrument's is.
+    pub(crate) fn play_written(&mut self, note: i32, velocity: f32, hold: f64) {
+        if let Sound::Synth(synth) = &mut self.sound {
+            synth.play(note, velocity, hold);
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
