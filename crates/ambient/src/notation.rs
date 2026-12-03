@@ -3234,6 +3234,7 @@ impl Piece {
         let mut clip = 0.0f32;
         let mut shimmer = 0.0f32;
         let mut walls = 0.0f32;
+        let mut dip = None;
         let mut tuning: Option<(usize, String)> = None;
         let mut sits = [Sits::default(); Sits::TRACKS];
         let mut air = 1.0f32;
@@ -3727,6 +3728,9 @@ impl Piece {
                 (Block::Top, "shimmer") => {
                     shimmer = range(value, "a shimmer", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
+                (Block::Top, "dip") => {
+                    dip = Some(range(value, "the dip", 0.0, 1.0).map_err(fail)?.0 as f32);
+                }
                 (Block::Top, "walls") => {
                     walls = range(value, "the walls", 0.0, 2.0).map_err(fail)?.0 as f32;
                 }
@@ -3931,7 +3935,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, dip, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -4369,6 +4373,7 @@ impl Piece {
             clip,
             shimmer,
             walls,
+            dip,
             air,
         })
     }

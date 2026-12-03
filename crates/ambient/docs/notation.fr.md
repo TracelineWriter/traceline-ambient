@@ -143,6 +143,7 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `air 0.3` | La part du lit d'air posé sous le morceau, de 0, aucun, à 1, la valeur par défaut. L'air est un bruit léger entre 400 Hz et 8 kHz, qui évite aux notes tenues de sonner trop propres. Sous des instruments doux et sombres, les échantillonnés surtout, rien d'autre n'occupe cette zone et on l'entend comme un souffle : le baisser |
 | `shimmer 0.5` | La part de la queue de la réverbération qui monte d'une octave et repasse par elle, de 0 à 1 ; 0, la valeur par défaut, n'en met pas. La queue s'éclaircit alors en mourant au lieu de s'assombrir : le halo au-dessus d'un accord lent. Ce qui est sous 250 Hz ne monte pas. Le réglage vaut pour tout le morceau, et sert mieux des notes rares et lentes : sur un passage chargé, c'est une brume |
 | `walls 1` | La part des premiers échos de la salle, ceux des murs les plus proches du son, de 0 à 2 ; 0, la valeur par défaut, n'en met pas. La réverbération répond à un son un dixième de seconde après lui, sans rien avant : une longue queue derrière un instrument qui n'est nulle part. Les murs répondent entre les deux, et l'instrument s'entend alors posé dans la salle, quelques pas en arrière. Chaque son en reçoit selon sa part de `reverb`. Le réglage vaut pour tout le morceau |
+| `dip 0` | Ce que le morceau garde du creux que le moteur taille dans le bas-médium du mixage, environ 5 dB autour de 450 Hz : de 0, rien, à 1, tout. Les synthétiseurs tenus s'y accumulent, et ce creux laisse la basse sonner profonde sous eux ; sans rien dire, un morceau l'a en entier, et un morceau avec un groupe pas du tout, son piano enregistré vivant là. Les instruments enregistrés, violoncelles, pupitre de cordes, y ont aussi leur corps : un morceau écrit pour eux peut en demander moins |
 | `key a minor` | La tonalité, pour un morceau qui a des parties générées ou un groupe : voir [Les morceaux générés](#les-morceaux-générés) |
 | `album fichier.txt` | Le fichier avec lequel ce morceau partage ses motifs et ses sons, à côté de lui : voir [Un album](#un-album) |
 | `tuning just d` | La place des douze notes, et la note sur laquelle l'accord est bâti. Sans cette ligne, les pas égaux du clavier : voir [L'accord](#laccord) |
@@ -3250,7 +3251,9 @@ Quelques choix du moteur, utiles à connaître quand on écrit :
 - **Le tempo ne change qu'aux limites de section.**
 - **Le bas-médium du mixage est allégé.** Le moteur retire environ 5 dB
   autour de 450 Hz, là où les synthétiseurs tenus s'accumulent, pour que la
-  basse sonne profonde et l'aigu dégagé. Un morceau ne peut pas le changer.
+  basse sonne profonde et l'aigu dégagé. Un morceau dit ce qu'il en garde
+  avec `dip`, dans son en-tête ; où il est taillé, et sur quelle largeur,
+  reste au moteur.
 - **Un morceau étroit est élargi, pour les enceintes.** Un morceau porté par
   une basse et un battement a l'essentiel de son son au centre. Le moteur
   écoute la part du son que les deux côtés n'ont pas en commun et, là où

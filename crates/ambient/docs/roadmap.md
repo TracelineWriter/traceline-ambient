@@ -1758,8 +1758,15 @@ What is left, by what the sketches ran into:
   four bars of the bass and the kick alone, then the rest at once;
   `foundry-back-echo.txt`, the theme's second idea under the last
   four bars. **The author chose the second by ear**, each heard from
-  the close of the theme to the end. Not said: whether the piece
-  through holds with its new theme and its new return.
+  the close of the theme to the end. Measured on 2026-12-03, under
+  the theme: the piece sits at its ceiling, and the limiter turns the
+  whole of it down by up to 2.2 dB on its loudest strokes, by more
+  than 0.4 dB a tenth of the time. With `clip 3` the deepest dip is
+  0.3 dB and the piece is half a decibel louder; `clip 4` and
+  `clip 6` measure the same. **Heard by the author**, eight bars of
+  the theme with and without it at one loudness: the piece keeps
+  `clip 3`. Not said: whether the piece through holds with its new
+  theme and its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
@@ -1850,7 +1857,7 @@ string machine, and three drums that share a level. A piece sets how
 loud each is and how much of it goes into the echo and into the room.
 It does not set where one stands between left and right, there is one
 reverberation for all of them, and the dip the engine cuts in the low
-middle cannot be changed. Each of these is a line of
+middle is kept or given up, not moved. Each of these is a line of
 [`notation.md`](notation.md) § *What the format cannot do yet*. Together
 they are one thing a piece cannot do: say what its band is.
 
@@ -1915,6 +1922,20 @@ what they share to 12.3; once the bass and the strings are in, nothing
 measured moves. Left: the bass, the pad, the strings, the drums and
 the echo are not placed by the piece, nor a line given an instrument;
 and a second line stays where it was when its first is moved.
+
+Built on 2026-12-02, one of the engine's own choices as a setting:
+`dip`, in a piece's header, says how much the piece keeps of the dip cut
+in the low middle, from none to all of it. Left unsaid it is what it
+was, all of it under synthesisers and none under a band. Heard: the
+author listened on 2026-12-02 to 25 seconds of Chapel on its recorded
+instruments, from 1:12, with the dip and without it at the same level,
+and chose it without: Chapel now writes `dip 0`. Measured on that
+passage: what the dip took out stood 12 dB under the piece, which has
+2.7 dB more of itself between 250 and 700 Hz without it and is 1 dB
+louder. Chapel was not heard whole without it, nor on the instruments
+that stand in for a bank. No other piece writes it: Solstice and the
+other pieces for recorded instruments were not tried. Left: where the
+dip is cut and how wide are the engine's.
 
 ## A piece that lasts for hours
 
