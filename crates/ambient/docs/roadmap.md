@@ -1543,6 +1543,19 @@ not tried, and no ear asked for it.
   sound's own `reverb` and `echo` already do; and a curve moves in
   straight lines, so shut at once is another section.
 
+- **A piece of cinematic electronic rock, « Daemon Eleison ».** Set
+  down on 2026-12-02 from a draft the author wrote as a MIDI file, and
+  worked on by ear from sketches, `pieces/sketches/daemon-*.txt`: what
+  is under the refrain, what the voice sings in it, the two themes, a
+  riff on a driven guitar the engine stands in for, and three passages
+  for the bank's choir. The author chose among each set, and kept the
+  three of the choir. `pieces/daemon-eleison.txt` says at its top what
+  was heard and what was not: the whole piece has not been heard since
+  the riff and the choir's passages went into it, where each went is
+  not the author's choice yet, and its levels are a measure's. The
+  author means the refrain for a classical soprano and the wall for a
+  real driven guitar: both are synthesisers here.
+
 What is left, in the order proposed: of a recording played by a
 piece, what its entry leaves; of the cuts, what theirs leaves; and
 the cast, which is the entry on the desk.
@@ -1981,6 +1994,25 @@ louder. Chapel was not heard whole without it, nor on the instruments
 that stand in for a bank. No other piece writes it: Solstice and the
 other pieces for recorded instruments were not tried. Left: where the
 dip is cut and how wide are the engine's.
+
+Built on 2026-12-02, of how a line is mixed: `eq` and `eq_gain`, an
+equaliser of one bell on each synthesiser, the pad and the strings,
+about an octave and a half wide, up to 12 dB either way. Measured first,
+on six pieces, each line alone against the whole: under 120 Hz the bass
+is alone, the other lines 13 dB under the whole or far more, so that
+nothing useless is there to cut; between 120 and 600 Hz the sequence,
+the strings and the bass stand within a few decibels of each other, and
+the dip at 450 Hz is cut into all of them at once. Measured on Lantern
+with its strings dug by 6 dB at 200 Hz: alone they lose 5.4 dB between
+170 and 240 Hz, and the whole 1.4 dB there and 0.4 dB in all. With no
+depth asked, thirty-seven renders are the same to the bit. The author
+played that passage of Lantern on 2026-12-03, as it is and then with
+its strings dug, at the same loudness, and chose them dug: Lantern is
+the first piece to use it, and is 0.4 dB quieter for it there, the
+level not being made up in the piece. A sketch is in
+`pieces/sketches/eq.txt`.
+Left: more than one bell, a shelf for the top or the bottom, and the
+drums, which have none.
 
 ## A piece that lasts for hours
 

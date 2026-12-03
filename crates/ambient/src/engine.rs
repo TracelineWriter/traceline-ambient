@@ -3406,6 +3406,63 @@ mod tests {
     }
 
     #[test]
+    fn a_line_s_equaliser_moves_its_bell_and_leaves_the_rest() {
+        // A low sawtooth held: a harmonic at 220 Hz and others far above.
+        const HELD: &str = "tempo 60\n[sound lead]\nreverb 0\necho 0\nvibrato 0\n\
+                            detune 0\n[a]\nbars 4\nlead: a2:64";
+        let heard = |eq: &str| {
+            let text = HELD.replace("reverb 0", &format!("reverb 0\n{eq}"));
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(AmbientConfig::default(), piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 12];
+            engine.render(&mut out);
+            out
+        };
+        // How loud the render is around a frequency, in decibels, once
+        // the piece has come in.
+        let around = |out: &[f32], hertz: f32| {
+            let mut filter = crate::dsp::Filter::new(hertz, 12.0, 48_000.0);
+            let mut sum = 0.0f64;
+            for frame in out[2 * 48_000 * 6..].chunks_exact(2) {
+                sum += f64::from(filter.tick(frame[0]).band).powi(2);
+            }
+            10.0 * sum.log10()
+        };
+        let plain = heard("");
+        // Where a bell sits changes nothing until it is given a depth.
+        assert_eq!(plain, heard("eq 220"));
+        assert_eq!(plain, heard("eq 220\neq_gain 0"));
+        let dug = heard("eq 220\neq_gain -9");
+        let raised = heard("eq 220\neq_gain 6");
+        let (low, high) = (around(&plain, 220.0), around(&plain, 1760.0));
+        let fell = low - around(&dug, 220.0);
+        let rose = around(&raised, 220.0) - low;
+        assert!((7.5..10.0).contains(&fell), "dug by {fell} dB");
+        assert!((4.5..7.0).contains(&rose), "raised by {rose} dB");
+        // Three octaves above, next to nothing has moved.
+        for out in [&dug, &raised] {
+            let moved = (around(out, 1760.0) - high).abs();
+            assert!(moved < 1.0, "moved by {moved} dB at 1760 Hz");
+        }
+        // The strings and the pad have theirs.
+        const CHORD: &str = "tempo 60\n[sound strings]\nlevel 1\n[sound pad]\nlevel 1\n\
+                             [a]\nbars 4\nstrings: [a2 e3]:64\npad: [a2 e3]:64";
+        let chord = |text: String| {
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(AmbientConfig::default(), piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 12];
+            engine.render(&mut out);
+            around(&out, 220.0)
+        };
+        let usual = chord(CHORD.to_string());
+        let strings =
+            chord(CHORD.replace("[sound strings]", "[sound strings]\neq 220\neq_gain -12"));
+        let pad = chord(CHORD.replace("[sound pad]", "[sound pad]\neq 220\neq_gain -12"));
+        assert!(strings < usual - 0.5, "strings {strings} of {usual}");
+        assert!(pad < usual - 0.5, "pad {pad} of {usual}");
+    }
+
+    #[test]
     fn a_piece_that_shimmers_has_a_tail_that_climbs_and_does_not_grow() {
         // A dark lead, so that what is bright in the render is the tail.
         const DARK: &str = "tempo 60\n[sound lead]\ncutoff 500\nopening 0\nreverb 2\n[a]\nbars 4\nlead: a3:16 -:16 e4:16 -:16";

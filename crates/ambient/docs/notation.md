@@ -1127,6 +1127,8 @@ filter that opens when a note starts and closes as it dies.
 | `sub` | How much of a pure tone an octave below the note is added under it | 0 to 1 | 0 | 0.4 | 0 |
 | `pump` | How much it gives way under the kick, as a share of what the `pump` of `[sound drums]` asks. 1 takes all of it, 0 plays through | 0 to 1 | 0 | 1 | 0 |
 | `pan` | Where it stands between left and right: -1 is all to the left, 0 the middle, 1 all to the right. A sequence or a lead has it; the bass is in the middle and the pad on both sides, and neither can be moved. Left unsaid, each line is where it always was: the lead all but in the middle, the sequence leaning left, and a second line across from its first (`sequence2` at 0.22, `lead2` at -0.22). Wherever it stands a line is as loud. For headphones it is a place around the listener, 1 level with the right ear | -1 to 1 | -0.22 | none | 0.05 |
+| `eq` | Where its equaliser sits, in hertz: the middle of one bell, about an octave and a half wide, that `eq_gain` raises or lowers. It makes room for another line where two pile up, or brings out what a line has there. The pad has one too. By itself it changes nothing | 40 to 12000 | 300 | 300 | 300 |
+| `eq_gain` | How many decibels the bell adds around `eq`, or takes away if negative. At 0 the sound is not touched. The level of the line is not made up: a line dug is a little quieter | -12 to 12 | 0 | 0 | 0 |
 | `level` | How loud the synthesiser is in the mix. 1 is its usual level, 0 silences it | 0 to 2 | 1 | 1 | 1 |
 | `strike` | For a line that names an instrument: how hard it is played, apart from how loud it is. 1 is as hard as a `level` of 1 plays it. 0 sets nothing apart: the line is played as hard as its `level` says | 0 to 2 | 0 | 0 | 0 |
 | `length` | How much of its written length a note sounds for. 1 joins it to the next note; 0.5 is half of it, and the rest a silence | 0.05 to 1 | 0.75 | 0.9 | 1 |
@@ -1216,7 +1218,7 @@ vowel is a choice and not a number, so no curve moves it. It tells most on
 a sound rich in harmonics: a sawtooth, several `voices`, a low or middle
 note; a high note has too few harmonics to fill a mouth.
 
-`[sound strings]` has three settings, and takes a `vowel` as well: with
+`[sound strings]` has five settings, and takes a `vowel` as well: with
 one, the string machine is a choir. It may also name an instrument that
 plays its chords in place of the machine: see
 [The strings on an instrument](#the-strings-on-an-instrument).
@@ -1226,6 +1228,8 @@ plays its chords in place of the machine: see
 | `tone` | Where the strings' filter sits, in hertz. Higher is brighter | 40 to 12000 | 2500 |
 | `phaser` | Sweeps of the phaser per second. Lower is slower and deeper | 0.01 to 5 | 0.14 |
 | `level` | How loud the strings are in the mix. 1 is their usual level | 0 to 2 | 1 |
+| `eq` | Where the strings' equaliser sits, in hertz: the middle of one bell, as a synthesiser has | 40 to 12000 | 300 |
+| `eq_gain` | How many decibels the bell adds around `eq`, or takes away if negative. At 0 the strings are not touched | -12 to 12 | 0 |
 
 A synthesiser also has a **shape**, which is most of what it sounds like
 before anything is done to it. `wave` chooses it:
@@ -3087,7 +3091,8 @@ writing:
   around 450 Hz, where sustained synthesisers pile up, so that the bass
   sounds deep and the top open. A piece says how much of it it keeps
   with `dip`, in its header; where and how wide it is cut is the
-  engine's.
+  engine's. One line is dug or raised by itself with `eq` and
+  `eq_gain`.
 - **A narrow piece is widened, for loudspeakers.** A piece carried by a
   bass and a beat has most of its sound in the middle. The engine listens
   to how much of the sound the two sides do not share and, where that
