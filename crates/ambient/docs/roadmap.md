@@ -1573,6 +1573,65 @@ says nothing must sound exactly as it does now.
   where its machines stand, under enveloping sound, and each sound in a
   file of its own, under a way in and a way out.
 
+## A piece that lasts for hours
+
+An hour of loops in one key and one mood never repeats a detail and yet
+is known to the ear after ten minutes: the same voices, the same
+register, the same fullness. What a long piece needs is a slower level
+above the loops, and a way to write it in one file.
+
+Built on 2026-12-02: a section of a piece with loops says a key of its
+own, `key a minor`, or its tonic alone, `key a`, under which the mode
+drifts again; the loops take the new harmony as they come round and the
+drone goes down, is moved once silent and comes back. A section says the
+mood it is entered in, `atmosphere`, `intensity` and `density`, the last
+two as curves if wanted, and its length in `minutes`. A loop may last an
+hour, for a voice heard a few times. See
+[`notation.md`](notation.md) § *A long piece*.
+
+Four sketches came with it, none of them shipped: `hour-seasons`, an hour
+as a playlist of one piece in six moods, `hour-written`, an hour in five
+written seasons, `hour-events`, an hour of one texture crossed by rare
+voices, all three written before the engine was touched, and
+`four-hours`, four chapters on D, A, F and D in ten seasons, written
+with the new settings.
+
+Heard: `four-hours` has a far plane, four slow loops handed to the pad
+of the written pieces, deep in the room with a cloud beside it. The
+author found it good on 2026-12-03, from two passages rendered without
+it and with it. That is the pad alone: the changes of tonic and the
+length of the piece have not been judged.
+
+Measured, not heard: tests hold that the loops and the drone reach the
+new key, that a key which is the piece's own changes nothing, and that
+the render is the same whatever the size of the blocks; short renders of
+nine pieces, the two styles and a playlist are identical to the bit
+before and after. No ear has yet said that a change of tonic by a drone
+that leaves and returns is the right one, nor that any of the four
+sketches holds its length.
+
+What is left:
+
+- **A change of key is not prepared.** A loop reads the chords it will
+  be held over, and not the key that comes: a note started just before
+  the change rings on over the new key.
+- **The key at the top must still name a scale** when a piece has
+  sections; only a section holds a tonic alone.
+- **A mood is taken up at once** as a section is entered. A curve moves
+  the intensity and the density through a section, and nothing moves an
+  atmosphere slowly but the engine's own glide of its shading.
+- **A rare voice still comes back on its period**, thinned by `shyness`
+  and the tides. Nothing says « three times in the hour, never evenly ».
+- **Loops are cast once**: a part keeps its lengths, its register and its
+  phrases for the whole piece. A chapter changes who plays, not what a
+  part is; a piece has sixty-four loops in all.
+- **Nothing brings a phrase back changed** on the generated side: motifs
+  are for written lines.
+- **A long piece has no written end**: it comes round, and a render is
+  cut at the minutes asked.
+- **Going to a time far into a piece takes minutes**, worked out as it is
+  at thirty times the speed of the music.
+
 ## A live side: the music follows events
 
 Today a piece changes with time alone, section after section, and from

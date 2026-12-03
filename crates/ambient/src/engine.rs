@@ -17,7 +17,7 @@ use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
 use crate::machines::{Machines, MIX_GLIDE_SECONDS};
 use crate::outboard::PartPlayer;
-use crate::piece::{Aim, Event, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
+use crate::piece::{Aim, Event, Home, Layer, Patch, Piece, Played, Playhead, Sounds, CHORD};
 use crate::place::PlaceSound;
 use crate::reverb::{Reverb, Shimmer};
 use crate::rng::Rng;
@@ -102,6 +102,9 @@ const RETURN_FLOOR: f32 = 0.15;
 
 /// Seconds the drone takes to reach the level a new section asks for.
 const DRONE_SECTION_SECONDS: f64 = 2.5;
+/// How far down the drone has gone, of its level, when it is moved to
+/// another tonic: low enough for the move to be unheard.
+const DRONE_MOVED: f32 = 0.01;
 
 /// Seconds over which a sound left out goes, and one let back in comes
 /// back: at once to the ear, and without the click of a switch.
@@ -442,6 +445,18 @@ pub struct AmbientEngine {
     drone_gain: Vec<f32>,
     drone_level: Vec<f32>,
     drone_target: Vec<f32>,
+    /// The tonic the drone is tuned on, as a pitch class, how far from it
+    /// each layer sits, and the tuning they are placed in: what it takes
+    /// to move the drone when a section names another key.
+    drone_root: i32,
+    drone_notes: Vec<i32>,
+    drone_tuning: Tuning,
+    /// The key the piece names, and the one the harmony was last moved
+    /// to: a section may name its own.
+    piece_home: Option<Home>,
+    home: Option<Home>,
+    /// The section whose mood was last taken up, as it was entered.
+    mood_section: Option<usize>,
     /// For each part, the player it hands its notes to, if it has one.
     players: Vec<Option<PartPlayer>>,
     /// Where the drone and the air are heard from, when the piece is for
@@ -800,7 +815,13 @@ impl AmbientEngine {
                 written.playhead.begin(&written.piece);
                 written
             });
-        let root = score::drone_root(conductor.root());
+        let drone_root = conductor.root();
+        let drone_notes: Vec<i32> = score.drone.iter().map(|layer| layer.interval).collect();
+        let piece_home = key.map(|(root, scale)| Home {
+            root,
+            scale: Some(scale),
+        });
+        let root = score::drone_root(drone_root);
         let drone: Vec<Sustained> = score
             .drone
             .iter()
@@ -838,6 +859,12 @@ impl AmbientEngine {
             drone,
             drone_gain,
             drone_level: vec![0.0; layers],
+            drone_root,
+            drone_notes,
+            drone_tuning: tuning,
+            piece_home,
+            home: piece_home,
+            mood_section: None,
             drone_target: vec![0.0; layers],
             players,
             around: binaural.then(|| (Pair::new(50.0, sample_rate), Pair::new(130.0, sample_rate))),
@@ -1168,6 +1195,8 @@ impl AmbientEngine {
         if let Some(lofi) = &mut self.lofi {
             lofi.band.control(dt);
         }
+        // The atmosphere of a section just entered, if it names one.
+        let mut entered = None;
         if let Some(written) = &mut self.written {
             // Follow the section's curves: each says where a setting is
             // now, between the piece's own settings and the machines.
@@ -1183,6 +1212,27 @@ impl AmbientEngine {
                 *gain = playing.parts.get(index).copied().unwrap_or(1.0);
             }
             self.drone_section_target = playing.drone;
+            // A section may be in a key of its own: the harmony is moved
+            // there as the section is reached, and back as it is left.
+            let home = playing.key.or(self.piece_home);
+            if home != self.home {
+                self.home = home;
+                if let Some(home) = home {
+                    self.conductor.settle(home.root, home.scale);
+                }
+            }
+            // And in a mood of its own, taken up once as it is entered:
+            // what the listener asks afterwards stands until the next.
+            if self.mood_section != Some(section) {
+                self.mood_section = Some(section);
+                entered = playing.atmosphere;
+                if let Some(intensity) = playing.intensity {
+                    self.conductor.set_intensity(intensity);
+                }
+                if let Some(density) = playing.density {
+                    self.conductor.set_density(density);
+                }
+            }
             let curves = &written.piece.sections[section].curves;
             if !curves.is_empty() || written.curved {
                 let mut sounds = written.piece.sounds;
@@ -1193,6 +1243,8 @@ impl AmbientEngine {
                         // The playhead counts its steps by it; no
                         // machine has a tempo to set.
                         Aim::Tempo => {}
+                        Aim::Intensity => self.conductor.set_intensity(value),
+                        Aim::Density => self.conductor.set_density(value),
                         Aim::Sound(machine, setting) => {
                             if let Some(slot) = sounds.slot(machine, setting) {
                                 *slot = value;
@@ -1213,6 +1265,9 @@ impl AmbientEngine {
             }
             let brightness = (self.conductor.brightness() * self.shading[0]).min(1.0);
             written.machines.control(dt, brightness);
+        }
+        if let Some(atmosphere) = entered {
+            self.set_atmosphere(atmosphere);
         }
         self.brightness = self.conductor.brightness();
         let shade = self.shading[0];
@@ -1236,8 +1291,26 @@ impl AmbientEngine {
         for layer in &mut self.drone {
             layer.control(dt as f32, drone_brightness);
         }
-        self.drone_section += (self.drone_section_target - self.drone_section)
-            * (dt / DRONE_SECTION_SECONDS).min(1.0) as f32;
+        // A drone asked for another tonic goes down first, is moved once
+        // it is silent, and comes back: a held note is never slid.
+        let root = self.conductor.root();
+        let moving = root != self.drone_root;
+        let section_target = if moving {
+            0.0
+        } else {
+            self.drone_section_target
+        };
+        self.drone_section +=
+            (section_target - self.drone_section) * (dt / DRONE_SECTION_SECONDS).min(1.0) as f32;
+        if moving && self.drone_section < DRONE_MOVED {
+            let low = score::drone_root(root);
+            for (layer, interval) in self.drone.iter_mut().zip(&self.drone_notes) {
+                let note = low + interval;
+                let hz = midi_to_hz(note) * f64::from(self.drone_tuning.bend(note));
+                layer.retune(hz, self.sample_rate);
+            }
+            self.drone_root = root;
+        }
         for (index, target) in self.drone_target.iter_mut().enumerate() {
             // Beside written sections the drone breathes less deeply.
             let swell = if self.mixed {
@@ -4604,5 +4677,163 @@ mod tests {
         // And that synthesiser is the one the piece sets, on the
         // keyboard: the line as it is with no instrument and no tuning.
         assert_eq!(lead(CELLO, "just"), lead("", "equal"));
+    }
+
+    /// Two sections of sixteen seconds, the second in a key of its own,
+    /// over loops short enough to come round within either.
+    const TWO_KEYS: &str = "format 1
+        tempo 120
+        key c major
+        [part body]
+        loops 4
+        register c3 c6
+        loop 2 4
+        hold 0.3
+        attack 0.05
+        release 0.2
+        [drone]
+        layer -12 2 0.1
+        layer 7 4 0.07
+        [home]
+        bars 8
+        [away]
+        bars 8
+        key f# major";
+
+    #[test]
+    fn a_section_in_a_key_of_its_own_takes_the_loops_and_the_drone_there() {
+        let config = AmbientConfig {
+            seed: 4,
+            sample_rate: RATE,
+            // Every loop plays each time it comes round.
+            density: 1.0,
+            ..AmbientConfig::default()
+        };
+        let mut engine = AmbientEngine::with_piece(config, Piece::parse(TWO_KEYS).unwrap());
+        let mut second = vec![0.0; RATE as usize * 2];
+        let mut run = |engine: &mut AmbientEngine, seconds: usize| {
+            for _ in 0..seconds {
+                engine.render(&mut second);
+            }
+        };
+        let in_scale = |engine: &AmbientEngine| {
+            let mut allowed = engine.conductor.allowed(Notes::Consonant);
+            allowed.extend(engine.conductor.allowed(Notes::Colour));
+            engine
+                .played
+                .iter()
+                .all(|note| allowed.contains(&note.rem_euclid(12)))
+        };
+        // At home: C, the loops in its scale, the drone on it.
+        run(&mut engine, 8);
+        assert_eq!((engine.conductor.root(), engine.drone_root), (0, 0));
+        assert!(in_scale(&engine));
+        // Eight seconds into the other section every loop has come round
+        // and taken a note of F sharp major; the drone is still on its
+        // way down, and has not been moved under a sounding note.
+        run(&mut engine, 16);
+        assert_eq!(engine.conductor.root(), 6);
+        assert!(in_scale(&engine), "{:?}", engine.played);
+        assert_eq!(engine.drone_root, 0);
+        // By the end of the section it has gone down and been moved.
+        run(&mut engine, 7);
+        assert_eq!(engine.drone_root, 6);
+        // And the piece comes home with its first section.
+        run(&mut engine, 9);
+        assert_eq!(engine.conductor.root(), 0);
+        assert!(in_scale(&engine));
+
+        // It is the same sound however the buffer is cut, and another
+        // than the piece that stays at home.
+        let render = |text: &str, frames: usize| {
+            let mut engine = AmbientEngine::with_piece(config, Piece::parse(text).unwrap());
+            let mut out = vec![0.0; 36 * RATE as usize * 2];
+            for block in out.chunks_mut(frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let moved = render(TWO_KEYS, 512);
+        assert_eq!(moved, render(TWO_KEYS, 61));
+        let stays = TWO_KEYS.replace("key f# major", "");
+        assert_ne!(moved, render(&stays, 512));
+        // A key that is the piece's own changes nothing at all.
+        let said = TWO_KEYS.replace("key f# major", "key c major");
+        assert_eq!(render(&said, 512), render(&stays, 512));
+    }
+
+    #[test]
+    fn a_part_played_by_the_pad_follows_a_section_into_its_key() {
+        // The same loops handed to the pad of the written pieces: the
+        // notes are the loops', so they are in the key of the section.
+        let text = TWO_KEYS.replace("loops 4", "loops 4\n instrument polysynth");
+        let config = AmbientConfig {
+            seed: 4,
+            sample_rate: RATE,
+            density: 1.0,
+            ..AmbientConfig::default()
+        };
+        let mut engine = AmbientEngine::with_piece(config, Piece::parse(&text).unwrap());
+        let mut second = vec![0.0; RATE as usize * 2];
+        for _ in 0..24 {
+            engine.render(&mut second);
+        }
+        assert_eq!(engine.conductor.root(), 6);
+        let mut allowed = engine.conductor.allowed(Notes::Consonant);
+        allowed.extend(engine.conductor.allowed(Notes::Colour));
+        assert!(
+            engine
+                .played
+                .iter()
+                .all(|note| allowed.contains(&note.rem_euclid(12))),
+            "{:?}",
+            engine.played
+        );
+        // And the pad is heard playing them.
+        assert!(second.iter().any(|sample| sample.abs() > 1e-4));
+    }
+
+    #[test]
+    fn a_section_is_entered_in_the_mood_it_names() {
+        let text = TWO_KEYS
+            .replace(
+                "key f# major",
+                "atmosphere cave\n intensity 0.9\n density: 0.2 > 0.8",
+            )
+            .replace("[home]", "[home]\n density 0.3");
+        let config = AmbientConfig {
+            seed: 4,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        let mut engine = AmbientEngine::with_piece(config, Piece::parse(&text).unwrap());
+        let mut second = vec![0.0; RATE as usize * 2];
+        engine.render(&mut second);
+        assert_eq!(engine.conductor.density(), 0.3);
+        let neutral = engine.shading_target;
+        // What is asked while a section plays stands until the next.
+        engine.set_density(0.6);
+        engine.render(&mut second);
+        assert_eq!(engine.conductor.density(), 0.6);
+        // A second into the other section: the cave, and a density that
+        // has only begun to rise.
+        for _ in 0..15 {
+            engine.render(&mut second);
+        }
+        let (brightness, _, space) = Atmosphere::CAVE.shading();
+        assert_eq!(engine.shading_target, [brightness, space]);
+        assert_ne!(engine.shading_target, neutral);
+        assert!((0.2..0.3).contains(&engine.conductor.density()));
+        for _ in 0..14 {
+            engine.render(&mut second);
+        }
+        assert!(engine.conductor.density() > 0.7);
+        // The first section says its density again, and no atmosphere:
+        // the cave stays.
+        for _ in 0..2 {
+            engine.render(&mut second);
+        }
+        assert_eq!(engine.conductor.density(), 0.3);
+        assert_eq!(engine.shading_target, [brightness, space]);
     }
 }
