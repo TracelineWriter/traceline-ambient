@@ -3163,6 +3163,7 @@ impl Piece {
         let mut tuning: Option<(usize, String)> = None;
         let mut sits = [Sits::default(); Sits::TRACKS];
         let mut air = 1.0f32;
+        let mut rise = None;
         let mut block = Block::Top;
 
         let tempo_of = |value: &str| -> Read<f64> {
@@ -3650,6 +3651,9 @@ impl Piece {
                 (Block::Top, "air") => {
                     air = range(value, "an air", 0.0, 1.0).map_err(fail)?.0 as f32;
                 }
+                (Block::Top, "rise") => {
+                    rise = Some(range(value, "a rise", 0.0, 30.0).map_err(fail)?.0 as f32);
+                }
                 (Block::Top, "swing") => {
                     swing = Some(range(value, "a swing", 0.0, 0.5).map_err(fail)?.0);
                 }
@@ -3804,7 +3808,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, dip, air, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, dip, air, rise, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, or a section such as [intro]"
                     )))
                 }
             }
@@ -4231,6 +4235,7 @@ impl Piece {
             walls,
             dip,
             air,
+            rise,
         })
     }
 }

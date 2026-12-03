@@ -44,6 +44,8 @@ const AIR_LEVEL: f32 = 0.075;
 const DRY: f32 = 0.7;
 const WET: f32 = 0.28;
 
+/// How long the sound takes to rise from silence as it starts, unless a
+/// piece says its own; see `Piece::rise`.
 const FADE_IN_SECONDS: f64 = 4.0;
 
 /// How much of the bed of air is kept under a band.
@@ -670,6 +672,7 @@ impl AmbientEngine {
         let dip = piece.as_ref().and_then(|piece| piece.dip);
         let tuning = piece.as_ref().map_or(Tuning::EQUAL, |piece| piece.tuning);
         let air_asked = piece.as_ref().map_or(1.0, |piece| piece.air);
+        let rise = piece.as_ref().and_then(|piece| piece.rise);
         // The patches a part's synthesiser takes, if a part plays one.
         let sounds = piece.as_ref().map(|piece| piece.sounds).unwrap_or_default();
         let mixed = piece
@@ -1029,7 +1032,10 @@ impl AmbientEngine {
             line_glide: (1.0 - (-1.0 / (f64::from(MIX_GLIDE_SECONDS) * sample_rate)).exp()) as f32,
             arriving: 0,
             arrive_frames: (ARRIVE_SECONDS * sample_rate) as u32,
-            fade_in_frames: FADE_IN_SECONDS * sample_rate,
+            // Never less than a frame: a piece that starts at once is at
+            // its full level from its second frame, and nothing is
+            // divided by zero.
+            fade_in_frames: (rise.map_or(FADE_IN_SECONDS, f64::from) * sample_rate).max(1.0),
         }
     }
 
@@ -1223,7 +1229,9 @@ impl AmbientEngine {
             .as_mut()
             .is_some_and(|written| written.playhead.go_to(&written.piece, section));
         if gone && self.frame == 0 {
-            self.fade_in_frames = ARRIVE_SECONDS * self.sample_rate;
+            self.fade_in_frames = self
+                .fade_in_frames
+                .min(ARRIVE_SECONDS * self.sample_rate);
         }
         gone
     }
@@ -3236,6 +3244,40 @@ mod tests {
                 println!("{track} {octave}: {answers:.0?}");
             }
         }
+    }
+
+    #[test]
+    fn a_piece_says_how_long_it_takes_to_rise() {
+        const HELD: &str = "tempo 60\n[a]\nbars 4\nlead: a3:16";
+        let heard = |text: &str| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(AmbientConfig::default(), piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 6];
+            engine.render(&mut out);
+            out
+        };
+        let energy = |out: &[f32], from: usize, to: usize| -> f64 {
+            out[2 * 48_000 * from..2 * 48_000 * to]
+                .iter()
+                .map(|&sample| f64::from(sample * sample))
+                .sum()
+        };
+        let usual = heard(HELD);
+        // Not said, it is the engine's usual.
+        assert_eq!(usual, heard(&format!("rise 4\n{HELD}")));
+        // A piece that starts at once is, in its first second, what the
+        // usual one only is once it has risen: the same note is held.
+        let at_once = heard(&format!("rise 0\n{HELD}"));
+        assert!(at_once.iter().all(|sample| sample.is_finite()));
+        let (first, later) = (energy(&at_once, 0, 1), energy(&usual, 4, 5));
+        println!("first second at once {first:.4}, fifth of the usual {later:.4}");
+        assert!(first > 0.5 * later, "{first} {later}");
+        assert!(energy(&usual, 0, 1) < 0.05 * later);
+        // Once both have risen they are as loud as each other.
+        let (one, other) = (energy(&usual, 5, 6), energy(&at_once, 5, 6));
+        assert!((one / other - 1.0).abs() < 0.02, "{one} {other}");
+        let error = Piece::parse(&format!("rise 40\n{HELD}")).unwrap_err();
+        assert!(error.message.contains("rise"), "{error}");
     }
 
     #[test]
