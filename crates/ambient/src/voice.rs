@@ -253,6 +253,13 @@ impl Sustained {
         Self { tone, timbre }
     }
 
+    /// Moves it to another pitch, at once: for a layer that is silent
+    /// when it is asked. Allocation-free.
+    pub(crate) fn retune(&mut self, hz: f64, sample_rate: f64) {
+        self.tone.set_frequency(hz, sample_rate);
+        self.timbre.tune(hz, sample_rate);
+    }
+
     pub(crate) fn control(&mut self, dt: f32, brightness: f32) {
         let ratio = self.timbre.control(dt, brightness, true);
         self.tone.float(ratio);
@@ -388,6 +395,18 @@ impl LoopVoice {
             self.countdown -= 1;
             false
         }
+    }
+
+    /// The frames to count before the loop comes round: none on the
+    /// frame it does.
+    pub(crate) fn frames_to_loop_point(&self) -> u64 {
+        self.countdown
+    }
+
+    /// Counts `frames` at once, as `at_loop_point` does one by one; never
+    /// more than `frames_to_loop_point` says, so that no turn is missed.
+    pub(crate) fn count(&mut self, frames: u64) {
+        self.countdown -= frames.min(self.countdown);
     }
 
     /// Moves the voice's slow parts forward by `dt` seconds: its timbre,
