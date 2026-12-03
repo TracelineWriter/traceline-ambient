@@ -29,8 +29,8 @@
 # on singers. Heard so: where the line came round, the octave down
 # from the last note to the first was linked, and too abruptly. The
 # last note now ends before the bar line and the voice lets go at once,
-# so each phrase starts from silence: heard, better. The author has not
-# said how the two vowels sound, now that they are two.
+# so each phrase starts from silence: heard, better. Heard again the
+# same day: how the vowels are handled suits the author.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \

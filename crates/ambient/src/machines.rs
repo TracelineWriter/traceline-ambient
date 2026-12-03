@@ -692,6 +692,80 @@ const MOUTH_APART: f32 = 1.25;
 /// How near its shape a moving mouth is counted as there, in hertz.
 const MOUTH_THERE: f32 = 0.5;
 
+// The `voice` wave: what it takes from singing.
+//
+// A synthesiser on the `voice` wave is a singer alone: cords, which are
+// a sawtooth under a top, then a whole mouth of five bands one after
+// the other. Each rule below was taken from recordings of singers held
+// beside the voice, or from what is written on singing, and each has
+// one owner, named here; the figures and where they come from are on
+// that owner. What the author's ear said of each is in the roadmap.
+//
+// How hard it sings. One number, the effort, from 0 to 1: the strength
+// of the note, the level of the part and how far a swelling note has
+// swollen. It is counted in `Mono::tick` and everything that follows
+// strength is read from it.
+//
+// - A note has its colour from its first instant. While it is held the
+//   effort is what the note was asked for, not how loud it has got to:
+//   a note that brightens as it grows louder starts as a flute's.
+// - Sung softly a voice has little above its note, sung hard all of
+//   it: the top over the cords, [`CORDS_SOFT`] to [`CORDS_OPEN`].
+// - Sung softly it has more breath, and the breath comes in puffs, one
+//   to each turn of the cords: [`BREATH_SOFT`].
+// - Cords that barely close damp what rings above them: sung softly,
+//   the bands of the mouth from the third up are blunter and the air
+//   above them less, [`MOUTH_SOFT`], [`AIR_SOFT`] and [`AIR_HARD`], in
+//   `Mouth::press`.
+//
+// The mouth, in `Mouth::shape`.
+//
+// - Its five bands are a singer's, by voice and by vowel:
+//   `Singer::sung`.
+// - Going up, a singer keeps the first band over the note, by opening
+//   the mouth: [`MOUTH_OVER`]. A band on the note itself leaves one
+//   harmonic, a flute's.
+// - A mouth opened so rings less: [`MOUTH_OPENED`].
+// - Opening it turns every vowel towards « a »: the second band rises
+//   with the first, all the way on « a » and « o », less on « u »,
+//   whose round lips hold it down, [`follows`] and [`MOUTH_FOLLOWED`].
+// - Two bands never sit on one another: [`MOUTH_APART`].
+// - A singer has a ring near 3 kHz whatever the vowel, a peak with a
+//   hollow under it, and more of it the harder they sing:
+//   [`RING_SHARP`], [`RING_SOFT`] and [`RING_HARD`].
+// - A voice has a little air above its last band: [`MOUTH_AIR`].
+// - The mouth moves from one vowel to the next; it does not jump.
+//
+// The pitch.
+//
+// - A voice never jumps from a note still sounding to the next. It
+//   carries its pitch there in some 60 ms and goes a little past the
+//   note before settling, whether or not the note is marked as slid
+//   into; its waver goes on through the link, and the note is not
+//   struck again: [`LINK_RATE`] and [`LINK_DAMPING`], in `Mono::tick`.
+// - A note that starts from silence starts a little under and comes
+//   up, and a held note wanders a few cents: the part's `drift`, with
+//   [`SCOOP_CENTS`] and [`DRIFT_CENTS`].
+// - The waver is never quite regular, now faster and shallower, now
+//   slower and deeper, on a pitch that trembles: [`VIBRATO_UNEVEN`],
+//   [`VIBRATO_UNEVEN_DEPTH`] and [`TREMOR_CENTS`].
+//
+// What the piece decides, and the engine does not: how wide and how
+// fast the waver is and how late it comes; which vowels, in what
+// order; how fast a note comes up and lets go. A phrase ends in a
+// silence written in the piece, where a singer breathes: a note
+// written up to the next one is linked to it, however far the leap.
+// Detached notes are written short, with a silence after each, and a
+// sound that lets go at once.
+//
+// Measured on singers and not here: a waver that widens through a soft
+// note; a note started from above as often as from under; a pitch that
+// wanders as far as theirs; a breath in before a phrase; a pitch that
+// leans the other way just before a note changes; a leap carried more
+// slowly than a step. And the cords are not a pulse with a time shut
+// and a time open, nothing says a consonant, and the vowels go round
+// in an order where words would be written under the notes.
+
 /// The cords of the `voice` wave. A sawtooth has every harmonic at full
 /// strength however it is played; a voice sung softly has little above
 /// its note and a voice sung hard has all of it. The sound is passed

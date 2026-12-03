@@ -3152,7 +3152,7 @@ the note. Measured on the sketch: 35 to 165 ms a link, 50 at the
 median. Shipped pieces and heard sketches render as they did, to the
 bit. **Heard, the same day, beside the link twice as long: better.**
 
-**The mouth opens by vowel** (the same day, not heard). What is
+**The mouth opens by vowel** (the same day). What is
 written on sopranos says that going up they bring the first band of
 the mouth onto the note by dropping the jaw, that every vowel then
 turns towards « a », and that « i », « a » and « u » stay themselves
@@ -3163,9 +3163,11 @@ Measured at C5 against the nine singers: the second harmonic is 13 dB
 under the first on « u », theirs 11 to 12, and level with it on « o »,
 theirs 0 to 3 under; on the swelling « a » near F5 it is 5 dB under,
 where it was 10. « e » and « i » are left as they were, unmeasured.
+**Heard later the same day, in `voice-cords.txt`: how the vowels are
+handled suits the author.**
 
-**Detached notes, placed as a soprano places them** (the same day,
-not heard). Measured on a recording of 1953 of an aria known for
+**Detached notes, placed as a soprano places them** (the same day).
+Measured on a recording of 1953 of an aria known for
 them, with its orchestra, so roughly: eight high Cs in a row come one
 every 195 ms, each sounds about 125 ms, two thirds of its time, with
 45 to 65 ms of silence. Nothing of this is in the engine: it is how
@@ -3175,7 +3177,8 @@ letting go in 0.012 s; measured on the voice alone its notes sound
 114 ms, one every 195, and fall 66 dB between two. One thing the
 engine already does that matters here: a voice links any note that
 starts while another sounds, so a note meant detached must have
-fallen silent.
+fallen silent. **Heard later the same day: the detached notes suit the
+author.**
 
 **Heard with the vowels, the same day: where the line comes round,
 from its last high note down to its first low one, not everything can
@@ -3191,6 +3194,71 @@ changed in the engine. **Heard, the end of the line and its start
 again, linked then with the breath: better.** What this leaves open: a wide
 leap written without a silence is still linked in the same 60 ms as a
 step, and goes a seventh of the leap past its note.
+
+**How a held note starts, wavers and ends, measured and not heard**
+(the same day; nothing changed). The nine women's long notes, 66 to 93
+of them a way of singing, beside six notes of the voice held soft,
+medium and loud with the sound of `voice-cords.txt`, dry. A median,
+then where the middle three fifths of the notes fall. A waver's width
+is counted either side of the note.
+
+| | Singers, loud | Singers, soft | Singers, swelling | The voice, soft to loud |
+| --- | --- | --- | --- | --- |
+| The waver's width, in cents | 96 (81 to 127) | 73 (53 to 130) | 92 (69 to 108) | 17 to 61 |
+| Its width early in the note, then late | 87, 97 | 58, 106 | 56, 100 | 15, 17 to 53, 66 |
+| Its rate, in Hz | 5.4 (5.0 to 5.7) | 5.0 (4.9 to 5.7) | 4.9 (4.8 to 5.9) | 5.5 |
+| The level moving with it, in dB | 1.5 (1.0 to 2.4) | 1.5 (0.9 to 2.2) | 1.5 (1.0 to 2.0) | 0.2 to 0.6 |
+| The slow wander of the pitch, in cents | 14 (12 to 19) | 13 (10 to 19) | 14 (10 to 18) | 2 to 5 |
+| The pitch unsteady under 50 ms, in cents | 2.7 | 1.9 | 2.1 | 0.9 to 1.3 |
+| Where the pitch starts, in cents from the note | 10 (-48 to 67) | 38 (-24 to 107) | 23 (-46 to 71) | -11 to -18 |
+| The pitch on its note after, in ms | 105 (0 to 211) | 95 (0 to 185) | 80 (2 to 181) | 0 |
+| The level up, from 20 dB under to 3, in ms | 160 (44 to 215) | 198 (30 to 305) | 315 (122 to 428) | 65 to 100 |
+| The level down by 20 dB, in ms | 65 (35 to 138) | 140 (60 to 185) | 175 (130 to 205) | about 230 |
+
+What it says. The singers' waver is wide however softly they sing,
+three quarters of a tone to a tone from top to bottom, where the sketch
+asks the voice for a quarter of that when soft and two thirds when loud; a soft
+note's waver nearly doubles as the note goes on, a loud one's is there
+from the start. Its rate does not move through a note. Their level goes
+up and down with the waver three times more than the voice's, and with
+the pitch on some notes, against it on others: it is the harmonics
+passing over the bands of the mouth, which the voice has, and a part
+of the gap is only its narrower waver. Their pitch wanders three to
+five times further than `drift 0.5` takes the voice, and is twice as
+unsteady from one instant to the next. A singer starts a note from
+either side, as often above as under and by up to a quarter tone, and
+is on it in a tenth of a second; the voice always starts some
+15 cents under. Sung with no waver, the same singers wander 6 cents and
+are unsteady by 0.6: the waver and the unsteadiness come together. The
+voice comes up twice as fast as they do, which is the attack the
+author's ear halved against the flute, and is not to be undone by this
+measure. Where the pitch goes as a note ends was measured and is not
+kept: the voice shows the same figure on a loud note, so it is the
+waver cut at any point of its turn.
+
+What is written agrees on the waver: 5 to 6 turns a second, 50 to 100
+cents either side for singers of opera, women the widest, and a singer
+changes its width far more than its rate; a voice made too regular,
+with less of the unsteadiness from one turn of the cords to the next
+than a singer has, is the one heard as made. Teachers name three ways
+of starting a note, on a breath, on closed cords, and balanced between
+the two, and the same three of ending one; the voice has one of each.
+
+Where each would live. In the piece, today: the width of the waver
+(`vibrato`), how late it comes, the attack and how fast a
+note lets go. In the engine, and not there: a waver that widens
+through a soft note; a start from above as well as under; more wander
+and more unsteadiness than `drift` gives, tied to the waver; a start
+on a breath.
+
+A sketch of the first: `pieces/sketches/voice-waver.txt` is
+`voice-cords.txt` with the waver from 0.036 to 0.047 of the pitch,
+which measured on held notes is the singers' 73 to 96 cents. A `drift`
+of 1 in place of 0.5 was measured beside it and left out: the pitch
+wanders one cent further. **Heard the same day, after the voice as it
+was, in one file: better.** The rules the voice takes from singing are
+now gathered in one comment above its cords in `machines.rs`, each
+with the constant that owns it; a render is the same to the bit.
 
 Left, on breath: a singer breathes in before a phrase, and what is
 written on speech says longer and deeper before a longer sentence;

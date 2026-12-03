@@ -10,7 +10,8 @@
 #
 # The line is not the aria's: eight Cs, a leap to the F above and down
 # again, twice, then a held note, after a bar of the strings alone. All of it on « a », the vowel a
-# soprano's others turn into up there. Not heard.
+# soprano's others turn into up there. Heard on 2026-12-03: the
+# detached notes suit the author.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
