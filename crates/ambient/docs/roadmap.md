@@ -1863,6 +1863,16 @@ What is left, by what the sketches ran into:
   it rose from silence over four seconds, as every piece does that
   says nothing, which swallowed the riff's first bars. It now says
   `rise 0`; measured, its first stroke is whole. Not heard yet.
+  **Heard by the author** after that: the theme's sound is shrill and
+  annoying, and not as worked as a finished record's. Measured under
+  the theme, it stood 5 to 6 dB over everything else from 1 to 3 kHz
+  and had nothing under 500 Hz. Three sounds were proposed, as loud to
+  0.2 dB: its top taken off, a swaying square, and two layers.
+  **The author chose the third by ear** (`foundry-lead-stacked.txt`):
+  the saws under a filter an octave lower, with no resonance and half
+  the drive, and the same notes an octave under them on a square, a
+  line of the piece's own. It is level with the rest from 2 to 3 kHz
+  and has a body from 250 to 500 Hz.
   Not said: whether the piece through holds with its new theme and
   its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
