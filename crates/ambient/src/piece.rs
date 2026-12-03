@@ -753,12 +753,24 @@ impl Layer {
     }
 }
 
-/// A line a piece declares for itself: the name it goes by, which of the
-/// three synthesisers it is made as, and how it is set.
+/// Which synthesiser a line is made as: what one of the five is, and
+/// what a line of the piece's own says it is like.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Like {
+    Sequence,
+    Bass,
+    Lead,
+    /// The pad, which only a line of the piece's own can be like: a
+    /// chord that swells in, with more notes to itself.
+    Pad,
+}
+
+/// A line a piece declares for itself: the name it goes by, which
+/// synthesiser it is made as, and how it is set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Named {
     pub(crate) name: Label,
-    pub(crate) like: Layer,
+    pub(crate) like: Like,
     pub(crate) patch: Patch,
 }
 
@@ -1150,15 +1162,17 @@ impl Sounds {
         })
     }
 
-    /// Which of the three synthesisers a line is made as: itself for
-    /// one of the five, and for a line of the piece's own the one it
-    /// says it is like.
-    pub(crate) fn like(&self, layer: Layer) -> Layer {
+    /// Which synthesiser a line is made as: its own for one of the
+    /// five, and for a line of the piece's own the one it says it is
+    /// like.
+    pub(crate) fn like(&self, layer: Layer) -> Like {
         match layer {
+            Layer::Sequence | Layer::Sequence2 => Like::Sequence,
+            Layer::Bass => Like::Bass,
+            Layer::Lead | Layer::Lead2 => Like::Lead,
             Layer::Named(place) => {
-                self.named[usize::from(place)].map_or(Layer::Lead, |line| line.like)
+                self.named[usize::from(place)].map_or(Like::Lead, |line| line.like)
             }
-            fixed => fixed,
         }
     }
 
@@ -2614,7 +2628,7 @@ impl Piece {
                 line: name,
                 seconds: seconds
                     * held(
-                        line,
+                        self.sounds.like(line),
                         self.sounds.patch(line).length,
                         self.sounds.recorded(line),
                     ),
@@ -3247,7 +3261,7 @@ const JOINED: f64 = 1.02;
 /// unless the line says less, and nothing over. What a joined note has
 /// over its length would be the start of what follows in the recording,
 /// heard under the next note.
-fn held(layer: Layer, said: f32, recorded: bool) -> f64 {
+fn held(like: Like, said: f32, recorded: bool) -> f64 {
     if recorded {
         return if said > 0.0 {
             f64::from(said.min(1.0))
@@ -3260,10 +3274,10 @@ fn held(layer: Layer, said: f32, recorded: bool) -> f64 {
     } else if said > 0.0 {
         f64::from(said)
     } else {
-        match layer {
-            Layer::Sequence | Layer::Sequence2 => 0.75,
-            Layer::Bass => 0.9,
-            Layer::Lead | Layer::Lead2 | Layer::Named(_) => JOINED,
+        match like {
+            Like::Sequence => 0.75,
+            Like::Bass => 0.9,
+            Like::Lead | Like::Pad => JOINED,
         }
     }
 }
@@ -3669,7 +3683,7 @@ impl Playhead {
                 let note = ladder(&chord[..count], rank) + 12 * arp.octave;
                 if (12..=120).contains(&note) {
                     let share = held(
-                        Layer::Sequence,
+                        Like::Sequence,
                         said(Layer::Sequence),
                         piece.sounds.recorded(Layer::Sequence),
                     );

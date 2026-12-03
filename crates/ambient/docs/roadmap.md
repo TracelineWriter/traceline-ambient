@@ -2265,10 +2265,33 @@ it holds. Nothing was said of the slide apart from the echo, nor of
 one version against the other. The piece that ends and the one started
 far in were measured and not heard.
 
+Built on 2026-12-03 after that, a line like the pad: `like pad` gives
+a line the pad's usual settings, a chord that swells in and dies
+slowly, eight notes to itself where the others have four, and all of
+the pump unless told. It is the synthesiser a generated part already
+had for a pad, set by the line's own block. The strings were left out:
+their sound is not set as a synthesiser's is, and `instrument
+ensemble` already gives a line a string machine.
+
+Measured: with the same chords such a line is as loud as the pad, to
+a hundredth; and a note of it after a silence is a fifth as loud in
+its first tenth of a second as half a second later, where one like the
+sequence is nine tenths. A sketch, `cast-pad`, plays four bars of
+chords over the bass and the drums of `cast`, on the pad and then on
+such a line: there, with the room, the line is 1 dB under the pad, and
+what its two sides do not share is 9 dB under what they share, where
+the pad's is 4 dB under: it is narrower, as said.
+
+Heard by the author on 2026-12-03, the two one after the other, twice:
+it holds. Nothing was said of the line being narrower than the pad, nor
+of one against the other.
+
 Left, of such a line: it has no recorded voice; a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones it
-stands between the two sides and not around the listener; none is like
-the pad or the strings; an album cannot hold one for its pieces; and
+stands between the two sides and not around the listener; one like the
+pad stands in one place, where the pad spreads its notes over the two
+sides, and none is like the strings with their `tone` and their
+`phaser`; an album cannot hold one for its pieces; and
 where `check` names the track of a note it calls it « line », and does
 not look for a held note of it that falls and comes back. Of the desk:
 more than one room.

@@ -23,8 +23,8 @@ use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
 use crate::piece::{
-    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Pass, Patch, Played, Sounds, Table, Vowel, Wave,
-    WindProfile,
+    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Like, Pass, Patch, Played, Sounds, Table, Vowel,
+    Wave, WindProfile,
 };
 use crate::piece::{PAN_LEAD, PAN_LEAD2, PAN_SEQUENCE, PAN_SEQUENCE2};
 use crate::rng::Rng;
@@ -113,7 +113,7 @@ const ECHO_LEVEL: f32 = 0.5;
 const HEARD_SECONDS: f32 = 0.03;
 
 /// How much of each reaches the reverberation.
-const PAD_SEND: f32 = 0.3;
+pub(crate) const PAD_SEND: f32 = 0.3;
 pub(crate) const NOTES_SEND: f32 = 0.22;
 const WIND_SEND: f32 = 0.3;
 
@@ -2279,6 +2279,11 @@ const PART_SYNTH_LEVEL: [f32; 3] = [0.23, 0.25, 0.17];
 const PART_PAD_LEVEL: f32 = 0.11;
 const PART_PAD_NOTES: usize = 8;
 
+/// How loud one note is of a line a piece declares like the pad. Set by
+/// measurement, so that such a line is as loud as the pad with the same
+/// chord.
+const LINE_PAD_LEVEL: f32 = 0.115;
+
 /// One of the three synthesisers, for a generated part: the same machine
 /// and the same patch as the written piece's, with a few notes to itself.
 pub(crate) struct PartSynth {
@@ -2325,19 +2330,38 @@ impl PartSynth {
     /// like, set as its own block sets it, with a few notes to itself.
     /// It is as loud as that machine is before its level in the mix,
     /// which whoever plays the line gives it, as it gives it its place.
-    pub(crate) fn line(patch: Patch, like: Layer, sample_rate: f64) -> Self {
+    pub(crate) fn line(patch: Patch, like: Like, sample_rate: f64) -> Self {
         let rate = sample_rate as f32;
         let level = match like {
-            Layer::Sequence | Layer::Sequence2 => SEQUENCE_LEVEL,
+            Like::Sequence => SEQUENCE_LEVEL,
             // The bass is whole on each side, where a line that is
             // placed shares [`PANNED_POWER`] between the two: a line
             // like it, left in the middle, is as loud as it is.
-            Layer::Bass => BASS_LEVEL * (2.0 / PANNED_POWER).sqrt(),
-            Layer::Lead | Layer::Lead2 | Layer::Named(_) => LEAD_LEVEL,
+            Like::Bass => BASS_LEVEL * (2.0 / PANNED_POWER).sqrt(),
+            Like::Lead => LEAD_LEVEL,
+            // So is the pad, whose notes are spread over the two sides.
+            Like::Pad => LINE_PAD_LEVEL * (2.0 / PANNED_POWER).sqrt(),
+        };
+        // A line like the pad has the notes a part's pad has: they are
+        // slow to die, and the next chord comes before the last is gone.
+        let notes = if like == Like::Pad {
+            PART_PAD_NOTES
+        } else {
+            PART_SYNTH_NOTES
         };
         Self {
-            notes: (0..PART_SYNTH_NOTES)
-                .map(|_| Mono::new(patch, rate))
+            notes: (0..notes)
+                .map(|index| {
+                    let mut note = Mono::new(patch, rate);
+                    if like == Like::Pad {
+                        // No two start at the same place in their
+                        // cycle: the same note on two of them is two
+                        // notes, not one louder.
+                        note.saw.phase = (0.137 * index as f32).fract();
+                        note.second.phase = (0.37 + 0.211 * index as f32).fract();
+                    }
+                    note
+                })
                 .collect(),
             next: 0,
             level,
