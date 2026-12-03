@@ -69,6 +69,16 @@ impl Orbit {
         orbit
     }
 
+    /// Puts the source at `turn` of its orbit. A source already there is
+    /// left as it is; one that is moved is heard to go there, not to
+    /// jump.
+    pub(crate) fn face(&mut self, turn: f64) {
+        if turn != self.turn {
+            self.turn = turn;
+            self.advance(0.0);
+        }
+    }
+
     /// Moves the source along its orbit by `dt` seconds and works out what
     /// each ear should now hear. Called at control rate, not per frame.
     pub(crate) fn advance(&mut self, dt: f64) {
