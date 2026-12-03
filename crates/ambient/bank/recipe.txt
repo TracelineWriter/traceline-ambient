@@ -106,6 +106,14 @@ take tuba
 take timpani
 take tremolo-strings
 
+# A voice recorded alone, sung on a short syllable: the soprano of
+# pieces/daemon-eleison.txt until a classical one is found, which no
+# general bank holds. Chosen by ear on 2026-12-03, against the voices on
+# « ooh » and two synthesisers through a mouth; the bank that still makes
+# the two recorded ones is sketches/voices.txt beside this file. It has
+# no name: a piece asks for it by its number.
+take 85
+
 # The string section made to speak on a short note: its notes start where
 # the recording has risen to half its level, rise in a fiftieth of a
 # second and die away in three tenths. Chosen by ear on 2026-11-30, among

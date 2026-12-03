@@ -63,11 +63,13 @@
 # refrain is for a classical soprano; there are to be passages of
 # electronic rock, on a driven guitar that the wall and the low string
 # stand in for as well as they can; and there are to be choirs. The
-# voice here is a synthesiser through a mouth, standing in for her.
+# voice here is the bank's voice recorded alone, standing in for her:
+# chosen by the author on 2026-12-03 among three, the others being
+# sketches/daemon-soprano-oohs.txt and daemon-soprano-singer.txt.
 #
 # Who plays what:
 #
-#   voice               lead, three sawtooths through a mouth
+#   voice               lead, a recorded voice or sawtooths through a mouth
 #   choir               strings, the bank's choir or the string machine
 #   the wall            pad, sawtooths driven together
 #   the low string      sequence2, sawtooths through a fuzz
@@ -146,9 +148,12 @@ c#5:6 g#4:2 c#5:2 e5:6 | -:2 e5:2 g5:6 e5:2 b4:2 -:2 | c#5:6 g#4:2 c#5:2 e5:2 g#
 c#2:2 c#2:2 c#2:2 c#2:2 c#2:2 c#2:2 c#2:2 c#2:2 |
 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 |
 
-# The voice: three sawtooths through a mouth, a slow start and a late
-# waver, far back in the room.
+# The voice: a singer recorded alone, far back in the room. Without the
+# bank, three sawtooths through a mouth, a slow start and a late waver.
+# Its level is the recorded voice's, set by measure to where the
+# synthesiser stood: a recorded voice grows faster with its level.
 [sound lead]
+instrument sampled 85
 wave saw
 voices 3
 detune 5
@@ -165,7 +170,7 @@ vibrato_delay 0.8
 chorus 0.1
 echo 0.5
 reverb 1.4
-level 0.9
+level 0.66
 
 # The timpani. Without a bank, a low thump.
 [sound lead2]
@@ -375,7 +380,7 @@ crash: X............... ................ ................ ................ .....
 [chorus]
 like ground
 lead: refrain
-lead.level: 1.4 > 1.4
+lead.level: 0.83 > 0.83
 
 # The riff, with no voice and no piano, and the march of the choir: the bass and the low string in
 # octaves on a figure of their own, in C sharp with the two notes that
@@ -421,7 +426,7 @@ sequence: [g#2 c#4 d#4 g#4]:6 [c#4 d#4 g#4]:10? | [g#2 c4 d#4 g#4]:6 [c4 d#4 g#4
 sequence.level: 0.72 > 0.72
 pedal: ped:16
 lead: kyrie plea
-lead.level: 1 > 1
+lead.level: 0.7 > 0.7
 bass: c#2:16 c#2:16 c#2:16 c#2:16 c#2:16 c#2:16 g#1:16 g#1:16
 bass.drive: 0.2 > 0.2
 bass.length: 1 > 1
