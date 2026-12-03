@@ -1857,7 +1857,7 @@ string machine, and three drums that share a level. A piece sets how
 loud each is and how much of it goes into the echo and into the room.
 It does not set where one stands between left and right, there is one
 reverberation for all of them, and the dip the engine cuts in the low
-middle cannot be changed. Each of these is a line of
+middle is kept or given up, not moved. Each of these is a line of
 [`notation.md`](notation.md) § *What the format cannot do yet*. Together
 they are one thing a piece cannot do: say what its band is.
 
@@ -1922,6 +1922,20 @@ what they share to 12.3; once the bass and the strings are in, nothing
 measured moves. Left: the bass, the pad, the strings, the drums and
 the echo are not placed by the piece, nor a line given an instrument;
 and a second line stays where it was when its first is moved.
+
+Built on 2026-12-02, one of the engine's own choices as a setting:
+`dip`, in a piece's header, says how much the piece keeps of the dip cut
+in the low middle, from none to all of it. Left unsaid it is what it
+was, all of it under synthesisers and none under a band. Heard: the
+author listened on 2026-12-02 to 25 seconds of Chapel on its recorded
+instruments, from 1:12, with the dip and without it at the same level,
+and chose it without: Chapel now writes `dip 0`. Measured on that
+passage: what the dip took out stood 12 dB under the piece, which has
+2.7 dB more of itself between 250 and 700 Hz without it and is 1 dB
+louder. Chapel was not heard whole without it, nor on the instruments
+that stand in for a bank. No other piece writes it: Solstice and the
+other pieces for recorded instruments were not tried. Left: where the
+dip is cut and how wide are the engine's.
 
 ## A live side: the music follows events
 
