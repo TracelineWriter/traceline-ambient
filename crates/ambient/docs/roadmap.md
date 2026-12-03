@@ -1554,7 +1554,22 @@ not tried, and no ear asked for it.
   the riff and the choir's passages went into it, where each went is
   not the author's choice yet, and its levels are a measure's. The
   author means the refrain for a classical soprano and the wall for a
-  real driven guitar: both are synthesisers here.
+  real driven guitar: the wall is a synthesiser here.
+- **A recorded voice for the soprano of « Daemon Eleison ».** No
+  general bank holds a classical soprano. Three sketches on
+  2026-12-03, `pieces/sketches/daemon-soprano-*.txt`, each the two
+  themes and the refrain: the general bank's voice recorded alone, its
+  voices on « ooh », and the synthesiser made one singer. **Heard by
+  the author that day**, against the piece's three sawtooths through a
+  mouth, the voices matched by measure within a decibel: the voice
+  alone. It is in our bank, asked for by its number, 85, and is the
+  piece's voice; without the bank the sawtooths still sing. Measured
+  there, the voice alone: within half a decibel of the old one in the
+  themes and the verse, a decibel to a decibel and a half above it in
+  the two refrains, which is the level the sketch was heard at.
+  **Heard by the author that day**, the piece through: it holds. Left: a
+  classical soprano is still to be found, as a recording with a licence
+  that lets it into the bank.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
