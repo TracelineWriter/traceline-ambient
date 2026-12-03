@@ -33,10 +33,13 @@ sub 0.15
 cutoff 1300
 glide 0.1
 
+# Dug around 200 Hz, where the arpeggio and the bass are.
 [sound strings]
 tone 2600
 phaser 0.09
 level 1.2
+eq 200
+eq_gain -6
 
 # The arpeggio alone, with its echo.
 [arp]

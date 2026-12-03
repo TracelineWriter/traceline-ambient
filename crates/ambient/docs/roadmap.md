@@ -1928,9 +1928,10 @@ with its strings dug by 6 dB at 200 Hz: alone they lose 5.4 dB between
 170 and 240 Hz, and the whole 1.4 dB there and 0.4 dB in all. With no
 depth asked, thirty-seven renders are the same to the bit. The author
 played that passage of Lantern on 2026-12-03, as it is and then with
-its strings dug, at the same loudness, and kept the setting; no
-preference between the two was said, so Lantern is left as it is. A
-sketch is in `pieces/sketches/eq.txt`, and no shipped piece uses it.
+its strings dug, at the same loudness, and chose them dug: Lantern is
+the first piece to use it, and is 0.4 dB quieter for it there, the
+level not being made up in the piece. A sketch is in
+`pieces/sketches/eq.txt`.
 Left: more than one bell, a shelf for the top or the bottom, and the
 drums, which have none.
 
