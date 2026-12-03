@@ -554,7 +554,8 @@ Three synthesisers, none of them one of the five, each in its place.
 - **Its name** is one word of letters without accents, digits and
   dashes, 24 at most, that does not start with a digit and is not
   already a track, a machine or a sound of the engine's. A piece
-  declares up to eight.
+  declares up to eight, and a section may write them all beside the
+  thirteen tracks of the cast.
 - **`like`** says which synthesiser the line is made as: `sequence`,
   `bass` or `lead`, a lead if it is not said. It comes first in the
   block. The line starts from the usual settings of that machine, not
@@ -566,8 +567,12 @@ Three synthesisers, none of them one of the five, each in its place.
   chorus, a `cloud`, `level`, `echo`, `reverb`, `still`. Its `pan` is
   the middle, `0`, unless the block says where it stands. An
   `instrument` gives the line to an instrument, as it does
-  [one of the five](#an-instrument-in-place-of-a-synthesiser): it then
-  stands where the instrument puts it, out of the echo.
+  [one of the five](#an-instrument-in-place-of-a-synthesiser): it is
+  then out of the echo, and stands where the instrument puts it unless
+  the block says a `pan`, which moves it to one side: what its two
+  sides share goes there, and what sets them apart narrows on the way.
+  Two lines on one instrument, one each side, are a part played twice,
+  as a rhythm guitar is.
 - **A curve** moves any of them, written with the line's name:
   `hook.cutoff: 400 > 1600`. And the line is heard alone or left out by
   that name: `solo hook`.

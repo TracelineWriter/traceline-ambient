@@ -1597,6 +1597,38 @@ not tried, and no ear asked for it.
   the two sides; and the author's question, whether recorded guitars
   could refine the engine's wall: these cannot, a chord of them being
   three driven notes and not strings driven together.
+- **An instrument on a line of the piece's own is set to one side.**
+  Built on 2026-12-03, for the guitar on the wall of « Daemon Eleison »,
+  which stood in the middle whatever its block said. The `pan` of such
+  a line now moves the instrument that plays it: what its two sides
+  share goes to that side at equal power, and what sets them apart
+  narrows on the way. At 0, or left unsaid, nothing is touched: every
+  piece renders as it did, checked to the bit on « Daemon Eleison ». A
+  section also has a place for every line a piece declares, eight
+  beside the thirteen of the cast, where a fourteenth track was
+  refused. Measured on the guitar alone at a `pan` of 0.8, the room
+  included: the far side is 9 to 11 dB under the near one. Three
+  sketches, `pieces/sketches/daemon-wide-*.txt`, each the first refrain
+  and the riff: the guitar played twice, one each side, the right one
+  with its chord turned over; two guitars, a distortion and an
+  overdrive; and three, the middle kept. The guitars together are as
+  loud as the one, by measure. **Heard by the author that day**: the
+  choice was hard; the two guitars drew the most, but for a dark one
+  to the left and a bright one to the right. Measured on it, the
+  guitars alone: the left has 2.7 dB more under 250 Hz, the right
+  1.2 dB more between 1 and 4 kHz. A fourth sketch,
+  `daemon-wide-quad.txt`, gives each side both guitars, each playing
+  the chord as written on one side and turned over on the other: the
+  sides then weigh the same within a decibel. Heard against the two
+  guitars, and taken: it is in the piece, and our bank takes the
+  overdrive, 29. Its guitars are 1.5 dB over the piece's one guitar in
+  the refrain and 0.7 dB under it in the riff, which one level could
+  not bring closer. Not heard: the whole piece with it. **Said by the
+  author as it went in: the sound is still a little mushy at times**,
+  and is to be worked on; where and when was not said. Left: an
+  instrument on one of the five machines' lines is not moved, a `pan`
+  there meaning the machine's; and for headphones a moved line stands
+  between the two sides, as for loudspeakers.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
