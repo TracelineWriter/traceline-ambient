@@ -52,7 +52,7 @@
 //! | `cloud` | a cloud of grains: a sound's last seconds played back as many short pieces of it, and held |
 //! | `vocoder` | a recorded voice that shapes a line: the line's notes give the pitch, the voice the articulation |
 //! | `wavetable` | the `table` wave of those synthesisers: the rows of shapes, and how one is read between two |
-//! | `piano` | the engine's own piano: a grand played from a table of its partials, which `tools/piano-model` writes and `assets/piano` holds |
+//! | `piano` | the engine's own piano: a grand played from a table of its partials, which `tools/piano-model` writes and `assets/piano` holds; and its free strings, which answer under the pedal |
 //! | `place` | rain, air, fire, drips and birdsong, from noise |
 //! | `reverb` | the space |
 //! | `spatial` | placement around the head, for headphones |

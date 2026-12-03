@@ -1863,9 +1863,11 @@ the pedal is holding, and the pedal comes up for the last beat.
   drums and the generated parts.
 - It does not reach past its section: it comes up where the section ends.
 - It falls on the step: `late`, `loose` and `uneven` do not move it.
-- It lets notes ring and does nothing else. With the dampers off, the
-  strings that were not struck answer those that were: that is not there,
-  nor a half pedal.
+- On the engine's `piano`, the strings that were not struck answer those
+  that were for as long as the pedal is down, as a piano's do with its
+  dampers off: quietly, and they stop where the pedal changes or comes
+  up. A bank's piano and `keys` let their notes ring and do nothing else.
+  There is no half pedal.
 
 ### A recording from outside
 
