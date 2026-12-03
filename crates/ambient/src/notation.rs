@@ -2104,6 +2104,7 @@ struct PartDraft {
     breath: f32,
     vibrato: Option<(f32, Option<f32>)>,
     squeeze: Option<(f32, f32, f32)>,
+    touch: f32,
 }
 
 /// The most loops one part, and a whole generated piece, may call for.
@@ -2249,6 +2250,7 @@ fn set_part(part: &mut PartDraft, key: &str, value: &str) -> Read<()> {
                 }
             }
         }
+        "touch" => part.touch = range(value, "a touch", 0.0, 0.9)?.0 as f32,
         "squeeze" => {
             let mut numbers = value.split_whitespace().map(|text| text.parse::<f32>().ok());
             let within = |number: Option<f32>, low: f32, high: f32| {
@@ -2275,7 +2277,7 @@ fn set_part(part: &mut PartDraft, key: &str, value: &str) -> Read<()> {
         }
         _ => {
             return Err(format!(
-                "« {key} » means nothing in a part: expected loops, register, notes, level, shyness, loop, hold, attack, release, figure, contour, spacing, grid, instrument, brightness, breath, vibrato or squeeze"
+                "« {key} » means nothing in a part: expected loops, register, notes, level, shyness, loop, hold, attack, release, figure, contour, spacing, grid, instrument, brightness, breath, vibrato, squeeze or touch"
             ))
         }
     }
@@ -2332,6 +2334,7 @@ fn finish_part(draft: PartDraft) -> Result<Part, PieceError> {
         breath: draft.breath,
         vibrato: draft.vibrato,
         squeeze: draft.squeeze,
+        touch: draft.touch,
         name: draft.name.clone(),
     };
     // A loop must outlast its own music, or it starts on top of itself.
@@ -3472,6 +3475,7 @@ impl Piece {
                         breath: 1.0,
                         vibrato: None,
                         squeeze: None,
+                        touch: 0.0,
                     });
                     block = Block::Part;
                 } else if let Some(motif) = name.strip_prefix("motif ") {
@@ -7404,6 +7408,18 @@ kick: as floor
         assert_eq!(body.vibrato, Some((8.0, Some(5.5))));
         assert_eq!(score.parts[1].vibrato, None);
         assert_eq!(score.drone_instrument, Instrument::Reed);
+        // Its notes are struck alike unless it asks for a touch.
+        assert_eq!(body.touch, 0.0);
+        let touch = |line: &str| {
+            Piece::parse(&text.replace("breath 1.5", &format!("breath 1.5\n{line}")))
+                .map(|piece| piece.score.expect("a score").parts[0].touch)
+        };
+        assert_eq!(touch("touch 0.3"), Ok(0.3));
+        let refused = touch("touch 1").expect_err("too much");
+        assert!(
+            refused.to_string().contains("between 0 and 0.9"),
+            "{refused}"
+        );
         // A part is evened only if it says so, and is given nothing back
         // unless it says how much.
         assert_eq!(body.squeeze, None);

@@ -239,6 +239,18 @@ fn held_frames(voice: &LoopVoice, sample_rate: f64) -> f64 {
     (voice.attack_seconds + voice.hold_seconds) * sample_rate
 }
 
+/// How hard a loop strikes one of its notes beside the part's level: by
+/// chance, softer or firmer by up to `touch` of it. The chance is the
+/// seed's, the loop's and the note's count, and nothing else's: a part
+/// that asks for a touch moves no other draw of the piece.
+fn touched(touch: f32, seed: u64, index: usize, struck: u32) -> f32 {
+    if touch == 0.0 {
+        return 1.0;
+    }
+    let mut rng = Rng::new(seed ^ ((index as u64 + 1) << 32) ^ u64::from(struck));
+    1.0 + touch * rng.range(-1.0, 1.0) as f32
+}
+
 /// Starts a loop's note on whatever plays its part: the voice itself, or
 /// the player the part hands its notes to.
 fn sound(
@@ -662,6 +674,11 @@ pub struct AmbientEngine {
     /// The compressor of each part that asks for one, and what the part
     /// has played in the frame being made, which it is given whole.
     squeezes: Vec<Option<Squeeze>>,
+    /// How unevenly each part strikes its notes, the notes each loop has
+    /// started, and what the chance of it is drawn from.
+    touches: Vec<f32>,
+    struck: Vec<u32>,
+    touch_seed: u64,
     squeezed: Vec<(f32, f32)>,
     /// What each part measures where its compressor sits, once
     /// [`AmbientEngine::measure_parts`] asked for it; empty until then.
@@ -1070,6 +1087,7 @@ impl AmbientEngine {
             frame: 0,
             conductor,
             ringing: vec![0; voices.len()],
+            struck: vec![0; voices.len()],
             #[cfg(test)]
             played: vec![0; voices.len()],
             voices,
@@ -1163,6 +1181,8 @@ impl AmbientEngine {
                 })
                 .collect(),
             squeezed: vec![(0.0, 0.0); score.parts.len()],
+            touches: score.parts.iter().map(|part| part.touch).collect(),
+            touch_seed: config.seed,
             part_meters: Vec::new(),
             heard_moving: false,
             heard_glide: (1.0 - (-1.0 / (HEARD_SECONDS * sample_rate)).exp()) as f32,
@@ -1906,11 +1926,18 @@ impl AmbientEngine {
                 {
                     self.played[index] = note;
                 }
+                let touch = touched(
+                    self.touches[voice.part],
+                    self.touch_seed,
+                    index,
+                    self.struck[index],
+                );
+                self.struck[index] = self.struck[index].wrapping_add(1);
                 if !self.skimming {
                     sound(
                         voice,
                         note,
-                        gain * crowd,
+                        gain * crowd * touch,
                         self.sample_rate,
                         &mut self.players,
                     );
@@ -2172,11 +2199,18 @@ impl AmbientEngine {
                             {
                                 self.played[index] = note;
                             }
+                            let touch = touched(
+                                self.touches[voice.part],
+                                self.touch_seed,
+                                index,
+                                self.struck[index],
+                            );
+                            self.struck[index] = self.struck[index].wrapping_add(1);
                             if !self.skimming {
                                 sound(
                                     voice,
                                     note,
-                                    gain * crowd,
+                                    gain * crowd * touch,
                                     self.sample_rate,
                                     &mut self.players,
                                 );
@@ -3152,6 +3186,9 @@ mod tests {
             // A compressor on the part as a whole, loops or player.
             "instrument pad\nsqueeze -40 4",
             "instrument keys\nsqueeze -40 4",
+            // Notes struck unevenly, on the loops or on a player.
+            "instrument pad\ntouch 0.5",
+            "instrument keys\ntouch 0.5",
         ] {
             let out = render(other);
             assert_ne!(out, pad, "{other} changed nothing");
@@ -3165,6 +3202,21 @@ mod tests {
         let squeezed = rms(&render("instrument keys\nsqueeze -40 4"));
         assert!(squeezed < rms(&render("instrument keys")));
         assert!(squeezed < rms(&render("instrument keys\nsqueeze -40 4 6")));
+        // A touch is the seed's: the same piece is the same render, and
+        // the notes fall where they fell, each only struck otherwise.
+        assert_eq!(
+            render("instrument keys\ntouch 0.5"),
+            render("instrument keys\ntouch 0.5")
+        );
+        for (index, struck) in [(0, 0), (0, 1), (3, 0), (7, 250)] {
+            assert_eq!(touched(0.0, 3, index, struck), 1.0);
+            let touch = touched(0.5, 3, index, struck);
+            assert!((0.5..=1.5).contains(&touch) && touch != 1.0, "{touch}");
+            assert_eq!(touch, touched(0.5, 3, index, struck));
+        }
+        assert_ne!(touched(0.5, 3, 0, 0), touched(0.5, 3, 0, 1));
+        assert_ne!(touched(0.5, 3, 0, 0), touched(0.5, 3, 1, 0));
+        assert_ne!(touched(0.5, 3, 0, 0), touched(0.5, 4, 0, 0));
         // A part is measured where its compressor sits, which changes
         // nothing of what is heard, and only a part that has one says
         // how far it was turned down.
