@@ -1758,8 +1758,15 @@ What is left, by what the sketches ran into:
   four bars of the bass and the kick alone, then the rest at once;
   `foundry-back-echo.txt`, the theme's second idea under the last
   four bars. **The author chose the second by ear**, each heard from
-  the close of the theme to the end. Not said: whether the piece
-  through holds with its new theme and its new return.
+  the close of the theme to the end. Measured on 2026-12-03, under
+  the theme: the piece sits at its ceiling, and the limiter turns the
+  whole of it down by up to 2.2 dB on its loudest strokes, by more
+  than 0.4 dB a tenth of the time. With `clip 3` the deepest dip is
+  0.3 dB and the piece is half a decibel louder; `clip 4` and
+  `clip 6` measure the same. **Heard by the author**, eight bars of
+  the theme with and without it at one loudness: the piece keeps
+  `clip 3`. Not said: whether the piece through holds with its new
+  theme and its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
   written in eighth notes, in the room. Heard beside a recorded closed
   hat: **ours rings more and is higher.** Measured on what was heard:
