@@ -1822,6 +1822,25 @@ fn kits(sounds: &Sounds) -> [DrumKit; Drum::COUNT] {
 /// sequence, the second lead, the pad.
 const SYNTHS: usize = 6;
 
+/// The sounds that have an equaliser: those, then the strings.
+const EQS: usize = SYNTHS + 1;
+
+/// How wide the bell of an equaliser is, as the sharpness of its filter:
+/// about an octave and a half.
+const EQ_WIDTH: f32 = 1.0;
+
+/// A line through its equaliser: the bell around the filter's frequency
+/// raised or lowered. `depth` is the share taken out at its middle, and
+/// less than nothing adds; at nothing the line is not touched, nor the
+/// filter run.
+fn equalised(filter: &mut Filter, line: f32, depth: f32) -> f32 {
+    if depth == 0.0 {
+        line
+    } else {
+        filter.dip(line, depth)
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Mix {
     /// How much of each synthesiser goes into the echo and into the
@@ -1835,6 +1854,11 @@ struct Mix {
     /// How much of each the left side and the right side take: see
     /// [`sides`].
     sides: [(f32, f32); SYNTHS],
+    /// The equaliser of each, and of the strings: where its bell sits,
+    /// in hertz, and the share it takes out there, less than nothing
+    /// where it adds.
+    eq_hertz: [f32; EQS],
+    eq: [f32; EQS],
     /// How much of a cloud of grains each has beside it.
     cloud: [f32; SYNTHS],
     /// How much each gives way under the kick, as a share of what the
@@ -1898,6 +1922,17 @@ impl Mix {
             chorus: synths.map(|patch| patch.chorus),
             still: synths.map(|patch| patch.still),
             sides: std::array::from_fn(|index| sides(index, synths[index].pan)),
+            eq_hertz: std::array::from_fn(|index| {
+                synths
+                    .get(index)
+                    .map_or(sounds.strings_eq, |patch| patch.eq)
+            }),
+            eq: std::array::from_fn(|index| {
+                let decibels = synths
+                    .get(index)
+                    .map_or(sounds.strings_eq_gain, |patch| patch.eq_gain);
+                1.0 - 10f32.powf(decibels / 20.0)
+            }),
             cloud: synths.map(|patch| patch.cloud),
             pump: synths.map(|patch| patch.pump),
             crush: synths.map(|patch| patch.crush),
@@ -1976,6 +2011,11 @@ impl Mix {
             step(&mut self.crush[index], goal.crush[index]);
             step(&mut self.downsample[index], goal.downsample[index]);
             step(&mut self.vocoder[index], goal.vocoder[index]);
+        }
+        // A bell is moved at once and its depth glides.
+        self.eq_hertz = goal.eq_hertz;
+        for index in 0..EQS {
+            step(&mut self.eq[index], goal.eq[index]);
         }
         step(&mut self.drums_crush, goal.drums_crush);
         step(&mut self.drums_downsample, goal.drums_downsample);
@@ -2590,6 +2630,10 @@ pub(crate) struct Machines {
     mix: Mix,
     mix_goal: Mix,
     mix_glide: f32,
+    /// The equaliser of each of [`EQS`], a filter a side, and the hertz
+    /// each was last set to.
+    eqs: [[Filter; 2]; EQS],
+    eq_hertz: [f32; EQS],
     /// Where they are heard from, when the piece is for headphones.
     stage: Option<Stage>,
     /// Where the piece has its lines stand, for a stage made later.
@@ -2673,6 +2717,11 @@ impl Machines {
             mix: Mix::of(sounds),
             mix_goal: Mix::of(sounds),
             mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
+            eqs: std::array::from_fn(|index| {
+                let hertz = Mix::of(sounds).eq_hertz[index];
+                [0, 1].map(|_| Filter::new(hertz, EQ_WIDTH, rate))
+            }),
+            eq_hertz: Mix::of(sounds).eq_hertz,
             stage: None,
             pans: pans(sounds),
             widen: Widen::new(STEREO_BREADTH.0, STEREO_BREADTH.1, rate),
@@ -3072,6 +3121,19 @@ impl Machines {
         };
         self.mix.glide(&goal, self.mix_glide);
         let mix = self.mix;
+        for (index, eq) in self.eqs.iter_mut().enumerate() {
+            if mix.eq_hertz[index] != self.eq_hertz[index] {
+                self.eq_hertz[index] = mix.eq_hertz[index];
+                for side in eq {
+                    side.set(mix.eq_hertz[index], EQ_WIDTH, self.sample_rate);
+                }
+            }
+        }
+        let [eq_left, eq_right] = &mut self.eqs[SYNTHS];
+        let pad = (
+            equalised(eq_left, pad.0, mix.eq[SYNTHS]),
+            equalised(eq_right, pad.1, mix.eq[SYNTHS]),
+        );
         // Under a kick the strings give way, as much as the drums' `pump`
         // says, and each synthesiser takes the share of it that its own
         // sound says: all of it for the bass and the pad unless told,
@@ -3132,6 +3194,11 @@ impl Machines {
                 self.worn_pad[0].tick(poly.0, crush, downsample, WORN_CHORD, rate),
                 self.worn_pad[1].tick(poly.1, crush, downsample, WORN_CHORD, rate),
             );
+            let [eq_left, eq_right] = &mut self.eqs[5];
+            let poly = (
+                equalised(eq_left, poly.0, mix.eq[5]),
+                equalised(eq_right, poly.1, mix.eq[5]),
+            );
             (level * poly.0, level * poly.1)
         } else {
             (0.0, 0.0)
@@ -3155,11 +3222,16 @@ impl Machines {
             Some(vocoder) => vocoder.tick(line, mix.vocoder[which]),
             None => line,
         };
+        // And after it, each through its equaliser.
+        let [eq_sequence, eq_bass, eq_lead, eq_sequence2, eq_lead2, ..] = &mut self.eqs;
         let sequence = worn(0, spoken(0, self.sequence.tick(tone)));
+        let sequence = equalised(&mut eq_sequence[0], sequence, mix.eq[0]);
         let sequence = gives(0) * SEQUENCE_LEVEL * mix.sequence * sequence;
         let lead = worn(2, spoken(2, self.lead.tick(tone)));
+        let lead = equalised(&mut eq_lead[0], lead, mix.eq[2]);
         let lead = gives(2) * LEAD_LEVEL * mix.lead * lead;
         let bass = worn(1, spoken(1, self.bass.tick(1.0)));
+        let bass = equalised(&mut eq_bass[0], bass, mix.eq[1]);
         let bass = gives(1) * BASS_LEVEL * mix.bass * bass;
         // The lead is all but in the middle, a shade to the right, and
         // the sequence leans left without being left there; the echo
@@ -3177,6 +3249,8 @@ impl Machines {
         let (sequence2, lead2) = if self.seconds_awake {
             let sequence2 = worn(3, spoken(3, self.sequence2.tick(tone)));
             let lead2 = worn(4, spoken(4, self.lead2.tick(tone)));
+            let sequence2 = equalised(&mut eq_sequence2[0], sequence2, mix.eq[3]);
+            let lead2 = equalised(&mut eq_lead2[0], lead2, mix.eq[4]);
             (
                 gives(3) * SEQUENCE_LEVEL * mix.sequence2 * sequence2,
                 gives(4) * LEAD_LEVEL * mix.lead2 * lead2,
