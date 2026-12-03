@@ -1185,6 +1185,8 @@ qu'elle s'éteint.
 | `sub` | Part d'un son pur ajouté une octave sous la note | 0 à 1 | 0 | 0.4 | 0 |
 | `pump` | Combien il cède sous la grosse caisse, comme part de ce que demande le `pump` de `[sound drums]`. 1 le prend entier, 0 joue au travers | 0 à 1 | 0 | 1 | 0 |
 | `pan` | Sa place entre la gauche et la droite : -1 est tout à gauche, 0 le milieu, 1 tout à droite. Une séquence ou un solo en a un ; la basse est au milieu et la nappe des deux côtés, et ni l'une ni l'autre ne se déplace. Sans rien dire, chaque ligne est là où elle a toujours été : le solo presque au milieu, la séquence penchée à gauche, et une seconde ligne en face de sa première (`sequence2` à 0.22, `lead2` à -0.22). Où qu'elle soit, une ligne est aussi forte. Au casque, c'est une place autour de l'auditeur, 1 à hauteur de l'oreille droite | -1 à 1 | -0.22 | aucun | 0.05 |
+| `eq` | Position de son égaliseur, en hertz : le milieu d'une cloche, large d'une octave et demie environ, que `eq_gain` monte ou creuse. Elle fait de la place à une autre ligne là où deux s'entassent, ou fait ressortir ce qu'une ligne a là. La nappe en a une aussi. Seul, il ne change rien | 40 à 12000 | 300 | 300 | 300 |
+| `eq_gain` | Les décibels que la cloche ajoute autour de `eq`, ou retire s'il est négatif. À 0 le son n'est pas touché. Le niveau de la ligne n'est pas rattrapé : une ligne creusée est un peu moins forte | -12 à 12 | 0 | 0 | 0 |
 | `level` | Niveau du synthétiseur dans le mixage. 1 est son niveau habituel, 0 le fait taire | 0 à 2 | 1 | 1 | 1 |
 | `strike` | Pour une ligne qui nomme un instrument : la force avec laquelle elle est jouée, à part de son niveau. 1 est la force que lui donne un `level` de 1. 0 ne sépare rien : la ligne est jouée aussi fort que le dit son `level` | 0 à 2 | 0 | 0 | 0 |
 | `length` | Part de sa durée écrite pendant laquelle une note sonne. 1 la lie à la suivante ; 0.5 en est la moitié, et le reste un silence | 0.05 à 1 | 0.75 | 0.9 | 1 |
@@ -1278,7 +1280,7 @@ courbe ne la déplace. Elle s'entend surtout sur un son riche en
 harmoniques : une dent de scie, plusieurs `voices`, une note grave ou
 médium ; une note aiguë a trop peu d'harmoniques pour remplir une bouche.
 
-`[sound strings]` a trois réglages, et prend aussi une `vowel` : avec
+`[sound strings]` a cinq réglages, et prend aussi une `vowel` : avec
 elle, la machine à cordes est un chœur. Il peut aussi nommer un instrument
 qui joue ses accords à la place de la machine : voir
 [Les cordes sur un instrument](#les-cordes-sur-un-instrument).
@@ -1288,6 +1290,8 @@ qui joue ses accords à la place de la machine : voir
 | `tone` | Position du filtre des cordes, en hertz. Plus haut, c'est plus brillant | 40 à 12000 | 2500 |
 | `phaser` | Balayages du phaser par seconde. Plus bas, c'est plus lent et plus profond | 0.01 à 5 | 0.14 |
 | `level` | Niveau des cordes dans le mixage. 1 est leur niveau habituel | 0 à 2 | 1 |
+| `eq` | Position de l'égaliseur des cordes, en hertz : le milieu d'une cloche, comme en a un synthétiseur | 40 à 12000 | 300 |
+| `eq_gain` | Les décibels que la cloche ajoute autour de `eq`, ou retire s'il est négatif. À 0 les cordes ne sont pas touchées | -12 à 12 | 0 |
 
 Un synthétiseur a aussi une **forme d'onde**, qui fait l'essentiel de ce
 qu'il sonne avant tout traitement. `wave` la choisit :
@@ -3127,7 +3131,8 @@ Quelques choix du moteur, utiles à connaître quand on écrit :
   autour de 450 Hz, là où les synthétiseurs tenus s'accumulent, pour que la
   basse sonne profonde et l'aigu dégagé. Un morceau dit ce qu'il en garde
   avec `dip`, dans son en-tête ; où il est taillé, et sur quelle largeur,
-  reste au moteur.
+  reste au moteur. Une ligne se creuse ou se monte seule avec `eq` et
+  `eq_gain`.
 - **Un morceau étroit est élargi, pour les enceintes.** Un morceau porté par
   une basse et un battement a l'essentiel de son son au centre. Le moteur
   écoute la part du son que les deux côtés n'ont pas en commun et, là où

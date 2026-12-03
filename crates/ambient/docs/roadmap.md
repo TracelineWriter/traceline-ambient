@@ -1995,6 +1995,25 @@ that stand in for a bank. No other piece writes it: Solstice and the
 other pieces for recorded instruments were not tried. Left: where the
 dip is cut and how wide are the engine's.
 
+Built on 2026-12-02, of how a line is mixed: `eq` and `eq_gain`, an
+equaliser of one bell on each synthesiser, the pad and the strings,
+about an octave and a half wide, up to 12 dB either way. Measured first,
+on six pieces, each line alone against the whole: under 120 Hz the bass
+is alone, the other lines 13 dB under the whole or far more, so that
+nothing useless is there to cut; between 120 and 600 Hz the sequence,
+the strings and the bass stand within a few decibels of each other, and
+the dip at 450 Hz is cut into all of them at once. Measured on Lantern
+with its strings dug by 6 dB at 200 Hz: alone they lose 5.4 dB between
+170 and 240 Hz, and the whole 1.4 dB there and 0.4 dB in all. With no
+depth asked, thirty-seven renders are the same to the bit. The author
+played that passage of Lantern on 2026-12-03, as it is and then with
+its strings dug, at the same loudness, and chose them dug: Lantern is
+the first piece to use it, and is 0.4 dB quieter for it there, the
+level not being made up in the piece. A sketch is in
+`pieces/sketches/eq.txt`.
+Left: more than one bell, a shelf for the top or the bottom, and the
+drums, which have none.
+
 ## A live side: the music follows events
 
 Today a piece changes with time alone, section after section, and from

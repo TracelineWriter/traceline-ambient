@@ -379,6 +379,11 @@ impl LfoShape {
 /// right, the sequence leaning left without being left there, and a
 /// second line of a kind across from the first. They are what an ear
 /// settled; the mix has them as levels of its own, in `machines`.
+/// Where a line's equaliser sits until a piece says, in hertz, and the
+/// most decibels it may add or take away.
+pub(crate) const EQ_HERTZ: f32 = 300.0;
+pub(crate) const EQ_DECIBELS: f32 = 12.0;
+
 pub(crate) const PAN_SEQUENCE: f32 = -0.22;
 pub(crate) const PAN_LEAD: f32 = 0.05;
 pub(crate) const PAN_SEQUENCE2: f32 = 0.22;
@@ -536,6 +541,13 @@ pub struct Patch {
     /// The bass is in the middle and the pad on both sides, whatever
     /// this says.
     pub pan: f32,
+    /// Where its equaliser sits, in hertz: the middle of the one bell it
+    /// has, about an octave and a half wide. It does nothing until
+    /// `eq_gain` says how much.
+    pub eq: f32,
+    /// How many decibels that bell adds around `eq`, or takes away if
+    /// negative. At `0` the sound is not touched.
+    pub eq_gain: f32,
     /// How much of a cloud of grains is laid beside it, `1` being about
     /// as loud as a full chorus: its last few seconds played back as
     /// many short pieces of it at once, either side of it. The sound
@@ -725,6 +737,10 @@ pub struct Sounds {
     /// reverberation, `1` being their usual.
     pub strings_echo: f32,
     pub strings_reverb: f32,
+    /// The strings' equaliser, as a synthesiser has one: where its bell
+    /// sits, in hertz, and the decibels it adds or takes away.
+    pub strings_eq: f32,
+    pub strings_eq_gain: f32,
     /// How much of the drums goes into the echo and into the
     /// reverberation, and how hard they are driven.
     pub drums_echo: f32,
@@ -860,6 +876,8 @@ pub(crate) enum Setting {
     Reverb,
     Still,
     Pan,
+    Eq,
+    EqGain,
     Cloud,
     Grain,
     Scatter,
@@ -888,7 +906,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 61] = [
+    pub(crate) const NAMED: [(&'static str, Self); 63] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -925,6 +943,8 @@ impl Setting {
         ("reverb", Self::Reverb),
         ("still", Self::Still),
         ("pan", Self::Pan),
+        ("eq", Self::Eq),
+        ("eq_gain", Self::EqGain),
         ("cloud", Self::Cloud),
         ("grain", Self::Grain),
         ("scatter", Self::Scatter),
@@ -962,7 +982,8 @@ impl Setting {
     /// The range the setting must stay in.
     pub(crate) fn range(self) -> (f32, f32) {
         match self {
-            Self::Cutoff | Self::Tone => (40.0, 12_000.0),
+            Self::Cutoff | Self::Tone | Self::Eq => (40.0, 12_000.0),
+            Self::EqGain => (-EQ_DECIBELS, EQ_DECIBELS),
             Self::Opening => (0.0, 12.0),
             Self::Closing => (0.005, 10.0),
             Self::Rising => (0.0, 10.0),
@@ -1097,6 +1118,8 @@ impl Sounds {
                     Setting::Strike => Some(&mut self.strings_strike),
                     Setting::Echo => Some(&mut self.strings_echo),
                     Setting::Reverb => Some(&mut self.strings_reverb),
+                    Setting::Eq => Some(&mut self.strings_eq),
+                    Setting::EqGain => Some(&mut self.strings_eq_gain),
                     _ => None,
                 }
             }
@@ -1158,6 +1181,8 @@ impl Sounds {
             Setting::Reverb => &mut patch.reverb,
             Setting::Still => &mut patch.still,
             Setting::Pan => &mut patch.pan,
+            Setting::Eq => &mut patch.eq,
+            Setting::EqGain => &mut patch.eq_gain,
             Setting::Cloud => &mut patch.cloud,
             Setting::Grain => &mut patch.grain,
             Setting::Scatter => &mut patch.scatter,
@@ -1278,6 +1303,8 @@ impl Default for Sounds {
             reverb: 1.0,
             still: 0.0,
             pan: PAN_SEQUENCE,
+            eq: EQ_HERTZ,
+            eq_gain: 0.0,
             cloud: 0.0,
             grain: 0.25,
             scatter: 0.5,
@@ -1349,6 +1376,8 @@ impl Default for Sounds {
             reverb: 1.0,
             still: 0.0,
             pan: PAN_LEAD,
+            eq: EQ_HERTZ,
+            eq_gain: 0.0,
             cloud: 0.0,
             grain: 0.25,
             scatter: 0.5,
@@ -1431,6 +1460,8 @@ impl Default for Sounds {
                 reverb: 0.0,
                 still: 0.0,
                 pan: 0.0,
+                eq: EQ_HERTZ,
+                eq_gain: 0.0,
                 cloud: 0.0,
                 grain: 0.25,
                 scatter: 0.5,
@@ -1503,6 +1534,8 @@ impl Default for Sounds {
                 reverb: 1.0,
                 still: 0.0,
                 pan: 0.0,
+                eq: EQ_HERTZ,
+                eq_gain: 0.0,
                 cloud: 0.0,
                 grain: 0.25,
                 scatter: 0.5,
@@ -1537,6 +1570,8 @@ impl Default for Sounds {
             strings_played: None,
             strings_echo: 0.0,
             strings_reverb: 1.0,
+            strings_eq: EQ_HERTZ,
+            strings_eq_gain: 0.0,
             drums_level: 1.0,
             drums_echo: 0.0,
             drums_reverb: 0.0,
@@ -4332,6 +4367,8 @@ mod tests {
                     | Setting::Strike
                     | Setting::Echo
                     | Setting::Reverb
+                    | Setting::Eq
+                    | Setting::EqGain
             );
             assert_eq!(has(&mut sounds, Machine::Strings, setting), strings);
             let drums = matches!(
