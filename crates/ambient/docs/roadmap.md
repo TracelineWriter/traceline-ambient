@@ -2318,6 +2318,100 @@ Heard by the author on 2026-12-03, the two one after the other, twice:
 it holds. Nothing was said of the line being narrower than the pad, nor
 of one against the other.
 
+Built on 2026-12-04, for a piece of dark and hard synthesiser music
+that wants many layers: a line like the pad has the pad's `grind`,
+its chord driven as one sound, by the same curve and the same
+loudspeaker; and a piece declares twelve lines where it declared
+eight. Measured: every tracked piece renders as it did, to the bit,
+for loudspeakers and for headphones.
+
+Foundry had ten of them then. Beside the three it had, chosen by ear on a
+copy of the piece that had neither the riff said to each side nor its
+stops emptied: the four lines of « layers-both » and the two pads of
+« pads-both », each of three sketches the author chose among on
+2026-12-02, heard in the piece and kept on 2026-12-03; and a recorded
+guitar muted by the palm on the riff, `chug`, chosen on 2026-12-03
+among three, `pieces/sketches/foundry-guitar-chug.txt`, `-wall`
+and `-both`, the other two heard as sounding good but too messy.
+With the guitar « open » was heard as messy, then three ways at one
+level: the pad driven as one sound leaves « open » and stays in the
+last four bars of « back », where there is no guitar. Joined on
+2026-12-04 with the piece as it had become meanwhile, at the author's
+word: the two lines far to each side are named `call` and
+`answer`, the riff's doubles keeping `left` and `right`; the
+two pads are turned down in the riff's stops as the pad is, and the
+pure tone and the small square rest there. Measured in « open »: the
+stops are 16 to 17 dB under the three bars before them, as they were
+without the new lines, and « riff » and « open » together are 0.6 dB
+louder than they were.
+`check` marks nothing in it but a click at its very start on every
+line, which was there before. Heard by the author on 2026-12-04,
+« riff » and « open », then « back » and « out », each after the same
+bars of the piece without what is joined, at one level: it holds. Not
+heard: the joined piece whole, its « hold » and its theme, nor any of
+it for headphones.
+
+The drums of a written piece may now be read from a bank: `kit sampled
+power` in `[sound drums]`, or in one drum's block, takes them from a
+kit of a bank's percussion, each drum a recording at several strengths.
+Each drum has a player of its own, so that it keeps its level beside
+the others and is driven and worn alone, as a drum of the rhythm box
+is; the pump follows its kick, and a closed hat closes its open one.
+Without a bank that holds the kit the rhythm box plays, the usual one
+or the one named after the kit. Measured on four kits of a general
+bank, nothing driven: their strokes peak where the box's do, and they
+are within two decibels of one another. A piece that names no such kit
+renders as it did, to the bit.
+
+Proposed with it, three sketches of Foundry's riff and its « open » on
+a recorded kit, `pieces/sketches/foundry-kit-*.txt`: « power »,
+« room » and « electronic », nothing else changed. Measured as Foundry
+drives its drums: alone, « power » is as loud as the box, « electronic »
+2.5 dB under it and « room » 4 dB under. Heard on 2026-12-04, the three
+after the box in one file: « power » first, then a doubt, that it is a
+little overdone, between it and « room ». The first file had made
+every version as loud by raising the whole mix, which left the drums
+of « room » 4 dB lower in theirs. Heard again with the drums as loud:
+« power », « room » with its drums at `level 2`, and the kick of the
+one under the snare and the cymbals of the other. « room » is kept.
+Foundry's drums are `kit sampled room` at `level 2`, the box standing
+in without a bank, and our bank takes that kit, 6.5 MB of it. Measured
+on our bank alone: the passage is the one heard, to the bit. Not
+heard: the whole piece on the kit, nor on headphones. Left: `level 2`
+is as far as the level of the drums goes.
+
+A line may now play the rest of a kit: `instrument sampled kit room`
+makes each of its notes one of the kit's keys, a drum a key, struck
+and left to ring whatever the note's length. Measured on a general
+bank's toms: struck hard, `strike 0.8`, they are as loud within a
+decibel as the engine's deep tom on the same line. Proposed with it,
+two sketches of Foundry's « hold » and its theme with the toms of the
+kit « room » in place of the synthesiser's,
+`pieces/sketches/foundry-toms-*.txt`: one from the high tom down, one
+from the middle down. Heard on 2026-12-04 after the synthesiser's toms:
+the first is kept, and Foundry's toms are the kit's, from the high one
+down, wherever it had a fill. Not heard: the whole piece with them.
+
+Proposed on 2026-12-04, three sketches of Foundry's riff and its
+« open » with the guitar placed, where it stood in the middle with
+the bass, the kick and the sequence:
+`pieces/sketches/foundry-guitar-placed.txt`, one guitar to the
+left, across from the small square; `-sides`, two guitars, the
+muted one to the left and another recording, the overdrive, to the
+right; `-octave`, the muted guitar twice, as written to the left
+and an octave over to the right. The same recording on both sides at
+once is one guitar in the middle, so none does that. Measured with
+the bank: the two guitars of a sketch hold together the power the one
+had, and the four passages are as loud to 0.05 dB. A second guitar a
+few thousandths of a second late was not made: `late` cannot name a
+line the piece declares. Heard by the author on 2026-12-04, the three
+after the guitar in the middle, in one file: the two guitars to the
+sides are kept, and Foundry has them, `chug` and `chug2`, its eleventh
+line. Measured there by `check`: the two hold the same power, and the
+overdrive, brighter, stands 2.8 dB over the muted guitar on the
+measure of loudness, as it did when heard. Not heard: the whole piece
+with them, nor for headphones.
+
 Left, of such a line: it has no recorded voice; a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones it
 stands between the two sides and not around the listener; one like the
@@ -2971,10 +3065,50 @@ with `--clip 6`, the highest peak at -1.0 in both, the limiter down by
 down by 5.9 dB where it was 4.6, which is what the last half decibel
 costs without flattening. A master that asks little is tried once, as
 before: Shore and Lantern at -14 come out identical to the bit, Chapel
-one thousandth of a decibel louder. None of these is heard.
-The engine's own flattening is done on the samples, with no finer curve:
-what it adds above half the sample rate folds back, which the soft stage
-of a piece without `clip` does too.
+one thousandth of a decibel louder. Heard on 2026-12-03, the master at
+-7.1 whole, then the theme three times at one level, as the engine
+gives it, at -8.0 and at -7.1: the melody is on the edge of
+saturating, and in the masters only. Measured beside it, what a master
+adds to the theme that is not a change of level stands 31 dB under the
+sound at -10.2 with the limiter alone, 22 dB under at -8.0 and 19 dB
+under at -7.1: the flattening works on the whole mix, and what rides
+on a stroke is flattened with it. The author also heard, perhaps, too
+much air at the start: the pad named « air » is 17 dB under the whole
+where it plays, and what was meant is not known yet.
+The author then said what the saturation is like: as if the bass
+line's vibration merged into the high end. Measured on the theme, what
+a master adds above 1 kHz against what sounds there: 28 dB under at
+-10.2, 23 dB under at -9.3 with `--clip 3`, 17 dB under at -8.0 and
+14 dB under at -7.1. Tried and of little use: the bass without its
+`sub`, and the line under it at half its level as well, bring the last
+figure to 15 dB. Tried by calculation and worse: the low end and the
+rest flattened apart, each with its share of the ceiling. The author
+also had the impression that a master brings the air up: measured, no
+band above 4 kHz rises against the middle, and the high end between
+two strokes comes up by half a decibel. Heard the same day, the theme
+at one level as the engine gives it, at -9.3 and at -8.0: the author
+hears the master at -9.3 as clean. That is how loud this chain takes
+Foundry: louder asks for the level to be won before the mix, sound by
+sound, and not from the whole.
+The author then heard where the vibration is: in the cymbals, very
+loud. Measured on the theme, the drums hold two thirds of what the mix
+has above 5 kHz, their level being set as one for the kick's sake.
+Heard the same day, the theme at -8.0 as it is and with the hat, the
+open hat and the cymbal at a `level` of 0.6: with them lower the
+vibration is gone. The measure of what a master adds above 1 kHz does
+not tell the two apart, 17 dB under the sound in both, so it does not
+say what the ear hears there. Tried by calculation and of little use:
+the drums' peaks held on their own before the mix, by up to 8 dB.
+Tried under the same master and no different by that measure: the bass
+and the drums 2 dB lower. Heard after that, the theme with its cymbals
+lower at -8.0 and at -7.0, at one level: at -7.0 the vibration comes
+back. With its cymbals lower, -8 is how loud this chain takes Foundry
+clean, where it was -9.3. All of that was heard before Foundry had
+its `clip 3`, which is of the same day: what a master of the piece as
+it now is gives has not been measured nor heard. Not heard: Foundry
+whole with its cymbals lower. The engine's own flattening is done on the
+samples, with no finer curve: what it adds above half the sample rate
+folds back, which the soft stage of a piece without `clip` does too.
 
 What is left:
 

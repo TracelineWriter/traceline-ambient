@@ -19,6 +19,11 @@
 #                  most of the weight of a detailed instrument
 #   keys LOW HIGH  the notes kept, as in a0 c7
 #
+# A bank keeps its drum kits apart from its instruments, a whole kit
+# under one number and a drum on each key. One is taken whole:
+#   take kit NAME  by its name, as in « take kit power », or by its number
+#                  among the kits, from 0 to 127
+#
 # A bank says how a recording is played as much as it holds it. A take may
 # say otherwise, and so make another instrument of the same recordings,
 # which then weigh nothing more:
@@ -129,6 +134,14 @@ take 28
 # side of the wall of that piece, since its guitar is set to the sides.
 # Chosen by ear on 2026-12-03, pieces/sketches/daemon-wide-*.txt.
 take 29
+
+# A kit heard with the room it was recorded in, for the drums of
+# pieces/sketches/foundry.txt: « kit sampled room » there. Chosen by ear
+# on 2026-12-04 on that piece's riff, in two rounds: against the rhythm
+# box and the kits named « power » and « electronic »,
+# pieces/sketches/foundry-kit-*.txt, then against « power », found a
+# little overdone, with the two as loud.
+take kit room
 
 # The string section made to speak on a short note: its notes start where
 # the recording has risen to half its level, rise in a fiftieth of a
