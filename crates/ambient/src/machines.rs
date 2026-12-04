@@ -749,6 +749,8 @@ const MOUTH_THERE: f32 = 0.5;
 // - A voice's pitch also sways two to four times a second, and it is
 //   less steady under a waver than without one: [`SWAY_CENTS`] and
 //   [`SWAY_WAVER`], in `Mono::unsteady`.
+// - The top of a voice goes up and down with its waver, up as the
+//   pitch goes up: [`WAVER_TOP`].
 // - The waver is never quite regular, now faster and shallower, now
 //   slower and deeper, on a pitch that trembles: [`VIBRATO_UNEVEN`],
 //   [`VIBRATO_UNEVEN_DEPTH`] and [`TREMOR_CENTS`].
@@ -810,13 +812,31 @@ const TREMOR_CENTS: f32 = 5.0;
 /// waver they have 4.3 and 3.9, the voice 2.0 and 1.0. A turn of their
 /// waver is 5% longer or shorter than the next and 13 to 17% wider or
 /// narrower, the voice's 3% and 8%. A pitch that still is a flute's.
-/// With these, at the `drift` of 0.5 a piece gives a singer, the voice
-/// has 11 and 9 to 12 under a waver, 5.1 and 3.7 without, and its
-/// waver's turns are uneven by 4% and 13 to 15%.
+/// With these a fifth wider, at the `drift` of 0.5 a piece gives a
+/// singer, the voice had 11 and 9 to 12 under a waver, 5.1 and 3.7
+/// without. Heard so, it was better; neither out of tune nor unsure,
+/// said the author, and it could move a little less: it has 8 and 7
+/// under a waver.
 const SWAY_EVERY: f32 = 0.13;
 const SWAY_SLOW: f32 = 0.055;
-const SWAY_CENTS: f32 = 32.0;
-const SWAY_WAVER: f32 = 30.0;
+const SWAY_CENTS: f32 = 26.0;
+const SWAY_WAVER: f32 = 25.0;
+/// The top of a voice goes up and down with its waver. What the cords
+/// give above [`WAVER_TOP_FROM`] times the note is that many times
+/// stronger or weaker for each part the waver moves the pitch, so by
+/// [`WAVER_TOP`] times 0.05 at the widest waver a piece can ask for.
+///
+/// Measured on nine singers holding a C5 loud, with a waver of 80 to 90
+/// cents either side: what lies between 2.5 and 4 kHz moves by 2 dB
+/// with it, up with the pitch on every vowel, and the voice's by 0.3
+/// to 0.8; with this, by 1.8 to 2.1. The colour of a singer's note
+/// breathes with her waver, and a flute's does not. It starts well
+/// above the note because the first harmonic already moves as theirs
+/// does, by 1 dB, as the note nears the first band of the mouth. Sung
+/// softly, what lies up there is breath, in a singer as in the voice,
+/// and nothing of this was measured.
+const WAVER_TOP: f32 = 7.0;
+const WAVER_TOP_FROM: f32 = 4.0;
 /// What the chance of a voice's unevenness starts from.
 const CORDS_CHANCE: u32 = 0x1B87_3593;
 
@@ -1469,6 +1489,11 @@ struct Mono {
     /// until it is sent elsewhere, and how fast it goes.
     tilt: f32,
     tilting: f32,
+    /// What of a voice's cords lies under twice its note, and how much
+    /// of the rest its waver adds or takes away right now.
+    body: f32,
+    bodying: f32,
+    shimmer: f32,
     cord_chance: u32,
     mood: f32,
     mood_aim: f32,
@@ -1568,6 +1593,9 @@ impl Mono {
             arriving: smoothing(SCOOP_SECONDS, sample_rate),
             tilt: 0.0,
             tilting: 1.0,
+            body: 0.0,
+            bodying: 1.0,
+            shimmer: 0.0,
             cord_chance: CORDS_CHANCE,
             mood: 0.0,
             mood_aim: 0.0,
@@ -1990,7 +2018,9 @@ impl Mono {
             self.waver = (self.waver + more).rem_euclid(1.0);
             let deep = 1.0 - VIBRATO_UNEVEN_DEPTH * self.mood;
             self.lively = 1.0 + SWAY_WAVER * self.patch.vibrato * held;
-            let waver = 1.0 + self.patch.vibrato * held * deep * (self.waver * TAU).sin();
+            let astray = self.patch.vibrato * held * deep * (self.waver * TAU).sin();
+            self.shimmer = WAVER_TOP * astray;
+            let waver = 1.0 + astray;
             waver * (1.0 + TREMOR_CENTS * self.tremor * (std::f32::consts::LN_2 / 1200.0))
         } else {
             1.0 + self.patch.vibrato * held * (self.waver * TAU).sin()
@@ -2011,6 +2041,8 @@ impl Mono {
             let soft = self.pitch + CORDS_SOFT;
             let top = soft * (CORDS_OPEN / soft).max(1.0).powf(effort);
             self.tilting = 1.0 - (-TAU * top / self.sample_rate).exp();
+            let from = WAVER_TOP_FROM * self.pitch;
+            self.bodying = 1.0 - (-TAU * from / self.sample_rate).exp();
             self.mouth.press(effort);
         }
         if self.age % 8 == 1 {
@@ -2148,7 +2180,10 @@ impl Mono {
         // softly they sing.
         let wave = if sung {
             self.tilt += (wave - self.tilt) * self.tilting;
-            self.tilt
+            // And more of it as the waver takes the pitch up, less as
+            // it brings it down.
+            self.body += (self.tilt - self.body) * self.bodying;
+            self.tilt + self.shimmer * (self.tilt - self.body)
         } else {
             wave
         };
@@ -5474,6 +5509,37 @@ mod tests {
     }
 
     #[test]
+    fn the_top_of_a_voice_goes_up_and_down_with_its_waver() {
+        let rate = 48_000.0;
+        let held = |wave: Wave, vibrato: f32| {
+            let patch = Patch {
+                wave,
+                vibrato,
+                vibrato_delay: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate).drawing(2);
+            lead.play(69, 0.6, 4.0, 0.0, false);
+            let (mut low, mut high) = (f32::MAX, f32::MIN);
+            for _ in 0..(2.0 * rate) as usize {
+                lead.tick(1.0);
+                low = low.min(lead.shimmer);
+                high = high.max(lead.shimmer);
+            }
+            (low, high)
+        };
+        // Any other sound, and a voice with no waver, has none of it.
+        assert_eq!(held(Wave::Saw, 0.04), (0.0, 0.0));
+        assert_eq!(held(Wave::Voice, 0.0), (0.0, 0.0));
+        // A voice that wavers has as much either side, and no more
+        // than the waver and its unevenness allow.
+        let (low, high) = held(Wave::Voice, 0.04);
+        let most = WAVER_TOP * 0.04 * (1.0 + VIBRATO_UNEVEN_DEPTH);
+        assert!(high > 0.5 * most && high <= most, "{high}");
+        assert!(low < -0.5 * most && low >= -most, "{low}");
+    }
+
+    #[test]
     fn a_voice_sways_and_is_less_steady_under_a_waver() {
         let rate = 48_000.0;
         let held = |wave: Wave, vibrato: f32| {
@@ -5500,9 +5566,12 @@ mod tests {
         let (still, plain) = held(Wave::Voice, 0.0);
         assert!(still > 0.5 && still <= 2.0, "{still}");
         assert_eq!(plain, 1.0);
-        // Under a waver it wanders and sways more than twice as far.
+        // Under a waver it wanders and sways twice as far.
         let (_, wavering) = held(Wave::Voice, 0.04);
-        assert!(wavering > 2.0 && wavering < 2.5, "{wavering}");
+        assert!(
+            (wavering - (1.0 + SWAY_WAVER * 0.04)).abs() < 0.001,
+            "{wavering}"
+        );
     }
 
     #[test]

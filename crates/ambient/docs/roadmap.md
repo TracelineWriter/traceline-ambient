@@ -3307,6 +3307,34 @@ waver, which is most likely their waver not being a pure curve; the
 voice's is one. **Heard the same day in `voice-cords.txt`, after the
 voice as it was, in one file: better.**
 
+Heard again, the author found it neither out of tune nor unsure, and
+asked for a little less: the sway is a fifth narrower, and measured on
+C5 and G4 the pitch now moves by 8 cents under 2 turns a second and 7
+from 2 to 4, a little under the singers.
+
+**The top of a voice moves with its waver** (the same day).
+What moves with the waver of a held note was measured, harmonic by
+harmonic, in dB either side and with or against the pitch, on C5 sung
+loud. The level as a whole was already the singers', 0.6 to 1.5 dB,
+and so was the first harmonic, 1 dB up with the pitch: the first
+measure of it, which said three times less, took in every rate and
+compared notes a fifth apart. What lies between 2.5 and 4 kHz moves by
+2 dB in the singers, up with the pitch on every vowel, and by 0.3 to
+0.8 in the voice: the cords now give more above four times the note
+as the waver takes the pitch up, less as it comes down, and it moves
+by 1.8 to 2.1. Only the voice changes; the shipped pieces and a sketch
+whose sound is not a voice render the same to the bit. What this
+leaves: the singers' second, third and fourth harmonics move by 3 to 4
+dB, the voice's by 1 to 2, now with the pitch and now against it in
+both, as each passes a band of the mouth, so their bands are sharper
+than the voice's, which the ear had blunted against the flute. Sung
+softly, what was measured up there is breath, in them as in the voice.
+And at C5 the voice's « a » has its second harmonic 10 dB over the
+first, where the singers have it 4 to 7 under: the table of the mouth
+drawn from recordings is where that goes. **Heard the same day in
+`voice-cords.txt`, with the narrower sway, after the voice as it was,
+in one file: better.**
+
 **The breath before a phrase, measured, then heard written by hand**
 (the same day). What is written on speech says a breath is longer and
 deeper before a longer sentence. Measured in the 272 silences between
