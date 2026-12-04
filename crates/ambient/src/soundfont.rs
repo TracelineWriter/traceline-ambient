@@ -22,7 +22,13 @@
 //! has: in the bank [`OURS`], under the number of the General MIDI
 //! instrument it is made from. A general bank is then never asked for it
 //! under the number of another: it lacks it, and the stand-in plays.
+//!
+//! A SoundFont keeps its drum kits in a bank apart, a whole kit under
+//! each number and a drum on each key. A written piece may take its
+//! drums from one, see [`RecordedDrum`]; without a bank that holds it,
+//! the rhythm box plays them.
 
+use crate::groove::Drum;
 use crate::instrument::{Instrument, Label};
 use crate::piano::Table;
 use crate::piece::Played;
@@ -51,6 +57,138 @@ const PER_BANK: u16 = 128;
 /// in. A general bank may have a variation of its own there: this is one
 /// number, to be changed here and the bank built again.
 const OURS: u16 = 1;
+
+/// The bank of a SoundFont that holds its drum kits: each of its numbers
+/// is a whole kit, a drum to a key.
+const KITS_BANK: u16 = 128;
+
+/// The recorded kits a piece can ask for by name, with their number in
+/// that bank. Any other can be asked for by number.
+const KITS: [(&str, u8); 7] = [
+    ("standard", 0),
+    ("room", 8),
+    ("power", 16),
+    ("electronic", 24),
+    ("jazz", 32),
+    ("brush", 40),
+    ("orchestra", 48),
+];
+
+/// The recorded kit a piece names, by its name or by its number, from 0
+/// to 127.
+pub(crate) fn kit(name: &str) -> Option<u8> {
+    KITS.iter()
+        .find(|(known, _)| *known == name)
+        .map(|(_, number)| *number)
+        .or_else(|| name.parse().ok().filter(|number| *number < 128))
+}
+
+/// The number a SoundFont holds a kit at, as an instrument's is: see
+/// [`place`].
+pub(crate) fn kit_number(kit: u8) -> u16 {
+    number(KITS_BANK, u16::from(kit))
+}
+
+/// The name of a recorded kit, as a piece would write it.
+pub(crate) fn kit_name(kit: u8) -> String {
+    KITS.iter()
+        .find(|(_, known)| *known == kit)
+        .map_or_else(|| kit.to_string(), |(name, _)| (*name).to_string())
+}
+
+/// The names a piece can ask a recorded kit by, for a message that lists
+/// them.
+pub(crate) fn kit_names() -> String {
+    KITS.map(|(name, _)| name).join(", ")
+}
+
+/// Whether a recorded kit can be played here: with a bank that holds it,
+/// at that sample rate. Without, the kit the piece names beside it
+/// plays, or the rhythm box. This is the one place that decides it: the
+/// engine plays by it, and a piece reports by it.
+pub(crate) fn kit_played(kit: u8, bank: Option<&SoundBank>, sample_rate: f64) -> bool {
+    bank.is_some_and(|bank| bank.plays_at(sample_rate) && bank.has(kit_number(kit)))
+}
+
+/// The key every kit keeps a drum on.
+#[cfg(feature = "soundfont")]
+fn drum_key(drum: Drum) -> i32 {
+    match drum {
+        Drum::Kick => 36,
+        Drum::Snare => 38,
+        Drum::Clap => 39,
+        Drum::Hat => 42,
+        Drum::HatPedal => 44,
+        Drum::Open => 46,
+        Drum::Crash => 49,
+    }
+}
+
+/// How hard a drum of a recorded kit is struck for a strength written
+/// in a grid, as a MIDI velocity: a normal hit (`x`, written 0.6) is a
+/// firm one, an accent the hardest a kit has, a soft one half as hard.
+#[cfg(feature = "soundfont")]
+fn drum_velocity(written: f32) -> i32 {
+    (160.0 * written).clamp(8.0, 127.0) as i32
+}
+
+/// One drum of a recorded kit, read from a bank. A drum has a player of
+/// its own, so that each keeps its level beside the others and is driven
+/// and worn as a drum of the rhythm box is. Without the `soundfont`
+/// feature there is none to make.
+pub(crate) struct RecordedDrum {
+    #[cfg(feature = "soundfont")]
+    struck: sampled::Struck,
+}
+
+impl RecordedDrum {
+    /// `None` if the kit cannot be played here: see [`kit_played`].
+    pub(crate) fn new(kit: u8, bank: Option<&SoundBank>, sample_rate: f64) -> Option<Self> {
+        if !kit_played(kit, bank, sample_rate) {
+            return None;
+        }
+        #[cfg(feature = "soundfont")]
+        {
+            let struck = sampled::Struck::new(bank?, kit_number(kit), sample_rate)?;
+            Some(Self { struck })
+        }
+        #[cfg(not(feature = "soundfont"))]
+        {
+            None
+        }
+    }
+
+    /// Strikes the drum, at a strength written in a grid.
+    pub(crate) fn strike(&mut self, drum: Drum, written: f32) {
+        #[cfg(feature = "soundfont")]
+        self.struck.strike(drum_key(drum), drum_velocity(written));
+        #[cfg(not(feature = "soundfont"))]
+        let _ = (drum, written);
+    }
+
+    /// Stops what rings at once: an open hat, when it is closed.
+    pub(crate) fn choke(&mut self) {
+        #[cfg(feature = "soundfont")]
+        self.struck.choke();
+    }
+
+    /// Renders the next block. To be called once every control block.
+    pub(crate) fn control(&mut self) {
+        #[cfg(feature = "soundfont")]
+        self.struck.control();
+    }
+
+    pub(crate) fn tick(&mut self) -> (f32, f32) {
+        #[cfg(feature = "soundfont")]
+        {
+            self.struck.tick()
+        }
+        #[cfg(not(feature = "soundfont"))]
+        {
+            (0.0, 0.0)
+        }
+    }
+}
 
 /// The bank and the program a SoundFont holds an instrument at.
 pub(crate) fn place(number: u16) -> (u16, u16) {
@@ -132,6 +270,9 @@ pub(crate) fn program_name(number: u16) -> String {
         .map_or_else(
             || match bank {
                 0 => program.to_string(),
+                // A kit, as a recipe takes it. It is never more than
+                // 127: a program is under 128.
+                KITS_BANK => format!("kit {}", kit_name(program as u8)),
                 _ => format!("{program}.{bank}"),
             },
             |(name, _)| (*name).to_string(),
@@ -497,6 +638,71 @@ mod sampled {
     fn channels() -> impl Iterator<Item = i32> {
         (0..Synthesizer::CHANNEL_COUNT as i32)
             .filter(|channel| *channel != Synthesizer::PERCUSSION_CHANNEL as i32)
+    }
+
+    /// How loud a drum of a recorded kit is, against the same drum of
+    /// the rhythm box at the same level. Set by measurement on four kits
+    /// of a general bank, a grid of kick, snare and hats with nothing
+    /// driven: their strokes then peak where the box's do, and the four
+    /// are within two decibels of one another.
+    const KIT_LEVEL: f32 = 5.0;
+
+    /// One drum of a recorded kit: a player of its own, which holds the
+    /// whole kit and is struck on one drum's keys.
+    pub(crate) struct Struck {
+        synth: Synthesizer,
+        left: [f32; BLOCK],
+        right: [f32; BLOCK],
+        at: usize,
+    }
+
+    impl Struck {
+        /// `None` if the bank lacks the kit, or cannot be played at that
+        /// sample rate.
+        pub(crate) fn new(bank: &SoundBank, number: u16, sample_rate: f64) -> Option<Self> {
+            let mut settings = SynthesizerSettings::new(sample_rate as i32);
+            settings.enable_reverb_and_chorus = false;
+            let mut synth = Synthesizer::new(bank.font(number)?, &settings).ok()?;
+            let (variation, patch) = super::place(number);
+            synth.process_midi_message(0, 0xB0, 0, i32::from(variation));
+            synth.process_midi_message(0, 0xC0, i32::from(patch), 0);
+            Some(Self {
+                synth,
+                left: [0.0; BLOCK],
+                right: [0.0; BLOCK],
+                at: BLOCK,
+            })
+        }
+
+        /// Strikes a key. The stroke before it on that key is let go,
+        /// as a skin struck again is: a kit lets it ring out or not.
+        pub(crate) fn strike(&mut self, key: i32, velocity: i32) {
+            self.synth.note_off(0, key);
+            self.synth.note_on(0, key, velocity);
+        }
+
+        pub(crate) fn choke(&mut self) {
+            self.synth.note_off_all(true);
+        }
+
+        /// Renders the next block. To be called once every [`BLOCK`]
+        /// frames.
+        pub(crate) fn control(&mut self) {
+            self.synth.render(&mut self.left, &mut self.right);
+            self.at = 0;
+        }
+
+        pub(crate) fn tick(&mut self) -> (f32, f32) {
+            if self.at >= BLOCK {
+                return (0.0, 0.0);
+            }
+            let frame = (
+                KIT_LEVEL * self.left[self.at],
+                KIT_LEVEL * self.right[self.at],
+            );
+            self.at += 1;
+            frame
+        }
     }
 
     /// One part played on a sampled instrument.

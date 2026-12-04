@@ -840,6 +840,13 @@ pub struct Sounds {
     /// The kit each drum is taken from, where a piece takes one from
     /// another kit than the drums': `None` is the drums' own.
     pub drum_kits: [Option<DrumKit>; Drum::COUNT],
+    /// The recorded kit the drums are played from where a bank holds
+    /// it, by its number among a bank's kits: `None` is none, and the
+    /// kit above plays. With one and no bank, the kit above stands in.
+    pub drums_sampled: Option<u8>,
+    /// The same for each drum that is given a kit of its own, beside
+    /// its place in `drum_kits`.
+    pub drum_sampled: [Option<u8>; Drum::COUNT],
 }
 
 /// What plays the drum grids of a written piece.
@@ -864,6 +871,21 @@ pub enum DrumKit {
     /// The same strokes, big: a kick that holds, and a snare whose noise
     /// is held up and then shut, as a room that a gate closes.
     Gated,
+}
+
+impl DrumKit {
+    /// Its name, as a piece writes it.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Box => "box",
+            Self::Recorded => "recorded",
+            Self::Hand => "hand",
+            Self::Deep => "deep",
+            Self::Dry => "dry",
+            Self::Hard => "hard",
+            Self::Gated => "gated",
+        }
+    }
 }
 
 /// One of the machines a piece can set.
@@ -1121,6 +1143,17 @@ impl Sounds {
             DrumKit::Box
         } else {
             kit
+        }
+    }
+
+    /// The recorded kit a drum is played from where a bank holds it:
+    /// its own where the piece gives the drum a kit, the drums'
+    /// otherwise. `None` is none: [`Sounds::kit_of`] plays.
+    pub(crate) fn sampled_kit_of(&self, drum: Drum) -> Option<u8> {
+        let place = drum.place();
+        match self.drum_kits[place] {
+            Some(_) => self.drum_sampled[place],
+            None => self.drums_sampled,
         }
     }
 
@@ -1743,6 +1776,8 @@ impl Default for Sounds {
             drums_kit: DrumKit::Box,
             drum_levels: [1.0; Drum::COUNT],
             drum_kits: [None; Drum::COUNT],
+            drums_sampled: None,
+            drum_sampled: [None; Drum::COUNT],
         }
     }
 }
@@ -3120,6 +3155,30 @@ impl Piece {
                         .map_or_else(|| "the string machine".to_string(), Instrument::name);
                 ("strings", played.instrument.name(), playing)
             }))
+            // And the drums, then each drum given a kit of its own,
+            // where a kit read from a bank is asked for.
+            .chain(
+                std::iter::once(("drums", self.sounds.drums_kit, self.sounds.drums_sampled))
+                    .chain(Drum::NAMED.into_iter().filter_map(|(track, drum)| {
+                        let place = drum.place();
+                        let kit = self.sounds.drum_kits[place]?;
+                        Some((track, kit, self.sounds.drum_sampled[place]))
+                    }))
+                    .filter_map(|(name, stand_in, sampled)| {
+                        let sampled = sampled?;
+                        let asked = format!("sampled {}", crate::soundfont::kit_name(sampled));
+                        let playing = if crate::soundfont::kit_played(
+                            sampled,
+                            bank,
+                            f64::from(sample_rate),
+                        ) {
+                            asked.clone()
+                        } else {
+                            stand_in.name().to_string()
+                        };
+                        Some((name, asked, playing))
+                    }),
+            )
             .collect()
     }
 

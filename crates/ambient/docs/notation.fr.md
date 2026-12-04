@@ -1767,6 +1767,36 @@ comme aux autres, et leur charleston est celui de la boîte habituelle. Le
 `deep` et `dry` ont chacune les leurs, et sous tout autre kit ce sont ceux
 de la boîte habituelle.
 
+**Un kit lu dans une banque.** `kit sampled power` prend la batterie à un
+kit de la banque d'instruments échantillonnés : une vraie batterie, chaque
+tambour enregistré à plusieurs forces, si bien qu'un coup doux et un
+accent sont là aussi d'autres enregistrements. Un kit se nomme `standard`,
+`room`, `power`, `electronic`, `jazz`, `brush` ou `orchestra`, ou par son
+numéro parmi les kits d'une banque, de 0 à 127, comme dans
+`kit sampled 25`. Il a les six tambours, le clap, le charleston ouvert et
+la cymbale avec les autres, et un charleston fermé referme l'ouvert. Ses
+tambours passent par où passe la batterie : chacun a son `level`, et tous
+le `drive`, le `crush`, l'écho et la salle de `[sound drums]`, et `pump`
+suit sa grosse caisse.
+
+Comme un instrument échantillonné, un tel kit demande une banque qui le
+contient. Sans elle, ou avec une banque qui n'a pas ce kit, la boîte à
+rythmes joue, `box` à moins qu'un autre kit soit nommé après lui :
+`kit sampled power hard` est la boîte `hard` sans banque. Un morceau
+n'est jamais muet faute de banque, et `play` dit en démarrant lequel des
+deux joue. Un tambour réglé à part peut lui aussi être lu dans une
+banque, la grosse caisse d'un kit sous la caisse claire d'un autre :
+`kit sampled room` dans `[sound snare]`.
+
+```text
+[sound drums]
+kit sampled power hard
+drive 0.4
+
+[sound snare]
+kit sampled room
+```
+
 **Un tambour réglé à part.** Chaque tambour a un bloc à lui, au nom de sa
 piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
 `[sound open]` et `[sound crash]`. Il a deux réglages :

@@ -1281,7 +1281,20 @@ fn take(value: &str, line: usize) -> Result<Take, String> {
         })
     };
     let mut words = value.split_whitespace();
-    let taken = program(words.next().ok_or_else(wrong)?)?;
+    // A kit is taken whole, by its name or its number among the kits.
+    let taken = match words.next().ok_or_else(wrong)? {
+        "kit" => {
+            let name = words.next().ok_or_else(wrong)?;
+            let kit = crate::soundfont::kit(name).ok_or_else(|| {
+                format!(
+                    "« {name} » is not a kit: write one of {}, or its number among a bank's kits, from 0 to 127",
+                    crate::soundfont::kit_names()
+                )
+            })?;
+            crate::soundfont::kit_number(kit)
+        }
+        name => program(name)?,
+    };
     let mut take = Take {
         program: taken,
         as_program: taken,
@@ -2249,6 +2262,13 @@ mod tests {
                 past: Some(0.5),
             }
         );
+        // A kit is taken from where a bank keeps its kits.
+        let kit = Recipe::parse(&format!("{text}\n        take kit power")).expect("a recipe");
+        let kit = kit.sources[0].takes[3].program;
+        assert_eq!(kit, crate::soundfont::kit_number(16));
+        assert_eq!(crate::soundfont::place(kit), (128, 16));
+        let loud = Recipe::parse(&format!("{text}\n        take kit loud")).expect_err("a kit");
+        assert!(loud.contains("is not a kit"), "{loud}");
         for (from, to, said) in [
             ("take piano", "take kazoo", "is not an instrument"),
             ("as 0.3", "as 0.128", "with its bank after a dot"),

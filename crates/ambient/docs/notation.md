@@ -1675,6 +1675,34 @@ does to them as to the others, and their hat is the usual box's. The
 `dry` each have their own, and under any other kit they are the usual
 box's.
 
+**A kit read from a bank.** `kit sampled power` takes the drums from a
+kit of the bank of sampled instruments: a real kit, each drum recorded at
+several strengths, so that a soft hit and an accent are other recordings
+here too. A kit is named `standard`, `room`, `power`, `electronic`,
+`jazz`, `brush` or `orchestra`, or by its number among a bank's kits,
+from 0 to 127, as in `kit sampled 25`. It has all six drums, the clap,
+the open hat and the cymbal with the rest, and a closed hat closes its
+open one. Its drums go through what the drums go through: each has its
+`level`, and all of them the `drive`, the `crush`, the echo and the room
+of `[sound drums]`, and `pump` follows its kick.
+
+As a sampled instrument does, such a kit needs a bank that holds it.
+Without one, or with a bank that lacks that kit, the rhythm box plays,
+`box` unless another kit is named after it: `kit sampled power hard` is
+the `hard` box without a bank. A piece is never silent for want of one,
+and `play` says as it starts which of the two plays. A drum set apart
+may be read from a bank as well, a kick of one kit under the snare of
+another: `kit sampled room` in `[sound snare]`.
+
+```text
+[sound drums]
+kit sampled power hard
+drive 0.4
+
+[sound snare]
+kit sampled room
+```
+
 **A drum set apart.** Each drum has a block of its own, by the name of
 its track: `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
 `[sound open]` and `[sound crash]`. It has two settings:

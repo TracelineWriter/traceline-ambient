@@ -12,6 +12,7 @@ use crate::cloud::{self, Cloud};
 use crate::conductor::{nearest_to_hold, rubbing, Conductor, Notes};
 use crate::dsp::{flatten, Filter, Pink, Squeeze};
 use crate::events::Events;
+use crate::groove::Drum;
 use crate::groove::{self, Groove, Keyboard, Rules};
 use crate::heard::{self, Heard};
 use crate::instrument::Instrument;
@@ -23,7 +24,7 @@ use crate::place::PlaceSound;
 use crate::reverb::{Early, Reverb, Shimmer};
 use crate::rng::Rng;
 use crate::score::{self, Score};
-use crate::soundfont::{self, SoundBank};
+use crate::soundfont::{self, RecordedDrum, SoundBank};
 use crate::spatial::Pair;
 use crate::tuning::Tuning;
 use crate::voice::{midi_to_hz, LoopVoice, Sustained};
@@ -545,6 +546,10 @@ fn heard_place(layer: Layer) -> u32 {
 }
 
 /// A written piece being played, and the machines that play it.
+/// How many strokes of a recorded kit may wait at once for their
+/// moment: a stroke waits when it is played late, for a step.
+const STROKES: usize = 16;
+
 struct Written {
     piece: Piece,
     playhead: Playhead,
@@ -560,6 +565,11 @@ struct Written {
     /// The instrument that plays the strings' chords in place of the
     /// string machine, if the piece names one that can be played here.
     chords: Option<Box<LinePlayer>>,
+    /// The drums played from a recorded kit, each by its place: those
+    /// the piece asks for that the bank holds. The machines mix them.
+    /// And their strokes still to come, with the frames each waits.
+    kit: [Option<Box<RecordedDrum>>; Drum::COUNT],
+    strokes: [Option<(i64, Drum, f32)>; STROKES],
     /// The free strings of the engine's piano, which answer under the
     /// pedal to every line that plays it: one piano, whatever the number
     /// of hands. None where no line is played by it.
@@ -1137,10 +1147,21 @@ impl AmbientEngine {
                         .set_tuning(Played::tuning(Some(played), tuning));
                     Some(chords)
                 }),
+                kit: Drum::NAMED.map(|(_, drum)| {
+                    let kit = piece.sounds.sampled_kit_of(drum)?;
+                    RecordedDrum::new(kit, bank, sample_rate).map(Box::new)
+                }),
+                strokes: [None; STROKES],
                 machines: {
                     let mut machines =
                         Machines::new(Rng::new(machines_seed), sample_rate, &piece.sounds)
                             .spoken_by(&piece.sounds, bank);
+                    machines.drums_outside(Drum::NAMED.map(|(_, drum)| {
+                        piece
+                            .sounds
+                            .sampled_kit_of(drum)
+                            .is_some_and(|kit| soundfont::kit_played(kit, bank, sample_rate))
+                    }));
                     machines.start_wind_profile(piece.wind_profile);
                     machines.set_tuning(tuning, &piece.sounds);
                     if binaural {
@@ -1905,6 +1926,14 @@ impl AmbientEngine {
         {
             line.player.control(dt, voice_brightness);
         }
+        for drum in self
+            .written
+            .iter_mut()
+            .flat_map(|written| written.kit.iter_mut().flatten())
+            .filter(|_| sounded)
+        {
+            drum.control();
+        }
         let drone_brightness = ((0.25 + 0.35 * self.brightness) * shade).min(1.0);
         for layer in self.drone.iter_mut().filter(|_| sounded) {
             layer.control(dt as f32, drone_brightness);
@@ -2263,6 +2292,28 @@ impl AmbientEngine {
                             continue;
                         }
                     }
+                    // A drum of a recorded kit is struck here, when its
+                    // moment comes; the machines are told all the same,
+                    // for what follows the kick. A closed hat closes the
+                    // open one.
+                    if let Event::Drum {
+                        drum,
+                        velocity,
+                        late,
+                    } = *event
+                    {
+                        if matches!(drum, Drum::Hat | Drum::HatPedal) {
+                            if let Some(open) = &mut written.kit[Drum::Open.place()] {
+                                open.choke();
+                            }
+                        }
+                        if written.kit[drum.place()].is_some() {
+                            let wait = (late * self.sample_rate) as i64;
+                            if let Some(slot) = written.strokes.iter_mut().find(|s| s.is_none()) {
+                                *slot = Some((wait, drum, velocity));
+                            }
+                        }
+                    }
                     written.machines.play(event);
                 }
                 // The loops follow the chord this step is on, and those
@@ -2355,6 +2406,29 @@ impl AmbientEngine {
             return (0.0, 0.0);
         }
         if let Some(written) = &mut self.written {
+            // The drums of a recorded kit first: the machines mix them
+            // with this frame. A piece that has none is not slowed.
+            if written.kit.iter().any(Option::is_some) {
+                for slot in &mut written.strokes {
+                    match *slot {
+                        Some((wait, drum, velocity)) if wait <= 0 => {
+                            if let Some(struck) = &mut written.kit[drum.place()] {
+                                struck.strike(drum, velocity);
+                            }
+                            *slot = None;
+                        }
+                        Some((wait, drum, velocity)) => *slot = Some((wait - 1, drum, velocity)),
+                        None => {}
+                    }
+                }
+                let mut frames = [(0.0, 0.0); Drum::COUNT];
+                for (frame, drum) in frames.iter_mut().zip(&mut written.kit) {
+                    if let Some(drum) = drum {
+                        *frame = drum.tick();
+                    }
+                }
+                written.machines.feed_drums(frames);
+            }
             // Beside whatever a lofi band already put there.
             let frame = written.machines.tick();
             band = (band.0 + frame.direct.0, band.1 + frame.direct.1);
@@ -3676,6 +3750,84 @@ mod tests {
         std::path::Path::new(&path)
             .exists()
             .then(|| SoundBank::open(&path).expect("the bank on this machine is a SoundFont"))
+    }
+
+    /// A grid of drums, under a block that names their kit.
+    fn drummed(kit: &str) -> Piece {
+        Piece::parse(&format!(
+            "tempo 120\n[sound drums]\n{kit}\n[a]\nbars 2\nkick: x...x...x...x...\nsnare: ....x.......x...\nhat: x.x.x.x.x.x.x.x.\nopen: ..............x.\ncrash: x...............\n"
+        ))
+        .expect("a piece")
+    }
+
+    #[test]
+    fn without_a_bank_a_recorded_kit_is_the_kit_that_stands_in_for_it() {
+        let render = |kit: &str| {
+            let config = AmbientConfig {
+                seed: 3,
+                sample_rate: RATE,
+                ..AmbientConfig::default()
+            };
+            let mut engine = AmbientEngine::with_piece(config, drummed(kit));
+            let mut out = vec![0.0; 4 * RATE as usize * 2];
+            engine.render(&mut out);
+            out
+        };
+        assert!(render("kit sampled power") == render("kit box"));
+        assert!(render("kit sampled power hard") == render("kit hard"));
+        assert!(render("kit hard") != render("kit box"));
+    }
+
+    #[cfg(feature = "soundfont")]
+    #[test]
+    fn with_a_bank_the_drums_are_a_recorded_kit_whatever_the_block_size() {
+        let Some(bank) = bank() else {
+            eprintln!("no SoundFont on this machine: nothing checked");
+            return;
+        };
+        const BANK_RATE: u32 = 32_000;
+        let config = AmbientConfig {
+            seed: 3,
+            sample_rate: BANK_RATE,
+            ..AmbientConfig::default()
+        };
+        let render = |kit: &str, bank: Option<&SoundBank>, block_frames: usize| {
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(drummed(kit)), bank),
+                None => AmbientEngine::with_piece(config, drummed(kit)),
+            };
+            let mut out = vec![0.0; 4 * BANK_RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let rms = |samples: &[f32]| {
+            (samples.iter().map(|s| f64::from(s * s)).sum::<f64>() / samples.len() as f64).sqrt()
+        };
+        let kit = render("kit sampled power", Some(&bank), 512);
+        assert!(kit == render("kit sampled power", Some(&bank), 37));
+        // It is another sound than the box, as loud within a few
+        // decibels, and one kit is not another.
+        let boxed = render("kit box", Some(&bank), 512);
+        assert!(kit != boxed);
+        let against = rms(&kit) / rms(&boxed);
+        assert!((0.3..3.0).contains(&against), "{against}");
+        assert!(kit != render("kit sampled room", Some(&bank), 512));
+        // A drum given another kit is played from that one.
+        let mixed = "kit sampled power\n[sound snare]\nkit sampled room";
+        let mixed = render(mixed, Some(&bank), 512);
+        assert!(mixed != kit && mixed != boxed);
+        assert_eq!(
+            drummed("kit sampled power").players(Some(&bank), BANK_RATE),
+            vec![(
+                "drums",
+                "sampled power".to_string(),
+                "sampled power".to_string()
+            )]
+        );
+        // A kit the bank lacks is the kit that stands in for it.
+        assert!(render("kit sampled 127", Some(&bank), 512) == boxed);
     }
 
     #[cfg(feature = "soundfont")]
