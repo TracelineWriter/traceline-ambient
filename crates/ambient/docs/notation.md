@@ -1355,10 +1355,10 @@ a singer:
   the note, as singers' are, measured. Detached notes are not each
   breathed before: their silences are too short. A breath is as loud
   before a soft phrase as before a loud one, and `inhale` says how
-  loud; a curve may move it, from a value the sound sets above 0. It
-  is for one of the five lines: a line the piece declares for itself
-  takes none yet. A phrase that starts a piece has one only after a
-  rest written before it.
+  loud; a curve may move it, from a value the sound sets above 0. A
+  line the piece declares for itself breathes as one of the five does,
+  unless an instrument plays it. A phrase that starts a piece has one
+  only after a rest written before it.
 - **Its pitch is never quite regular**: it trembles by a few cents, too
   little to be heard as a pitch, and its `vibrato` goes now a little
   faster and shallower, now slower and deeper. `drift` is still what has

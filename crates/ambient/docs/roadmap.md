@@ -3285,12 +3285,15 @@ the voice draws them, through a mouth of its own open as on « a »,
 as loud whatever the level of the sound. Measured on the sketch, they
 fall where the ones written by hand did, within a hundredth of a
 second, at the same level and within 3 dB of them in each band up to
-6 kHz; a piece without the setting renders to the same bytes. What is
-left: a line a piece declares for itself takes none; a breath is
-placed by its section's tempo, not by one that moves; the last pass
-of a piece that ends draws one before a phrase that does not come;
-and the first note of a piece has none unless a rest is written
-before it.
+6 kHz; a piece without the setting renders to the same bytes. A line
+a piece declares for itself breathes too, through the first note of
+its own synthesiser: the sketch's voice moved to such a line draws
+its breaths at the same moments and the same level, measured, and
+the sketch itself renders to the same bytes. A line an instrument
+plays draws none. What is left: a breath is placed by its section's
+tempo, not by one that moves; the last pass of a piece that ends
+draws one before a phrase that does not come; and the first note of
+a piece has none unless a rest is written before it.
 
 Left out of the link: the same model has the pitch lean
 the other way just before a note changes, which needs the next note

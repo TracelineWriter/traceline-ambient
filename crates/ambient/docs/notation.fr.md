@@ -1428,10 +1428,10 @@ elle est faite pour une voyelle et un chanteur :
   détachées n'en reçoivent pas chacune : leurs silences sont trop
   courts. Une respiration est aussi forte avant une phrase douce
   qu'avant une phrase forte, et `inhale` dit combien ; une courbe peut
-  le bouger, depuis une valeur que le son met au-dessus de 0. C'est
-  pour l'une des cinq lignes : une ligne que le morceau déclare
-  lui-même n'en prend pas encore. Une phrase qui ouvre un morceau n'en
-  a une qu'après un silence écrit avant elle.
+  le bouger, depuis une valeur que le son met au-dessus de 0. Une ligne
+  que le morceau déclare lui-même respire comme l'une des cinq, sauf si
+  un instrument la joue. Une phrase qui ouvre un morceau n'en a une
+  qu'après un silence écrit avant elle.
 - **Sa hauteur n'est jamais tout à fait régulière** : elle tremble de
   quelques cents, trop peu pour s'entendre comme une hauteur, et son
   `vibrato` va tantôt un peu plus vite et moins large, tantôt plus lent et

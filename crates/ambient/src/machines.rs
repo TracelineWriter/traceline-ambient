@@ -3231,6 +3231,15 @@ impl PartSynth {
         self.next = (self.next + 1) % self.notes.len();
     }
 
+    /// Draws a breath, `late` seconds from now and for `seconds`: one
+    /// singer has one mouth to breathe through, so the first of its
+    /// notes draws it, whichever sings next.
+    pub(crate) fn inhale(&mut self, seconds: f64, late: f64) {
+        if let Some(first) = self.notes.first_mut() {
+            first.inhale(seconds, late);
+        }
+    }
+
     /// One frame, for each side. `tone`, around `1`, opens or closes
     /// the filters.
     pub(crate) fn tick(&mut self, tone: f32) -> (f32, f32) {
@@ -3885,7 +3894,8 @@ impl Machines {
                 Layer::Named(_) => {}
             },
             // A breath is drawn by the voice that will sing. A line of
-            // the piece's own takes none yet.
+            // the piece's own has its synthesiser elsewhere, and draws
+            // it there.
             Event::Breath {
                 layer,
                 seconds,

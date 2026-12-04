@@ -2771,9 +2771,10 @@ pub struct Piece {
 }
 
 impl Piece {
-    /// Places the breaths of the piece's voices: on each of the five
-    /// lines whose sound is a `voice` wave with an `inhale`, one before
-    /// every phrase, in every section and every version of its track.
+    /// Places the breaths of the piece's voices: on each line, of the
+    /// five or of the piece's own, whose sound is a `voice` wave with an
+    /// `inhale`, one before every phrase, in every section and every
+    /// version of its track.
     /// A piece with no such sound is left as it is. The tempo is the
     /// section's: where it moves, a breath is placed as if it did not.
     pub(crate) fn breathe(&mut self) {
@@ -2781,9 +2782,9 @@ impl Piece {
         for section in &mut self.sections {
             section.breaths.clear();
             let step = 15.0 / section.tempo / section.fine as f64;
-            for layer in Layer::ALL {
+            for layer in Layer::EVERY {
                 let patch = sounds.patch(layer);
-                if patch.wave != Wave::Voice || patch.inhale <= 0.0 {
+                if !sounds.has(layer) || patch.wave != Wave::Voice || patch.inhale <= 0.0 {
                     continue;
                 }
                 for (place, line) in section.tracks.iter().enumerate() {

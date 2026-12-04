@@ -4656,6 +4656,20 @@ mod tests {
             }));
         }
         assert_eq!(said, [(13, 0.2), (27, 0.2)]);
+        // A line the piece declares for itself breathes as the lead
+        // does, and one it declares with no `inhale` does not.
+        let own = written("inhale 1")
+            .replace("[sound lead]", "[line singer]")
+            .replace("lead:", "singer:");
+        let piece = Piece::parse(&own).unwrap_or_else(|error| panic!("{error}"));
+        let placed: Vec<_> = piece.sections[0]
+            .breaths
+            .iter()
+            .map(|breath| (breath.layer, breath.at))
+            .collect();
+        assert_eq!(placed, [(Layer::Named(0), 13), (Layer::Named(0), 27)]);
+        let none = Piece::parse(&own.replace("inhale 1", "")).unwrap();
+        assert!(none.sections[0].breaths.is_empty());
     }
 
     #[test]
