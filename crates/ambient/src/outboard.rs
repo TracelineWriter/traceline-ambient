@@ -22,12 +22,13 @@ use crate::machines::{PartSynth, StringMachine};
 use crate::modal::Modal;
 use crate::piano::Piano;
 use crate::piece::{Like, Patch, Sounds, Vowel};
-use crate::sample::{Hit, Sampler};
+use crate::sample::{Hit, Sample, Sampler};
 use crate::score::LoopVoiceSpec;
 use crate::soundfont::SoundBank;
 use crate::spatial::Orbit;
 use crate::tuning::Tuning;
 use std::f32::consts::TAU;
+use std::sync::Arc;
 
 /// Where the brightness of a part pivots: what lies above this frequency
 /// is turned up or down, what lies below is left alone.
@@ -191,6 +192,21 @@ impl PartPlayer {
     pub(crate) fn set_patch(&mut self, patch: &Patch) {
         if let Sound::Synth(synth) = &mut self.sound {
             synth.set_patch(*patch);
+        }
+    }
+
+    /// Gives a line's own synthesiser the recorded voice it is heard
+    /// through. It says nothing to a player of anything else.
+    pub(crate) fn spoken_by(&mut self, take: Arc<Vec<Sample>>, patch: &Patch) {
+        if let Sound::Synth(synth) = &mut self.sound {
+            synth.spoken_by(take, patch);
+        }
+    }
+
+    /// Starts that voice again, `seconds` into a pass of a section.
+    pub(crate) fn start_voice(&mut self, seconds: f64) {
+        if let Sound::Synth(synth) = &mut self.sound {
+            synth.start_voice(seconds);
         }
     }
 

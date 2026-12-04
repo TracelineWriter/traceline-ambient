@@ -2347,7 +2347,31 @@ lines between the two sides and then around the listener, twice: it
 holds. Nothing was said of one against the other, nor of the arpeggio
 carried round.
 
-Left, of such a line: it has no recorded voice; a `turn` is not told the
+Built on 2026-12-04 after that, its recorded voice: a line on a
+synthesiser of its own names one with `spoken recording` and is heard
+through it by as much as its `vocoder` says, as one of the five is. The
+voice comes first in its synthesiser, before what wears it, and starts
+again with each section. A line `like pad` then says its chords, where
+a machine through a voice has one note at a time. A line given an
+instrument is not heard through one.
+
+Measured: through the test's voice a line `like lead` is 2.5 dB under
+what it is as written, where the lead is 3.0 dB under; between two
+syllables it is 48 dB under what it is on one; and without the file, or
+with a `vocoder` of 0, it is as written to the sample. A sketch,
+`cast-voice`, plays two bars of chords on a line `like pad` over a bass
+and drums, as written and then through the voice of `vocoder-voice`:
+alone, the line is 2.3 to 2.7 dB under what it was, and its syllables
+stand 15 to 20 dB above the silences between them; with the bass and
+the drums the two bars are as loud, to 0.4 dB. Every other piece and
+sketch, two minutes of each for loudspeakers, and the two styles, are
+the same to the bit before and after.
+
+Heard by the author on 2026-12-04, the two one after the other, twice:
+it is all right. Nothing was said of the chords against a single note
+through a voice, nor of how loud the one is against the other.
+
+Left, of such a line: a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones one
 on an instrument is not placed, as no instrument of a line is, and the
 cloud of one stays between the two sides; one like the

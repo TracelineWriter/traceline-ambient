@@ -28,12 +28,14 @@ use crate::piece::{
 };
 use crate::piece::{PAN_LEAD, PAN_LEAD2, PAN_SEQUENCE, PAN_SEQUENCE2};
 use crate::rng::Rng;
+use crate::sample::Sample;
 use crate::soundfont::SoundBank;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
 use crate::vocoder::Vocoder;
 use crate::wavetable::{waves, Waves};
 use std::f32::consts::{PI, TAU};
+use std::sync::Arc;
 
 // Levels, set by measurement rather than by ear.
 const PAD_LEVEL: f32 = 0.5;
@@ -2311,7 +2313,21 @@ pub(crate) struct PartSynth {
     /// read fewer times a second.
     worn: Worn,
     wear: (f32, f32),
+    /// The recorded voice it is heard through, for a line the piece
+    /// declares for itself that was given one: see [`Spoken`].
+    spoken: Option<Spoken>,
     sample_rate: f32,
+}
+
+/// The recorded voice a line of the piece's own is heard through, as
+/// one of the five is through its own in the machines: the vocoder,
+/// how much of it there is, how much its sound asks for, and how fast
+/// the one goes to the other, which is how fast the machines' mix does.
+struct Spoken {
+    voice: Box<Vocoder>,
+    amount: f32,
+    asked: f32,
+    glide: f32,
 }
 
 impl PartSynth {
@@ -2336,6 +2352,7 @@ impl PartSynth {
             copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
             worn: Worn::default(),
             wear: (patch.crush, patch.downsample),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -2383,6 +2400,7 @@ impl PartSynth {
             copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
             worn: Worn::default(),
             wear: (patch.crush, patch.downsample),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -2395,6 +2413,30 @@ impl PartSynth {
         }
         self.copies = (patch.chorus, patch.chorus_rate, patch.chorus_depth);
         self.wear = (patch.crush, patch.downsample);
+        if let Some(spoken) = &mut self.spoken {
+            spoken.voice.set(&patch);
+            spoken.asked = patch.vocoder;
+        }
+    }
+
+    /// Gives the line the recorded voice its sound names, `take`, to be
+    /// heard through as much as `patch` asks. Done once, before anything
+    /// plays: this is where a recording is measured.
+    pub(crate) fn spoken_by(&mut self, take: Arc<Vec<Sample>>, patch: &Patch) {
+        self.spoken = Some(Spoken {
+            voice: Box::new(Vocoder::new(take, patch, f64::from(self.sample_rate))),
+            amount: patch.vocoder,
+            asked: patch.vocoder,
+            glide: smoothing(MIX_GLIDE_SECONDS, self.sample_rate),
+        });
+    }
+
+    /// Puts its recorded voice where a pass of a section that started
+    /// `seconds` ago has it: the voice starts again with the section.
+    pub(crate) fn start_voice(&mut self, seconds: f64) {
+        if let Some(spoken) = &mut self.spoken {
+            spoken.voice.start(seconds);
+        }
     }
 
     /// The pad, for a generated part: the patch the piece gives it, and
@@ -2421,6 +2463,7 @@ impl PartSynth {
             ),
             worn: Worn::default(),
             wear: (sounds.pad.crush, sounds.pad.downsample),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -2462,6 +2505,12 @@ impl PartSynth {
         let mut sum = 0.0;
         for note in &mut self.notes {
             sum += note.tick(tone);
+        }
+        // Through its recorded voice first, if it has one, as a line of
+        // the five is: the voice is part of what the sound is.
+        if let Some(spoken) = &mut self.spoken {
+            spoken.amount += (spoken.asked - spoken.amount) * spoken.glide;
+            sum = spoken.voice.tick(sum, spoken.amount);
         }
         // Worn before its level and its chorus, as the written line is.
         let (crush, downsample) = self.wear;
