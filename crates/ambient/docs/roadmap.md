@@ -2318,9 +2318,39 @@ Heard by the author on 2026-12-03, the two one after the other, twice:
 it holds. Nothing was said of the line being narrower than the pad, nor
 of one against the other.
 
+Built on 2026-12-04 after that, its place for headphones: a line on a
+synthesiser of its own is heard from around the listener, where its
+`pan` puts it, as one of the five that is moved is, and a curve on its
+`pan` carries it round. What it feeds the echo and the rooms is taken
+before it is placed, as a machine's is, and its repeats were already
+heard from where the machines' echoes are. For loudspeakers nothing is
+changed.
+
+Measured: placed, such a line is 0.3 to 0.4 dB under what it is between
+the two sides, at the middle, half way to the right and all to the
+left; each ear hears it within 0.2 dB of the sequence moved to the same
+place; and all to the right the right ear has it 6.6 dB above the left.
+A sketch, `cast-head`, plays four bars of two arpeggios, a melody and a
+bass on such lines, each in its place, then the same with one arpeggio
+carried from the left ear to the right: for headphones the whole is as
+loud as it was, to 0.1 dB on each ear. For loudspeakers every piece
+and sketch, two minutes of each, and the two styles are the same to the
+bit before and after. For headphones so are all those with no such
+line; the sketches that have one, of `cast`, of Foundry and the wide
+guitars of « Daemon Eleison », are changed, as meant. « Daemon Eleison »
+itself, whose guitars are a bank's, is the same to the bit with the
+bank; with a bank that lacks them, their stand-ins are synthesisers of
+the lines' own, and are now placed.
+
+Heard by the author on 2026-12-04, on headphones, the sketch with the
+lines between the two sides and then around the listener, twice: it
+holds. Nothing was said of one against the other, nor of the arpeggio
+carried round.
+
 Left, of such a line: it has no recorded voice; a `turn` is not told the
-steps; `late`, `loose` and `uneven` cannot name it; for headphones it
-stands between the two sides and not around the listener; one like the
+steps; `late`, `loose` and `uneven` cannot name it; for headphones one
+on an instrument is not placed, as no instrument of a line is, and the
+cloud of one stays between the two sides; one like the
 pad stands in one place, where the pad spreads its notes over the two
 sides, and none is like the strings with their `tone` and their
 `phaser`; an album cannot hold one for its pieces; and

@@ -598,12 +598,19 @@ Three synthesisers, none of them one of the five, each in its place.
   others the line has ringing stay as they are. A line `like lead`
   glides unless told; the two others strike the note until given a
   `glide`.
+- **For headphones** a line on a synthesiser of its own has a place
+  around the listener, as a machine has: where its `pan` puts it, the
+  middle straight ahead and `1` level with the right ear, and a curve
+  on its `pan` carries it round. It is as loud there as between the two
+  sides. A line `like pad` is heard from that one place too, where the
+  pad is wide, and a line's cloud stays between the two sides. A line
+  given an instrument is not placed, as
+  [one of the five](#an-instrument-in-place-of-a-synthesiser) is not.
 
 What such a line does not have yet: it has no recorded voice to be
 heard through, which is the five machines'; a `turn` is not told the
-steps, and its slow oscillator keeps to its `rate`; `late`, `loose` and `uneven`
-cannot name it; and for headphones it stands between the two sides, as
-for loudspeakers, and not around the listener.
+steps, and its slow oscillator keeps to its `rate`; and `late`, `loose`
+and `uneven` cannot name it.
 
 ### Chords: `strings`
 
