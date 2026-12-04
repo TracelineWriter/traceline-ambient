@@ -751,8 +751,9 @@ const MOUTH_THERE: f32 = 0.5;
 //   [`SWAY_WAVER`], in `Mono::unsteady`.
 // - The top of a voice goes up and down with its waver, up as the
 //   pitch goes up: [`WAVER_TOP`].
-// - The waver is never quite regular, now faster and shallower, now
-//   slower and deeper, on a pitch that trembles: [`VIBRATO_UNEVEN`],
+// - The waver is never quite regular, now faster, now slower, now
+//   shallower, now deeper, each apart from the other, on a pitch that
+//   trembles: [`VIBRATO_UNEVEN`],
 //   [`VIBRATO_UNEVEN_DEPTH`] and [`TREMOR_CENTS`].
 //
 // What the piece decides, and the engine does not: how wide and how
@@ -786,8 +787,13 @@ const CORDS_OPEN: f32 = 7_000.0;
 const BREATH_SOFT: f32 = 1.6;
 /// What is uneven in a voice. Its mood is sent somewhere new every
 /// [`MOOD_EVERY`] seconds and takes [`MOOD_SLOW`] to get there; its
-/// waver goes that share faster or slower with it, and that share
-/// shallower or deeper. Its tremor is sent somewhere new every
+/// waver goes that share faster or slower with it. How deep the waver
+/// is moves by that share too, at the same moments and by a chance of
+/// its own: one mood for both made every faster turn a narrower one,
+/// a waver that tightens, which the author heard as too fast when a
+/// held note ended. Measured turn by turn on nine singers, a faster
+/// turn is hardly a narrower one, by -0.1 to -0.2 where 1 is always;
+/// the voice had -0.87, and has -0.26. Its tremor is sent somewhere new every
 /// [`TREMOR_EVERY`] seconds, and moves the pitch by that many cents
 /// either side at the most: too little to be heard as a pitch, enough
 /// for the sound not to stand still.
@@ -1499,6 +1505,11 @@ struct Mono {
     mood_aim: f32,
     mood_wait: u32,
     mooding: f32,
+    /// How deep its waver is right now against what is asked, from
+    /// `-1` to `1`: sent somewhere new when the mood is, and apart
+    /// from it.
+    girth: f32,
+    girth_aim: f32,
     tremor: f32,
     tremor_aim: f32,
     tremor_wait: u32,
@@ -1601,6 +1612,8 @@ impl Mono {
             mood_aim: 0.0,
             mood_wait: 0,
             mooding: smoothing(MOOD_SLOW, sample_rate),
+            girth: 0.0,
+            girth_aim: 0.0,
             tremor: 0.0,
             tremor_aim: 0.0,
             tremor_wait: 0,
@@ -1761,6 +1774,7 @@ impl Mono {
         };
         if self.mood_wait == 0 {
             self.mood_aim = draw();
+            self.girth_aim = draw();
             self.mood_wait = (MOOD_EVERY * self.sample_rate) as u32;
         } else {
             self.mood_wait -= 1;
@@ -1778,6 +1792,7 @@ impl Mono {
             self.swerve_wait -= 1;
         }
         self.mood += (self.mood_aim - self.mood) * self.mooding;
+        self.girth += (self.girth_aim - self.girth) * self.mooding;
         self.tremor += (self.tremor_aim - self.tremor) * self.trembling;
         self.swerve += (self.swerve_aim - self.swerve) * self.swerving;
     }
@@ -1994,8 +2009,8 @@ impl Mono {
         let (bloom, swell) = self.bloom();
         // A voice: how hard it sings right now, from 0 to 1, which is
         // its level as the note, the swell and the piece make it. And
-        // its waver is a singer's, now a little faster and shallower,
-        // now slower and deeper, on a pitch that trembles.
+        // its waver is a singer's, now a little faster, now slower,
+        // now shallower, now deeper, on a pitch that trembles.
         let sung = self.patch.wave == Wave::Voice;
         let effort = if sung {
             self.humour();
@@ -2016,7 +2031,7 @@ impl Mono {
         let bend = if sung {
             let more = VIBRATO_UNEVEN * self.mood * self.patch.vibrato_rate / self.sample_rate;
             self.waver = (self.waver + more).rem_euclid(1.0);
-            let deep = 1.0 - VIBRATO_UNEVEN_DEPTH * self.mood;
+            let deep = 1.0 - VIBRATO_UNEVEN_DEPTH * self.girth;
             self.lively = 1.0 + SWAY_WAVER * self.patch.vibrato * held;
             let astray = self.patch.vibrato * held * deep * (self.waver * TAU).sin();
             self.shimmer = WAVER_TOP * astray;
@@ -5431,6 +5446,7 @@ mod tests {
                 low = low.min(lead.mood);
                 high = high.max(lead.mood);
                 assert!(lead.mood.abs() <= 1.0 && lead.tremor.abs() <= 1.0);
+                assert!(lead.girth.abs() <= 1.0);
             }
             (high - low, lead.mood, lead.waver)
         };

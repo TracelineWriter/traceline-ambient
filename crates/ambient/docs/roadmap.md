@@ -3366,8 +3366,30 @@ singers' 5.4 sung loud; and from 5.0 to 5.4 over its last second, as
 its width fell from 80 cents to 57, by the chance of its mood. The
 singers' waver is no faster as a note ends than as it starts, by 0.1
 Hz. The sketch now asks for 4.8, the slowest of the singers measured.
-**Heard, after 5.2, in one file: better.** What the voice's mood does
-to its waver as a note ends was left as it is.
+**Heard, after 5.2, in one file: better; and heard again, the author
+thinks it is still the engine's.** Measured turn by turn on the held
+notes, how the pace of a waver changes within one:
+
+| | Singers, loud | Singers, soft | The voice as it was | The voice now |
+| --- | --- | --- | --- | --- |
+| From one turn to the next | 4.6% | 5.4% | 2.7 to 3.2% | 2.8 to 3.1% |
+| Runs of four turns, the fastest from the slowest | 7% | 13% | 5% | 6 to 7% |
+| The last four turns against the middle: pace | +4.8% | +8.8% | +1.7% | -1.6 to +1.6% |
+| The last four turns against the middle: width | +5% | +9% | -5% | -5 to -2% |
+| A faster turn is a narrower one, where -1 is always | -0.20 | -0.11 | -0.87 to -0.89 | -0.26 to -0.27 |
+
+The voice's waver changed pace no more than the singers', less if
+anything. What it had and they have not: one mood made it faster and
+shallower together, so that every quicker turn was a narrower one, a
+waver that tightens; on the last second of the sketch it went from 5.0
+to 5.4 turns a second as it fell from 80 cents to 57. The depth of the
+waver now moves by a chance of its own, at the same moments as its
+pace. Only the voice changes. What the measure also says and the
+engine does not do: the singers' waver quickens by 5 to 9% over the
+last four turns of a note and widens as much, which is what a study
+of the 1990s found; the ear has just found a quicker end too fast, on
+a waver that narrowed, so it is left. **Heard, the end of the sketch
+before and after in one file: better.**
 
 **The breath before a phrase, measured, then heard written by hand**
 (the same day). What is written on speech says a breath is longer and
