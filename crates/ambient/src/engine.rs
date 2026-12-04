@@ -1067,6 +1067,17 @@ impl AmbientEngine {
                         ),
                         None => PartPlayer::own(patch, piece.sounds.like(layer), sample_rate),
                     };
+                    let mut player = player;
+                    // A synthesiser of the line's own is heard through
+                    // the recorded voice its block names, if the bank
+                    // holds it: without it the line sounds as written.
+                    if let Some(take) = patch
+                        .spoken
+                        .filter(|_| own)
+                        .and_then(|label| bank?.recorded(label))
+                    {
+                        player.spoken_by(take.clone(), patch);
+                    }
                     let mut line = Box::new(LinePlayer {
                         player,
                         own: own.then_some(((0.0, 0.0), 0.0)),
@@ -2288,6 +2299,13 @@ impl AmbientEngine {
                                 *slot = Some((0, *note, 1.0, seconds, false));
                             }
                             continue;
+                        }
+                    }
+                    // A recorded voice starts again with the section,
+                    // for a line of the piece's own as for a machine.
+                    if let Event::Step { seconds, into } = *event {
+                        for line in written.lines.iter_mut().flatten() {
+                            line.player.start_voice(into * seconds);
                         }
                     }
                     written.machines.play(event);
@@ -6423,6 +6441,139 @@ mod tests {
             piece(
                 "spoken recording lala\nconsonants 0.5\nbands 12",
                 "lead.vocoder: 0 > 1\nlead.follow: 0.01 > 0.1",
+            )
+        };
+        let blocks = render(curved(), Some(&voice), 512);
+        assert_eq!(blocks, render(curved(), Some(&voice), 64));
+        assert_eq!(blocks, render(curved(), Some(&voice), 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+        assert_ne!(blocks, written);
+    }
+
+    #[test]
+    fn a_line_of_the_piece_s_own_is_heard_through_a_recorded_voice() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A voice that says four syllables in a bar of two seconds.
+        let samples: Vec<i16> = crate::vocoder::said(RATE, 4.0, 130.0, 2.0)
+            .iter()
+            .map(|s| (32_767.0 * s) as i16)
+            .collect();
+        let voice = SoundBank::recording("lala", &crate::sample::wav_bytes(RATE, 1, &samples))
+            .expect("a recording");
+        // Two sections of one bar, a line holding a note or a chord
+        // through each, heard alone and dry.
+        let piece = |block: &str, track: &str, notes: &str, curves: &str| {
+            let text = format!(
+                "format 1\ntempo 120\nair 0\n{block}\nreverb 0\necho 0\nvibrato 0\n\
+                 [a]\nbars 1\n{track}: {notes}\n{curves}\n[b]\nbars 1\n{track}: {notes}"
+            );
+            Piece::parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"))
+        };
+        // Both sides of eight seconds of it.
+        let render = |piece: Piece, bank: Option<&SoundBank>, block_frames: usize| {
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(piece), bank),
+                None => AmbientEngine::with_piece(config, piece),
+            };
+            let mut out = vec![0.0; 8 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let frames = |from: f64, to: f64| {
+            2 * (from * f64::from(RATE)) as usize..2 * (to * f64::from(RATE)) as usize
+        };
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        let own = |settings: &str, curves: &str| {
+            piece(
+                &format!("[line hook]\nlike lead\n{settings}"),
+                "hook",
+                "a3:16",
+                curves,
+            )
+        };
+        let written = render(own("", ""), None, 512);
+
+        // The piece says which voice the line asks for, by its name.
+        let asked = || own("spoken recording lala\nvocoder 1", "");
+        assert_eq!(asked().voices(), [("hook", "lala".to_string())]);
+        // Without its file the line sounds as it is written, to the
+        // sample, and so it does with its file and no amount asked for.
+        assert_eq!(render(asked(), None, 512), written);
+        let none = render(own("spoken recording lala", ""), Some(&voice), 512);
+        assert_eq!(none, written);
+
+        // With it the line speaks: there where the voice does, and all
+        // but gone between two syllables, where the written line holds.
+        let spoken = render(asked(), Some(&voice), 512);
+        let (said, between) = (frames(2.6, 2.75), frames(2.93, 2.99));
+        assert!(loud(&written[between.clone()]) > 0.5 * loud(&written[said.clone()]));
+        assert!(loud(&spoken[said.clone()]) > 0.25 * loud(&written[said.clone()]));
+        assert!(loud(&spoken[between.clone()]) < 0.15 * loud(&spoken[said.clone()]));
+        assert!(spoken.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+
+        // It speaks as loud as the lead does through the same voice, to
+        // a decibel and a half.
+        let lead = render(
+            piece(
+                "[sound lead]\nspoken recording lala\nvocoder 1",
+                "lead",
+                "a3:16",
+                "",
+            ),
+            Some(&voice),
+            512,
+        );
+        let ratio = loud(&spoken[frames(2.0, 8.0)]) / loud(&lead[frames(2.0, 8.0)]);
+        assert!((0.84..1.19).contains(&ratio), "{ratio}");
+
+        // The voice starts again with each section: the recording lasts
+        // two bars, and left to run on it would be over by the third.
+        let (third, rest) = (frames(4.6, 4.75), frames(4.93, 4.99));
+        assert!(loud(&spoken[third.clone()]) > 0.25 * loud(&written[third.clone()]));
+        assert!(loud(&spoken[rest]) < 0.15 * loud(&spoken[third]));
+
+        // A curve brings the voice in for one section: the other is the
+        // line as written, once the amount has glided back.
+        let one = render(
+            own("spoken recording lala", "hook.vocoder: 1 > 1"),
+            Some(&voice),
+            512,
+        );
+        assert!(loud(&one[between.clone()]) > 0.5 * loud(&written[between.clone()]));
+        assert!(loud(&one[frames(0.93, 0.99)]) < 0.15 * loud(&one[frames(0.6, 0.75)]));
+
+        // A line like the pad says its chords, which no machine can.
+        let chords = |settings: &str| {
+            piece(
+                &format!("[line hook]\nlike pad\npump 0\n{settings}"),
+                "hook",
+                "[a3 c4 e4]:16",
+                "",
+            )
+        };
+        let sung = render(
+            chords("spoken recording lala\nvocoder 1"),
+            Some(&voice),
+            512,
+        );
+        let held = render(chords(""), Some(&voice), 512);
+        assert!(loud(&held[between.clone()]) > 0.5 * loud(&held[said.clone()]));
+        assert!(loud(&sung[between]) < 0.15 * loud(&sung[said]));
+        assert!(sung.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+
+        // Whatever the size of the blocks it is asked for.
+        let curved = || {
+            own(
+                "spoken recording lala\nconsonants 0.5\nbands 12",
+                "hook.vocoder: 0 > 1\nhook.follow: 0.01 > 0.1",
             )
         };
         let blocks = render(curved(), Some(&voice), 512);

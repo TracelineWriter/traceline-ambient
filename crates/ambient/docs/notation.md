@@ -606,11 +606,15 @@ Three synthesisers, none of them one of the five, each in its place.
   pad is wide, and a line's cloud stays between the two sides. A line
   given an instrument is not placed, as
   [one of the five](#an-instrument-in-place-of-a-synthesiser) is not.
+- **A recorded voice**, named by `spoken recording`, is one the line is
+  [heard through](#a-line-through-a-recorded-voice) as one of the five
+  is, by as much as its `vocoder` says, with its `bands`, its `follow`
+  and its `consonants`. A line `like pad` then says its chords, which
+  no machine can. A line given an instrument is not heard through one.
 
-What such a line does not have yet: it has no recorded voice to be
-heard through, which is the five machines'; a `turn` is not told the
-steps, and its slow oscillator keeps to its `rate`; and `late`, `loose`
-and `uneven` cannot name it.
+What such a line does not have yet: a `turn` is not told the steps, and
+its slow oscillator keeps to its `rate`; and `late`, `loose` and
+`uneven` cannot name it.
 
 ### Chords: `strings`
 
@@ -2123,6 +2127,11 @@ lead.vocoder: 1 > 1
 Its file is given in the same way: `--recording lala=FILE.wav` on `play`
 and on `render`, a WAV of 16-bit PCM. `spoken off` takes the voice away
 from a second line, which has its first's unless told.
+
+[A line the piece declares](#lines-of-the-pieces-own) names its voice
+in its own block, `[line choir]`, and its curve by its own name,
+`choir.vocoder: 1 > 1`. Declared `like pad`, it is chords that the
+voice says.
 
 **A piece still plays without it.** A line whose voice was not given
 sounds as it is written, whatever its `vocoder` says, and the `play`
