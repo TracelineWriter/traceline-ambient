@@ -32,7 +32,19 @@
 # so each phrase starts from silence: heard, better. Heard again the
 # same day: how the vowels are handled suits the author. Its waver was
 # then made as wide as singers' measured, 73 to 96 cents either side
-# where it had 17 to 61: heard after the narrower one, better.
+# where it had 17 to 61: heard after the narrower one, better. On
+# 2026-12-04 the voice's pitch was made less steady and its top made
+# to move with its waver, both heard as better; the waver held on the
+# high notes was then perhaps a little too much, and its width at the
+# top is brought down from 0.047 to 0.04, about 82 cents. Heard:
+# perhaps still too much, the end a siren of two tones. Without its
+# echo, which laid the top of the waver over its bottom, it was
+# better and no longer a siren; the waver was then perhaps too fast
+# as the last note ends, and goes from 5.6 turns a second to 5.2,
+# between the singers' 5.0 sung softly and 5.4 sung loud. Heard:
+# still too fast. Measured, it turned 4.8 to 5.4 times a second on
+# that note, and quickened by a tenth in its last second; it is set
+# to 4.8, the slowest of the singers measured. Heard: better.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
@@ -63,11 +75,11 @@ attack 0.04
 release 0.08
 glide 0.09
 vibrato 0.008
-vibrato_rate 5.6
+vibrato_rate 4.8
 vibrato_delay 0.35
 swell 0.4
 noise 0.08
-echo 0.2
+echo 0
 reverb 1.4
 
 [sound strings]
@@ -86,5 +98,5 @@ strings: [c3 g3 c4 e4]:16 [e2 b2 e3 g3]:16 [a2 e3 a3 c4]:32
 lead: a4:8 c5:8 | b4:16 | c5:8 e5:8 | d5:12 -:4 |
 lead: g5:32 | ~a5:28 -:4 |
 lead.level: 0.45 > 1.3
-lead.vibrato: 0.036 > 0.047
+lead.vibrato: 0.036 > 0.04
 strings.level: 0.4 > 0.8

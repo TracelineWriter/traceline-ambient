@@ -3335,6 +3335,40 @@ drawn from recordings is where that goes. **Heard the same day in
 `voice-cords.txt`, with the narrower sway, after the voice as it was,
 in one file: better.**
 
+Heard once more: the waver held on the high notes is perhaps a little
+too much. That width is the piece's: the sketch asked for 0.047 of the
+pitch at the top, the singers' 96 cents sung loud near C5, and now
+asks for 0.04, about 82. Nothing changed in the engine. **Heard:
+perhaps still too much; the end sounds like a siren of two tones.**
+
+Measured on the voice alone, on the two long high notes: a waver of 70
+to 73 cents either side, the level moving by half a decibel, and the
+first harmonic going up by 1.3 dB as the second goes down by 2 to 3,
+turn for turn. That was taken for the two tones and is not: on the
+singers' slow scales and arpeggios sung loud, on « a » between 600 and
+750 Hz, the first goes up by 1.5 dB as the second goes down by 4.4,
+just so, and the second stands 6 dB under the first as the voice's
+does. What the same measure does say: above 750 Hz the singers' waver
+is 59 to 74 cents, where under 600 Hz it is 87 to 98, on few notes,
+five or six a vowel. So the voice is as they are up there by every
+figure taken, and what makes two tones of it is not found by measure.
+Left to the ear: the same ending without the echo, then in half the
+room, since an echo and a long room lay the top of a wide waver over
+its bottom. **Heard: without the echo, and without it in half the
+room, both better, and no longer quite a siren; the waver is perhaps
+too fast as the held note ends.** The sketch has no echo now and keeps
+its room, and its waver turns 5.2 times a second where it turned 5.6:
+the singers' is 5.0 sung softly and 5.4 sung loud, and the voice's
+goes up to a twelfth faster or slower as its mood moves. **Heard:
+still too fast.** Measured turn by turn on the last note, the voice
+alone: 4.8 to 5.4 turns a second, 5.1 at the median, under the
+singers' 5.4 sung loud; and from 5.0 to 5.4 over its last second, as
+its width fell from 80 cents to 57, by the chance of its mood. The
+singers' waver is no faster as a note ends than as it starts, by 0.1
+Hz. The sketch now asks for 4.8, the slowest of the singers measured.
+**Heard, after 5.2, in one file: better.** What the voice's mood does
+to its waver as a note ends was left as it is.
+
 **The breath before a phrase, measured, then heard written by hand**
 (the same day). What is written on speech says a breath is longer and
 deeper before a longer sentence. Measured in the 272 silences between
