@@ -73,9 +73,9 @@ use crate::groove::{
 };
 use crate::instrument::{Instrument, Label};
 use crate::piece::{
-    note_name, Aim, Arp, Bite, Curve, DrumKit, Home, Layer, Lfo, LfoShape, Line, Machine, Mark,
-    Named, Pass, Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track, Vowel,
-    Wave, What, WindProfile, BAR, CHORD, LINES,
+    note_name, Aim, Arp, Bite, Curve, DrumKit, Home, Layer, Lfo, LfoShape, Like, Line, Machine,
+    Mark, Named, Pass, Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track,
+    Vowel, Wave, What, WindProfile, BAR, CHORD, LINES,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2525,7 +2525,7 @@ fn declare_line(sounds: &mut Sounds, name: &str) -> Read<()> {
     };
     *free = Some(Named {
         name: label,
-        like: Layer::Lead,
+        like: Like::Lead,
         patch: Patch {
             pan: 0.0,
             ..Sounds::default().lead
@@ -2534,18 +2534,19 @@ fn declare_line(sounds: &mut Sounds, name: &str) -> Read<()> {
     Ok(())
 }
 
-/// What a `like` line of a `[line …]` block says: which of the three
+/// What a `like` line of a `[line …]` block says: which of the
 /// synthesisers the line is made as. It takes that machine's usual
 /// settings, which is why it comes before any other of the block.
 fn make_like(sounds: &mut Sounds, name: &str, value: &str) -> Read<()> {
     let usual = Sounds::default();
     let (like, patch) = match value {
-        "sequence" => (Layer::Sequence, usual.sequence),
-        "bass" => (Layer::Bass, usual.bass),
-        "lead" => (Layer::Lead, usual.lead),
+        "sequence" => (Like::Sequence, usual.sequence),
+        "bass" => (Like::Bass, usual.bass),
+        "lead" => (Like::Lead, usual.lead),
+        "pad" => (Like::Pad, usual.pad),
         _ => {
             return Err(format!(
-                "« {value} » is not what a line can be like: write « like sequence », « like bass » or « like lead », the three synthesisers a line is made as"
+                "« {value} » is not what a line can be like: write « like sequence », « like bass », « like lead » or « like pad », the synthesisers a line is made as. For the string machine, give the line « instrument ensemble »"
             ))
         }
     };
@@ -2560,7 +2561,7 @@ fn make_like(sounds: &mut Sounds, name: &str, value: &str) -> Read<()> {
         pan: 0.0,
         ..Sounds::default().lead
     };
-    if line.patch != fresh || line.like != Layer::Lead {
+    if line.patch != fresh || line.like != Like::Lead {
         return Err(format!(
             "« like » comes first in [line {name}], and once: it gives the line the usual settings of the synthesiser it names, which the lines after it then change"
         ));
@@ -2809,7 +2810,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         // What the five machines have and a line of the piece's own
         // has not, said as such where it is a setting there is.
         Some(Machine::Named(_)) if Setting::named(name).is_some() => format!(
-            "the {machine} has no « {name} »: a line the piece declares for itself has no voice to be heard through, does not give way under the kick, and has no echo of its own time and no equaliser. Those are for the sequence, the bass, the lead, sequence2 and lead2"
+            "the {machine} has no « {name} »: a line the piece declares for itself has no voice to be heard through. That is for the sequence, the bass, the lead, sequence2 and lead2"
         ),
         _ => format!("the {machine} has no setting called « {name} »"),
     }
@@ -4497,8 +4498,7 @@ impl Piece {
             // there, and where a sampled instrument falls back on it.
             let own = matches!(layer, Layer::Named(_))
                 && sounds.patch(layer).played.is_none_or(|played| {
-                    matches!(played.instrument, Instrument::Sampled(_))
-                        && played.stand_in.is_none()
+                    matches!(played.instrument, Instrument::Sampled(_)) && played.stand_in.is_none()
                 });
             let plays = plays || own;
             if !plays {
@@ -8523,7 +8523,11 @@ kick: as floor
         // A line of the piece's own holds a few notes on its
         // synthesiser: a sampled instrument falls back on it, chord and
         // all, and needs to name nothing to stand in.
-        read("[line wall]\ninstrument sampled harp", "wall: [a4 c5 e5]:16").unwrap();
+        read(
+            "[line wall]\ninstrument sampled harp",
+            "wall: [a4 c5 e5]:16",
+        )
+        .unwrap();
         // Refused, on the line that writes the chord, with what to write.
         for (blocks, lines, line, said) in [
             // A synthesiser plays one note at a time.
@@ -8753,7 +8757,7 @@ kick: as floor
         // nothing, in the middle, and set as its block sets it.
         let usual = Sounds::default();
         let low = piece.sounds.named[0].expect("the first line");
-        assert_eq!((low.name.as_str(), low.like), ("low", Layer::Bass));
+        assert_eq!((low.name.as_str(), low.like), ("low", Like::Bass));
         assert_eq!(
             low.patch,
             Patch {
@@ -8763,7 +8767,7 @@ kick: as floor
             }
         );
         let hook = piece.sounds.named[1].expect("the second line");
-        assert_eq!((hook.name.as_str(), hook.like), ("hook", Layer::Lead));
+        assert_eq!((hook.name.as_str(), hook.like), ("hook", Like::Lead));
         assert_eq!(
             hook.patch,
             Patch {
@@ -8774,6 +8778,11 @@ kick: as floor
             }
         );
         assert_eq!(piece.sounds.named[2], None);
+        // One like the pad starts from the pad's usual settings.
+        let padded = Piece::parse("[line haze]\nlike pad\n[a]\nbars 1\nhaze: [a3 c4 e4]:16")
+            .unwrap_or_else(|error| panic!("{error}"));
+        let haze = padded.sounds.named[0].expect("the line");
+        assert_eq!((haze.like, haze.patch), (Like::Pad, usual.pad));
         // Its notes are its own, a chord among them, and a curve names
         // it as it names a machine.
         let layers: Vec<Layer> = piece.sections[0]
@@ -8832,15 +8841,9 @@ kick: as floor
             ("[line 2nd]", 1, "cannot name a line"),
             ("[line my line]", 1, "cannot name a line"),
             ("[line hook]\n[line hook]", 2, "two lines called « hook »"),
-            ("[line hook]\nlike pad", 2, "like sequence"),
+            ("[line hook]\nlike drums", 2, "like sequence"),
+            ("[line hook]\nlike strings", 2, "instrument ensemble"),
             ("[line hook]\npan 0.5\nlike bass", 3, "comes first"),
-            (
-                "[line hook]\npump 0.5",
-                2,
-                "does not give way under the kick",
-            ),
-            ("[line hook]\ndelay 3", 2, "no echo of its own time"),
-            ("[line hook]\neq 200", 2, "no equaliser"),
             ("[line hook]\nvocoder 1", 2, "no voice to be heard through"),
             (
                 "[line hook]\nspoken recording lala",
@@ -8857,9 +8860,9 @@ kick: as floor
                 "declares before its sections",
             ),
             (
-                "[line hook]\n[a]\nbars 1\nhook: a4:16\nhook.pump: 0 > 1",
+                "[line hook]\n[a]\nbars 1\nhook: a4:16\nhook.vocoder: 0 > 1",
                 5,
-                "no setting called « pump »",
+                "no setting called « vocoder »",
             ),
         ] {
             let error = Piece::parse(text).expect_err(text);

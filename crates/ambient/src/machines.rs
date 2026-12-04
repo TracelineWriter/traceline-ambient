@@ -23,8 +23,8 @@ use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
 use crate::piece::{
-    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Pass, Patch, Played, Sounds, Table, Vowel, Wave,
-    WindProfile,
+    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Like, Pass, Patch, Played, Sounds, Table, Vowel,
+    Wave, WindProfile,
 };
 use crate::piece::{PAN_LEAD, PAN_LEAD2, PAN_SEQUENCE, PAN_SEQUENCE2};
 use crate::rng::Rng;
@@ -113,7 +113,7 @@ const ECHO_LEVEL: f32 = 0.5;
 const HEARD_SECONDS: f32 = 0.03;
 
 /// How much of each reaches the reverberation.
-const PAD_SEND: f32 = 0.3;
+pub(crate) const PAD_SEND: f32 = 0.3;
 pub(crate) const NOTES_SEND: f32 = 0.22;
 const WIND_SEND: f32 = 0.3;
 
@@ -512,10 +512,18 @@ impl Phaser {
     }
 }
 
+/// How long an echo a sound has to itself is run once the sound no longer
+/// asks for it, in seconds: its repeats fall to a fifth in a second or
+/// so, and nothing is left of them long before this. It is fed nothing
+/// meanwhile, so that what is on its tape dies away where
+/// it was played: left as it was, it gave that back when the sound next
+/// asked for its own time.
+pub(crate) const ECHO_RINGS_SECONDS: f32 = 18.0;
+
 /// A tape echo: each repeat a little duller than the last, bouncing from
 /// one side to the other. Changing its time bends the pitch of what is
 /// already on the tape, as on the machine.
-struct Echo {
+pub(crate) struct Echo {
     lines: [Box<[f32]>; 2],
     write: usize,
     delay: f32,
@@ -525,7 +533,7 @@ struct Echo {
 }
 
 impl Echo {
-    fn new(sample_rate: f32) -> Self {
+    pub(crate) fn new(sample_rate: f32) -> Self {
         let size = (1.5 * sample_rate) as usize + 4;
         Self {
             lines: [0, 1].map(|_| vec![0.0; size].into_boxed_slice()),
@@ -537,13 +545,13 @@ impl Echo {
         }
     }
 
-    fn set_frames(&mut self, frames: f32) {
+    pub(crate) fn set_frames(&mut self, frames: f32) {
         self.goal = frames.clamp(16.0, self.lines[0].len() as f32 - 4.0);
     }
 
     // Left and right run the same chain on parallel arrays.
     #[allow(clippy::needless_range_loop, clippy::manual_memcpy)]
-    fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
         self.delay += (self.goal - self.delay) * 0.000_05;
         let size = self.lines[0].len();
         let whole = self.delay as usize;
@@ -1834,13 +1842,13 @@ const EQS: usize = SYNTHS + 1;
 
 /// How wide the bell of an equaliser is, as the sharpness of its filter:
 /// about an octave and a half.
-const EQ_WIDTH: f32 = 1.0;
+pub(crate) const EQ_WIDTH: f32 = 1.0;
 
 /// A line through its equaliser: the bell around the filter's frequency
 /// raised or lowered. `depth` is the share taken out at its middle, and
 /// less than nothing adds; at nothing the line is not touched, nor the
 /// filter run.
-fn equalised(filter: &mut Filter, line: f32, depth: f32) -> f32 {
+pub(crate) fn equalised(filter: &mut Filter, line: f32, depth: f32) -> f32 {
     if depth == 0.0 {
         line
     } else {
@@ -2271,6 +2279,11 @@ const PART_SYNTH_LEVEL: [f32; 3] = [0.23, 0.25, 0.17];
 const PART_PAD_LEVEL: f32 = 0.11;
 const PART_PAD_NOTES: usize = 8;
 
+/// How loud one note is of a line a piece declares like the pad. Set by
+/// measurement, so that such a line is as loud as the pad with the same
+/// chord.
+const LINE_PAD_LEVEL: f32 = 0.115;
+
 /// One of the three synthesisers, for a generated part: the same machine
 /// and the same patch as the written piece's, with a few notes to itself.
 pub(crate) struct PartSynth {
@@ -2317,19 +2330,38 @@ impl PartSynth {
     /// like, set as its own block sets it, with a few notes to itself.
     /// It is as loud as that machine is before its level in the mix,
     /// which whoever plays the line gives it, as it gives it its place.
-    pub(crate) fn line(patch: Patch, like: Layer, sample_rate: f64) -> Self {
+    pub(crate) fn line(patch: Patch, like: Like, sample_rate: f64) -> Self {
         let rate = sample_rate as f32;
         let level = match like {
-            Layer::Sequence | Layer::Sequence2 => SEQUENCE_LEVEL,
+            Like::Sequence => SEQUENCE_LEVEL,
             // The bass is whole on each side, where a line that is
             // placed shares [`PANNED_POWER`] between the two: a line
             // like it, left in the middle, is as loud as it is.
-            Layer::Bass => BASS_LEVEL * (2.0 / PANNED_POWER).sqrt(),
-            Layer::Lead | Layer::Lead2 | Layer::Named(_) => LEAD_LEVEL,
+            Like::Bass => BASS_LEVEL * (2.0 / PANNED_POWER).sqrt(),
+            Like::Lead => LEAD_LEVEL,
+            // So is the pad, whose notes are spread over the two sides.
+            Like::Pad => LINE_PAD_LEVEL * (2.0 / PANNED_POWER).sqrt(),
+        };
+        // A line like the pad has the notes a part's pad has: they are
+        // slow to die, and the next chord comes before the last is gone.
+        let notes = if like == Like::Pad {
+            PART_PAD_NOTES
+        } else {
+            PART_SYNTH_NOTES
         };
         Self {
-            notes: (0..PART_SYNTH_NOTES)
-                .map(|_| Mono::new(patch, rate))
+            notes: (0..notes)
+                .map(|index| {
+                    let mut note = Mono::new(patch, rate);
+                    if like == Like::Pad {
+                        // No two start at the same place in their
+                        // cycle: the same note on two of them is two
+                        // notes, not one louder.
+                        note.saw.phase = (0.137 * index as f32).fract();
+                        note.second.phase = (0.37 + 0.211 * index as f32).fract();
+                    }
+                    note
+                })
                 .collect(),
             next: 0,
             level,
@@ -2400,6 +2432,14 @@ impl PartSynth {
     pub(crate) fn play(&mut self, note: i32, velocity: f32, seconds: f64) {
         self.notes[self.next].play(note, velocity, seconds, 0.0, false);
         self.next = (self.next + 1) % self.notes.len();
+    }
+
+    /// Slides into a note from the one before: on the synthesiser that
+    /// played last, whose pitch travels there if it still sounds, as a
+    /// machine's does. The others ring on as they were.
+    pub(crate) fn slide(&mut self, note: i32, velocity: f32, seconds: f64) {
+        let last = (self.next + self.notes.len() - 1) % self.notes.len();
+        self.notes[last].play(note, velocity, seconds, 0.0, true);
     }
 
     /// One frame, for each side. `tone`, around `1`, opens or closes
@@ -2636,6 +2676,9 @@ pub(crate) struct Machines {
     /// time each asks for in steps, and how long a step is in seconds.
     own: [Echo; SYNTHS],
     delays: [f32; SYNTHS],
+    /// For each of those echoes, how many frames it is still run once
+    /// its synthesiser no longer asks for it: see [`ECHO_RINGS_SECONDS`].
+    rings: [u32; SYNTHS],
     step_seconds: f32,
     /// How many steps have gone by in this pass of the section, and how
     /// much of a step a frame is: what puts a slow oscillator counted in
@@ -2657,6 +2700,9 @@ pub(crate) struct Machines {
     kit: Kit,
     kits: [DrumKit; Drum::COUNT],
     pump: Pump,
+    /// How far the kick has what gives way under it ducked in the frame
+    /// just made, for the sounds that give way outside the machines.
+    duck: f32,
     /// The loudspeaker after a chord driven as one sound: where each
     /// side has got to, and how fast it follows.
     cone: [f32; 2],
@@ -2680,6 +2726,9 @@ pub(crate) struct Machines {
     /// What a sound that is not one of the machines feeds the echo, for
     /// the next frame: a line the piece declares for itself.
     fed: Option<(f32, f32)>,
+    /// And what such a line's echo of its own time gives back, kept
+    /// where the line is played: heard with the machines' echoes.
+    repeats: Option<(f32, f32)>,
     mix: Mix,
     mix_goal: Mix,
     mix_glide: f32,
@@ -2730,6 +2779,7 @@ impl Machines {
             worn_more: [Worn::default(); 3],
             own: std::array::from_fn(|_| Echo::new(rate)),
             delays: delays(sounds),
+            rings: [0; SYNTHS],
             step_seconds: 0.125,
             into: 0.0,
             step_turn: 1.0 / (0.125 * sample_rate),
@@ -2746,6 +2796,7 @@ impl Machines {
             kit: Kit::new(sample_rate),
             kits: kits(sounds),
             pump: Pump::new(rate),
+            duck: 0.0,
             cone: [0.0; 2],
             cone_follow: 1.0 - (-TAU * GRIND_CONE / rate).exp(),
             hand: HandDrum::new(rate),
@@ -2769,6 +2820,7 @@ impl Machines {
             wind_gain: 0.0,
             echoes: 1.0,
             fed: None,
+            repeats: None,
             mix: Mix::of(sounds),
             mix_goal: Mix::of(sounds),
             mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
@@ -2943,11 +2995,31 @@ impl Machines {
         }
     }
 
+    /// How far down the kick brings a sound that takes all of the pump,
+    /// in the frame just made: `0` is not at all. A line played outside
+    /// the machines gives way by its own share of it.
+    pub(crate) fn duck(&self) -> f32 {
+        self.duck
+    }
+
     /// Feeds the echo what a sound outside the machines sends it, on
     /// each side: heard from the next frame on, with the echoes of the
     /// machines and through the same tape.
     pub(crate) fn feed_echo(&mut self, left: f32, right: f32) {
         self.fed = Some((left, right));
+    }
+
+    /// Takes the repeats of an echo kept outside the machines, one a
+    /// line has in its own time: heard from the next frame on with the
+    /// machines' echoes, at their level and shut with them.
+    pub(crate) fn feed_repeats(&mut self, left: f32, right: f32) {
+        self.repeats = Some((left, right));
+    }
+
+    /// How many frames an echo of so many steps is late by, at the
+    /// tempo the machines are played at.
+    pub(crate) fn echo_frames(&self, steps: f32) -> f32 {
+        steps * self.step_frames()
     }
 
     /// Says how much of the echoes comes back, from `0` to `1`. What is
@@ -3215,6 +3287,7 @@ impl Machines {
         // sound says: all of it for the bass and the pad unless told,
         // none for the lines. See [`SYNTHS`] for their order.
         let duck = PUMP_DEPTH * mix.drums_pump * self.pump.tick();
+        self.duck = duck;
         let give = 1.0 - duck;
         let gives = |synth: usize| 1.0 - duck * mix.pump[synth];
         let pad_level = give * PAD_LEVEL * mix.strings;
@@ -3445,6 +3518,7 @@ impl Machines {
             let far: [f32; 5] = std::array::from_fn(|index| mix.sides[index].1);
             let (mut fed, mut sent, mut wet) = ((0.0, 0.0), (0.0, 0.0), (0.0f32, 0.0f32));
             let mut apart = (0.0f32, 0.0f32);
+            let echo_rings = (ECHO_RINGS_SECONDS * self.sample_rate) as u32;
             for index in 0..5 {
                 let into = (
                     near[index] * dry[index] * mix.echo[index],
@@ -3456,9 +3530,18 @@ impl Machines {
                     let repeats = self.own[index].tick(into.1, into.0);
                     apart.0 += repeats.0;
                     apart.1 += repeats.1;
+                    self.rings[index] = echo_rings;
                 } else {
                     fed.0 += into.0;
                     fed.1 += into.1;
+                    if self.rings[index] > 0 {
+                        // No longer asked for: fed nothing, it gives
+                        // back what is left on its tape.
+                        self.rings[index] -= 1;
+                        let repeats = self.own[index].tick(0.0, 0.0);
+                        apart.0 += repeats.0;
+                        apart.1 += repeats.1;
+                    }
                 }
                 if mix.still[index] > 0.0 {
                     // Its share of the room, divided between the two.
@@ -3492,9 +3575,16 @@ impl Machines {
                 let repeats = self.own[5].tick(into.1, into.0);
                 apart.0 += repeats.0;
                 apart.1 += repeats.1;
+                self.rings[5] = echo_rings;
             } else {
                 fed.0 += into.0;
                 fed.1 += into.1;
+                if self.rings[5] > 0 {
+                    self.rings[5] -= 1;
+                    let repeats = self.own[5].tick(0.0, 0.0);
+                    apart.0 += repeats.0;
+                    apart.1 += repeats.1;
+                }
             }
             // The strings and the drums go to both, as much as theirs say.
             fed.0 += strings.0 * mix.strings_echo + drums.0 * mix.drums_echo;
@@ -3540,6 +3630,10 @@ impl Machines {
             None => fed,
         };
         let echo = self.echo.tick(fed.1, fed.0);
+        let echo = match self.repeats.take() {
+            Some(outside) => (echo.0 + outside.0, echo.1 + outside.1),
+            None => echo,
+        };
         let echo = if self.effects {
             (
                 ECHO_LEVEL * (echo.0 + apart.0),

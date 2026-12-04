@@ -1953,6 +1953,19 @@ What is left, by what the sketches ran into:
   the drive, and the same notes an octave under them on a square, a
   line of the piece's own. It is level with the rest from 2 to 3 kHz
   and has a body from 250 to 500 Hz.
+  The riff then: a bass and a sequence an octave over it, measured as
+  nearly all under 120 Hz, each band from 250 Hz to 4 kHz 18 to 23 dB
+  under the whole, and the sides 10.6 dB under the middle from 250 Hz
+  to 2 kHz. Three ways of giving it more layers were proposed: the
+  sequence said twice more far to each side, a driven square near
+  900 Hz, and a pluck an octave over. **The author chose the first by
+  ear** (`foundry-riff-wide.txt`), **and heard its two sides as too
+  loud.** They could not give way under the kick: a line of the
+  piece's own had no `pump`, and now has one. In the piece the two
+  take all of it and are 3 dB lower: measured, the
+  sides are 7.4 dB under the middle and the whole 0.3 dB louder than
+  it was. **Heard by the author**, the riff three ways: that balance
+  is kept.
   Not said: whether the piece through holds with its new theme and
   its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
@@ -2210,11 +2223,96 @@ under them. Heard by the author on 2026-12-03, in one file of fifty
 seconds: it holds. Nothing was said of one line against another, nor
 of where each stands; and nothing was heard on headphones.
 
-Left, of such a line: a slide is a plain note; it has no `pump`, no
-echo of its own time, no equaliser and no recorded voice; a `turn` is not told the
+Built on 2026-12-03 after it, what such a line lacked of the mix: its
+equaliser, `eq` and `eq_gain`, and its share of the drums' `pump`. Both
+are of the machines' mix, which a line of the piece's own does not go
+through: it keeps a bell on each side of its own, and asks the machines
+how far the kick has the mix ducked in the frame they just made. A line
+`like bass` takes all of the pump unless told, as the bass does, and
+the two others none; and both hold when an instrument plays the line,
+where one of the five given an instrument still takes neither.
+
+Measured: a bell of -9 dB at 220 Hz takes 7.5 to 10 dB from a held
+sawtooth there and less than 1 dB three octaves above, as a machine's
+does; under a kick on each beat a line like the bass falls as far as
+the bass, to 15 per cent, and one told `pump 0` does not move. A
+sketch, `cast-mix`, plays four bars of `cast` twice, as they were and
+then with the bass and the chords giving way under the kick and the
+chords dug by 8 dB around 600 Hz: there the bass measures 5 dB lower
+just after a kick, the chords 8 dB lower between 450 and 800 Hz, and
+the melody and the arpeggio where they were.
+
+Heard by the author on 2026-12-03, the two one after the other, twice.
+With the five lines and the drums: not sure of having heard a
+difference. With the bass, the chords and the drums alone: the
+difference is heard. Nothing was said of whether it is better, nor of
+the pump apart from the equaliser.
+
+Built on 2026-12-03 after that, its slide and its echo of its own
+time. A note marked `~` goes to the synthesiser that played the note
+before, of the four the line has, and travels there in the seconds of
+its `glide`; the others ring as they were. A `delay` gives the line an
+echo to itself, kept where the line is played and timed in steps by the
+machines' tempo; its repeats go back to the machines, a frame late, to
+be heard at the level of their echoes and shut with them. An echo no
+longer asked for, where a curve gave it for one section, is run on with
+nothing fed to it until what is on its tape has died away: left as it
+was, it gave that back when the line next asked for its own time. A
+machine's own echo was left so too, and is run on in the same way
+since the same day; no piece took it away from a machine with a curve,
+and every piece renders as it did. Measured on the lead and on a line
+of the piece's own, a note a beat before the end of a bar whose curve
+gives the echo: its repeats go on into the empty bar after it, and
+when the first bar comes round there is a fourteenth of them left on
+the lead, where a stopped echo was silent in the empty bar and gave
+its tape back there. Not heard.
+
+Measured: thirty thousandths of a second into a note slid an octave up,
+a line like the lead is as far on its way as the lead is, and told
+`glide 0` it is on the note at once; the first repeat of a `delay 3`
+falls three steps after the note and that of a `delay 6` six, as late
+and as loud as the lead's own, to a fifth. Measured too, what was owed
+since the lines were built: a sketch of five such lines told `repeat
+no` dies away to silence after its last section, and one started
+thirty seconds in is, past the second every excerpt rises over, what
+the whole render is there, as a piece with none is. A sketch,
+`cast-slide`, plays the melody of `cast` over its bass and its drums
+twice, struck on the shared echo and then slid on an echo two steps
+late: there the melody's echo follows it best 0.45 s behind, three
+steps, the first time and 0.30 s behind the second.
+
+Heard by the author on 2026-12-03, the two one after the other, twice:
+it holds. Nothing was said of the slide apart from the echo, nor of
+one version against the other. The piece that ends and the one started
+far in were measured and not heard.
+
+Built on 2026-12-03 after that, a line like the pad: `like pad` gives
+a line the pad's usual settings, a chord that swells in and dies
+slowly, eight notes to itself where the others have four, and all of
+the pump unless told. It is the synthesiser a generated part already
+had for a pad, set by the line's own block. The strings were left out:
+their sound is not set as a synthesiser's is, and `instrument
+ensemble` already gives a line a string machine.
+
+Measured: with the same chords such a line is as loud as the pad, to
+a hundredth; and a note of it after a silence is a fifth as loud in
+its first tenth of a second as half a second later, where one like the
+sequence is nine tenths. A sketch, `cast-pad`, plays four bars of
+chords over the bass and the drums of `cast`, on the pad and then on
+such a line: there, with the room, the line is 1 dB under the pad, and
+what its two sides do not share is 9 dB under what they share, where
+the pad's is 4 dB under: it is narrower, as said.
+
+Heard by the author on 2026-12-03, the two one after the other, twice:
+it holds. Nothing was said of the line being narrower than the pad, nor
+of one against the other.
+
+Left, of such a line: it has no recorded voice; a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones it
-stands between the two sides and not around the listener; none is like
-the pad or the strings; an album cannot hold one for its pieces; and
+stands between the two sides and not around the listener; one like the
+pad stands in one place, where the pad spreads its notes over the two
+sides, and none is like the strings with their `tone` and their
+`phaser`; an album cannot hold one for its pieces; and
 where `check` names the track of a note it calls it « line », and does
 not look for a held note of it that falls and comes back. Of the desk:
 more than one room.
@@ -2253,8 +2351,13 @@ twenty-five minutes.
 Heard: `four-hours` has a far plane, four slow loops handed to the pad
 of the written pieces, deep in the room with a cloud beside it. The
 author found it good on 2026-12-03, from two passages rendered without
-it and with it. That is the pad alone: the changes of tonic and the
-length of the piece have not been judged.
+it and with it. The drone held from one end of the piece to the other
+and became too present over its length: the entry into `hollow` was
+rendered with it and without, and the author found it better without on
+2026-12-03. One season in each chapter is now without the drone, `wood`,
+`street`, `hollow` and `far`, eighty minutes of the four hours; of the
+four only `hollow` was heard. The changes of tonic and the length of the
+piece have not been judged.
 
 Measured, not heard: tests hold that the loops and the drone reach the
 new key, that a key which is the piece's own changes nothing, and that

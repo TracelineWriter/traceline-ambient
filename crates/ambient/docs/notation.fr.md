@@ -587,11 +587,16 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   jusqu'à huit, et une section peut les écrire toutes à côté des treize
   pistes de la distribution.
 - **`like`** dit comme quel synthétiseur la ligne est faite : `sequence`,
-  `bass` ou `lead`, un soliste si rien n'est dit. Il vient en premier
-  dans le bloc. La ligne part des réglages habituels de cette machine,
-  et non de ce que le morceau en fait dans un bloc `[sound …]`, elle a
-  sa longueur de note, et elle est aussi forte qu'elle avec les mêmes
-  notes.
+  `bass`, `lead` ou `pad`, un soliste si rien n'est dit. Il vient en
+  premier dans le bloc. La ligne part des réglages habituels de cette
+  machine, et non de ce que le morceau en fait dans un bloc
+  `[sound …]`, elle a sa longueur de note, et elle est aussi forte
+  qu'elle avec les mêmes notes. Une ligne `like pad` est une seconde
+  nappe : ses accords enflent et meurent lentement, et elle cède sous
+  la grosse caisse sauf mention contraire. Elle se tient à un seul
+  endroit, celui que dit son `pan`, là où la nappe répartit ses notes
+  sur les deux côtés. Pour une seconde machine à cordes, donner à une
+  ligne `instrument ensemble`.
 - **Le reste du bloc** est ce que prend le
   [bloc `[sound …]`](#les-sons) d'un synthétiseur : le filtre, l'onde,
   les enveloppes, l'oscillateur lent, `drive`, `crush`, `downsample`, le
@@ -604,17 +609,32 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   deux côtés ont en commun y va, et ce qui les distingue se resserre en
   chemin. Deux lignes sur un même instrument, une de chaque côté, sont
   une partie jouée deux fois, comme une guitare rythmique.
+- **Sa place dans le mixage** se règle comme celle d'une machine : `eq`
+  et `eq_gain` sont son égaliseur, et `pump` est la part qu'elle prend
+  de ce que demande le `pump` de `[sound drums]`. Une ligne `like bass`
+  le prend entier sauf mention contraire, comme la basse et la nappe, et
+  les deux autres n'en prennent rien. Les deux valent aussi quand un instrument
+  joue la ligne. Un `delay` lui donne un écho à son propre temps,
+  compté en pas comme celui d'une machine, entendu avec les autres
+  échos et fermé avec eux.
 - **Une courbe** déplace n'importe lequel, écrite avec le nom de la
   ligne : `hook.cutoff: 400 > 1600`. Et la ligne s'écoute seule ou se
   laisse de côté sous ce nom : `solo hook`.
 - **Elle a quelques notes à elle**, là où une machine en a une. Une
   note sonne encore pendant sa retombée sous la suivante, et la ligne
   peut écrire un [accord](#des-accords-sur-une-ligne) de quatre notes au
-  plus ; une cinquième prend la place de la première.
+  plus ; une cinquième prend la place de la première. Une ligne
+  `like pad` en a huit, pour qu'un accord de six garde une note chacune
+  pendant que l'accord d'avant s'éteint.
+- **Un glissé**, `~`, porte la note d'avant jusqu'à la suivante, dans
+  les secondes que dit son `glide` : cette note-là voyage, comme celle
+  d'une machine, et les autres que la ligne laisse sonner restent
+  telles quelles. Une ligne `like lead` glisse sauf mention contraire ;
+  les deux autres frappent la note tant qu'on ne leur donne pas de
+  `glide`.
 
-Ce qu'une telle ligne n'a pas encore : un glissé, `~`, est joué comme
-une note simple ; elle n'a ni `pump`, ni `delay`, ni `eq`, ni voix enregistrée
-à travers laquelle l'entendre, qui sont aux cinq machines ; un `turn` ne
+Ce qu'une telle ligne n'a pas encore : elle n'a pas de voix enregistrée
+à travers laquelle l'entendre, qui est aux cinq machines ; un `turn` ne
 reçoit pas les pas, et son oscillateur lent garde son `rate` ; `late`,
 `loose` et `uneven` ne peuvent pas la nommer ; et au casque elle se tient
 entre les deux côtés, comme pour des enceintes, et non autour de
@@ -1797,7 +1817,9 @@ les séquences et les solistes, qui jouent au travers de la grosse caisse.
 dessous, et `pump 0` dans `[sound bass]` tient une basse immobile pendant
 que la nappe cède. Ce qu'une ligne a déjà envoyé à l'écho revient tel
 quel : ses répétitions ne cèdent pas. Les cordes le prennent toujours
-entier, et une ligne confiée à un instrument n'en prend rien.
+entier, et l'une des cinq lignes confiée à un instrument n'en prend
+rien. Une [ligne propre au morceau](#des-lignes-propres-au-morceau)
+prend la part que dit son bloc, qui que ce soit qui la joue.
 
 Chaque machine a ainsi un `level`, et ensemble ils forment le mixage du
 morceau : l'équilibre entre les cordes, la séquence, la basse, le soliste et
@@ -3515,11 +3537,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 
 - Les machines sont deux séquences, deux solistes, une basse, une nappe
   et une machine à cordes. Un morceau déclare jusqu'à huit lignes à côté
-  d'elles, chacune un synthétiseur fait comme une séquence, une basse ou
-  un soliste : aucune comme la nappe ou les cordes, et ce qui manque à
-  une telle ligne est dit
-  [là où elle se déclare](#des-lignes-propres-au-morceau). La nappe ne
-  peut pas jouer un motif, et aucune de ses notes ne glisse.
+  d'elles, chacune un synthétiseur fait comme une séquence, une basse,
+  un soliste ou la nappe : aucune n'est une machine à cordes, sauf à
+  être jouée par un instrument, et ce qui manque à une telle ligne est
+  dit [là où elle se déclare](#des-lignes-propres-au-morceau). La nappe
+  ne peut pas jouer un motif, et aucune de ses notes ne glisse.
 - Il y a une seule réverbération, que les machines se partagent : une
   machine dit combien d'elle-même y va, pas combien de temps elle dure.
   Un synthétiseur peut envoyer sa part dans une salle immobile,
