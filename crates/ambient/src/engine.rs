@@ -251,6 +251,49 @@ fn touched(touch: f32, seed: u64, index: usize, struck: u32) -> f32 {
     1.0 + touch * rng.range(-1.0, 1.0) as f32
 }
 
+/// What an engine decides of its whole sound in one frame, and nothing
+/// of one sound alone: how far the reverberation's return is turned
+/// down, how much the machines and the band are widened, and what the
+/// limiter and the stage after it made of each side. An engine that
+/// plays one sound of the piece and takes these from the engine that
+/// plays them all gives that sound's share of the piece: the shares add
+/// up to it.
+#[derive(Clone, Copy)]
+struct Lead {
+    return_gain: f32,
+    machines_widened: f32,
+    band_widened: f32,
+    band_taped: [f32; 2],
+    /// What each side came out as, over what it went in as.
+    shape: (f32, f32),
+}
+
+impl Default for Lead {
+    fn default() -> Self {
+        Self {
+            return_gain: 1.0,
+            machines_widened: 0.0,
+            band_widened: 0.0,
+            band_taped: [1.0; 2],
+            shape: (1.0, 1.0),
+        }
+    }
+}
+
+/// What the last stages made of each side of a frame, as a ratio. A side
+/// too near silence to divide by is given the limiter's own gain, which
+/// is what the ratio tends to there.
+fn shape(before: (f32, f32), after: (f32, f32), gain: f32) -> (f32, f32) {
+    let side = |before: f32, after: f32| {
+        if before.abs() > 1e-9 {
+            after / before
+        } else {
+            gain
+        }
+    };
+    (side(before.0, after.0), side(before.1, after.1))
+}
+
 /// Starts a loop's note on whatever plays its part: the voice itself, or
 /// the player the part hands its notes to.
 fn sound(
@@ -725,6 +768,11 @@ pub struct AmbientEngine {
     sent: f32,
     returned: f32,
     return_gain: f32,
+    /// What the engine decided of the whole sound in the frame it just
+    /// made, and, for one track of a piece rendered in tracks, what the
+    /// whole piece decided, which the track then takes as its own.
+    lead: Lead,
+    led: Option<Lead>,
     /// The room's first echoes, and how much of them the piece asks
     /// for: `0`, none, unless it writes `walls`.
     early: Early,
@@ -1295,6 +1343,8 @@ impl AmbientEngine {
             sent: 0.0,
             returned: 0.0,
             return_gain: 1.0,
+            lead: Lead::default(),
+            led: None,
             early: Early::new(sample_rate),
             walls,
             scoop: [0, 1].map(|_| Filter::new(SCOOP_HERTZ, SCOOP_WIDTH, sample_rate as f32)),
@@ -1670,6 +1720,19 @@ impl AmbientEngine {
         }
     }
 
+    /// As [`AmbientEngine::set_heard`], with nothing left of what is left
+    /// out: for an engine that starts with it out, where `set_heard`
+    /// fades it over a moment.
+    fn hear_at_once(&mut self, heard: Heard) {
+        self.heard = heard;
+        if let Some(written) = &mut self.written {
+            written.machines.hear_at_once(heard);
+        }
+        let glide = std::mem::replace(&mut self.heard_glide, 1.0);
+        self.glide_heard();
+        self.heard_glide = glide;
+    }
+
     /// Has the engine measure each generated part from now on, where its
     /// compressor sits: see [`AmbientEngine::part_levels`]. It changes
     /// nothing of what is rendered. Allocates: call it before rendering.
@@ -1691,6 +1754,39 @@ impl AmbientEngine {
                 taken: squeeze.as_ref().map(Squeeze::taken),
             })
             .collect()
+    }
+
+    /// Makes one frame as [`AmbientEngine::render`] does, and then one of
+    /// each of `tracks`, engines made as this one was and each told to
+    /// let one sound through: every track takes from this engine what it
+    /// decided of the whole sound, so that the tracks add up to it.
+    fn frame_in_tracks(
+        &mut self,
+        tracks: &mut [AmbientEngine],
+        out: &mut [(f32, f32)],
+    ) -> (f32, f32) {
+        let live = self.next_frame();
+        self.lead.return_gain = self.return_gain;
+        if let Some(written) = &self.written {
+            self.lead.machines_widened = written.machines.widened();
+        }
+        if let Some(lofi) = &self.lofi {
+            self.lead.band_widened = lofi.band.widened();
+            self.lead.band_taped = lofi.band.taped();
+        }
+        for (track, out) in tracks.iter_mut().zip(out) {
+            track.led = Some(self.lead);
+            if let Some(written) = &mut track.written {
+                written.machines.widen_led = Some(self.lead.machines_widened);
+            }
+            if let Some(lofi) = &mut track.lofi {
+                lofi.band
+                    .follow(self.lead.band_widened, self.lead.band_taped);
+            }
+            let live = track.next_frame();
+            *out = track.said_again(live);
+        }
+        self.said_again(live)
     }
 
     /// Which of the piece's sounds are heard.
@@ -2626,7 +2722,9 @@ impl AmbientEngine {
         self.returned +=
             self.return_follow * (wet_left * wet_left + wet_right * wet_right - self.returned);
         // Nothing to go by until the reverberation has something to return.
-        if self.returned > 1e-9 {
+        if let Some(led) = self.led {
+            self.return_gain = led.return_gain;
+        } else if self.returned > 1e-9 {
             let wanted = (RETURN_CEILING * self.sent / self.returned)
                 .sqrt()
                 .clamp(RETURN_FLOOR, 1.0);
@@ -2723,6 +2821,12 @@ impl AmbientEngine {
         // The limiter: it follows the loudest of the two sides, at once on
         // the way up and slowly on the way down, and turns both down by
         // what it takes to keep that under the ceiling.
+        if let Some(led) = self.led {
+            // One track of a piece: turned down and bent as the whole
+            // is at this frame, so that the tracks add up to it.
+            return (led.shape.0 * left, led.shape.1 * right);
+        }
+        let before = (left, right);
         let loudest = left.abs().max(right.abs());
         self.crest = if loudest > self.crest {
             loudest
@@ -2747,6 +2851,7 @@ impl AmbientEngine {
             ((left * gain).tanh(), (right * gain).tanh())
         };
         if self.arriving == 0 {
+            self.lead.shape = shape(before, (left, right), gain);
             return (left, right);
         }
         // A piece gone straight to comes in over a moment. This is the
@@ -2755,13 +2860,166 @@ impl AmbientEngine {
         let along = 1.0 - self.arriving as f32 / self.arrive_frames.max(1) as f32;
         self.arriving -= 1;
         let rise = along * along * (3.0 - 2.0 * along);
+        self.lead.shape = shape(before, (rise * left, rise * right), rise * gain);
         (rise * left, rise * right)
+    }
+}
+
+/// A piece rendered in tracks: the whole of it, and each of its sounds
+/// in a track of its own, made together so that the tracks add up to
+/// the whole. A track carries its sound's own share of the echo and of
+/// the reverberation.
+///
+/// One sound rendered alone goes alone through what is done to the
+/// whole sound, the limiter and the widening, and so is not its share
+/// of the piece. Here every track is turned down, bent and widened as
+/// the whole is, frame by frame.
+pub struct Tracks {
+    whole: AmbientEngine,
+    names: Vec<String>,
+    alone: Vec<AmbientEngine>,
+    frame: Vec<(f32, f32)>,
+}
+
+impl Tracks {
+    /// `make` builds the engine the piece is rendered with, and is called
+    /// once for the whole and once for each track: the engines must be
+    /// alike. `names` are the sounds, as [`Heard::only`] takes them; each
+    /// is a track.
+    ///
+    /// # Errors
+    ///
+    /// A name the piece does not have is refused, with the names it has.
+    pub fn new(
+        piece: Option<&Piece>,
+        names: &[&str],
+        mut make: impl FnMut() -> AmbientEngine,
+    ) -> Result<Self, String> {
+        // The hiss of the band's tape and the crackle of its record are
+        // nobody's: they go on the track of the first player of the band,
+        // and on no other.
+        let mut surface = 1.0;
+        let alone = names
+            .iter()
+            .map(|name| {
+                let mut engine = make();
+                let heard = Heard::only(piece, &[name])?;
+                engine.hear_at_once(heard);
+                if let Some(lofi) = &mut engine.lofi {
+                    lofi.band.surface = surface;
+                    if heard.band() {
+                        surface = 0.0;
+                    }
+                }
+                Ok(engine)
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(Self {
+            whole: make(),
+            names: names.iter().map(|name| (*name).to_string()).collect(),
+            frame: vec![(0.0, 0.0); alone.len()],
+            alone,
+        })
+    }
+
+    /// The sounds, in the order of their tracks.
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// Does to the whole and to every track what `each` does to one
+    /// engine: where to start from, say.
+    pub fn each(&mut self, mut each: impl FnMut(&mut AmbientEngine)) {
+        each(&mut self.whole);
+        self.alone.iter_mut().for_each(each);
+    }
+
+    /// Fills `whole` as [`AmbientEngine::render`] does, and each of
+    /// `tracks` with one sound, in the order of [`Tracks::names`]. Every
+    /// buffer is as long as `whole`.
+    ///
+    /// # Panics
+    ///
+    /// If there are not as many buffers as tracks, or one is shorter
+    /// than `whole`.
+    pub fn render(&mut self, whole: &mut [f32], tracks: &mut [Vec<f32>]) {
+        assert_eq!(tracks.len(), self.alone.len(), "one buffer for each track");
+        for (at, frame) in whole.chunks_exact_mut(2).enumerate() {
+            let (left, right) = self.whole.frame_in_tracks(&mut self.alone, &mut self.frame);
+            frame[0] = left;
+            frame[1] = right;
+            for (track, (left, right)) in tracks.iter_mut().zip(&self.frame) {
+                track[2 * at] = *left;
+                track[2 * at + 1] = *right;
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tracks_of_a_piece_add_up_to_it_and_leave_it_as_it_is() {
+        // Drums past the limiter over a chord that gives way under them
+        // and a melody; the lofi band, on one tape; what the engine
+        // composes by itself.
+        const LOUD: &str = "tempo 120\nlevel 3\n[sound strings]\nlevel 0.3\n[sound drums]\nlevel 2\n[a]\nbars 2\nstrings: [a2 e3 a3]:32\nlead: a4:8 c5:8 e5:16\nkick: x.......x....... x...x...x...x...";
+        let written = Piece::parse(LOUD).unwrap_or_else(|error| panic!("{error}"));
+        for (piece, style) in [
+            (Some(written), Style::Ambient),
+            (None, Style::Lofi),
+            (None, Style::Ambient),
+        ] {
+            let config = AmbientConfig {
+                seed: 5,
+                style,
+                sample_rate: 32_000,
+                ..AmbientConfig::default()
+            };
+            let make = || match piece.clone() {
+                Some(piece) => AmbientEngine::with_piece(config, piece),
+                None => AmbientEngine::new(config),
+            };
+            let names: Vec<String> = match &piece {
+                Some(piece) => Heard::used(piece),
+                None => Heard::names(None),
+            };
+            let names: Vec<&str> = names
+                .iter()
+                .map(String::as_str)
+                .filter(|name| *name != "band")
+                .collect();
+            let mut tracks = Tracks::new(piece.as_ref(), &names, make).unwrap();
+            let mut whole = vec![0.0f32; 2 * 32_000 * 8];
+            let mut alone = vec![vec![0.0f32; whole.len()]; names.len()];
+            tracks.render(&mut whole, &mut alone);
+
+            // The whole is the piece as it is rendered without tracks.
+            let mut plain = vec![0.0f32; whole.len()];
+            make().render(&mut plain);
+            assert!(whole == plain, "{style:?}: the whole is not the piece");
+
+            // More than one track sounds, and together they are the
+            // whole, to what adding numbers up loses.
+            let sounding = alone
+                .iter()
+                .filter(|track| track.iter().any(|sample| sample.abs() > 1e-3))
+                .count();
+            assert!(sounding > 1, "{style:?}: {sounding} of {names:?}");
+            let (mut apart, mut energy) = (0.0f64, 0.0f64);
+            for (at, sample) in whole.iter().enumerate() {
+                let sum: f32 = alone.iter().map(|track| track[at]).sum();
+                apart += f64::from(sum - sample).powi(2);
+                energy += f64::from(*sample).powi(2);
+            }
+            assert!(
+                energy > 0.0 && apart < 1e-10 * energy,
+                "{style:?}: {apart} of {energy}"
+            );
+        }
+    }
 
     #[test]
     fn the_loops_of_a_part_share_its_level_rather_than_add_to_it() {

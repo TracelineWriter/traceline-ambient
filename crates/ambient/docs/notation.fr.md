@@ -79,7 +79,10 @@ le morceau revient après sa dernière section.
 
 `--example render`, avec le même `--piece FICHIER`, écrit un fichier WAV au
 lieu de jouer, et accepte aussi `--from INSTANT`, `--solo` et `--mute` : un
-passage, ou un seul son du morceau, dans un fichier à lui. Dans le code,
+passage, ou un seul son du morceau, dans un fichier à lui. `--stems DOSSIER`
+écrit d'un coup tous les sons du morceau, chacun dans son fichier dans ce
+dossier, faits de sorte que les fichiers superposés redonnent le morceau.
+Dans le code,
 `Piece::parse(texte)` lit un morceau, `AmbientEngine::with_piece` le joue,
 et `replace_piece` en met un autre à sa place pendant la lecture ;
 `start_from`, `go_to`, `stay` et `set_heard` sont ce qu'appellent les

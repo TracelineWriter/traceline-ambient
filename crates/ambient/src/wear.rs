@@ -74,6 +74,13 @@ pub(crate) struct Wear {
     crackle_level: [f32; 2],
     crackle_fade: f32,
     hiss: [Pink; 2],
+    /// What the driven tape made of each side at the last frame, over
+    /// what went on it.
+    shape: [f32; 2],
+    /// For a tape that holds one player of a band rendered in tracks:
+    /// the shape of the tape that holds them all, taken in place of its
+    /// own, so that the players add up to the band.
+    pub(crate) led: Option<[f32; 2]>,
 }
 
 impl Wear {
@@ -85,6 +92,8 @@ impl Wear {
         let mut grain = Rng::new(0x7A9E_0F15);
         Self {
             tape,
+            shape: [1.0; 2],
+            led: None,
             hiss: [Pink::new(&mut grain), Pink::new(&mut grain)],
             sample_rate,
             tone: [0, 1].map(|_| Filter::new(tape.tone, 0.6, sample_rate)),
@@ -123,6 +132,11 @@ impl Wear {
         self.drift
     }
 
+    /// What the tape made of each side at the last frame, as a ratio.
+    pub(crate) fn shape(&self) -> [f32; 2] {
+        self.shape
+    }
+
     /// One frame. `played` is what goes on the tape, for each side.
     pub(crate) fn tick(&mut self, played: [f32; 2]) -> Worn {
         let spark = self.crackle.white();
@@ -134,10 +148,20 @@ impl Wear {
                 .tick(spark * self.crackle_level[side])
                 .band;
             self.crackle_level[side] *= self.crackle_fade;
-            music[side] = if self.tape.saturation > 0.0 {
-                saturated(taped, self.tape.saturation)
-            } else {
-                taped
+            music[side] = match self.led {
+                Some(shape) => shape[side] * taped,
+                None if self.tape.saturation > 0.0 => {
+                    let driven = saturated(taped, self.tape.saturation);
+                    // Too near silence to divide by, the tape gives back
+                    // what it is turned up by.
+                    self.shape[side] = if taped.abs() > 1e-9 {
+                        driven / taped
+                    } else {
+                        1.0 + 0.3 * self.tape.saturation
+                    };
+                    driven
+                }
+                None => taped,
             };
             let mut wear = self.tape.crackle * CRACKLE_LEVEL * crackle;
             if self.tape.hiss > 0.0 {
