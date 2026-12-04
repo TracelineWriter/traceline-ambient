@@ -10,7 +10,8 @@
 #   alone    the bass and the kick, the filter low
 #   riff     the sequence doubles the riff, the snare and the hat come in
 #   open     a pad under it, and the sequence's filter opens
-#   hold     the riff stops: long notes, a roll that doubles, the toms
+#   hold     the riff stops: long notes, a roll that doubles, a chord
+#            and a noise that climb, the toms
 #   theme    the theme, then a second idea in short notes that stops
 #            where the riff stops
 #   again    the answer, and a close made of both, with open hats
@@ -105,6 +106,14 @@
 # stroke of a bar that stops. The author heard « open » as it was,
 # with the pad turned down, and with the hat's stroke left out too,
 # and kept the last. Under the theme nothing is changed.
+#
+# The four bars before the theme, « hold », rose by 4 dB, all of it
+# from the drums coming back; from 500 Hz to 2 kHz nothing moved until
+# the theme. They were made again three ways, and the author chose by
+# ear « foundry-build-climb.txt »: the pad's chord rises an octave
+# through the last two bars and a noise climbs through the four, on a
+# line of the piece's own, « riser ». The one where the bottom drains
+# away failed: it sounded like a fault in the sound.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback \
@@ -258,6 +267,28 @@ length 0.6
 pan 0.75
 level 0.8
 
+# The noise that climbs: a breath through a narrow filter that a curve
+# carries up, as in « brut-build.txt ».
+[line riser]
+like lead
+wave sine
+voices 2
+detune 0
+noise 1
+filter band
+cutoff 300
+opening 0
+resonance 1
+vibrato 0
+glide 0
+drive 0
+chorus 0
+echo 0.3
+reverb 1.2
+attack 0.002
+release 0.15
+level 1
+
 [alone]
 bars 4
 bass: e1:2! e1 e1 f1:2! e1 e1 e1 g1:2! e1 f1:2 e1:2 |
@@ -307,6 +338,11 @@ bars 4
 bass: e1:16 | f1:16 | e1:16 | f1:8 g1:8 |
 pad: [e3 b3 e4 g4]:16 [f3 a3 c4 e4]:16 [e3 b3 e4 g4]:16 [f3 a3 c4 f4]:8 [g3 b3 d4 g4]:8
 pad.cutoff: 400 > 3000
+pad.bend: 0 > 0 > 12
+riser: c1:64
+riser.cutoff: 300 > 9000
+riser.resonance: 1 > 4
+riser.level: 0 > 1.1
 sequence2: -:16 | f#3:4 f#3:4 f#3:4 f#3:4 | f#3:2 f#3:2 f#3:2 f#3:2 f#3:2 f#3:2 f#3:2 f#3:2 |
 sequence2: f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 f#3 -:4 |
 sequence2.level: 0.6 > 1.2
