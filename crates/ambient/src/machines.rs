@@ -640,6 +640,27 @@ const GRIND_PUSH: f32 = 11.0;
 const GRIND_OUT: f32 = 2.0;
 const GRIND_EVEN: f32 = 0.6;
 const GRIND_CONE: f32 = 3500.0;
+
+/// How far the loudspeaker of a driven chord follows it in one frame.
+fn cone_follow(rate: f32) -> f32 {
+    1.0 - (-TAU * GRIND_CONE / rate).exp()
+}
+
+/// One side of a chord driven as one sound, `loud` being how loud its
+/// loudest note is: pushed into the curve as if it were at its full
+/// level and given its level back after, so that a chord that dies away
+/// keeps its colour as it goes and does not come back up, as one pushed
+/// harder into the curve would. Then dulled as a loudspeaker dulls an
+/// amplifier, which `cone` remembers.
+fn ground(side: f32, loud: f32, grind: f32, cone: &mut f32, follow: f32) -> f32 {
+    let push = GRIND_IN * (1.0 + GRIND_PUSH * grind) / loud;
+    let even = loud * GRIND_OUT / (1.0 + GRIND_EVEN * grind);
+    let driven = even * (push * side).tanh();
+    *cone += (driven - *cone) * follow;
+    // The dullness comes in with the drive: a little of it leaves the
+    // chord its top.
+    driven + (*cone - driven) * grind.min(1.0)
+}
 /// The same two for a drive that cuts peaks flat before the filter, and
 /// for one that turns them back: each is pushed as far as it takes to
 /// be what it is, and turned down to stand where the soft one does. Set
@@ -1961,7 +1982,7 @@ impl Mix {
             drums_reverb: sounds.drums_reverb,
             drums_drive: sounds.drums_drive,
             drums_pump: sounds.drums_pump,
-            pad_grind: sounds.pad_grind,
+            pad_grind: sounds.pad.grind,
             sequence2: sounds.sequence2.level,
             lead2: sounds.lead2.level,
             pad: sounds.pad.level,
@@ -2297,6 +2318,12 @@ pub(crate) struct PartSynth {
     /// read fewer times a second.
     worn: Worn,
     wear: (f32, f32),
+    /// How hard its chord is driven as one sound, for a line made as
+    /// the pad is, with the loudspeaker after it and how far that
+    /// follows in one frame. Nothing else has a `grind` to give it.
+    grind: f32,
+    cone: f32,
+    cone_follow: f32,
     sample_rate: f32,
 }
 
@@ -2322,6 +2349,9 @@ impl PartSynth {
             copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
             worn: Worn::default(),
             wear: (patch.crush, patch.downsample),
+            grind: patch.grind,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
             sample_rate: rate,
         }
     }
@@ -2369,6 +2399,9 @@ impl PartSynth {
             copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
             worn: Worn::default(),
             wear: (patch.crush, patch.downsample),
+            grind: patch.grind,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
             sample_rate: rate,
         }
     }
@@ -2381,6 +2414,7 @@ impl PartSynth {
         }
         self.copies = (patch.chorus, patch.chorus_rate, patch.chorus_depth);
         self.wear = (patch.crush, patch.downsample);
+        self.grind = patch.grind;
     }
 
     /// The pad, for a generated part: the patch the piece gives it, and
@@ -2407,6 +2441,11 @@ impl PartSynth {
             ),
             worn: Worn::default(),
             wear: (sounds.pad.crush, sounds.pad.downsample),
+            // A part the engine composes on the pad's synthesiser has
+            // none.
+            grind: 0.0,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
             sample_rate: rate,
         }
     }
@@ -2448,6 +2487,16 @@ impl PartSynth {
         let mut sum = 0.0;
         for note in &mut self.notes {
             sum += note.tick(tone);
+        }
+        // A chord driven as one sound, as the pad's is.
+        if self.grind > 1e-4 {
+            let loud = self
+                .notes
+                .iter()
+                .fold(0.0f32, |loud, note| loud.max(note.level));
+            if loud > 1e-4 {
+                sum = ground(sum, loud, self.grind, &mut self.cone, self.cone_follow);
+            }
         }
         // Worn before its level and its chorus, as the written line is.
         let (crush, downsample) = self.wear;
@@ -2804,7 +2853,7 @@ impl Machines {
             pump: Pump::new(rate),
             duck: 0.0,
             cone: [0.0; 2],
-            cone_follow: 1.0 - (-TAU * GRIND_CONE / rate).exp(),
+            cone_follow: cone_follow(rate),
             hand: HandDrum::new(rate),
             echo: Echo::new(rate),
             wind: [Noise::new(&mut rng), Noise::new(&mut rng)],
@@ -3331,29 +3380,18 @@ impl Machines {
             // dulls an amplifier. A pad that is not asked for it is
             // left as it is.
             let poly = if mix.pad_grind > 1e-4 {
-                // How loud the chord is, as its loudest note is: it is
-                // driven as if it were at its full level, and given its
-                // level back after, so that a chord that dies away keeps
-                // its colour as it goes and does not come back up, as
-                // one pushed harder into the curve would.
+                // By how loud the chord is, as its loudest note is.
                 let loud = self
                     .poly
                     .notes
                     .iter()
                     .fold(0.0f32, |loud, note| loud.max(note.level));
                 if loud > 1e-4 {
-                    let push = GRIND_IN * (1.0 + GRIND_PUSH * mix.pad_grind) / loud;
-                    let even = loud * GRIND_OUT / (1.0 + GRIND_EVEN * mix.pad_grind);
-                    let driven = [poly.0, poly.1].map(|side| even * (push * side).tanh());
-                    for (cone, side) in self.cone.iter_mut().zip(driven) {
-                        *cone += (side - *cone) * self.cone_follow;
-                    }
-                    // The dullness comes in with the drive: a little of
-                    // it leaves the chord its top.
-                    let dull = mix.pad_grind.min(1.0);
+                    let follow = self.cone_follow;
+                    let [left, right] = &mut self.cone;
                     (
-                        driven[0] + (self.cone[0] - driven[0]) * dull,
-                        driven[1] + (self.cone[1] - driven[1]) * dull,
+                        ground(poly.0, loud, mix.pad_grind, left, follow),
+                        ground(poly.1, loud, mix.pad_grind, right, follow),
                     )
                 } else {
                     poly
@@ -4032,10 +4070,8 @@ mod tests {
         // of the two, an octave under the lower, which only two notes
         // bent by one curve make.
         let played = |grind: f32, notes: &[i32]| -> Vec<f32> {
-            let mut sounds = Sounds {
-                pad_grind: grind,
-                ..Sounds::default()
-            };
+            let mut sounds = Sounds::default();
+            sounds.pad.grind = grind;
             sounds.pad.wave = Wave::Sine;
             sounds.pad.voices = 1.0;
             sounds.pad.detune = 0.0;

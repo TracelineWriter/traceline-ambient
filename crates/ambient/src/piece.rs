@@ -458,6 +458,12 @@ pub struct Patch {
     /// drums' `pump` asks: `1`, all of it, as the bass and the pad do
     /// unless told; `0`, and it plays through, as the lines do.
     pub pump: f32,
+    /// How hard a chord is driven as one sound, its notes together,
+    /// from `0`, not at all, to `1`: the notes then grind against one
+    /// another, as the strings of a guitar do in an amplifier, which no
+    /// drive of each note by itself does. Only the pad, and a line made
+    /// as the pad is, have a chord to drive; the rest keep it at `0`.
+    pub grind: f32,
     /// How far apart its two oscillators are tuned, in cents. Two
     /// sawtooths a few cents apart beat slowly against each other, which
     /// is what gives a synthesiser its body; `0` is one oscillator alone.
@@ -691,7 +697,7 @@ impl Layer {
     ];
 
     /// The most lines a piece may declare for itself, beside the five.
-    pub(crate) const NAMED: usize = 8;
+    pub(crate) const NAMED: usize = 12;
 
     /// How many lines there are at most: the five and a piece's own.
     pub(crate) const MOST: usize = Self::ALL.len() + Self::NAMED;
@@ -712,6 +718,10 @@ impl Layer {
         Self::Named(5),
         Self::Named(6),
         Self::Named(7),
+        Self::Named(8),
+        Self::Named(9),
+        Self::Named(10),
+        Self::Named(11),
     ];
 
     /// The place of the line in a list of [`Layer::MOST`].
@@ -825,11 +835,6 @@ pub struct Sounds {
     /// How far the bass and the pads give way under each kick, from `0`
     /// to `1`.
     pub drums_pump: f32,
-    /// How hard a chord of the pad is driven as one sound, its notes
-    /// together, from `0`, not at all, to `1`: the notes then grind
-    /// against one another, as the strings of a guitar do in an
-    /// amplifier, which no drive of each note by itself does.
-    pub pad_grind: f32,
     pub drums_level: f32,
     /// What plays the drum grids.
     pub drums_kit: DrumKit,
@@ -1276,9 +1281,17 @@ impl Sounds {
         if setting == Setting::Pan && matches!(machine, Machine::Bass | Machine::Pad) {
             return None;
         }
-        // And only the pad has a chord to drive as one sound.
+        // And only the pad has a chord to drive as one sound, with a
+        // line the piece makes as the pad is.
         if setting == Setting::Grind {
-            return (machine == Machine::Pad).then_some(&mut self.pad_grind);
+            return match machine {
+                Machine::Pad => Some(&mut self.pad.grind),
+                Machine::Named(place) => {
+                    let line = self.named.get_mut(place)?.as_mut()?;
+                    (line.like == Like::Pad).then_some(&mut line.patch.grind)
+                }
+                _ => None,
+            };
         }
         let patch = match machine {
             Machine::Sequence => &mut self.sequence,
@@ -1471,6 +1484,7 @@ impl Default for Sounds {
             decay: 0.3,
             sustain: 1.0,
             pump: 0.0,
+            grind: 0.0,
             bend: 0.0,
             detune: 0.0,
             voices: 2.0,
@@ -1543,6 +1557,7 @@ impl Default for Sounds {
             decay: 0.3,
             sustain: 1.0,
             pump: 0.0,
+            grind: 0.0,
             bend: 0.0,
             // The lead is the voice of a piece: it is given a body.
             detune: 8.0,
@@ -1629,6 +1644,7 @@ impl Default for Sounds {
                 decay: 0.3,
                 sustain: 1.0,
                 pump: 1.0,
+                grind: 0.0,
                 bend: 0.0,
                 detune: 0.0,
                 voices: 2.0,
@@ -1703,6 +1719,7 @@ impl Default for Sounds {
                 decay: 0.3,
                 sustain: 1.0,
                 pump: 1.0,
+                grind: 0.0,
                 bend: 0.0,
                 detune: 14.0,
                 voices: 3.0,
@@ -1772,7 +1789,6 @@ impl Default for Sounds {
             drums_crush: 0.0,
             drums_downsample: 0.0,
             drums_pump: 0.0,
-            pad_grind: 0.0,
             drums_kit: DrumKit::Box,
             drum_levels: [1.0; Drum::COUNT],
             drum_kits: [None; Drum::COUNT],
@@ -4368,8 +4384,12 @@ mod tests {
         // every line a piece may declare: with a place for eight only,
         // the two leads' second and the snare went unplayed without a
         // word.
-        let own: String = (0..Layer::NAMED).map(|n| format!("[line own{n}]\n")).collect();
-        let lines: String = (0..Layer::NAMED).map(|n| format!("\nown{n}: a2:16")).collect();
+        let own: String = (0..Layer::NAMED)
+            .map(|n| format!("[line own{n}]\n"))
+            .collect();
+        let lines: String = (0..Layer::NAMED)
+            .map(|n| format!("\nown{n}: a2:16"))
+            .collect();
         let piece = Piece::parse(&format!(
             "tempo 120\n{own}[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
              sequence: a3:16\nsequence2: e3:16\nbass: a1:16\nlead: a4:16\nlead2: e4:16\n\

@@ -592,11 +592,12 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   machine, et non de ce que le morceau en fait dans un bloc
   `[sound …]`, elle a sa longueur de note, et elle est aussi forte
   qu'elle avec les mêmes notes. Une ligne `like pad` est une seconde
-  nappe : ses accords enflent et meurent lentement, et elle cède sous
-  la grosse caisse sauf mention contraire. Elle se tient à un seul
-  endroit, celui que dit son `pan`, là où la nappe répartit ses notes
-  sur les deux côtés. Pour une seconde machine à cordes, donner à une
-  ligne `instrument ensemble`.
+  nappe : ses accords enflent et meurent lentement, elle cède sous la
+  grosse caisse sauf mention contraire, et elle a le `grind` de la
+  nappe, qui sature son accord comme un seul son. Elle se tient à un
+  seul endroit, celui que dit son `pan`, là où la nappe répartit ses
+  notes sur les deux côtés. Pour une seconde machine à cordes, donner à
+  une ligne `instrument ensemble`.
 - **Le reste du bloc** est ce que prend le
   [bloc `[sound …]`](#les-sons) d'un synthétiseur : le filtre, l'onde,
   les enveloppes, l'oscillateur lent, `drive`, `crush`, `downsample`, le
@@ -1723,7 +1724,7 @@ lent sur la nappe tourne pour toutes ses notes ensemble : un accord s'ouvre
 et se referme d'un seul mouvement. `pieces/halo.txt` en est une étude.
 
 La nappe a un réglage qu'aucune autre machine n'a, `grind`, de 0 à 1 et 0
-par défaut : à quel point un accord est saturé comme un seul son. Un
+par défaut ; une ligne que le morceau déclare `like pad` l'a aussi : à quel point un accord est saturé comme un seul son. Un
 `drive` tord chaque note à part, et un accord de notes saturées reste un
 accord propre de ces notes. Saturées ensemble, chaque note tord les
 autres, et l'on entend des sons qu'aucune ne joue, leurs sommes et leurs
@@ -3591,7 +3592,7 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 **Son**
 
 - Les machines sont deux séquences, deux solistes, une basse, une nappe
-  et une machine à cordes. Un morceau déclare jusqu'à huit lignes à côté
+  et une machine à cordes. Un morceau déclare jusqu'à douze lignes à côté
   d'elles, chacune un synthétiseur fait comme une séquence, une basse,
   un soliste ou la nappe : aucune n'est une machine à cordes, sauf à
   être jouée par un instrument, et ce qui manque à une telle ligne est
@@ -3666,11 +3667,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
   `travel`, mais la force de sa frappe ne le déplace pas.
 - La saturation est celle de chaque note, et les cordes n'en ont pas.
-  Seule la nappe sature un accord comme un seul son, par `grind`, qui a
-  une seule courbe et un seul haut-parleur, ceux du moteur : rien ne
-  choisit comment il mord ni à quel point il est sourd. Une partie que le
-  moteur compose sur le synthétiseur de la nappe n'en a pas. La
-  saturation n'a pas de coupe plus plate que `soft` après le filtre :
+  Seules la nappe et une ligne `like pad` saturent un accord comme un
+  seul son, par `grind`, qui a une seule courbe et un seul
+  haut-parleur, ceux du moteur : rien ne choisit comment il mord ni à
+  quel point il est sourd. Une partie que le moteur compose sur le
+  synthétiseur de la nappe n'en a pas. La saturation n'a pas de coupe plus plate que `soft` après le filtre :
   poussé au bout, `soft` est déjà presque plat.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle

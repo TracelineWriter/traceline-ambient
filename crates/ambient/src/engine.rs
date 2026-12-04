@@ -5771,6 +5771,14 @@ mod tests {
             512,
         );
         assert!(six.iter().all(|sample| sample.is_finite()));
+        // It has the pad's grind: its chord driven as one sound is
+        // another sound, about where it stood, whatever the blocks.
+        const DRIVEN: &str = "[line own]\nlike pad\ngrind 0.8";
+        let driven = play(DRIVEN, "own", CHORDS, 512);
+        assert_ne!(driven, own);
+        let ratio = loud(&driven, 4, 8) / loud(&own, 4, 8);
+        assert!((0.5..2.0).contains(&ratio), "{ratio}");
+        assert_eq!(driven, play(DRIVEN, "own", CHORDS, 97));
     }
 
     #[test]

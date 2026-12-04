@@ -2853,6 +2853,14 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             "the {machine} has no « pan »: the bass is in the middle and the pad on both sides. Write it under a sequence or a lead, as in [sound lead]"
         ));
     }
+    if setting == Setting::Grind
+        && matches!(machine_id, Machine::Named(_))
+        && sounds.slot(machine_id, setting).is_none()
+    {
+        return Err(format!(
+            "the {machine} has no « grind »: only the pad, and a line made as the pad is, have a chord to drive as one sound. Write « like pad » first in its block"
+        ));
+    }
     let slot = sounds.slot(machine_id, setting).ok_or_else(unknown)?;
     *slot = setting_value(setting, name, value)?;
     Ok(())
@@ -8877,6 +8885,13 @@ kick: as floor
             .unwrap_or_else(|error| panic!("{error}"));
         let haze = padded.sounds.named[0].expect("the line");
         assert_eq!((haze.like, haze.patch), (Like::Pad, usual.pad));
+        // It has the pad's grind, which a line like another has not.
+        let driven = Piece::parse("[line haze]\nlike pad\ngrind 0.6\n[a]\nbars 1\nhaze: a3:16")
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(driven.sounds.named[0].expect("the line").patch.grind, 0.6);
+        let error = Piece::parse("[line haze]\nlike sequence\ngrind 0.6\n[a]\nbars 1\nhaze: a3:16")
+            .expect_err("a line like the sequence has no chord to drive");
+        assert!(error.to_string().contains("« like pad »"), "{error}");
         // Its notes are its own, a chord among them, and a curve names
         // it as it names a machine.
         let layers: Vec<Layer> = piece.sections[0]
@@ -8963,10 +8978,10 @@ kick: as floor
             assert_eq!(error.line, line, "{text}: {error}");
             assert!(error.message.contains(said), "{text}: {error}");
         }
-        let error = Piece::parse(&lines(Layer::NAMED + 1)).expect_err("nine lines");
+        let error = Piece::parse(&lines(Layer::NAMED + 1)).expect_err("one line too many");
         assert_eq!(error.line, Layer::NAMED + 1);
         assert!(
-            error.message.contains("8 lines of its own at most"),
+            error.message.contains("12 lines of its own at most"),
             "{error}"
         );
         assert!(Piece::parse(&format!("{}[a]\nbars 1\nown0: a4:16", lines(Layer::NAMED))).is_ok());

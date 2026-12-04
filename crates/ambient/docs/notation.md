@@ -561,11 +561,11 @@ Three synthesisers, none of them one of the five, each in its place.
   the block. The line starts from the usual settings of that machine,
   not from what the piece makes of it in a `[sound …]` block, has its
   length of note, and is as loud as it is with the same notes. A line
-  `like pad` is a second pad: its chords swell in and die slowly, and
-  it gives way under the kick unless told. It stands in one place, the
-  one its `pan` says, where the pad spreads its notes over the two
-  sides. For a second string machine, give a line `instrument
-  ensemble`.
+  `like pad` is a second pad: its chords swell in and die slowly, it
+  gives way under the kick unless told, and it has the pad's `grind`,
+  which drives its chord as one sound. It stands in one place, the one
+  its `pan` says, where the pad spreads its notes over the two sides.
+  For a second string machine, give a line `instrument ensemble`.
 - **The rest of the block** is what a synthesiser's
   [`[sound …]` block](#sounds) takes: the filter, the wave, the
   envelopes, the slow oscillator, `drive`, `crush`, `downsample`, the
@@ -1635,7 +1635,7 @@ on the pad turns for all its notes together, so a chord opens and closes
 as one. `pieces/halo.txt` is a study of it.
 
 The pad has one setting that no other machine has, `grind`, from 0 to 1
-and 0 by default: how hard a chord is driven as one sound. A `drive`
+and 0 by default; a line the piece declares `like pad` has it too: how hard a chord is driven as one sound. A `drive`
 bends each note by itself, and a chord of driven notes is still a clean
 chord of them. Driven together, each note bends the others, and tones
 are heard that none of them plays, their sums and their differences:
@@ -3399,7 +3399,7 @@ are not forgotten and so that a writer does not look for what is not there.
 **Sound**
 
 - The machines are two sequences, two leads, one bass, one pad and one
-  string machine. A piece declares up to eight lines beside them, each
+  string machine. A piece declares up to twelve lines beside them, each
   a synthesiser like a sequence, a bass, a lead or the pad: none is a
   string machine unless an instrument plays it, and what such a line
   lacks is said [where it is declared](#lines-of-the-pieces-own). The
@@ -3467,11 +3467,11 @@ are not forgotten and so that a writer does not look for what is not there.
   one for all the oscillators of a note. A note carries it as it opens
   and closes, with `travel`, but how hard the note is struck does not
   move it.
-- The drive is each note's own, and the strings have none. Only the pad
-  drives a chord as one sound, with `grind`, and that has one curve and
-  one loudspeaker, the engine's: nothing chooses how it bites or how
-  dull it is. A part the engine composes on the pad's synthesiser has
-  none. The drive has no cut flatter than `soft` after the filter:
+- The drive is each note's own, and the strings have none. Only the pad,
+  and a line `like pad`, drive a chord as one sound, with `grind`, and
+  that has one curve and one loudspeaker, the engine's: nothing chooses
+  how it bites or how dull it is. A part the engine composes on the
+  pad's synthesiser has none. The drive has no cut flatter than `soft` after the filter:
   driven all the way, `soft` is all but flat already.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies
