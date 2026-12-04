@@ -1229,6 +1229,7 @@ qu'elle s'éteint.
 | `vibrato_delay` | Secondes de tenue avant que le vibrato soit entier. Un long délai le réserve aux notes qui durent | 0 à 8 | 0.5 | 0.5 | 0.5 |
 | `drift` | À quel point la hauteur est instable, comme celle d'une voix : elle erre de quelques cents de part et d'autre de la note, lentement, et une note qui n'est pas prise en glissant part un peu dessous et remonte. 0 est exactement sur la note ; 0.5 est un chanteur ; 1 est mal assuré | 0 à 1 | 0 | 0 | 0 |
 | `swell` | À quel point une note tenue enfle puis retombe, comme un archet ou un souffle qui s'y appuie. 0 la tient égale ; 1 la fait partir à la moitié de son niveau, plus sourde | 0 à 1 | 0 | 0 | 0 |
+| `inhale` | Pour une onde `voice` : la force de l'inspiration qu'elle prend avant chaque phrase. À 0 elle n'en prend pas ; 1 est celle d'un chanteur, une vingtaine de décibels sous la phrase | 0 à 4 | 0 | 0 | 0 |
 | `decay` | Secondes que met le niveau d'une note tenue à retomber jusqu'à celui où `sustain` la tient, comptées depuis son début. Sans effet tant que `sustain` vaut 1 | 0.005 à 10 | 0.3 | 0.3 | 0.3 |
 | `sustain` | La part de son niveau à laquelle une note est tenue une fois retombée. 1 la tient entière : la note ne retombe pas tant qu'elle est tenue. 0 la laisse mourir sous la main : une note frappée, pas tenue | 0 à 1 | 1 | 1 | 1 |
 | `detune` | L'écart d'accord entre ses deux oscillateurs, en cents. Quelques cents les font battre lentement l'un contre l'autre, ce qui donne du corps au son ; 0 est un oscillateur seul, mince et immobile | 0 à 50 | 0 | 0 | 8 |
@@ -1419,6 +1420,18 @@ elle est faite pour une voyelle et un chanteur :
   8000 ou plus avec un `opening` de 0, et bouger son `level`.
 - **Son souffle** est son `noise`, par bouffées, une à chaque ouverture des
   cordes, et moitié plus fort au plus doux qu'au plus fort.
+- **Elle inspire avant une phrase** si son son dit `inhale`. Personne
+  n'écrit les respirations : une fois le morceau lu, il en est placé une
+  avant chaque note qui suit un silence de quatre dixièmes de seconde ou
+  plus, longue d'un cinquième de seconde et finie un dixième de seconde
+  avant la note, comme celles des chanteurs, mesurées. Les notes
+  détachées n'en reçoivent pas chacune : leurs silences sont trop
+  courts. Une respiration est aussi forte avant une phrase douce
+  qu'avant une phrase forte, et `inhale` dit combien ; une courbe peut
+  le bouger, depuis une valeur que le son met au-dessus de 0. C'est
+  pour l'une des cinq lignes : une ligne que le morceau déclare
+  lui-même n'en prend pas encore. Une phrase qui ouvre un morceau n'en
+  a une qu'après un silence écrit avant elle.
 - **Sa hauteur n'est jamais tout à fait régulière** : elle tremble de
   quelques cents, trop peu pour s'entendre comme une hauteur, et son
   `vibrato` va tantôt un peu plus vite et moins large, tantôt plus lent et

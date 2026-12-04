@@ -1165,6 +1165,7 @@ filter that opens when a note starts and closes as it dies.
 | `vibrato_delay` | Seconds a note is held before its waver is all there. A long delay keeps the waver for the notes that last | 0 to 8 | 0.5 | 0.5 | 0.5 |
 | `drift` | How unsteady the pitch is, as a voice's: it wanders a few cents either side of the note, slowly, and a note that is not slid into starts a little under and comes up. 0 is exactly on the note; 0.5 is a singer; 1 is unsure | 0 to 1 | 0 | 0 | 0 |
 | `swell` | How much a held note swells and falls back, as a bow or a breath leans into it. 0 holds it level; 1 starts it at half its level and duller | 0 to 1 | 0 | 0 | 0 |
+| `inhale` | For a `voice` wave: how loud the breath it draws before each phrase is. 0, and it draws none; 1 is a singer's, some twenty decibels under the phrase | 0 to 4 | 0 | 0 | 0 |
 | `decay` | Seconds the level of a held note takes to fall to what `sustain` holds it at, counted from its start. It says nothing while `sustain` is 1 | 0.005 to 10 | 0.3 | 0.3 | 0.3 |
 | `sustain` | The share of its level a note is held at once it has fallen. 1 holds all of it: the note does not fall while it is held. 0 lets it die away under the hand: a note struck, not held | 0 to 1 | 1 | 1 | 1 |
 | `detune` | How far apart its two oscillators are tuned, in cents. A few cents make them beat slowly against each other, which gives the sound its body; 0 is one oscillator alone, thin and still | 0 to 50 | 0 | 0 | 8 |
@@ -1347,6 +1348,17 @@ a singer:
   8000 or more with an `opening` of 0, and move its `level`.
 - **Its breath** is its `noise`, in puffs, one each time the cords open,
   and half as much again at its softest as at its hardest.
+- **It breathes in before a phrase** if its sound says `inhale`. No
+  one writes the breaths: once the piece is read, one is placed before
+  every note that follows a silence of four tenths of a second or
+  more, a fifth of a second long and over a tenth of a second before
+  the note, as singers' are, measured. Detached notes are not each
+  breathed before: their silences are too short. A breath is as loud
+  before a soft phrase as before a loud one, and `inhale` says how
+  loud; a curve may move it, from a value the sound sets above 0. It
+  is for one of the five lines: a line the piece declares for itself
+  takes none yet. A phrase that starts a piece has one only after a
+  rest written before it.
 - **Its pitch is never quite regular**: it trembles by a few cents, too
   little to be heard as a pitch, and its `vibrato` goes now a little
   faster and shallower, now slower and deeper. `drift` is still what has

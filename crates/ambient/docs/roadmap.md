@@ -3261,11 +3261,36 @@ singing are now gathered in one comment above its cords in
 `machines.rs`, each with the constant that owns it; a render is the
 same to the bit.
 
-Left, on breath: a singer breathes in before a phrase, and what is
-written on speech says longer and deeper before a longer sentence;
-teachers of singing say the breath takes the whole gap between two
-phrases. The voice has no breath in before a phrase. The piece knows
-the phrase to come; the engine does not.
+**The breath before a phrase, measured, then heard written by hand**
+(the same day). What is written on speech says a breath is longer and
+deeper before a longer sentence. Measured in the 272 silences between
+two phrases of the set's 119 sung excerpts, twenty singers: a breath
+is found in 128, lasts 0.20 s (0.15 to 0.28), starts 0.11 s after the
+phrase and ends 0.11 s before the note, 27 dB under the phrase that
+follows. Its length hardly follows the phrase to come (0.20) and a
+little more the one before (0.32); its level does not either (0.18).
+What this does not say: only a breath 8 dB over the room is found, so
+the level is that of the loudest, and nothing was checked by ear to
+be a breath; the phrases are 4 to 9 s long, none short.
+`pieces/sketches/voice-breath.txt` first had them written by hand as
+a line of noise through a mouth, 0.2 s, ended 0.1 s before the note.
+Heard 20 dB under the phrase: too discreet. Heard 12 dB under: the
+author would rather keep the first.
+
+**`inhale`, built and not heard** (the same day). A `voice` wave
+whose sound says `inhale` has its breaths placed once the piece is
+read, one before every note that follows 0.4 s of silence or more, in
+each section and each version of a track; the playhead says them and
+the voice draws them, through a mouth of its own open as on « a »,
+as loud whatever the level of the sound. Measured on the sketch, they
+fall where the ones written by hand did, within a hundredth of a
+second, at the same level and within 3 dB of them in each band up to
+6 kHz; a piece without the setting renders to the same bytes. What is
+left: a line a piece declares for itself takes none; a breath is
+placed by its section's tempo, not by one that moves; the last pass
+of a piece that ends draws one before a phrase that does not come;
+and the first note of a piece has none unless a rest is written
+before it.
 
 Left out of the link: the same model has the pitch lean
 the other way just before a note changes, which needs the next note

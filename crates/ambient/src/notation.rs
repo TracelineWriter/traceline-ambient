@@ -3267,6 +3267,7 @@ fn finish(
         harmony: section_harmony,
         pedal,
         again,
+        breaths: Vec::new(),
         parts: Vec::new(),
         drone: draft.drone.map_or(1.0, |(_, level)| level),
         band: draft.band.map_or([1.0; PLAYERS], |(_, band)| band),
@@ -4569,7 +4570,7 @@ impl Piece {
             }
             None => Tuning::EQUAL,
         };
-        Ok(Self {
+        let mut piece = Self {
             title,
             wind_profile: wind_profile.map_or(WindProfile::Classic, |(_, profile)| profile),
             sections,
@@ -4590,13 +4591,72 @@ impl Piece {
             dip,
             air,
             rise,
-        })
+        };
+        // Its voices breathe where a singer would, if their sounds ask.
+        piece.breathe();
+        Ok(piece)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_voice_that_asks_breathes_before_each_phrase_and_no_other_does() {
+        // At 150 beats a minute a step lasts a tenth of a second. The
+        // line: a rest of a bar, a phrase of two notes that touch, a
+        // rest of two steps, too short to breathe in, a note, a rest of
+        // six steps, a note to the end of the second bar.
+        let written = |inhale: &str| {
+            format!(
+                "format 1\ntempo 150\n[sound lead]\nwave voice\nvowel a\n{inhale}\n[a]\nbars 2\n\
+                 lead: -:16 | a4:2 b4:2 -:2 c5:2 -:6 d5:2 |\nbass: a1:16 | a1:8 -:8 |\n"
+            )
+        };
+        let breaths = |text: &str| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            piece.sections[0]
+                .breaths
+                .iter()
+                .map(|breath| {
+                    assert_eq!(breath.layer, Layer::Lead);
+                    (breath.at, (breath.late * 1e6).round() as i64)
+                })
+                .collect::<Vec<_>>()
+        };
+        // Before the first note, which is on step 16, and before the
+        // last, on step 30: each starts three tenths of a second before
+        // its note, to last two and leave one. None before the note
+        // that follows two steps of rest, none at the end of the line,
+        // which stops sounding as it comes round, and none for the
+        // bass.
+        assert_eq!(breaths(&written("inhale 1")), [(13, 0), (27, 0)]);
+        // A voice that does not ask takes none, and neither does a
+        // sound that asks and is no voice.
+        assert_eq!(breaths(&written("")), []);
+        assert_eq!(
+            breaths(&written("inhale 1").replace("wave voice", "wave saw")),
+            []
+        );
+        // A breath that does not start on a step waits for its time:
+        // here six tenths of a step of an eighth of a second.
+        let slower = written("inhale 1").replace("tempo 150", "tempo 120");
+        assert_eq!(breaths(&slower), [(13, 75_000), (27, 75_000)]);
+        // And the playhead says each on its step.
+        let piece = Piece::parse(&written("inhale 1")).unwrap();
+        let mut playhead = crate::piece::Playhead::seeded(1);
+        let mut events = crate::events::Events::new();
+        let mut said = Vec::new();
+        for step in 0..32 {
+            playhead.advance(&piece, &mut events);
+            said.extend(events.iter().filter_map(|event| match event {
+                crate::piece::Event::Breath { seconds, .. } => Some((step, *seconds)),
+                _ => None,
+            }));
+        }
+        assert_eq!(said, [(13, 0.2), (27, 0.2)]);
+    }
 
     #[test]
     fn wind_profile_is_one_header_choice_for_sectioned_pieces() {

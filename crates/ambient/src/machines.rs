@@ -1258,6 +1258,78 @@ impl Mouth {
     }
 }
 
+/// How loud a breath drawn at an `inhale` of 1 is, before the level of
+/// its sound: set so that it comes out some twenty decibels under the
+/// phrase it is drawn for, which is what was heard and kept on
+/// 2026-12-03, written by hand in a sketch. Singers measured the same
+/// day are 27 dB under for those loud enough to be found.
+const INHALE_LEVEL: f32 = 0.042;
+
+/// The level of a sound under which its breath falls with it: a voice
+/// turned down to nothing does not breathe.
+const INHALE_UNDER: f32 = 0.1;
+
+/// The shares of a breath spent coming up and dying away, with what
+/// is left between them held: air drawn in rises slowly and stops
+/// short.
+const INHALE_RISE: f32 = 0.45;
+const INHALE_FALL: f32 = 0.15;
+
+/// Where the top of a breath is taken away, in hertz: it is air in a
+/// throat, not a hiss.
+const INHALE_TOP: f32 = 6_000.0;
+
+/// The note a breath's mouth is shaped for: low enough that the mouth
+/// is not opened for it, as it is under a high note.
+const INHALE_NOTE: f32 = 65.0;
+
+/// The breath a voice draws before a phrase: noise and no note, through
+/// a mouth of its own, the singer's, open as on an « a ». The breaths
+/// heard and kept on 2026-12-03 were all through that one shape.
+/// It is apart from the note's own path, which is silent between two
+/// phrases and is left so.
+struct Inhale {
+    mouth: Mouth,
+    top: Filter,
+    chance: u32,
+    /// Frames before it starts, frames it has left, and frames it
+    /// lasts in all. Nothing left, and there is no breath.
+    wait: u32,
+    left: u32,
+    span: u32,
+}
+
+impl Inhale {
+    fn new(singer: Singer, sample_rate: f32) -> Self {
+        Self {
+            mouth: Mouth::new(Vowel::Off, singer, false, sample_rate),
+            top: Filter::new(INHALE_TOP, 0.5, sample_rate),
+            chance: 0x9e37_79b9,
+            wait: 0,
+            left: 0,
+            span: 0,
+        }
+    }
+
+    /// One frame of it, before its level.
+    fn tick(&mut self) -> f32 {
+        if self.wait > 0 {
+            self.wait -= 1;
+            return 0.0;
+        }
+        self.chance ^= self.chance << 13;
+        self.chance ^= self.chance >> 17;
+        self.chance ^= self.chance << 5;
+        let white = self.chance as f32 / 2_147_483_648.0 - 1.0;
+        let through = 1.0 - self.left as f32 / self.span as f32;
+        self.left -= 1;
+        let ease = |share: f32| 0.5 - 0.5 * (std::f32::consts::PI * share.clamp(0.0, 1.0)).cos();
+        let shape = ease(through / INHALE_RISE) * ease((1.0 - through) / INHALE_FALL);
+        let dulled = self.top.tick(white).low;
+        shape * self.mouth.tick(dulled)
+    }
+}
+
 struct Mono {
     /// For the `fm` wave: the furthest the note sounding may be bent,
     /// and the furthest its tine may be; and the tine's own oscillator.
@@ -1279,6 +1351,8 @@ struct Mono {
     /// more voices.
     more: [Saw; UNISON - 2],
     mouth: Mouth,
+    /// The breath a voice draws before a phrase.
+    air: Inhale,
     filter: Filter,
     pitch: f32,
     goal: f32,
@@ -1406,6 +1480,7 @@ impl Mono {
                 patch.wave == Wave::Voice,
                 sample_rate,
             ),
+            air: Inhale::new(patch.singer, sample_rate),
             filter: Filter::new(patch.cutoff, patch.resonance, sample_rate),
             pitch: 110.0,
             goal: 110.0,
@@ -1552,6 +1627,7 @@ impl Mono {
             self.mouth.set(patch.vowel, self.sample_rate);
             self.mouth.tune(self.goal);
         }
+        self.air.mouth.singer = patch.singer;
         self.patch = patch;
     }
 
@@ -1580,6 +1656,33 @@ impl Mono {
         } else {
             self.patch.after[place - 1]
         }
+    }
+
+    /// Draws a breath, `late` seconds from now and for `seconds`. A
+    /// sound that asks for none draws none.
+    fn inhale(&mut self, seconds: f64, late: f64) {
+        let frames = |seconds: f64| (seconds.max(0.0) * f64::from(self.sample_rate)) as u32;
+        let span = frames(seconds);
+        if self.patch.inhale <= 0.0 || span == 0 {
+            return;
+        }
+        self.air.mouth.sing(Vowel::A, INHALE_NOTE, false);
+        self.air.wait = frames(late);
+        self.air.left = span;
+        self.air.span = span;
+    }
+
+    /// One frame: the note, and the breath drawn between two phrases.
+    fn tick(&mut self, brightness: f32) -> f32 {
+        let sung = self.sung_frame(brightness);
+        if self.air.left == 0 {
+            return sung;
+        }
+        // A breath is as loud before a soft phrase as before a loud
+        // one, as singers' are, measured: what the level of the sound
+        // will make of it is taken away beforehand.
+        let level = self.patch.level.max(INHALE_UNDER);
+        sung + INHALE_LEVEL * self.patch.inhale / level * self.air.tick()
     }
 
     /// Moves what is uneven in a voice by one frame: its mood, sent
@@ -1658,7 +1761,7 @@ impl Mono {
         ));
     }
 
-    fn tick(&mut self, brightness: f32) -> f32 {
+    fn sung_frame(&mut self, brightness: f32) -> f32 {
         if let Some((wait, hz, velocity, hold, slide)) = self.next {
             if wait == 0 {
                 // A note starts on pitch unless it is slid into, and there
@@ -3781,6 +3884,26 @@ impl Machines {
                 // the engine plays it, and its notes do not come here.
                 Layer::Named(_) => {}
             },
+            // A breath is drawn by the voice that will sing. A line of
+            // the piece's own takes none yet.
+            Event::Breath {
+                layer,
+                seconds,
+                late,
+            } => match layer {
+                Layer::Sequence => self.sequence.inhale(seconds, late),
+                Layer::Bass => self.bass.inhale(seconds, late),
+                Layer::Lead => self.lead.inhale(seconds, late),
+                Layer::Sequence2 => {
+                    self.wake_seconds();
+                    self.sequence2.inhale(seconds, late);
+                }
+                Layer::Lead2 => {
+                    self.wake_seconds();
+                    self.lead2.inhale(seconds, late);
+                }
+                Layer::Named(_) => {}
+            },
             // Each drum is played by the kit it is taken from: the
             // drums' own, unless the piece gives it another.
             Event::Drum {
@@ -5017,6 +5140,42 @@ mod tests {
             |sound: &[f32]| (sound.iter().map(|s| s * s).sum::<f32>() / sound.len() as f32).sqrt();
         let ratio = rms(&soprano) / rms(&bare);
         assert!((0.3..3.0).contains(&ratio), "{ratio}");
+    }
+
+    #[test]
+    fn a_voice_draws_a_breath_only_when_its_sound_asks() {
+        let rate = 48_000.0;
+        let voice = |inhale: f32| Patch {
+            wave: Wave::Voice,
+            vowel: Vowel::A,
+            singer: Singer::Soprano,
+            inhale,
+            ..Sounds::default().lead
+        };
+        let breath = |inhale: f32| {
+            let mut lead = Mono::new(voice(inhale), rate);
+            lead.inhale(0.2, 0.05);
+            (0..24_000).map(|_| lead.tick(1.0)).collect::<Vec<f32>>()
+        };
+        // Asked for nothing, it is silent to the bit.
+        assert!(breath(0.0).iter().all(|sample| sample.to_bits() == 0));
+        let drawn = breath(1.0);
+        let loud = |from: usize, to: usize| {
+            drawn[from..to].iter().map(|s| s * s).sum::<f32>() / (to - from) as f32
+        };
+        // Nothing before it is due, air while it lasts, and it is over
+        // a little after its time, once its mouth has stopped ringing.
+        assert!(drawn[..2_400].iter().all(|sample| *sample == 0.0));
+        assert!(loud(4_800, 11_000) > 1e-7, "{}", loud(4_800, 11_000));
+        assert!(loud(14_400, 24_000) < 1e-3 * loud(4_800, 11_000));
+        // It rises slowly and stops short.
+        assert!(loud(2_400, 4_000) < loud(9_000, 10_600));
+        // Twice the breath is twice as loud, and no other sound.
+        let twice = breath(2.0);
+        assert!(drawn
+            .iter()
+            .zip(&twice)
+            .all(|(one, two)| (2.0 * one - two).abs() < 1e-6));
     }
 
     #[test]
