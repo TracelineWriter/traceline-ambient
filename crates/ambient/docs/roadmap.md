@@ -1629,6 +1629,27 @@ not tried, and no ear asked for it.
   instrument on one of the five machines' lines is not moved, a `pan`
   there meaning the machine's; and for headphones a moved line stands
   between the two sides, as for loudspeakers.
+- **A clearer refrain and riff for « Daemon Eleison ».** The author
+  had said the sound was still a little mushy at times, without saying
+  where. Measured in the first refrain, as a guess at it: the limiter
+  is not what does it, holding back 0.3 dB at most; what is above
+  2 kHz is 8 to 16 dB under what is below 1 kHz, and is the drums'
+  alone; five things sound between 60 and 250 Hz; and the bass alone
+  falls only 2 dB between two notes of its gallop. Three sketches on
+  2026-12-04, `pieces/sketches/daemon-clear-*.txt`, each the first
+  refrain and the riff, as loud as the piece within 0.1 dB: a tighter
+  bottom, the bass and the low string let go sooner, the bass with
+  less of its pure tone, the wall and the guitars drier; more at the
+  top, the guitars turned up over a wall opened and turned down, 3 dB
+  more between 2 and 4 kHz; and both. **Heard by the author that
+  day**, the four in one file: both, which is in the piece. The
+  piece's `level` goes from 0.75 to 0.81 so that the refrains and the
+  riff are as loud as they were; measured on the whole piece, what
+  has neither wall nor gallop is 0.7 dB louder for it, and the verse
+  0.2 dB. Not heard: the whole piece with it, the last refrain among
+  it. Not touched: the voice and the choir, dull above 2 kHz, and the
+  engine's own dip around 450 Hz. `check` still marks the last
+  refrain, 6.9 dB above the piece.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
@@ -2976,6 +2997,28 @@ What is left:
   from three seeds differ by two to five decibels over their loudest five
   seconds; Chapel reaches -13.5 with one of them. The rule shares a
   part's level among its loops, it does not bound a piece.
+  Measured again on 2026-12-03, over six seeds, with the bank: the
+  loudest five seconds stand 2.1 to 5.7 dB over the usual in nine of
+  the eleven pieces with loops and in the two styles, Chapel at 4.5.
+  Solstice's finale is marked at 6.2 dB and is no surge: its loud
+  stretch falls between 1:31 and 1:52 for every seed, as written. Shore
+  is marked at 6.6 dB for one seed in six, the others at 2.9 to 3.6.
+  Its cause was traced, part by part and stage by stage: one loop of
+  `body`, alone, at the part's level, holds a B of 246 Hz for 5.6
+  seconds far to the left, and the reverberation returns it 17 dB
+  louder than the note, where it returns the A beside it 6 dB louder
+  and partly against it. The two notes, sent alike, come out 13 dB
+  apart. No loops meet there, and the part is even before the
+  reverberation: a `squeeze` on it does nothing. The seed says which
+  loop gets which note, which is why it is a matter of the seed.
+  Tried and dropped on 2026-12-04: the ceiling on the return lowered
+  from 14.5 to 8.5 dB. Shore's note then stands 2.9 dB over, but all
+  thirty shipped pieces move, the four Blazing Rides by 2.4 to 2.8 dB
+  as a whole and up to 4.5 dB over five seconds, and the loudest
+  stretch of Daemon Eleison and of Mirage stands further out than
+  before. The ceiling follows the whole return and cannot turn one
+  ringing note down without the rest. The author kept it as it is.
+  Left: a reverberation that answers held notes more evenly.
 - The rule changed the sound of every piece with loops, the default
   ambient style among them, by about a decibel at its loudest and half a
   decibel on average. Measured, not yet heard.

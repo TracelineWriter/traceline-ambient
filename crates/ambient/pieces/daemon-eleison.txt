@@ -101,6 +101,14 @@
 # - The line marked as a place for a rap, in the verse: bars 1 to 3 and
 #   5 to 7 of it, eighths and sixteenths around A. It waits for words.
 #
+# The sound was made clearer on 2026-12-04, the author having said it
+# was still a little mushy at times. From sketches/daemon-clear-tight.txt,
+# -presence.txt and -both.txt, the author took the last, heard in the
+# first refrain and the riff: the bass and the low string let go
+# sooner, the bass has less of its pure tone, the wall and the guitars
+# are drier, and the guitars are turned up over a wall opened and
+# turned down. Not heard: the rest of the piece with it.
+#
 # The levels are set by measure, not by ear. The bank is given with
 # --soundfont. Without one the piano is the engine's own, the timpani
 # are their synthesiser and the choir is the string machine.
@@ -116,7 +124,7 @@
 format 1
 title Daemon Eleison
 tempo 88
-level 0.75
+level 0.81
 # Recorded instruments leave the top of the sound empty: the bed of air
 # would be heard alone there, as hiss.
 air 0.2
@@ -207,13 +215,15 @@ level 0.4
 # again as one sound, as the strings of a guitar are in an amplifier.
 # It is dry, let go at once, and does not give way under the kick it is
 # struck with. Recorded guitars are laid over it, the lines « left »
-# and « right » below, and it is turned down to leave them room.
+# and « right » below, and it is turned down to leave them room. Since
+# 2026-12-04 it is opened further, turned down again under guitars
+# turned up, and drier, as they and the low string are: see below.
 [sound pad]
 wave saw
 voices 7
 detune 20
 grind 0.6
-cutoff 1500
+cutoff 2600
 opening 1.6
 rising 0
 closing 0.5
@@ -222,9 +232,9 @@ attack 0.006
 release 0.08
 drive 0.8
 chorus 0.3
-reverb 0.3
+reverb 0.12
 pump 0
-level 0.9
+level 0.75
 
 # The piano: struck a little under its usual strength, so that the
 # soft notes of its figure stay soft, and set in its place by its
@@ -237,7 +247,7 @@ strike 0.9
 level 0.4
 
 # The low string struck short: a guitar muted by the palm. Without the
-# bank, two sawtooths through a fuzz, let go at half their length. Its
+# bank, two sawtooths through a fuzz, let go at a third of their length. Its
 # level is the guitar's, set by measure to where the synthesiser stood.
 [sound sequence2]
 instrument sampled 28
@@ -254,12 +264,13 @@ attack 0.002
 release 0.05
 drive 0.9
 echo 0
-reverb 0.25
-length 0.5
+reverb 0.08
+length 0.35
 level 0.66
 
 # The bass: a sawtooth through a fuzz, over a pure tone an octave under
-# it.
+# it, let go before half its length so that the gallop is heard as
+# notes.
 [sound bass]
 wave saw
 bite fuzz
@@ -271,8 +282,8 @@ resonance 1.8
 attack 0.002
 release 0.05
 drive 1
-sub 0.8
-length 0.7
+sub 0.5
+length 0.45
 level 0.55
 
 # The choir: the bank's, struck a little under the usual strength.
@@ -325,8 +336,8 @@ attack 0.004
 release 0.08
 drive 0.9
 echo 0
-reverb 0.3
-level 0.41
+reverb 0.12
+level 0.52
 
 [line right]
 instrument sampled 29
@@ -340,8 +351,8 @@ attack 0.004
 release 0.08
 drive 0.9
 echo 0
-reverb 0.3
-level 0.44
+reverb 0.12
+level 0.56
 
 [line left2]
 instrument sampled 29
@@ -355,8 +366,8 @@ attack 0.004
 release 0.08
 drive 0.9
 echo 0
-reverb 0.3
-level 0.44
+reverb 0.12
+level 0.56
 
 [line right2]
 instrument sampled 30
@@ -370,8 +381,8 @@ attack 0.004
 release 0.08
 drive 0.9
 echo 0
-reverb 0.3
-level 0.41
+reverb 0.12
+level 0.52
 
 # The piano alone: the first theme over the bass note, which takes the
 # place of the breath before each line.
