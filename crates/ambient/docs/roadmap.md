@@ -1966,6 +1966,17 @@ What is left, by what the sketches ran into:
   sides are 7.4 dB under the middle and the whole 0.3 dB louder than
   it was. **Heard by the author**, the riff three ways: that balance
   is kept.
+  The stops again, where the pad plays: measured in « open », their
+  second half was 11 to 12 dB under the bar's first beat for the
+  first stop of a bar and 7 to 8 dB for the second. A rest written in
+  the pad's line changes nothing, the pad taking more than a second
+  to die away; without the pad at all they are 18 dB under. Its
+  level is turned down in each stop by a curve, which brings the
+  first to 18 dB and leaves the second at 9: the hat strikes twice
+  there, to bring the next bar in. **Heard by the author**, « open »
+  three ways: the pad turned down and the hat's last stroke left out
+  of a bar that stops is kept, both stops then 18 to 19 dB under, in
+  « open », « back » and « out ». Under the theme nothing is changed.
   Not said: whether the piece through holds with its new theme and
   its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
