@@ -1946,6 +1946,10 @@ synthétiseur de la ligne. Un morceau n'est pas dans un accordage là où il y
 a une banque et dans un autre là où il n'y en a pas. Une ligne à qui l'on
 donne l'un des instruments du moteur suit l'accordage du morceau.
 
+L'égaliseur est aussi celui du bloc : `eq` et `eq_gain` montent ou creusent
+une cloche dans ce que sonne l'instrument, comme dans un synthétiseur. Une
+voix enregistrée qui est terne s'ouvre ainsi.
+
 Le reste appartient au synthétiseur et ne fait rien à un instrument : le
 filtre, l'onde, la voyelle, l'oscillateur lent, la saturation, `crush`,
 `downsample` et le chorus.
@@ -2023,6 +2027,7 @@ level 0.6
   machine à cordes : un niveau que le morceau donne déjà à ses cordes, ou
   déplace par une courbe, veut toujours dire ce qu'il voulait dire. Donnez
   un `strike` au bloc et laissez son niveau comme il était.
+- `eq` et `eq_gain` sont leur égaliseur, quoi qui les joue.
 - `tone`, `vowel`, le phaser et la part d'écho sont ceux de la machine à
   cordes, et ne font rien à un instrument.
 - Sans banque, les accords reviennent à l'instrument nommé après `or`, et
