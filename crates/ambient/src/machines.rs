@@ -97,8 +97,22 @@ fn bearing(index: usize, pan: f32) -> f64 {
     if pan == usual {
         own
     } else {
-        PAN_DEGREES * f64::from(pan.clamp(-1.0, 1.0))
+        pan_degrees(pan)
     }
+}
+
+/// Where a line that stands at `pan` is around the listener, in degrees
+/// to the right of straight ahead.
+fn pan_degrees(pan: f32) -> f64 {
+    PAN_DEGREES * f64::from(pan.clamp(-1.0, 1.0))
+}
+
+/// Where a line the piece declares for itself is heard from on
+/// headphones, as a turn of an [`Orbit`]: where its `pan` puts it, as
+/// one of the five that is moved. The machines do not play it, so
+/// whoever does places it.
+pub(crate) fn seat(pan: f32) -> f64 {
+    (pan_degrees(pan) / 360.0).rem_euclid(1.0)
 }
 
 const SEQUENCE_LEVEL: f32 = 0.42;
@@ -2545,6 +2559,9 @@ const WIND_TURN_SECONDS: (f64, f64) = (57.0, -73.0);
 /// out 2 dB up and the hat 3 dB down. Worked out from those levels and
 /// from what each ear hears at each place.
 const SEQUENCE_PLACED: f32 = 0.8;
+/// And a line the piece declares for itself, which shares its power
+/// between the two sides as a moved line does: see [`panned`].
+pub(crate) const LINE_PLACED: f32 = SEQUENCE_PLACED;
 const LEAD_PLACED: f32 = 0.8;
 const AHEAD: f32 = 1.3;
 const SNARE_PLACED: f32 = 1.2;

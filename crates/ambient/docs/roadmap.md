@@ -1650,6 +1650,32 @@ not tried, and no ear asked for it.
   it. Not touched: the voice and the choir, dull above 2 kHz, and the
   engine's own dip around 450 Hz. `check` still marks the last
   refrain, 6.9 dB above the piece.
+- **An instrument on one of the five lines, or on the strings, has
+  its equaliser.** Built on 2026-12-04, for the voice and the choir of
+  « Daemon Eleison », which the clearer sound left as they were.
+  Measured first: on a recorded voice or choir `eq` and `eq_gain` did
+  nothing, and a harder `strike` made the voice louder and no
+  brighter, and left the choir as it was. The bell a line of the
+  piece's own already had under an instrument is now every line's and
+  the strings'. At an `eq_gain` of 0, or left unsaid, nothing is
+  touched: checked to the bit on « Daemon Eleison », « Lantern »,
+  « Chapel » and the sketches `eq.txt` and `cast-mix.txt`. Measured
+  beside eighteen long notes of real sopranos, sung loud: of the
+  whole, the piece's recorded voice has 7 dB less than they between 1
+  and 4 kHz; the choir lacks nothing between 2 and 4 kHz and falls
+  away above. Three sketches, `pieces/sketches/daemon-bright-*.txt`,
+  each the first refrain and the riff: the voice opened by 7 dB
+  around 2500 Hz; the choir by 5 dB around 3500 Hz, which no measure
+  asks for; and both. Each is turned down to be as loud as it was,
+  and the whole is as loud as the piece within 0.1 dB. Measured on
+  the voice alone: 2.7 dB more between 1 and 2 kHz and 5.4 dB more
+  between 2 and 4 kHz; in the whole refrain that is 0.6 dB more
+  between 1 and 2 kHz. **Heard by the author that day**, the four in
+  one file: both, which is in the piece. There the voice and the
+  choir are turned down in every section by what the excerpt asked;
+  measured section by section, the voice is within 0.5 dB of what it
+  was where it sings, the choir within 0.2 dB, and the whole within
+  0.2 dB. Not heard: the whole piece with it.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
@@ -1977,6 +2003,18 @@ What is left, by what the sketches ran into:
   three ways: the pad turned down and the hat's last stroke left out
   of a bar that stops is kept, both stops then 18 to 19 dB under, in
   « open », « back » and « out ». Under the theme nothing is changed.
+  The four bars before the theme, « hold »: measured, they rose by
+  4 dB, all of it from the drums coming back, and from 500 Hz to
+  2 kHz nothing moved until the theme, 8 dB over them there. Three
+  were proposed: the pad's chord rising an octave with a noise that
+  climbs, the bottom of the whole piece drained away up to 900 Hz,
+  and a last beat with the bass and the pad stopped. **Heard by the
+  author on 2026-12-04: the second fails, « it sounds like a fault in
+  the sound »**: its last bar is 11 dB under what it was, and nothing
+  rises to say the loss is meant. **The author chose the first by
+  ear** (`foundry-build-climb.txt`), which adds 8 dB from 2 to 8 kHz
+  in the last bar; nothing was said of the third. Heard from the
+  build on, without the section before it.
   Not said: whether the piece through holds with its new theme and
   its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
@@ -2337,9 +2375,39 @@ Heard by the author on 2026-12-03, the two one after the other, twice:
 it holds. Nothing was said of the line being narrower than the pad, nor
 of one against the other.
 
+Built on 2026-12-04 after that, its place for headphones: a line on a
+synthesiser of its own is heard from around the listener, where its
+`pan` puts it, as one of the five that is moved is, and a curve on its
+`pan` carries it round. What it feeds the echo and the rooms is taken
+before it is placed, as a machine's is, and its repeats were already
+heard from where the machines' echoes are. For loudspeakers nothing is
+changed.
+
+Measured: placed, such a line is 0.3 to 0.4 dB under what it is between
+the two sides, at the middle, half way to the right and all to the
+left; each ear hears it within 0.2 dB of the sequence moved to the same
+place; and all to the right the right ear has it 6.6 dB above the left.
+A sketch, `cast-head`, plays four bars of two arpeggios, a melody and a
+bass on such lines, each in its place, then the same with one arpeggio
+carried from the left ear to the right: for headphones the whole is as
+loud as it was, to 0.1 dB on each ear. For loudspeakers every piece
+and sketch, two minutes of each, and the two styles are the same to the
+bit before and after. For headphones so are all those with no such
+line; the sketches that have one, of `cast`, of Foundry and the wide
+guitars of « Daemon Eleison », are changed, as meant. « Daemon Eleison »
+itself, whose guitars are a bank's, is the same to the bit with the
+bank; with a bank that lacks them, their stand-ins are synthesisers of
+the lines' own, and are now placed.
+
+Heard by the author on 2026-12-04, on headphones, the sketch with the
+lines between the two sides and then around the listener, twice: it
+holds. Nothing was said of one against the other, nor of the arpeggio
+carried round.
+
 Left, of such a line: it has no recorded voice; a `turn` is not told the
-steps; `late`, `loose` and `uneven` cannot name it; for headphones it
-stands between the two sides and not around the listener; one like the
+steps; `late`, `loose` and `uneven` cannot name it; for headphones one
+on an instrument is not placed, as no instrument of a line is, and the
+cloud of one stays between the two sides; one like the
 pad stands in one place, where the pad spreads its notes over the two
 sides, and none is like the strings with their `tone` and their
 `phaser`; an album cannot hold one for its pieces; and
