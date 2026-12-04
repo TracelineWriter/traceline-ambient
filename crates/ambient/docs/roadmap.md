@@ -1629,6 +1629,27 @@ not tried, and no ear asked for it.
   instrument on one of the five machines' lines is not moved, a `pan`
   there meaning the machine's; and for headphones a moved line stands
   between the two sides, as for loudspeakers.
+- **A clearer refrain and riff for « Daemon Eleison ».** The author
+  had said the sound was still a little mushy at times, without saying
+  where. Measured in the first refrain, as a guess at it: the limiter
+  is not what does it, holding back 0.3 dB at most; what is above
+  2 kHz is 8 to 16 dB under what is below 1 kHz, and is the drums'
+  alone; five things sound between 60 and 250 Hz; and the bass alone
+  falls only 2 dB between two notes of its gallop. Three sketches on
+  2026-12-04, `pieces/sketches/daemon-clear-*.txt`, each the first
+  refrain and the riff, as loud as the piece within 0.1 dB: a tighter
+  bottom, the bass and the low string let go sooner, the bass with
+  less of its pure tone, the wall and the guitars drier; more at the
+  top, the guitars turned up over a wall opened and turned down, 3 dB
+  more between 2 and 4 kHz; and both. **Heard by the author that
+  day**, the four in one file: both, which is in the piece. The
+  piece's `level` goes from 0.75 to 0.81 so that the refrains and the
+  riff are as loud as they were; measured on the whole piece, what
+  has neither wall nor gallop is 0.7 dB louder for it, and the verse
+  0.2 dB. Not heard: the whole piece with it, the last refrain among
+  it. Not touched: the voice and the choir, dull above 2 kHz, and the
+  engine's own dip around 450 Hz. `check` still marks the last
+  refrain, 6.9 dB above the piece.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
