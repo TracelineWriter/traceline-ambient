@@ -746,6 +746,9 @@ const MOUTH_THERE: f32 = 0.5;
 // - A note that starts from silence starts a little under and comes
 //   up, and a held note wanders a few cents: the part's `drift`, with
 //   [`SCOOP_CENTS`] and [`DRIFT_CENTS`].
+// - A voice's pitch also sways two to four times a second, and it is
+//   less steady under a waver than without one: [`SWAY_CENTS`] and
+//   [`SWAY_WAVER`], in `Mono::unsteady`.
 // - The waver is never quite regular, now faster and shallower, now
 //   slower and deeper, on a pitch that trembles: [`VIBRATO_UNEVEN`],
 //   [`VIBRATO_UNEVEN_DEPTH`] and [`TREMOR_CENTS`].
@@ -759,8 +762,8 @@ const MOUTH_THERE: f32 = 0.5;
 // sound that lets go at once.
 //
 // Measured on singers and not here: a waver that widens through a soft
-// note; a note started from above as often as from under; a pitch that
-// wanders as far as theirs; a breath in before a phrase; a pitch that
+// note; a note started from above as often as from under; a waver
+// whose turns are not a pure curve; a pitch that
 // leans the other way just before a note changes; a leap carried more
 // slowly than a step. And the cords are not a pulse with a time shut
 // and a time open, nothing says a consonant, and the vowels go round
@@ -789,10 +792,31 @@ const BREATH_SOFT: f32 = 1.6;
 const MOOD_EVERY: f32 = 0.43;
 const MOOD_SLOW: f32 = 0.3;
 const VIBRATO_UNEVEN: f32 = 0.08;
-const VIBRATO_UNEVEN_DEPTH: f32 = 0.25;
+const VIBRATO_UNEVEN_DEPTH: f32 = 0.35;
 const TREMOR_EVERY: f32 = 0.023;
 const TREMOR_SLOW: f32 = 0.012;
 const TREMOR_CENTS: f32 = 5.0;
+/// The sway of a voice: what its pitch does between its slow wander and
+/// its waver, two to four times a second. It is sent somewhere new
+/// every [`SWAY_EVERY`] seconds, takes [`SWAY_SLOW`] to get there, and
+/// moves the pitch by [`SWAY_CENTS`] either side at the most at a
+/// `drift` of `1`. And a voice that wavers is less steady than one
+/// that does not: its wander and its sway are [`SWAY_WAVER`] times
+/// wider for each part of the pitch its waver takes.
+///
+/// Measured on nine singers holding a note, the pitch split by how
+/// fast it moves: under 2 turns a second it moves by 10 cents, and
+/// from 2 to 4 by 9, where the voice had 3.3 and 3.6; sung with no
+/// waver they have 4.3 and 3.9, the voice 2.0 and 1.0. A turn of their
+/// waver is 5% longer or shorter than the next and 13 to 17% wider or
+/// narrower, the voice's 3% and 8%. A pitch that still is a flute's.
+/// With these, at the `drift` of 0.5 a piece gives a singer, the voice
+/// has 11 and 9 to 12 under a waver, 5.1 and 3.7 without, and its
+/// waver's turns are uneven by 4% and 13 to 15%.
+const SWAY_EVERY: f32 = 0.13;
+const SWAY_SLOW: f32 = 0.055;
+const SWAY_CENTS: f32 = 32.0;
+const SWAY_WAVER: f32 = 30.0;
 /// What the chance of a voice's unevenness starts from.
 const CORDS_CHANCE: u32 = 0x1B87_3593;
 
@@ -1454,6 +1478,13 @@ struct Mono {
     tremor_aim: f32,
     tremor_wait: u32,
     trembling: f32,
+    /// The sway of a voice, between its wander and its waver, and how
+    /// many times wider its waver makes both: 1 for any other sound.
+    swerve: f32,
+    swerve_aim: f32,
+    swerve_wait: u32,
+    swerving: f32,
+    lively: f32,
     /// A note waiting for its moment: frames, hertz, loudness, frames held,
     /// and whether it is slid into.
     next: Option<(u32, f32, f32, u32, bool)>,
@@ -1546,6 +1577,11 @@ impl Mono {
             tremor_aim: 0.0,
             tremor_wait: 0,
             trembling: smoothing(TREMOR_SLOW, sample_rate),
+            swerve: 0.0,
+            swerve_aim: 0.0,
+            swerve_wait: 0,
+            swerving: smoothing(SWAY_SLOW, sample_rate),
+            lively: 1.0,
             next: None,
             fm_room: 0.0,
             tine_room: 0.0,
@@ -1707,8 +1743,15 @@ impl Mono {
         } else {
             self.tremor_wait -= 1;
         }
+        if self.swerve_wait == 0 {
+            self.swerve_aim = draw();
+            self.swerve_wait = (SWAY_EVERY * self.sample_rate) as u32;
+        } else {
+            self.swerve_wait -= 1;
+        }
         self.mood += (self.mood_aim - self.mood) * self.mooding;
         self.tremor += (self.tremor_aim - self.tremor) * self.trembling;
+        self.swerve += (self.swerve_aim - self.swerve) * self.swerving;
     }
 
     /// By what ratio an unsteady pitch stands from its note right now.
@@ -1726,7 +1769,10 @@ impl Mono {
         }
         self.wander += (self.wander_aim - self.wander) * self.wandering;
         self.scoop -= self.scoop * self.arriving;
-        let cents = self.patch.drift * (DRIFT_CENTS * self.wander - SCOOP_CENTS * self.scoop);
+        // A voice sways as well, and both are wider under a waver; for
+        // any other sound the sway is nothing and the width is one.
+        let astray = (DRIFT_CENTS * self.wander + SWAY_CENTS * self.swerve) * self.lively;
+        let cents = self.patch.drift * (astray - SCOOP_CENTS * self.scoop);
         // Near enough two to the power of that many twelve-hundredths
         // of an octave, for so few cents.
         1.0 + cents * (std::f32::consts::LN_2 / 1200.0)
@@ -1943,6 +1989,7 @@ impl Mono {
             let more = VIBRATO_UNEVEN * self.mood * self.patch.vibrato_rate / self.sample_rate;
             self.waver = (self.waver + more).rem_euclid(1.0);
             let deep = 1.0 - VIBRATO_UNEVEN_DEPTH * self.mood;
+            self.lively = 1.0 + SWAY_WAVER * self.patch.vibrato * held;
             let waver = 1.0 + self.patch.vibrato * held * deep * (self.waver * TAU).sin();
             waver * (1.0 + TREMOR_CENTS * self.tremor * (std::f32::consts::LN_2 / 1200.0))
         } else {
@@ -5424,6 +5471,38 @@ mod tests {
         // A pass that begins starts from the first vowel again.
         lead.keep_time(6_000.0, 0.0);
         assert_eq!(lead.vowel(), Vowel::U);
+    }
+
+    #[test]
+    fn a_voice_sways_and_is_less_steady_under_a_waver() {
+        let rate = 48_000.0;
+        let held = |wave: Wave, vibrato: f32| {
+            let patch = Patch {
+                wave,
+                drift: 0.5,
+                vibrato,
+                vibrato_delay: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate).drawing(2);
+            lead.play(69, 0.6, 4.0, 0.0, false);
+            let (mut low, mut high) = (f32::MAX, f32::MIN);
+            for _ in 0..(3.0 * rate) as usize {
+                lead.tick(1.0);
+                low = low.min(lead.swerve);
+                high = high.max(lead.swerve);
+            }
+            (high - low, lead.lively)
+        };
+        // Any other sound has no sway, and is as steady as it was.
+        assert_eq!(held(Wave::Saw, 0.04), (0.0, 1.0));
+        // A voice sways within its bounds, without standing still.
+        let (still, plain) = held(Wave::Voice, 0.0);
+        assert!(still > 0.5 && still <= 2.0, "{still}");
+        assert_eq!(plain, 1.0);
+        // Under a waver it wanders and sways more than twice as far.
+        let (_, wavering) = held(Wave::Voice, 0.04);
+        assert!(wavering > 2.0 && wavering < 2.5, "{wavering}");
     }
 
     #[test]

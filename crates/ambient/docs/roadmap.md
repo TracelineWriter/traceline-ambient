@@ -3261,6 +3261,52 @@ singing are now gathered in one comment above its cords in
 `machines.rs`, each with the constant that owns it; a render is the
 same to the bit.
 
+**The waver along one breath, measured and not heard** (the same
+day; nothing changed). The author asked whether the waver quickens as
+the breath runs out. On the nine women's slow scales and arpeggios,
+232 phrases of 8 to 9 s each on one breath, 1206 notes that waver: the
+same note sung early and late in one phrase, 195 pairs, wavers 0.01 Hz
+slower sung loud and 0.02 faster sung softly, each within what chance
+gives, 0.1 Hz, and as wide to within 5 cents. By thirds of a phrase the
+rate goes from 5.4 to 5.5 Hz sung loud and 5.3 to 5.5 sung softly,
+less than one singer differs from the next; the waver is widest in the
+middle, 108 cents against 94, where the line is highest and 10 dB
+louder. The last note of a phrase wavers as the others do. So the
+width follows the pitch and the strength, and neither it nor the rate
+follows where the breath is. What this does not say: these breaths
+are short and easy, and a singer truly out of breath was not
+measured.
+
+**A pitch as unsteady as a singer's** (2026-12-04). The
+author still heard something of a flute, less than before the breath.
+The held notes were measured again, the pitch split by how fast it
+moves, since the first measure of its wander let a tenth of the waver
+through. In cents, a median over the notes:
+
+| | Under 2 turns a second | 2 to 4 | 8 to 15 | A turn of the waver: its length, its width |
+| --- | --- | --- | --- | --- |
+| Singers, loud | 10.2 | 8.9 | 6.8 | uneven by 5%, 13% |
+| Singers, soft | 9.1 | 8.9 | 4.8 | 5%, 15% |
+| Singers, no waver | 4.3 | 3.9 | 1.8 | |
+| The voice as it was, soft | 3.3 | 3.6 | 1.8 | 3%, 8% |
+| The voice as it was, no waver | 2.0 | 1.0 | 1.1 | |
+| The voice now, loud | 11.5 | 11.6 | 2.9 | 4%, 15% |
+| The voice now, soft | 11.1 | 9.2 | 2.4 | 4%, 13% |
+| The voice now, no waver | 5.1 | 3.7 | 1.4 | |
+
+A voice's pitch now sways as well as wanders, two to four times a
+second, and both are wider under a waver, as the singers' are: one who
+sings with no waver is twice as steady. The depth of its waver is
+less even from one moment to the next, 0.35 where it was 0.25. All of
+it is the voice's alone and follows the part's `drift`: any other
+sound that drifts is what it was, and the shipped pieces and two
+sketches whose drifting sound is not a voice render the same to the
+bit. Every sketch on the `voice` wave changes. What is still short:
+from 8 to 15 turns a second the singers move twice as much under a
+waver, which is most likely their waver not being a pure curve; the
+voice's is one. **Heard the same day in `voice-cords.txt`, after the
+voice as it was, in one file: better.**
+
 **The breath before a phrase, measured, then heard written by hand**
 (the same day). What is written on speech says a breath is longer and
 deeper before a longer sentence. Measured in the 272 silences between
