@@ -19,6 +19,21 @@
 //! by the names the player's `solo` lists: one sound of a piece in a file
 //! of its own, to be measured or mixed elsewhere.
 //!
+//! `--stems FOLDER` renders a piece in tracks: the piece to `--out` as
+//! ever, and each of its sounds to a file named after it in that folder,
+//! with its own share of the echo and of the reverberation. The tracks
+//! are made together, each turned down, bent and widened as the whole
+//! is, so that laid one over the other at the same level they are the
+//! piece; the last line printed says how near. A sound rendered with
+//! `--solo` is not that: it goes alone through the limiter and the
+//! widening. Keep the 32 bits for tracks to be mixed elsewhere.
+//!
+//! ```text
+//! cargo run -p traceline-ambient --release --example render -- \
+//!     --piece crates/ambient/pieces/lantern.txt \
+//!     --stems target/ambient/lantern-stems --out target/ambient/lantern.wav
+//! ```
+//!
 //! `--soundfont FILE.sf2` gives the sampled instruments a piece asks for,
 //! with the `soundfont` feature, and `--piano FILE` a piano measured and
 //! written down as a table by `tools/piano-model`, which then plays a
@@ -54,7 +69,7 @@ use std::io::{BufWriter, Write};
 use traceline_ambient::finish::{finish, Finish};
 use traceline_ambient::{
     AmbientConfig, AmbientEngine, Atmosphere, Heard, Piece, Playlist, PlaylistRun, SoundBank,
-    Spatial, Style,
+    Spatial, Style, Tracks,
 };
 
 /// What fills a buffer with the next stretch of a render.
@@ -79,6 +94,114 @@ fn sounds(piece: Option<&Piece>, flag: &str, list: &str) -> Heard {
         eprintln!("{flag}: {error}");
         std::process::exit(1);
     })
+}
+
+/// The noise that rounding to 16 bits is hidden in: two draws of a small
+/// generator, whose difference is spread like a triangle.
+struct Dither(u64);
+
+impl Dither {
+    fn new() -> Self {
+        Self(0x2545_F491_4F6C_DD1D)
+    }
+
+    fn draw(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
+
+    /// Writes samples as they are for 32 bits, rounded for 16.
+    fn write(&mut self, file: &mut impl Write, samples: &[f32], bits: u16) -> std::io::Result<()> {
+        for sample in samples {
+            if bits == 32 {
+                file.write_all(&sample.to_le_bytes())?;
+            } else {
+                let rounded = (sample * 32767.0 + self.draw() - self.draw()).round();
+                file.write_all(&(rounded.clamp(-32768.0, 32767.0) as i16).to_le_bytes())?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Starts a stereo WAV file that will hold `data_bytes` of samples.
+fn begin(
+    path: &str,
+    sample_rate: u32,
+    bits: u16,
+    data_bytes: u32,
+) -> std::io::Result<BufWriter<File>> {
+    let mut file = BufWriter::new(File::create(path)?);
+    file.write_all(b"RIFF")?;
+    file.write_all(&(36 + data_bytes).to_le_bytes())?;
+    file.write_all(b"WAVEfmt ")?;
+    file.write_all(&16u32.to_le_bytes())?;
+    // IEEE float, or whole numbers for 16 bits.
+    file.write_all(&(if bits == 32 { 3u16 } else { 1u16 }).to_le_bytes())?;
+    file.write_all(&2u16.to_le_bytes())?; // stereo
+    file.write_all(&sample_rate.to_le_bytes())?;
+    file.write_all(&(sample_rate * 2 * u32::from(bits / 8)).to_le_bytes())?;
+    file.write_all(&(2 * bits / 8).to_le_bytes())?;
+    file.write_all(&bits.to_le_bytes())?;
+    file.write_all(b"data")?;
+    file.write_all(&data_bytes.to_le_bytes())?;
+    Ok(file)
+}
+
+/// Renders a piece and each of its sounds at once: the piece through
+/// `write`, as any render, and one file for each sound in `folder`,
+/// named after it. Says how far the files, added up, are from the piece.
+fn in_tracks(
+    tracks: &mut Tracks,
+    folder: &str,
+    frames: u64,
+    (sample_rate, bits, data_bytes): (u32, u16, u32),
+    write: &mut impl FnMut(&[f32]) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    let mut files = Vec::new();
+    for name in tracks.names() {
+        let path = format!("{folder}/{name}.wav");
+        files.push((
+            begin(&path, sample_rate, bits, data_bytes)?,
+            Dither::new(),
+            path,
+        ));
+    }
+    let mut whole = [0.0f32; 2048];
+    let mut alone = vec![vec![0.0f32; whole.len()]; files.len()];
+    let (mut apart, mut energy) = (0.0f64, 0.0f64);
+    let mut remaining = frames;
+    while remaining > 0 {
+        let count = remaining.min(whole.len() as u64 / 2) as usize;
+        let samples = &mut whole[..count * 2];
+        tracks.render(samples, &mut alone);
+        for (at, sample) in samples.iter().enumerate() {
+            let sum: f32 = alone.iter().map(|track| track[at]).sum();
+            apart += f64::from(sum - sample).powi(2);
+            energy += f64::from(*sample).powi(2);
+        }
+        write(samples)?;
+        for ((file, dither, _), track) in files.iter_mut().zip(&alone) {
+            dither.write(file, &track[..count * 2], bits)?;
+        }
+        remaining -= count as u64;
+    }
+    for (file, _, path) in &mut files {
+        file.flush()?;
+        println!("{path}");
+    }
+    if energy > 0.0 && apart > 0.0 {
+        println!(
+            "added up, the tracks are the piece to {:.1} dB under it",
+            10.0 * (energy / apart).log10()
+        );
+    } else {
+        println!("added up, the tracks are the piece");
+    }
+    Ok(())
 }
 
 /// How long a piece that ends is heard for, from where the engine stands:
@@ -124,6 +247,8 @@ fn main() -> std::io::Result<()> {
     // written: they are read against the piece once all flags are.
     let mut solo: Option<String> = None;
     let mut mute: Option<String> = None;
+    // The folder that takes one file for each sound, if asked.
+    let mut stems: Option<String> = None;
 
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
@@ -255,6 +380,10 @@ fn main() -> std::io::Result<()> {
                 mute = Some(value.clone());
                 !value.is_empty()
             }
+            "--stems" => {
+                stems = Some(value.clone());
+                !value.is_empty()
+            }
             _ => false,
         };
         if !ok {
@@ -262,7 +391,7 @@ fn main() -> std::io::Result<()> {
             eprintln!(
                 "usage: render [--seed N] [--minutes M] [--rate HZ] [--binaural] [--lofi] [--piece FILE] [--soundfont FILE.sf2]... [--piano FILE] [--recording NAME=FILE.wav]... [--playlist FILE] \
                  [--atmosphere {}] [--intensity 0..1] [--density 0..1] \
-                 [--from TIME] [--near TIME] [--solo NAMES] [--mute NAMES] \
+                 [--from TIME] [--near TIME] [--solo NAMES] [--mute NAMES] [--stems FOLDER] \
                  [--finish] [--loudness LUFS] [--ceiling DB] [--glue 0..1] [--clip DB] [--bits 16|32] [--out FILE]",
                 names.join("|")
             );
@@ -283,6 +412,18 @@ fn main() -> std::io::Result<()> {
     // of sounds are for one piece.
     if playlist.is_some() && (from > 0.0 || near.is_some() || solo.is_some() || mute.is_some()) {
         eprintln!("--from, --near, --solo and --mute are for a piece, not for a playlist");
+        std::process::exit(2);
+    }
+    // The tracks are those of one piece as it is, before it is finished:
+    // finishing is done to the whole, and by whoever mixes the tracks.
+    if stems.is_some()
+        && (piece.is_none()
+            || playlist.is_some()
+            || finishing.is_some()
+            || solo.is_some()
+            || mute.is_some())
+    {
+        eprintln!("--stems is for a piece, without --playlist, --finish, --solo or --mute");
         std::process::exit(2);
     }
     let mut heard = Heard::ALL;
@@ -354,53 +495,46 @@ fn main() -> std::io::Result<()> {
         std::io::Error::new(std::io::ErrorKind::InvalidInput, "too long for a WAV file")
     })?;
 
-    let mut file = BufWriter::new(File::create(&out)?);
-    file.write_all(b"RIFF")?;
-    file.write_all(&(36 + data_bytes).to_le_bytes())?;
-    file.write_all(b"WAVEfmt ")?;
-    file.write_all(&16u32.to_le_bytes())?;
-    // IEEE float, or whole numbers for 16 bits.
-    file.write_all(&(if bits == 32 { 3u16 } else { 1u16 }).to_le_bytes())?;
-    file.write_all(&2u16.to_le_bytes())?; // stereo
-    file.write_all(&sample_rate.to_le_bytes())?;
-    file.write_all(&(sample_rate * 2 * u32::from(bits / 8)).to_le_bytes())?;
-    file.write_all(&(2 * bits / 8).to_le_bytes())?;
-    file.write_all(&bits.to_le_bytes())?;
-    file.write_all(b"data")?;
-    file.write_all(&data_bytes.to_le_bytes())?;
+    let mut file = begin(&out, sample_rate, bits, data_bytes)?;
 
     let (mut peak, mut energy) = (0.0f32, 0.0f64);
-    // The noise that rounding to 16 bits is hidden in: two draws of a
-    // small generator, whose difference is spread like a triangle.
-    let mut dither = 0x2545_F491_4F6C_DD1Du64;
-    let mut draw = move || {
-        dither ^= dither << 13;
-        dither ^= dither >> 7;
-        dither ^= dither << 17;
-        (dither >> 40) as f32 / (1u64 << 24) as f32
-    };
+    let mut dither = Dither::new();
     let mut write = |samples: &[f32]| -> std::io::Result<()> {
         for sample in samples {
             peak = peak.max(sample.abs());
             energy += f64::from(sample * sample);
-            if bits == 32 {
-                file.write_all(&sample.to_le_bytes())?;
-            } else {
-                let rounded = (sample * 32767.0 + draw() - draw()).round();
-                file.write_all(&(rounded.clamp(-32768.0, 32767.0) as i16).to_le_bytes())?;
-            }
         }
-        Ok(())
+        dither.write(&mut file, samples, bits)
     };
-    let finished = match &finishing {
-        Some(settings) => Some(finish(
+    let finished = match (&finishing, &stems) {
+        (Some(settings), _) => Some(finish(
             settings,
             f64::from(sample_rate),
             frames,
             || open().1,
             &mut write,
         )?),
-        None => {
+        (None, Some(folder)) => {
+            let names = piece.as_ref().map(Heard::used).unwrap_or_default();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let mut tracks = Tracks::new(piece.as_ref(), &names, &bare).unwrap_or_else(|error| {
+                eprintln!("--stems: {error}");
+                std::process::exit(1);
+            });
+            tracks.each(|engine| match near {
+                Some(near) => engine.start_near(near),
+                None => engine.start_from(from),
+            });
+            in_tracks(
+                &mut tracks,
+                folder,
+                frames,
+                (sample_rate, bits, data_bytes),
+                &mut write,
+            )?;
+            None
+        }
+        (None, None) => {
             let mut render = open().1;
             let mut block = [0.0f32; 2048];
             let mut remaining = frames;

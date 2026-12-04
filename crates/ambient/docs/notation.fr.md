@@ -79,7 +79,10 @@ le morceau revient après sa dernière section.
 
 `--example render`, avec le même `--piece FICHIER`, écrit un fichier WAV au
 lieu de jouer, et accepte aussi `--from INSTANT`, `--solo` et `--mute` : un
-passage, ou un seul son du morceau, dans un fichier à lui. Dans le code,
+passage, ou un seul son du morceau, dans un fichier à lui. `--stems DOSSIER`
+écrit d'un coup tous les sons du morceau, chacun dans son fichier dans ce
+dossier, faits de sorte que les fichiers superposés redonnent le morceau.
+Dans le code,
 `Piece::parse(texte)` lit un morceau, `AmbientEngine::with_piece` le joue,
 et `replace_piece` en met un autre à sa place pendant la lecture ;
 `start_from`, `go_to`, `stay` et `set_heard` sont ce qu'appellent les
@@ -641,11 +644,17 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   côtés. Une ligne à qui l'on donne un instrument n'est pas placée,
   comme [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) ne
   l'est pas.
+- **Une voix enregistrée**, que nomme `spoken recording`, est une voix
+  [à travers laquelle](#une-ligne-à-travers-une-voix-enregistrée) la
+  ligne s'entend comme l'une des cinq, pour la part que dit son
+  `vocoder`, avec ses `bands`, son `follow` et ses `consonants`. Une
+  ligne `like pad` dit alors ses accords, ce qu'aucune machine ne peut.
+  Une ligne à qui l'on donne un instrument ne s'entend pas à travers
+  une voix.
 
-Ce qu'une telle ligne n'a pas encore : elle n'a pas de voix enregistrée
-à travers laquelle l'entendre, qui est aux cinq machines ; un `turn` ne
-reçoit pas les pas, et son oscillateur lent garde son `rate` ; et
-`late`, `loose` et `uneven` ne peuvent pas la nommer.
+Ce qu'une telle ligne n'a pas encore : un `turn` ne reçoit pas les pas,
+et son oscillateur lent garde son `rate` ; et `late`, `loose` et
+`uneven` ne peuvent pas la nommer.
 
 ### Accords : `strings`
 
@@ -2254,6 +2263,11 @@ Son fichier se donne de la même façon : `--recording lala=FICHIER.wav`
 à `play` et à `render`, un WAV en PCM 16 bits. `spoken off` retire la
 voix à une seconde ligne, qui a celle de sa première sauf indication
 contraire.
+
+[Une ligne que le morceau déclare](#des-lignes-propres-au-morceau) nomme
+sa voix dans son propre bloc, `[line choir]`, et sa courbe par son
+propre nom, `choir.vocoder: 1 > 1`. Déclarée `like pad`, ce sont des
+accords que dit la voix.
 
 **Un morceau se joue quand même sans lui.** Une ligne dont la voix n'a
 pas été donnée sonne comme elle est écrite, quoi que dise son `vocoder`,

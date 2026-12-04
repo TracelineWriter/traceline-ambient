@@ -251,6 +251,49 @@ fn touched(touch: f32, seed: u64, index: usize, struck: u32) -> f32 {
     1.0 + touch * rng.range(-1.0, 1.0) as f32
 }
 
+/// What an engine decides of its whole sound in one frame, and nothing
+/// of one sound alone: how far the reverberation's return is turned
+/// down, how much the machines and the band are widened, and what the
+/// limiter and the stage after it made of each side. An engine that
+/// plays one sound of the piece and takes these from the engine that
+/// plays them all gives that sound's share of the piece: the shares add
+/// up to it.
+#[derive(Clone, Copy)]
+struct Lead {
+    return_gain: f32,
+    machines_widened: f32,
+    band_widened: f32,
+    band_taped: [f32; 2],
+    /// What each side came out as, over what it went in as.
+    shape: (f32, f32),
+}
+
+impl Default for Lead {
+    fn default() -> Self {
+        Self {
+            return_gain: 1.0,
+            machines_widened: 0.0,
+            band_widened: 0.0,
+            band_taped: [1.0; 2],
+            shape: (1.0, 1.0),
+        }
+    }
+}
+
+/// What the last stages made of each side of a frame, as a ratio. A side
+/// too near silence to divide by is given the limiter's own gain, which
+/// is what the ratio tends to there.
+fn shape(before: (f32, f32), after: (f32, f32), gain: f32) -> (f32, f32) {
+    let side = |before: f32, after: f32| {
+        if before.abs() > 1e-9 {
+            after / before
+        } else {
+            gain
+        }
+    };
+    (side(before.0, after.0), side(before.1, after.1))
+}
+
 /// Starts a loop's note on whatever plays its part: the voice itself, or
 /// the player the part hands its notes to.
 fn sound(
@@ -725,6 +768,11 @@ pub struct AmbientEngine {
     sent: f32,
     returned: f32,
     return_gain: f32,
+    /// What the engine decided of the whole sound in the frame it just
+    /// made, and, for one track of a piece rendered in tracks, what the
+    /// whole piece decided, which the track then takes as its own.
+    lead: Lead,
+    led: Option<Lead>,
     /// The room's first echoes, and how much of them the piece asks
     /// for: `0`, none, unless it writes `walls`.
     early: Early,
@@ -1067,6 +1115,17 @@ impl AmbientEngine {
                         ),
                         None => PartPlayer::own(patch, piece.sounds.like(layer), sample_rate),
                     };
+                    let mut player = player;
+                    // A synthesiser of the line's own is heard through
+                    // the recorded voice its block names, if the bank
+                    // holds it: without it the line sounds as written.
+                    if let Some(take) = patch
+                        .spoken
+                        .filter(|_| own)
+                        .and_then(|label| bank?.recorded(label))
+                    {
+                        player.spoken_by(take.clone(), patch);
+                    }
                     let mut line = Box::new(LinePlayer {
                         player,
                         own: own.then_some(((0.0, 0.0), 0.0)),
@@ -1284,6 +1343,8 @@ impl AmbientEngine {
             sent: 0.0,
             returned: 0.0,
             return_gain: 1.0,
+            lead: Lead::default(),
+            led: None,
             early: Early::new(sample_rate),
             walls,
             scoop: [0, 1].map(|_| Filter::new(SCOOP_HERTZ, SCOOP_WIDTH, sample_rate as f32)),
@@ -1659,6 +1720,19 @@ impl AmbientEngine {
         }
     }
 
+    /// As [`AmbientEngine::set_heard`], with nothing left of what is left
+    /// out: for an engine that starts with it out, where `set_heard`
+    /// fades it over a moment.
+    fn hear_at_once(&mut self, heard: Heard) {
+        self.heard = heard;
+        if let Some(written) = &mut self.written {
+            written.machines.hear_at_once(heard);
+        }
+        let glide = std::mem::replace(&mut self.heard_glide, 1.0);
+        self.glide_heard();
+        self.heard_glide = glide;
+    }
+
     /// Has the engine measure each generated part from now on, where its
     /// compressor sits: see [`AmbientEngine::part_levels`]. It changes
     /// nothing of what is rendered. Allocates: call it before rendering.
@@ -1680,6 +1754,39 @@ impl AmbientEngine {
                 taken: squeeze.as_ref().map(Squeeze::taken),
             })
             .collect()
+    }
+
+    /// Makes one frame as [`AmbientEngine::render`] does, and then one of
+    /// each of `tracks`, engines made as this one was and each told to
+    /// let one sound through: every track takes from this engine what it
+    /// decided of the whole sound, so that the tracks add up to it.
+    fn frame_in_tracks(
+        &mut self,
+        tracks: &mut [AmbientEngine],
+        out: &mut [(f32, f32)],
+    ) -> (f32, f32) {
+        let live = self.next_frame();
+        self.lead.return_gain = self.return_gain;
+        if let Some(written) = &self.written {
+            self.lead.machines_widened = written.machines.widened();
+        }
+        if let Some(lofi) = &self.lofi {
+            self.lead.band_widened = lofi.band.widened();
+            self.lead.band_taped = lofi.band.taped();
+        }
+        for (track, out) in tracks.iter_mut().zip(out) {
+            track.led = Some(self.lead);
+            if let Some(written) = &mut track.written {
+                written.machines.widen_led = Some(self.lead.machines_widened);
+            }
+            if let Some(lofi) = &mut track.lofi {
+                lofi.band
+                    .follow(self.lead.band_widened, self.lead.band_taped);
+            }
+            let live = track.next_frame();
+            *out = track.said_again(live);
+        }
+        self.said_again(live)
     }
 
     /// Which of the piece's sounds are heard.
@@ -2290,6 +2397,13 @@ impl AmbientEngine {
                             continue;
                         }
                     }
+                    // A recorded voice starts again with the section,
+                    // for a line of the piece's own as for a machine.
+                    if let Event::Step { seconds, into } = *event {
+                        for line in written.lines.iter_mut().flatten() {
+                            line.player.start_voice(into * seconds);
+                        }
+                    }
                     written.machines.play(event);
                 }
                 // The loops follow the chord this step is on, and those
@@ -2608,7 +2722,9 @@ impl AmbientEngine {
         self.returned +=
             self.return_follow * (wet_left * wet_left + wet_right * wet_right - self.returned);
         // Nothing to go by until the reverberation has something to return.
-        if self.returned > 1e-9 {
+        if let Some(led) = self.led {
+            self.return_gain = led.return_gain;
+        } else if self.returned > 1e-9 {
             let wanted = (RETURN_CEILING * self.sent / self.returned)
                 .sqrt()
                 .clamp(RETURN_FLOOR, 1.0);
@@ -2705,6 +2821,12 @@ impl AmbientEngine {
         // The limiter: it follows the loudest of the two sides, at once on
         // the way up and slowly on the way down, and turns both down by
         // what it takes to keep that under the ceiling.
+        if let Some(led) = self.led {
+            // One track of a piece: turned down and bent as the whole
+            // is at this frame, so that the tracks add up to it.
+            return (led.shape.0 * left, led.shape.1 * right);
+        }
+        let before = (left, right);
         let loudest = left.abs().max(right.abs());
         self.crest = if loudest > self.crest {
             loudest
@@ -2729,6 +2851,7 @@ impl AmbientEngine {
             ((left * gain).tanh(), (right * gain).tanh())
         };
         if self.arriving == 0 {
+            self.lead.shape = shape(before, (left, right), gain);
             return (left, right);
         }
         // A piece gone straight to comes in over a moment. This is the
@@ -2737,13 +2860,166 @@ impl AmbientEngine {
         let along = 1.0 - self.arriving as f32 / self.arrive_frames.max(1) as f32;
         self.arriving -= 1;
         let rise = along * along * (3.0 - 2.0 * along);
+        self.lead.shape = shape(before, (rise * left, rise * right), rise * gain);
         (rise * left, rise * right)
+    }
+}
+
+/// A piece rendered in tracks: the whole of it, and each of its sounds
+/// in a track of its own, made together so that the tracks add up to
+/// the whole. A track carries its sound's own share of the echo and of
+/// the reverberation.
+///
+/// One sound rendered alone goes alone through what is done to the
+/// whole sound, the limiter and the widening, and so is not its share
+/// of the piece. Here every track is turned down, bent and widened as
+/// the whole is, frame by frame.
+pub struct Tracks {
+    whole: AmbientEngine,
+    names: Vec<String>,
+    alone: Vec<AmbientEngine>,
+    frame: Vec<(f32, f32)>,
+}
+
+impl Tracks {
+    /// `make` builds the engine the piece is rendered with, and is called
+    /// once for the whole and once for each track: the engines must be
+    /// alike. `names` are the sounds, as [`Heard::only`] takes them; each
+    /// is a track.
+    ///
+    /// # Errors
+    ///
+    /// A name the piece does not have is refused, with the names it has.
+    pub fn new(
+        piece: Option<&Piece>,
+        names: &[&str],
+        mut make: impl FnMut() -> AmbientEngine,
+    ) -> Result<Self, String> {
+        // The hiss of the band's tape and the crackle of its record are
+        // nobody's: they go on the track of the first player of the band,
+        // and on no other.
+        let mut surface = 1.0;
+        let alone = names
+            .iter()
+            .map(|name| {
+                let mut engine = make();
+                let heard = Heard::only(piece, &[name])?;
+                engine.hear_at_once(heard);
+                if let Some(lofi) = &mut engine.lofi {
+                    lofi.band.surface = surface;
+                    if heard.band() {
+                        surface = 0.0;
+                    }
+                }
+                Ok(engine)
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(Self {
+            whole: make(),
+            names: names.iter().map(|name| (*name).to_string()).collect(),
+            frame: vec![(0.0, 0.0); alone.len()],
+            alone,
+        })
+    }
+
+    /// The sounds, in the order of their tracks.
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// Does to the whole and to every track what `each` does to one
+    /// engine: where to start from, say.
+    pub fn each(&mut self, mut each: impl FnMut(&mut AmbientEngine)) {
+        each(&mut self.whole);
+        self.alone.iter_mut().for_each(each);
+    }
+
+    /// Fills `whole` as [`AmbientEngine::render`] does, and each of
+    /// `tracks` with one sound, in the order of [`Tracks::names`]. Every
+    /// buffer is as long as `whole`.
+    ///
+    /// # Panics
+    ///
+    /// If there are not as many buffers as tracks, or one is shorter
+    /// than `whole`.
+    pub fn render(&mut self, whole: &mut [f32], tracks: &mut [Vec<f32>]) {
+        assert_eq!(tracks.len(), self.alone.len(), "one buffer for each track");
+        for (at, frame) in whole.chunks_exact_mut(2).enumerate() {
+            let (left, right) = self.whole.frame_in_tracks(&mut self.alone, &mut self.frame);
+            frame[0] = left;
+            frame[1] = right;
+            for (track, (left, right)) in tracks.iter_mut().zip(&self.frame) {
+                track[2 * at] = *left;
+                track[2 * at + 1] = *right;
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tracks_of_a_piece_add_up_to_it_and_leave_it_as_it_is() {
+        // Drums past the limiter over a chord that gives way under them
+        // and a melody; the lofi band, on one tape; what the engine
+        // composes by itself.
+        const LOUD: &str = "tempo 120\nlevel 3\n[sound strings]\nlevel 0.3\n[sound drums]\nlevel 2\n[a]\nbars 2\nstrings: [a2 e3 a3]:32\nlead: a4:8 c5:8 e5:16\nkick: x.......x....... x...x...x...x...";
+        let written = Piece::parse(LOUD).unwrap_or_else(|error| panic!("{error}"));
+        for (piece, style) in [
+            (Some(written), Style::Ambient),
+            (None, Style::Lofi),
+            (None, Style::Ambient),
+        ] {
+            let config = AmbientConfig {
+                seed: 5,
+                style,
+                sample_rate: 32_000,
+                ..AmbientConfig::default()
+            };
+            let make = || match piece.clone() {
+                Some(piece) => AmbientEngine::with_piece(config, piece),
+                None => AmbientEngine::new(config),
+            };
+            let names: Vec<String> = match &piece {
+                Some(piece) => Heard::used(piece),
+                None => Heard::names(None),
+            };
+            let names: Vec<&str> = names
+                .iter()
+                .map(String::as_str)
+                .filter(|name| *name != "band")
+                .collect();
+            let mut tracks = Tracks::new(piece.as_ref(), &names, make).unwrap();
+            let mut whole = vec![0.0f32; 2 * 32_000 * 8];
+            let mut alone = vec![vec![0.0f32; whole.len()]; names.len()];
+            tracks.render(&mut whole, &mut alone);
+
+            // The whole is the piece as it is rendered without tracks.
+            let mut plain = vec![0.0f32; whole.len()];
+            make().render(&mut plain);
+            assert!(whole == plain, "{style:?}: the whole is not the piece");
+
+            // More than one track sounds, and together they are the
+            // whole, to what adding numbers up loses.
+            let sounding = alone
+                .iter()
+                .filter(|track| track.iter().any(|sample| sample.abs() > 1e-3))
+                .count();
+            assert!(sounding > 1, "{style:?}: {sounding} of {names:?}");
+            let (mut apart, mut energy) = (0.0f64, 0.0f64);
+            for (at, sample) in whole.iter().enumerate() {
+                let sum: f32 = alone.iter().map(|track| track[at]).sum();
+                apart += f64::from(sum - sample).powi(2);
+                energy += f64::from(*sample).powi(2);
+            }
+            assert!(
+                energy > 0.0 && apart < 1e-10 * energy,
+                "{style:?}: {apart} of {energy}"
+            );
+        }
+    }
 
     #[test]
     fn the_loops_of_a_part_share_its_level_rather_than_add_to_it() {
@@ -6423,6 +6699,139 @@ mod tests {
             piece(
                 "spoken recording lala\nconsonants 0.5\nbands 12",
                 "lead.vocoder: 0 > 1\nlead.follow: 0.01 > 0.1",
+            )
+        };
+        let blocks = render(curved(), Some(&voice), 512);
+        assert_eq!(blocks, render(curved(), Some(&voice), 64));
+        assert_eq!(blocks, render(curved(), Some(&voice), 477));
+        assert!(blocks.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+        assert_ne!(blocks, written);
+    }
+
+    #[test]
+    fn a_line_of_the_piece_s_own_is_heard_through_a_recorded_voice() {
+        let config = AmbientConfig {
+            seed: 5,
+            sample_rate: RATE,
+            ..AmbientConfig::default()
+        };
+        // A voice that says four syllables in a bar of two seconds.
+        let samples: Vec<i16> = crate::vocoder::said(RATE, 4.0, 130.0, 2.0)
+            .iter()
+            .map(|s| (32_767.0 * s) as i16)
+            .collect();
+        let voice = SoundBank::recording("lala", &crate::sample::wav_bytes(RATE, 1, &samples))
+            .expect("a recording");
+        // Two sections of one bar, a line holding a note or a chord
+        // through each, heard alone and dry.
+        let piece = |block: &str, track: &str, notes: &str, curves: &str| {
+            let text = format!(
+                "format 1\ntempo 120\nair 0\n{block}\nreverb 0\necho 0\nvibrato 0\n\
+                 [a]\nbars 1\n{track}: {notes}\n{curves}\n[b]\nbars 1\n{track}: {notes}"
+            );
+            Piece::parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"))
+        };
+        // Both sides of eight seconds of it.
+        let render = |piece: Piece, bank: Option<&SoundBank>, block_frames: usize| {
+            let mut engine = match bank {
+                Some(bank) => AmbientEngine::with_bank(config, Some(piece), bank),
+                None => AmbientEngine::with_piece(config, piece),
+            };
+            let mut out = vec![0.0; 8 * RATE as usize * 2];
+            for block in out.chunks_mut(block_frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        let frames = |from: f64, to: f64| {
+            2 * (from * f64::from(RATE)) as usize..2 * (to * f64::from(RATE)) as usize
+        };
+        let loud = |heard: &[f32]| {
+            (heard.iter().map(|s| f64::from(s * s)).sum::<f64>() / heard.len() as f64).sqrt()
+        };
+        let own = |settings: &str, curves: &str| {
+            piece(
+                &format!("[line hook]\nlike lead\n{settings}"),
+                "hook",
+                "a3:16",
+                curves,
+            )
+        };
+        let written = render(own("", ""), None, 512);
+
+        // The piece says which voice the line asks for, by its name.
+        let asked = || own("spoken recording lala\nvocoder 1", "");
+        assert_eq!(asked().voices(), [("hook", "lala".to_string())]);
+        // Without its file the line sounds as it is written, to the
+        // sample, and so it does with its file and no amount asked for.
+        assert_eq!(render(asked(), None, 512), written);
+        let none = render(own("spoken recording lala", ""), Some(&voice), 512);
+        assert_eq!(none, written);
+
+        // With it the line speaks: there where the voice does, and all
+        // but gone between two syllables, where the written line holds.
+        let spoken = render(asked(), Some(&voice), 512);
+        let (said, between) = (frames(2.6, 2.75), frames(2.93, 2.99));
+        assert!(loud(&written[between.clone()]) > 0.5 * loud(&written[said.clone()]));
+        assert!(loud(&spoken[said.clone()]) > 0.25 * loud(&written[said.clone()]));
+        assert!(loud(&spoken[between.clone()]) < 0.15 * loud(&spoken[said.clone()]));
+        assert!(spoken.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+
+        // It speaks as loud as the lead does through the same voice, to
+        // a decibel and a half.
+        let lead = render(
+            piece(
+                "[sound lead]\nspoken recording lala\nvocoder 1",
+                "lead",
+                "a3:16",
+                "",
+            ),
+            Some(&voice),
+            512,
+        );
+        let ratio = loud(&spoken[frames(2.0, 8.0)]) / loud(&lead[frames(2.0, 8.0)]);
+        assert!((0.84..1.19).contains(&ratio), "{ratio}");
+
+        // The voice starts again with each section: the recording lasts
+        // two bars, and left to run on it would be over by the third.
+        let (third, rest) = (frames(4.6, 4.75), frames(4.93, 4.99));
+        assert!(loud(&spoken[third.clone()]) > 0.25 * loud(&written[third.clone()]));
+        assert!(loud(&spoken[rest]) < 0.15 * loud(&spoken[third]));
+
+        // A curve brings the voice in for one section: the other is the
+        // line as written, once the amount has glided back.
+        let one = render(
+            own("spoken recording lala", "hook.vocoder: 1 > 1"),
+            Some(&voice),
+            512,
+        );
+        assert!(loud(&one[between.clone()]) > 0.5 * loud(&written[between.clone()]));
+        assert!(loud(&one[frames(0.93, 0.99)]) < 0.15 * loud(&one[frames(0.6, 0.75)]));
+
+        // A line like the pad says its chords, which no machine can.
+        let chords = |settings: &str| {
+            piece(
+                &format!("[line hook]\nlike pad\npump 0\n{settings}"),
+                "hook",
+                "[a3 c4 e4]:16",
+                "",
+            )
+        };
+        let sung = render(
+            chords("spoken recording lala\nvocoder 1"),
+            Some(&voice),
+            512,
+        );
+        let held = render(chords(""), Some(&voice), 512);
+        assert!(loud(&held[between.clone()]) > 0.5 * loud(&held[said.clone()]));
+        assert!(loud(&sung[between]) < 0.15 * loud(&sung[said]));
+        assert!(sung.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+
+        // Whatever the size of the blocks it is asked for.
+        let curved = || {
+            own(
+                "spoken recording lala\nconsonants 0.5\nbands 12",
+                "hook.vocoder: 0 > 1\nhook.follow: 0.01 > 0.1",
             )
         };
         let blocks = render(curved(), Some(&voice), 512);
