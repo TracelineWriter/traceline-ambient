@@ -1448,10 +1448,13 @@ elle est faite pour une voyelle et un chanteur :
   entre elles, et un peu d'air passe au-dessus de la dernière. La
   première est tenue au moins une tierce au-dessus de la note : sur la
   note même elle laisserait passer ce seul harmonique et presque rien
-  d'autre, une flûte. La deuxième monte avec elle, comme une mâchoire
-  qui s'ouvre les monte toutes les deux, entièrement sur `a` et `o` et
-  moins sur `u`, que les lèvres arrondies retiennent : là-haut toute
-  voyelle tourne vers `a`, comme celles d'une soprano. Et elle sonne vers 3 kHz quelle que soit la
+  d'autre, une flûte. Sur `a` la deuxième monte un peu avec elle, comme
+  une mâchoire qui s'ouvre les monte toutes les deux ; sur les autres
+  voyelles elle reste où elle est, et la note domine d'autant plus son
+  deuxième harmonique qu'elle est haute, comme mesuré sur des
+  chanteuses. Le `a`, le `o` et le `u` d'une soprano ont les deux
+  premières bandes qui donnent les harmoniques de neuf femmes
+  enregistrées, du sol 4 au sol 5. Et elle sonne vers 3 kHz quelle que soit la
   voyelle, bien plus quand la note est chantée fort, comme un chanteur,
   et a plus d'air au-dessus avec elle : chantée doucement elle est
   sombre. Un `u` et un `o` ne laissent presque rien là-haut d'eux-mêmes.

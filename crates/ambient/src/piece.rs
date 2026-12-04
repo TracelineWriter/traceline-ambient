@@ -345,7 +345,14 @@ impl Singer {
     /// which the `voice` wave is given: where each is and how wide, in
     /// hertz. They are the formants measured on singers of each voice,
     /// as the tables of sung vowels give them; a tenor's stand for no
-    /// one in particular. The three highest of a man's sit close
+    /// one in particular. The first two bands of a soprano's « a »,
+    /// « o » and « u » are not the tables': they are those that give
+    /// the first harmonics of nine women recorded holding notes from
+    /// G4 to G5, found by trying the mouth as it is shaped here
+    /// against them. The tables' gave an « a » whose second harmonic
+    /// stood 18 dB over the first at G4 and 10 at C5, where the
+    /// singers' stands 5 over and level; and an « o » level with its
+    /// first at C5 and E5, where theirs is 5 and 11 under. The three highest of a man's sit close
     /// together near 3 kHz, which is the ring a trained voice carries
     /// over an orchestra with. `None` for no vowel.
     pub(crate) fn sung(self, vowel: Vowel) -> Option<[(f32, f32); 5]> {
@@ -359,8 +366,8 @@ impl Singer {
         match (self, vowel) {
             (_, Vowel::Off) => None,
             (Self::Soprano, Vowel::A) => bands(
-                [800.0, 1150.0, 2900.0, 3900.0, 4950.0],
-                [80.0, 90.0, 120.0, 130.0, 140.0],
+                [680.0, 1150.0, 2900.0, 3900.0, 4950.0],
+                [136.0, 90.0, 120.0, 130.0, 140.0],
             ),
             (Self::Soprano, Vowel::E) => bands(
                 [350.0, 2000.0, 2800.0, 3600.0, 4950.0],
@@ -371,12 +378,12 @@ impl Singer {
                 [60.0, 90.0, 100.0, 120.0, 120.0],
             ),
             (Self::Soprano, Vowel::O) => bands(
-                [450.0, 800.0, 2830.0, 3800.0, 4950.0],
-                [70.0, 80.0, 100.0, 130.0, 135.0],
+                [540.0, 920.0, 2830.0, 3800.0, 4950.0],
+                [70.0, 184.0, 100.0, 130.0, 135.0],
             ),
             (Self::Soprano, Vowel::U) => bands(
                 [325.0, 700.0, 2700.0, 3800.0, 4950.0],
-                [50.0, 60.0, 170.0, 180.0, 200.0],
+                [50.0, 233.0, 170.0, 180.0, 200.0],
             ),
             (Self::Alto, Vowel::A) => bands(
                 [800.0, 1150.0, 2800.0, 3500.0, 4950.0],

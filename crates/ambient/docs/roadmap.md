@@ -3391,6 +3391,55 @@ of the 1990s found; the ear has just found a quicker end too fast, on
 a waver that narrowed, so it is left. **Heard, the end of the sketch
 before and after in one file: better.**
 
+**The mouth's first two bands, drawn from the recordings** (the same
+day). The first eight harmonics of the nine women were
+measured on their held notes, scales and arpeggios, by vowel, by pitch
+from G4 to G5 and by strength, 3 to 37 notes a case, and the voice's
+on the same notes. The second harmonic against the first, in dB, sung
+loud; sung softly they are within 3 dB of this:
+
+| | G4 | C5 | E5 | G5 |
+| --- | --- | --- | --- | --- |
+| « a », singers | +5 | 0 | -5 | -6 |
+| « a », the voice as it was | +18 | +10 | -2 | -4 |
+| « a », the voice now | +6 | 0 | -3 | -9 |
+| « o », singers | -2 | -5 | -11 | -16 |
+| « o », the voice as it was | -1 | +2 | -1 | -4 |
+| « o », the voice now | -2 | -5 | -10 | -9 |
+| « u », singers | -9 | -10 | -11 | -23 |
+| « u », the voice as it was | +1 | -9 | -9 | -8 |
+| « u », the voice now | -8 | -10 | -10 | -9 |
+| « e », singers | -6 | -17 | -18 | -15 |
+| « e », the voice | -11 | -9 | -7 | -3 |
+| « i », singers | -20 | -25 | -24 | |
+| « i », the voice | -12 | -9 | -8 | -5 |
+
+A model of the mouth as the engine shapes it gives the engine's
+second harmonic to within 3 dB, and was used to try bands against the
+singers'. A soprano's « a » has its first band at 680 Hz, half as
+sharp, where the tables put it at 800; her « o » has 540 and 920 for
+450 and 800, the second a third as sharp; her « u » keeps its places
+with a second band a quarter as sharp. And the second band no longer
+rises with the first on « o » and « u », and by a fifth of its rise on
+« a »: with all of it, as what is written on sopranos had it, « a » and
+« o » were one sound from E5 up, to the decibel. Shipped pieces and a
+sketch whose sound is not a voice render the same to the bit; every
+sketch on the `voice` wave changes, and the two vowels the author
+found right on 2026-12-03 are not what they were.
+
+What this leaves. From G5 up the voice's three vowels are one, 8 or 9
+dB under the first, where the singers' « o » and « u » are 16 and 23
+under: a singer puts the first band of a closed vowel on the note
+itself, and sharp, and the voice keeps it a third above and blunt,
+which is what took the flute out of it for the ear. « e » and « i »
+are far from the singers' for the same reason, 8 to 16 dB at C5, and
+are left: no band tried a third above the note comes near. And on
+« a » sung loud at C5 the singers have 10 dB more than the voice on
+the sixth and seventh harmonics, near 3 kHz.
+
+**Heard the same day in `voice-cords.txt`, after the voice as it was,
+in one file: better.**
+
 **The breath before a phrase, measured, then heard written by hand**
 (the same day). What is written on speech says a breath is longer and
 deeper before a longer sentence. Measured in the 272 silences between

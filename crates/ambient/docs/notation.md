@@ -1373,10 +1373,12 @@ a singer:
   slices side by side. Nothing is cut out between them, and a little
   air is let by above the last. The first is kept a third above the
   note at the least: on the note itself it would let that one harmonic
-  through and little else, a flute. The second rises with it as a
-  dropped jaw raises both, all the way on `a` and `o` and less on `u`,
-  whose round lips hold it down: up there every vowel turns towards
-  `a`, as a soprano's do. And it rings near 3 kHz whatever
+  through and little else, a flute. On `a` the second rises a little
+  with it, as a dropped jaw raises both; on the other vowels it stays
+  where it is, and the note stands further above its second harmonic
+  the higher it is, as measured on singers. A soprano's `a`, `o` and
+  `u` have the first two bands that give the harmonics of nine women
+  recorded, from G4 to G5. And it rings near 3 kHz whatever
   the vowel, far more the harder the note is sung, as a singer does,
   and has more air above with it: sung softly it is dark. An
   `u` and an `o` leave next to nothing up there by themselves. They

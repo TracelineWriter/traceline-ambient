@@ -726,9 +726,13 @@ const MOUTH_THERE: f32 = 0.5;
 //   the mouth: [`MOUTH_OVER`]. A band on the note itself leaves one
 //   harmonic, a flute's.
 // - A mouth opened so rings less: [`MOUTH_OPENED`].
-// - Opening it turns every vowel towards « a »: the second band rises
-//   with the first, all the way on « a » and « o », less on « u »,
-//   whose round lips hold it down, [`follows`] and [`MOUTH_FOLLOWED`].
+// - On « a » the second band rises a little with the first; on the
+//   other vowels it stays where it is, and the second harmonic falls
+//   under the first as the note rises: [`follows`] and
+//   [`MOUTH_FOLLOWED`].
+// - The first two bands of a soprano's « a », « o » and « u » are
+//   those that give the harmonics of singers recorded:
+//   `Singer::sung`.
 // - Two bands never sit on one another: [`MOUTH_APART`].
 // - A singer has a ring near 3 kHz whatever the vowel, a peak with a
 //   hollow under it, and more of it the harder they sing:
@@ -904,17 +908,20 @@ const MOUTH_OVER: f32 = 1.3;
 
 /// How much of the rise of its first band a vowel's second band takes
 /// when a whole mouth opens on a note above it, and the sharpest that
-/// second band then is. A singer going up drops the jaw, and the first
-/// two bands rise together; on « u » the lips stay round and hold the
-/// second down. Without this every vowel whose first band lies under
-/// the note had its first two bands in the same two places: measured at
-/// C5, the voice's « o » was its « u » to the decibel, where nine
-/// singers have the second harmonic 11 to 12 dB under the first on
-/// « u » and 0 to 3 on « o ».
+/// second band then is. A singer going up drops the jaw, and on « a »
+/// the second band rises a little with the first.
+///
+/// It was all of the rise on « a » and « o » and two fifths on « u »,
+/// from what is written on sopranos, and that made one sound of « a »
+/// and « o » from E5 up. Measured on nine singers from G4 to G5, the
+/// second harmonic of « o » falls under the first as the note rises,
+/// 5 dB at C5, 11 at E5 and 16 at G5, as that of « u » does, where
+/// that of « a » stays within 6: their second band stays where it is
+/// on « o » and « u ». With the bands found for a soprano, the three
+/// vowels are the singers' to within 3 dB from G4 to E5.
 fn follows(vowel: Vowel) -> f32 {
     match vowel {
-        Vowel::A | Vowel::O => 1.0,
-        Vowel::U => 0.4,
+        Vowel::A => 0.2,
         _ => 0.0,
     }
 }
