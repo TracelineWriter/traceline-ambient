@@ -142,6 +142,11 @@ impl Heard {
         self.0 & (1 << place) != 0
     }
 
+    /// Whether a player of the band is heard.
+    pub(crate) fn band(self) -> bool {
+        self.0 & (1 << KEYS | 1 << BAND_BASS | 1 << BAND_DRUMS) != 0
+    }
+
     /// Whether a generated part is heard, by its place in the score. A
     /// part past what a `Heard` can name is always heard.
     pub(crate) fn part(self, index: usize) -> bool {

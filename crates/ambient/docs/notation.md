@@ -75,7 +75,9 @@ returns to after its last section.
 
 `--example render` with the same `--piece FILE` writes a WAV file instead,
 and takes `--from TIME`, `--solo` and `--mute` as well: a passage, or one
-sound of a piece, in a file of its own. In code, `Piece::parse(text)` reads
+sound of a piece, in a file of its own. `--stems FOLDER` writes every
+sound of the piece at once, each to a file of its own in that folder, made
+so that the files laid one over the other are the piece. In code, `Piece::parse(text)` reads
 a piece, `AmbientEngine::with_piece` plays it, and `replace_piece` swaps
 another in while it plays; `start_from`, `go_to`, `stay` and `set_heard`
 are what the lines above call.
