@@ -1849,6 +1849,10 @@ the line's synthesiser. A piece is not in one tuning where there is a bank
 and in another where there is none. A line given one of the engine's own
 instruments follows the piece's tuning.
 
+The equaliser is the block's too: `eq` and `eq_gain` raise or dig a bell
+in what the instrument sounds, as they do in a synthesiser. A recorded
+voice that is dull is opened this way.
+
 The rest belongs to the synthesiser and does nothing to an instrument: the
 filter, the wave, the vowel, the slow oscillator, drive, `crush`,
 `downsample` and chorus. The
@@ -1920,6 +1924,7 @@ level 0.6
   stood: a level the piece already gives its strings, or moves by a curve,
   still means what it meant. Give the block a `strike` and leave its level
   as it was.
+- `eq` and `eq_gain` are their equaliser, whatever plays them.
 - `tone`, `vowel`, the phaser and the share of the echo are the string
   machine's, and do nothing to an instrument.
 - Without a bank the chords fall on the instrument named after `or`, and

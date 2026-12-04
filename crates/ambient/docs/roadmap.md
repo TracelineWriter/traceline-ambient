@@ -1650,6 +1650,32 @@ not tried, and no ear asked for it.
   it. Not touched: the voice and the choir, dull above 2 kHz, and the
   engine's own dip around 450 Hz. `check` still marks the last
   refrain, 6.9 dB above the piece.
+- **An instrument on one of the five lines, or on the strings, has
+  its equaliser.** Built on 2026-12-04, for the voice and the choir of
+  « Daemon Eleison », which the clearer sound left as they were.
+  Measured first: on a recorded voice or choir `eq` and `eq_gain` did
+  nothing, and a harder `strike` made the voice louder and no
+  brighter, and left the choir as it was. The bell a line of the
+  piece's own already had under an instrument is now every line's and
+  the strings'. At an `eq_gain` of 0, or left unsaid, nothing is
+  touched: checked to the bit on « Daemon Eleison », « Lantern »,
+  « Chapel » and the sketches `eq.txt` and `cast-mix.txt`. Measured
+  beside eighteen long notes of real sopranos, sung loud: of the
+  whole, the piece's recorded voice has 7 dB less than they between 1
+  and 4 kHz; the choir lacks nothing between 2 and 4 kHz and falls
+  away above. Three sketches, `pieces/sketches/daemon-bright-*.txt`,
+  each the first refrain and the riff: the voice opened by 7 dB
+  around 2500 Hz; the choir by 5 dB around 3500 Hz, which no measure
+  asks for; and both. Each is turned down to be as loud as it was,
+  and the whole is as loud as the piece within 0.1 dB. Measured on
+  the voice alone: 2.7 dB more between 1 and 2 kHz and 5.4 dB more
+  between 2 and 4 kHz; in the whole refrain that is 0.6 dB more
+  between 1 and 2 kHz. **Heard by the author that day**, the four in
+  one file: both, which is in the piece. There the voice and the
+  choir are turned down in every section by what the excerpt asked;
+  measured section by section, the voice is within 0.5 dB of what it
+  was where it sings, the choir within 0.2 dB, and the whole within
+  0.2 dB. Not heard: the whole piece with it.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
