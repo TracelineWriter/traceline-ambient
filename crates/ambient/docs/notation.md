@@ -1703,6 +1703,30 @@ drive 0.4
 kit sampled room
 ```
 
+**The rest of a kit, on a line.** A kit has more drums than the six that
+have a grid: its toms, a ride cymbal, and others. A line plays them when
+its instrument is the kit, `instrument sampled kit room`: each note is
+then one of the kit's keys, a drum a key, and its length is not heard,
+a drum being struck and left to ring. Every kit keeps the same drum on
+the same key, as General MIDI lays them out. The toms, from the lowest
+to the highest, are `f2`, `g2`, `a2`, `b2`, `c3` and `d3`; the ride
+cymbal is `d#3` and its bell `f3`, a second cymbal `a3`, a splash `g3`.
+A drum is struck as hard as the line's `strike` and the note say: a kit
+is recorded to be struck hard, so `strike 0.8` is a fair start, an
+accent (`!`) then landing on its hardest recordings. As with any
+sampled instrument, `or` names what plays without a bank, a tom of the
+engine's own:
+
+```text
+[sound lead2]
+instrument sampled kit room or tom-deep
+strike 0.8
+
+[fill]
+bars 1
+lead2: -:12 d3! b2 a2 f2! |
+```
+
 **A drum set apart.** Each drum has a block of its own, by the name of
 its track: `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
 `[sound open]` and `[sound crash]`. It has two settings:

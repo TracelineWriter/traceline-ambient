@@ -7571,6 +7571,22 @@ kick: as floor
                 .expect("a score");
             assert_eq!(score.parts[0].instrument, Instrument::Sampled(program));
         }
+        // A kit, whose keys a line plays: by its name or its number.
+        for (written, kit) in [("sampled kit room", 8), ("sampled kit 25", 25)] {
+            let number = crate::soundfont::kit_number(kit);
+            assert_eq!(
+                Instrument::named(written),
+                Some(Instrument::Sampled(number))
+            );
+            assert_eq!(
+                Instrument::Sampled(number).name(),
+                format!("sampled kit {}", crate::soundfont::kit_name(kit))
+            );
+            assert!(crate::soundfont::is_kit(number));
+            assert!(!crate::soundfont::pedalled(Instrument::Sampled(number)));
+        }
+        assert_eq!(Instrument::named("sampled kit loud"), None);
+        assert!(!crate::soundfont::is_kit(48));
         for wrong in ["sampled kazoo", "sampled 128", "sampled 48.128", "sampled"] {
             let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {wrong}"));
             let error = error(&text);

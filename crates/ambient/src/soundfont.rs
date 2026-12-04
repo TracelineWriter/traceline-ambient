@@ -89,6 +89,12 @@ pub(crate) fn kit_number(kit: u8) -> u16 {
     number(KITS_BANK, u16::from(kit))
 }
 
+/// Whether a number is a kit's: a line may be given one, and its notes
+/// are then the kit's keys, a drum each.
+pub(crate) fn is_kit(number: u16) -> bool {
+    place(number).0 == KITS_BANK
+}
+
 /// The name of a recorded kit, as a piece would write it.
 pub(crate) fn kit_name(kit: u8) -> String {
     KITS.iter()
@@ -253,6 +259,10 @@ pub(crate) fn program(name: &str) -> Option<u16> {
         .iter()
         .find(|(known, _)| *known == name)
         .map(|(_, number)| *number);
+    // A kit, for a line that plays its keys: « kit » and its name.
+    if let Some(kit) = name.strip_prefix("kit ") {
+        return self::kit(kit.trim()).map(kit_number);
+    }
     known.or_else(|| {
         let (program, bank) = name.split_once('.').unwrap_or((name, "0"));
         let under = |text: &str| text.parse().ok().filter(|number| *number < PER_BANK);
@@ -330,7 +340,7 @@ pub(crate) fn line_played_by(
 pub(crate) fn pedalled(instrument: Instrument) -> bool {
     match instrument {
         Instrument::Piano | Instrument::Keys => true,
-        Instrument::Sampled(number) => place(number).1 < 6,
+        Instrument::Sampled(number) => !is_kit(number) && place(number).1 < 6,
         _ => false,
     }
 }
@@ -340,6 +350,10 @@ pub(crate) fn pedalled(instrument: Instrument) -> bool {
 /// families of eight, which is most of what this needs to know; one in
 /// another bank is of the family of its program.
 pub(crate) fn fallback(number: u16) -> Instrument {
+    // A kit's keys are drums: a deep tom is the nearest to most of them.
+    if is_kit(number) {
+        return Instrument::named("tom-deep").unwrap_or(Instrument::Pluck);
+    }
     match place(number).1 {
         // The pianos that have strings and a soundboard: the engine has
         // one of its own, measured on a grand.
@@ -372,11 +386,25 @@ pub(crate) fn fallback(number: u16) -> Instrument {
     }
 }
 
+/// How loud a kit is when a line plays its keys, as a family is below.
+/// Set by measurement on a general bank's toms: struck hard, `strike
+/// 0.8`, they are as loud as the engine's own deep tom on that line.
+#[cfg(feature = "soundfont")]
+const KIT_ON_A_LINE: f32 = 1.2;
+
+/// How long a drum of a kit rings at least when a line plays it,
+/// however short its note is written: a drum is struck, not held.
+#[cfg(feature = "soundfont")]
+const KIT_RINGS: f64 = 4.0;
+
 /// How loud a sampled instrument is against the others, by its family: a
 /// struck or plucked note is mostly its dying away, and is given more so
 /// that its part keeps its place. Measured on a general bank.
 #[cfg(feature = "soundfont")]
 pub(crate) fn family_level(number: u16) -> f32 {
+    if is_kit(number) {
+        return KIT_ON_A_LINE;
+    }
     match place(number).1 {
         // Pianos.
         0..=7 => 2.0,
@@ -713,6 +741,8 @@ mod sampled {
         at: usize,
         level: f32,
         held: [Held; NOTES],
+        /// Whether it is a kit, whose notes are drums.
+        kit: bool,
     }
 
     impl Sampled {
@@ -750,6 +780,7 @@ mod sampled {
                 right: [0.0; BLOCK],
                 at: BLOCK,
                 level: LEVEL * super::family_level(program),
+                kit: super::is_kit(program),
                 held: [Held {
                     key: -1,
                     channel: 0,
@@ -803,6 +834,11 @@ mod sampled {
                 }
             };
             self.synth.note_on(channel, key, super::velocity(level));
+            let hold = if self.kit {
+                hold.max(super::KIT_RINGS)
+            } else {
+                hold
+            };
             self.held[place] = Held {
                 key,
                 channel,

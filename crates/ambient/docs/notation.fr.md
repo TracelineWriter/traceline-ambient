@@ -1797,6 +1797,31 @@ drive 0.4
 kit sampled room
 ```
 
+**Le reste d'un kit, sur une ligne.** Un kit a plus de tambours que les
+six qui ont une grille : ses toms, une cymbale ride, et d'autres. Une
+ligne les joue quand son instrument est le kit,
+`instrument sampled kit room` : chaque note est alors une touche du kit,
+un tambour par touche, et sa durée ne s'entend pas, un tambour étant
+frappé puis laissé sonner. Tous les kits gardent le même tambour sur la
+même touche, comme General MIDI les range. Les toms, du plus grave au
+plus aigu, sont `f2`, `g2`, `a2`, `b2`, `c3` et `d3` ; la cymbale ride
+est `d#3` et sa cloche `f3`, une seconde cymbale `a3`, une splash `g3`.
+Un tambour est frappé aussi fort que le disent le `strike` de la ligne
+et la note : un kit est enregistré pour être frappé fort, si bien que
+`strike 0.8` est un bon départ, un accent (`!`) tombant alors sur ses
+enregistrements les plus durs. Comme pour tout instrument échantillonné,
+`or` nomme ce qui joue sans banque, un tom du moteur :
+
+```text
+[sound lead2]
+instrument sampled kit room or tom-deep
+strike 0.8
+
+[fill]
+bars 1
+lead2: -:12 d3! b2 a2 f2! |
+```
+
 **Un tambour réglé à part.** Chaque tambour a un bloc à lui, au nom de sa
 piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
 `[sound open]` et `[sound crash]`. Il a deux réglages :
