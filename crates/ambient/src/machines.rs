@@ -28,12 +28,14 @@ use crate::piece::{
 };
 use crate::piece::{PAN_LEAD, PAN_LEAD2, PAN_SEQUENCE, PAN_SEQUENCE2};
 use crate::rng::Rng;
+use crate::sample::Sample;
 use crate::soundfont::SoundBank;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
 use crate::vocoder::Vocoder;
 use crate::wavetable::{waves, Waves};
 use std::f32::consts::{PI, TAU};
+use std::sync::Arc;
 
 // Levels, set by measurement rather than by ear.
 const PAD_LEVEL: f32 = 0.5;
@@ -97,8 +99,22 @@ fn bearing(index: usize, pan: f32) -> f64 {
     if pan == usual {
         own
     } else {
-        PAN_DEGREES * f64::from(pan.clamp(-1.0, 1.0))
+        pan_degrees(pan)
     }
+}
+
+/// Where a line that stands at `pan` is around the listener, in degrees
+/// to the right of straight ahead.
+fn pan_degrees(pan: f32) -> f64 {
+    PAN_DEGREES * f64::from(pan.clamp(-1.0, 1.0))
+}
+
+/// Where a line the piece declares for itself is heard from on
+/// headphones, as a turn of an [`Orbit`]: where its `pan` puts it, as
+/// one of the five that is moved. The machines do not play it, so
+/// whoever does places it.
+pub(crate) fn seat(pan: f32) -> f64 {
+    (pan_degrees(pan) / 360.0).rem_euclid(1.0)
 }
 
 const SEQUENCE_LEVEL: f32 = 0.42;
@@ -2324,7 +2340,21 @@ pub(crate) struct PartSynth {
     grind: f32,
     cone: f32,
     cone_follow: f32,
+    /// The recorded voice it is heard through, for a line the piece
+    /// declares for itself that was given one: see [`Spoken`].
+    spoken: Option<Spoken>,
     sample_rate: f32,
+}
+
+/// The recorded voice a line of the piece's own is heard through, as
+/// one of the five is through its own in the machines: the vocoder,
+/// how much of it there is, how much its sound asks for, and how fast
+/// the one goes to the other, which is how fast the machines' mix does.
+struct Spoken {
+    voice: Box<Vocoder>,
+    amount: f32,
+    asked: f32,
+    glide: f32,
 }
 
 impl PartSynth {
@@ -2352,6 +2382,7 @@ impl PartSynth {
             grind: patch.grind,
             cone: 0.0,
             cone_follow: cone_follow(rate),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -2402,6 +2433,7 @@ impl PartSynth {
             grind: patch.grind,
             cone: 0.0,
             cone_follow: cone_follow(rate),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -2415,6 +2447,30 @@ impl PartSynth {
         self.copies = (patch.chorus, patch.chorus_rate, patch.chorus_depth);
         self.wear = (patch.crush, patch.downsample);
         self.grind = patch.grind;
+        if let Some(spoken) = &mut self.spoken {
+            spoken.voice.set(&patch);
+            spoken.asked = patch.vocoder;
+        }
+    }
+
+    /// Gives the line the recorded voice its sound names, `take`, to be
+    /// heard through as much as `patch` asks. Done once, before anything
+    /// plays: this is where a recording is measured.
+    pub(crate) fn spoken_by(&mut self, take: Arc<Vec<Sample>>, patch: &Patch) {
+        self.spoken = Some(Spoken {
+            voice: Box::new(Vocoder::new(take, patch, f64::from(self.sample_rate))),
+            amount: patch.vocoder,
+            asked: patch.vocoder,
+            glide: smoothing(MIX_GLIDE_SECONDS, self.sample_rate),
+        });
+    }
+
+    /// Puts its recorded voice where a pass of a section that started
+    /// `seconds` ago has it: the voice starts again with the section.
+    pub(crate) fn start_voice(&mut self, seconds: f64) {
+        if let Some(spoken) = &mut self.spoken {
+            spoken.voice.start(seconds);
+        }
     }
 
     /// The pad, for a generated part: the patch the piece gives it, and
@@ -2446,6 +2502,7 @@ impl PartSynth {
             grind: 0.0,
             cone: 0.0,
             cone_follow: cone_follow(rate),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -2487,6 +2544,12 @@ impl PartSynth {
         let mut sum = 0.0;
         for note in &mut self.notes {
             sum += note.tick(tone);
+        }
+        // Through its recorded voice first, if it has one, as a line of
+        // the five is: the voice is part of what the sound is.
+        if let Some(spoken) = &mut self.spoken {
+            spoken.amount += (spoken.asked - spoken.amount) * spoken.glide;
+            sum = spoken.voice.tick(sum, spoken.amount);
         }
         // A chord driven as one sound, as the pad's is.
         if self.grind > 1e-4 {
@@ -2594,6 +2657,9 @@ const WIND_TURN_SECONDS: (f64, f64) = (57.0, -73.0);
 /// out 2 dB up and the hat 3 dB down. Worked out from those levels and
 /// from what each ear hears at each place.
 const SEQUENCE_PLACED: f32 = 0.8;
+/// And a line the piece declares for itself, which shares its power
+/// between the two sides as a moved line does: see [`panned`].
+pub(crate) const LINE_PLACED: f32 = SEQUENCE_PLACED;
 const LEAD_PLACED: f32 = 0.8;
 const AHEAD: f32 = 1.3;
 const SNARE_PLACED: f32 = 1.2;

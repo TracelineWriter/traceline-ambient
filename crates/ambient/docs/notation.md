@@ -598,12 +598,23 @@ Three synthesisers, none of them one of the five, each in its place.
   others the line has ringing stay as they are. A line `like lead`
   glides unless told; the two others strike the note until given a
   `glide`.
+- **For headphones** a line on a synthesiser of its own has a place
+  around the listener, as a machine has: where its `pan` puts it, the
+  middle straight ahead and `1` level with the right ear, and a curve
+  on its `pan` carries it round. It is as loud there as between the two
+  sides. A line `like pad` is heard from that one place too, where the
+  pad is wide, and a line's cloud stays between the two sides. A line
+  given an instrument is not placed, as
+  [one of the five](#an-instrument-in-place-of-a-synthesiser) is not.
+- **A recorded voice**, named by `spoken recording`, is one the line is
+  [heard through](#a-line-through-a-recorded-voice) as one of the five
+  is, by as much as its `vocoder` says, with its `bands`, its `follow`
+  and its `consonants`. A line `like pad` then says its chords, which
+  no machine can. A line given an instrument is not heard through one.
 
-What such a line does not have yet: it has no recorded voice to be
-heard through, which is the five machines'; a `turn` is not told the
-steps, and its slow oscillator keeps to its `rate`; `late`, `loose` and `uneven`
-cannot name it; and for headphones it stands between the two sides, as
-for loudspeakers, and not around the listener.
+What such a line does not have yet: a `turn` is not told the steps, and
+its slow oscillator keeps to its `rate`; and `late`, `loose` and
+`uneven` cannot name it.
 
 ### Chords: `strings`
 
@@ -1894,6 +1905,10 @@ the line's synthesiser. A piece is not in one tuning where there is a bank
 and in another where there is none. A line given one of the engine's own
 instruments follows the piece's tuning.
 
+The equaliser is the block's too: `eq` and `eq_gain` raise or dig a bell
+in what the instrument sounds, as they do in a synthesiser. A recorded
+voice that is dull is opened this way.
+
 The rest belongs to the synthesiser and does nothing to an instrument: the
 filter, the wave, the vowel, the slow oscillator, drive, `crush`,
 `downsample` and chorus. The
@@ -1965,6 +1980,7 @@ level 0.6
   stood: a level the piece already gives its strings, or moves by a curve,
   still means what it meant. Give the block a `strike` and leave its level
   as it was.
+- `eq` and `eq_gain` are their equaliser, whatever plays them.
 - `tone`, `vowel`, the phaser and the share of the echo are the string
   machine's, and do nothing to an instrument.
 - Without a bank the chords fall on the instrument named after `or`, and
@@ -2163,6 +2179,11 @@ lead.vocoder: 1 > 1
 Its file is given in the same way: `--recording lala=FILE.wav` on `play`
 and on `render`, a WAV of 16-bit PCM. `spoken off` takes the voice away
 from a second line, which has its first's unless told.
+
+[A line the piece declares](#lines-of-the-pieces-own) names its voice
+in its own block, `[line choir]`, and its curve by its own name,
+`choir.vocoder: 1 > 1`. Declared `like pad`, it is chords that the
+voice says.
 
 **A piece still plays without it.** A line whose voice was not given
 sounds as it is written, whatever its `vocoder` says, and the `play`

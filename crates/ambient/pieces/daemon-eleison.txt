@@ -109,6 +109,14 @@
 # are drier, and the guitars are turned up over a wall opened and
 # turned down. Not heard: the rest of the piece with it.
 #
+# The voice and the choir were opened on 2026-12-04, which the clearer
+# sound had left dull above 2 kHz. From sketches/daemon-bright-voice.txt,
+# -choir.txt and -both.txt, the author took the last, heard in the
+# first refrain and the riff: a bell of 7 dB around 2500 Hz on the
+# voice, where it has less than a real soprano, and one of 5 dB around
+# 3500 Hz on the choir. Each is turned down everywhere to be as loud
+# as it was. Not heard: the rest of the piece with it.
+#
 # The levels are set by measure, not by ear. The bank is given with
 # --soundfont. Without one the piano is the engine's own, the timpani
 # are their synthesiser and the choir is the string machine.
@@ -171,6 +179,8 @@ c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 c#2 |
 # Its level is the recorded voice's, set by measure to where the
 # synthesiser stood: a recorded voice grows faster with its level.
 [sound lead]
+eq 2500
+eq_gain 7
 instrument sampled 85
 wave saw
 voices 3
@@ -188,7 +198,7 @@ vibrato_delay 0.8
 chorus 0.1
 echo 0.5
 reverb 1.4
-level 0.66
+level 0.61
 
 # The timpani. Without a bank, a low thump.
 [sound lead2]
@@ -292,6 +302,8 @@ level 0.55
 # string machine sings it, on « a »: what the piece was first written
 # on.
 [sound strings]
+eq 3500
+eq_gain 5
 instrument sampled choir
 strike 0.8
 tone 2300
@@ -399,7 +411,7 @@ pedal: ped:16
 [theme]
 bars 8
 strings: [c#3 e3 g#3]:16 [c#3 e3 a3]:16 [c#3 f#3 a3]:16 [c#3 e3 g#3]:16 [c#3 e3 a3]:16 [c#3 f#3 a3]:16 [c#3 d#3 g#3]:16 [c3 d#3 g#3]:16
-strings.level: 0.4 > 0.4
+strings.level: 0.37 > 0.37
 sequence: [c#3 c#4]:2 e4:2? g#4:2? e4:2? c#4:2? e4:2? g#4:2? e4:2? |
 sequence: [c#3 c#4]:2 e4:2? a4:2? e4:2? c#4:2? e4:2? a4:2? e4:2? |
 sequence: [c#3 c#4]:2 f#4:2? a4:2? f#4:2? c#4:2? f#4:2? a4:2? f#4:2? |
@@ -418,7 +430,7 @@ lead: kyrie plea
 [build]
 bars 4
 strings: [c#3 e3 g#3]:16 [e3 g#3 b3]:16 [a3 c#4 e4]:16 [g#3 c4 d#4]:16
-strings.level: 0.4 > 0.6
+strings.level: 0.37 > 0.55
 sequence: [c#3 c#4]:2 e4:2? g#4:2? e4:2? c#4:2? e4:2? g#4:2? e4:2? |
 sequence: [e3 e4]:2 g#4:2? b4:2? g#4:2? e4:2? g#4:2? b4:2? g#4:2? |
 sequence: [a2 a4]:2 c#5:2? e5:2? c#5:2? a4:2? c#5:2? e5:2? c#5:2? |
@@ -448,7 +460,7 @@ drums.pump: 0 > 0
 bars 8
 strings: -:10 [e3 g#3 c#4]:2 [e3 g#3 c#4]:2 [g#3 c#4 e4]:2 | [g3 b3 e4]:4 -:12 | -:12 [g#3 c#4 e4]:2 [g#3 c#4 e4]:2 | [a3 c#4 e4]:8 [g#3 c4 d#4]:2 [g#3 c4 d#4]:2 [g#3 c4 d#4]:4 |
 strings: [g#3 c#4 e4 g#4]:4 -:12 | -:2 [g3 b3 e4]:2 [g3 b3 e4]:2 [b3 e4 g4]:4 -:6 | -:8 [f#3 a#3 c#4]:2 [f#3 a#3 c#4]:2 [a#3 c#4 f#4]:4 | -:8 [g#3 c4 d#4]:2 [g#3 c4 d#4]:2 [g#3 c4 d#4 g#4]:4 |
-strings.level: 1.8 > 1.8
+strings.level: 1.65 > 1.65
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
 left: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
 right: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:3 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:1 -:1 [e2 b2 e3]:3 -:1 |
@@ -485,7 +497,7 @@ crash: X............... ................ ................ ................ .....
 [chorus]
 like ground
 lead: refrain
-lead.level: 0.83 > 0.83
+lead.level: 0.766 > 0.766
 
 # The riff, with no voice and no piano, and the march of the choir: the bass and the low string in
 # octaves on a figure of their own, in C sharp with the two notes that
@@ -501,7 +513,7 @@ lead.level: 0.83 > 0.83
 bars 8
 strings: [c#3 g#3 c#4]:2! [c#3 g#3 c#4]:2 [c#3 g#3 c#4]:4 -:6 [d3 a3 d4]:2 | [c#3 g#3 c#4]:2! [c#3 g#3 c#4]:2 [c#3 g#3 c#4]:2 [e3 b3 e4]:2 [c#3 g#3 c#4]:4 -:4 | [c#3 g#3 c#4]:2! [c#3 g#3 c#4]:2 [c#3 g#3 c#4]:4 -:6 [d3 a3 d4]:2 | [c#3 g#3 c#4]:2! [c#3 g#3 c#4]:2 [c#3 g#3 c#4]:2 [e3 b3 e4]:2 -:2 [e3 b3 e4]:2 [f#3 c#4 f#4]:2 [g#3 d#4 g#4]:2 |
 strings: [c#3 g#3 c#4 e4 g#4]:6! [c#3 g#3 c#4 e4 g#4]:2 [c#3 g#3 c#4 e4 g#4]:8 | [e3 b3 e4 g#4 b4]:6! [e3 b3 e4 g#4 b4]:2 [e3 b3 e4 g#4 b4]:8 | [f#3 c#4 f#4 a4 c#5]:6! [f#3 c#4 f#4 a4 c#5]:2 [f#3 c#4 f#4 a4 c#5]:8 | [g#3 d#4 g#4 c5 d#5]:4! [g#3 d#4 g#4 c5 d#5]:4 [g#3 d#4 g#4 c5 d#5]:4 -:4 |
-strings.level: 1.6 > 1.6
+strings.level: 1.47 > 1.47
 bass: c#2:2! c#2 c#2 e2:2 c#2:2 g2:2! f#2:2 e2:2 d2:2 | c#2:2! c#2 c#2 e2:2 c#2:2 -:2 b1:2 c#2:4 | c#2:2! c#2 c#2 e2:2 c#2:2 g2:2! f#2:2 e2:2 d2:2 | c#2:2! c#2 c#2 e2:2 c#2:2 -:2 e2:2 f#2:2 g#2:2 |
 bass: c#2:2! c#2 c#2 e2:2 c#2:2 g2:2! f#2:2 e2:2 d2:2 | c#2:2! c#2 c#2 e2:2 c#2:2 -:2 b1:2 c#2:4 | f#1:2! f#1 f#1 f#1:2 f#2:2 f#1:2! f#1 f#1 a1:2 b1:2 | g#1:2! g#1 g#1 g#1:2 g#2:2 g#1:4! -:4 |
 sequence2: c#3:2! c#3 c#3 e3:2 c#3:2 g3:2! f#3:2 e3:2 d3:2 | c#3:2! c#3 c#3 e3:2 c#3:2 -:2 b2:2 c#3:4 | c#3:2! c#3 c#3 e3:2 c#3:2 g3:2! f#3:2 e3:2 d3:2 | c#3:2! c#3 c#3 e3:2 c#3:2 -:2 e3:2 f#3:2 g#3:2 |
@@ -531,7 +543,7 @@ crash: X............... ................ ................ ................ X....
 [verse]
 bars 8
 strings: [c#3 e3 g#3]:16 [c#3 e3 a3]:16 [c#3 f#3 a3]:16 [c#3 e3 g#3]:16 [c#3 e3 a3]:16 [c#3 f#3 a3]:16 [c#3 d#3 g#3]:16 [c3 d#3 g#3]:16
-strings.level: 0.55 > 0.55
+strings.level: 0.5 > 0.5
 sequence: [c#3 c#4 e4 g#4]:6 [c#4 e4 g#4]:10? | [c#3 c#4 e4 a4]:6 [c#4 e4 a4]:10? |
 sequence: [c#3 c#4 f#4 a4]:6 [c#4 f#4 a4]:10? | [c#3 c#4 e4 g#4]:6 [c#4 e4 g#4]:10? |
 sequence: [c#3 c#4 e4 a4]:6 [c#4 e4 a4]:10? | [c#3 c#4 f#4 a4]:6 [c#4 f#4 a4]:10? |
@@ -539,7 +551,7 @@ sequence: [g#2 c#4 d#4 g#4]:6 [c#4 d#4 g#4]:10? | [g#2 c4 d#4 g#4]:6 [c4 d#4 g#4
 sequence.level: 0.72 > 0.72
 pedal: ped:16
 lead: kyrie plea
-lead.level: 0.7 > 0.7
+lead.level: 0.646 > 0.646
 bass: c#2:16 c#2:16 c#2:16 c#2:16 c#2:16 c#2:16 g#1:16 g#1:16
 bass.drive: 0.2 > 0.2
 bass.length: 1 > 1
@@ -558,7 +570,7 @@ drums.level: 0.65 > 0.65
 bars 8
 strings: -:2 [c#3 g#3 e4 g#4]:2 [c#3 g#3 e4 g#4]:2 [c#3 g#3 e4 b4]:2 [c#3 g#3 e4 c#5]:6 [c#3 g#3 e4 b4]:2 | [c#3 a3 e4 c#5]:3 [c#3 a3 e4 b4]:3 [c#3 a3 e4 a4]:2 [c#3 a3 e4 a4]:6 -:2 | -:2 [c#3 a3 f#4 a4]:2 [c#3 a3 f#4 a4]:2 [c#3 a3 f#4 c#5]:2 [c#3 a3 f#4 c#5]:3 [c#3 a3 f#4 b4]:3 [c#3 a3 f#4 a4]:2 | [c#3 g#3 e4 g#4]:10 -:6 |
 strings: -:2 [c#3 e4 a4 c#5]:2 [c#3 e4 a4 c#5]:2 [c#3 e4 a4 e5]:2 [c#3 e4 a4 e5]:6 [c#3 e4 a4 c#5]:2 | [c#3 f#4 a4 f#5]:3 [c#3 f#4 a4 e5]:3 [c#3 f#4 a4 c#5]:2 [c#3 f#4 a4 c#5]:6 -:2 | -:2 [g#2 d#4 g#4 c#5]:2 [g#2 d#4 g#4 d#5]:2 [g#2 c#4 g#4 e5]:2 [g#2 d#4 g#4 d#5]:3 [g#2 d#4 g#4 c#5]:3 [g#2 c#4 g#4 d#5]:2 | [g#2 d#4 g#4 c5]:10 -:6 |
-strings.level: 1.6 > 1.6
+strings.level: 1.47 > 1.47
 lead2: -:96 roll
 lead2.strike: 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.7 > 1.3
 
@@ -568,7 +580,7 @@ lead2.strike: 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.7 > 1.3
 [last]
 like chorus
 strings: [c#3 g#3 c#4 e4 g#4 c#5]:16 [e3 b3 e4 g4 b4 e5]:16 [c#3 g#3 c#4 e4 g#4 c#5]:16 [a2 e3 a3 c#4 e4 a4]:8 [g#2 d#3 g#3 c4 d#4 g#4]:8 [c#3 g#3 c#4 e4 g#4 c#5]:16 [e3 b3 e4 g4 b4 e5]:16 [f#3 c#4 f#4 a#4 c#5 f#5]:16 [g#2 d#3 g#3 c4 d#4 g#4]:16
-strings.level: 0.87 > 0.87
+strings.level: 0.8 > 0.8
 pad: [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:3 -:1 | [e2 b2 e3 b3 e4]:3 -:1 [e2 b2 e3 b3 e4]:3 -:1 [e2 b2 e3 b3 e4]:1 -:1 [e2 b2 e3 b3 e4]:1 -:1 [e2 b2 e3 b3 e4]:3 -:1 |
 pad: [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:3 -:1 | [a1 e2 a2 e3 a3]:3 -:1 [a1 e2 a2 e3 a3]:3 -:1 [g#1 d#2 g#2 d#3 g#3]:1 -:1 [g#1 d#2 g#2 d#3 g#3]:1 -:1 [g#1 d#2 g#2 d#3 g#3]:3 -:1 |
 pad: [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:3 -:1 | [e2 b2 e3 b3 e4]:3 -:1 [e2 b2 e3 b3 e4]:3 -:1 [e2 b2 e3 b3 e4]:1 -:1 [e2 b2 e3 b3 e4]:1 -:1 [e2 b2 e3 b3 e4]:3 -:1 |
@@ -582,4 +594,4 @@ crash: X............... ................ ................ ................
 bars 6
 strings: [g#3 g#4]:16 | [a3 a4]:4 [g#3 g#4]:4 [e4 e5]:8 | [c#4 c#5]:4 [e4 e5]:4 [g#3 g#4]:8 |
 strings: [f#3 f#4]:4 [e3 e4]:4 [c#3 c#4 f4 g#4 c#5]:24 | -:16 |
-strings.level: 0.8 > 0.8
+strings.level: 0.73 > 0.73

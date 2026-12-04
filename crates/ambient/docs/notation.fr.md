@@ -633,13 +633,26 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   telles quelles. Une ligne `like lead` glisse sauf mention contraire ;
   les deux autres frappent la note tant qu'on ne leur donne pas de
   `glide`.
+- **Au casque**, une ligne sur un synthétiseur à elle a une place autour
+  de l'auditeur, comme une machine : là où son `pan` la met, le milieu
+  droit devant et `1` à hauteur de l'oreille droite, et une courbe sur
+  son `pan` la fait tourner. Elle y est aussi forte qu'entre les deux
+  côtés. Une ligne `like pad` s'entend elle aussi de ce seul endroit, là
+  où la nappe est large, et le nuage d'une ligne reste entre les deux
+  côtés. Une ligne à qui l'on donne un instrument n'est pas placée,
+  comme [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) ne
+  l'est pas.
+- **Une voix enregistrée**, que nomme `spoken recording`, est une voix
+  [à travers laquelle](#une-ligne-à-travers-une-voix-enregistrée) la
+  ligne s'entend comme l'une des cinq, pour la part que dit son
+  `vocoder`, avec ses `bands`, son `follow` et ses `consonants`. Une
+  ligne `like pad` dit alors ses accords, ce qu'aucune machine ne peut.
+  Une ligne à qui l'on donne un instrument ne s'entend pas à travers
+  une voix.
 
-Ce qu'une telle ligne n'a pas encore : elle n'a pas de voix enregistrée
-à travers laquelle l'entendre, qui est aux cinq machines ; un `turn` ne
-reçoit pas les pas, et son oscillateur lent garde son `rate` ; `late`,
-`loose` et `uneven` ne peuvent pas la nommer ; et au casque elle se tient
-entre les deux côtés, comme pour des enceintes, et non autour de
-l'auditeur.
+Ce qu'une telle ligne n'a pas encore : un `turn` ne reçoit pas les pas,
+et son oscillateur lent garde son `rate` ; et `late`, `loose` et
+`uneven` ne peuvent pas la nommer.
 
 ### Accords : `strings`
 
@@ -2002,6 +2015,10 @@ synthétiseur de la ligne. Un morceau n'est pas dans un accordage là où il y
 a une banque et dans un autre là où il n'y en a pas. Une ligne à qui l'on
 donne l'un des instruments du moteur suit l'accordage du morceau.
 
+L'égaliseur est aussi celui du bloc : `eq` et `eq_gain` montent ou creusent
+une cloche dans ce que sonne l'instrument, comme dans un synthétiseur. Une
+voix enregistrée qui est terne s'ouvre ainsi.
+
 Le reste appartient au synthétiseur et ne fait rien à un instrument : le
 filtre, l'onde, la voyelle, l'oscillateur lent, la saturation, `crush`,
 `downsample` et le chorus.
@@ -2079,6 +2096,7 @@ level 0.6
   machine à cordes : un niveau que le morceau donne déjà à ses cordes, ou
   déplace par une courbe, veut toujours dire ce qu'il voulait dire. Donnez
   un `strike` au bloc et laissez son niveau comme il était.
+- `eq` et `eq_gain` sont leur égaliseur, quoi qui les joue.
 - `tone`, `vowel`, le phaser et la part d'écho sont ceux de la machine à
   cordes, et ne font rien à un instrument.
 - Sans banque, les accords reviennent à l'instrument nommé après `or`, et
@@ -2290,6 +2308,11 @@ Son fichier se donne de la même façon : `--recording lala=FICHIER.wav`
 à `play` et à `render`, un WAV en PCM 16 bits. `spoken off` retire la
 voix à une seconde ligne, qui a celle de sa première sauf indication
 contraire.
+
+[Une ligne que le morceau déclare](#des-lignes-propres-au-morceau) nomme
+sa voix dans son propre bloc, `[line choir]`, et sa courbe par son
+propre nom, `choir.vocoder: 1 > 1`. Déclarée `like pad`, ce sont des
+accords que dit la voix.
 
 **Un morceau se joue quand même sans lui.** Une ligne dont la voix n'a
 pas été donnée sonne comme elle est écrite, quoi que dise son `vocoder`,

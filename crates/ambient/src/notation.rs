@@ -2593,17 +2593,12 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     // A recorded voice that shapes the line is called by a word of the
     // piece's own, as a recording a line plays is, and its file is given
     // to whoever plays the piece: the piece is read without it.
-    if name == "spoken" && sounds.line(machine).is_some() {
-        return Err(format!(
-            "the {machine} has no « spoken »: a line the piece declares for itself has no voice to be heard through. A recorded voice shapes the sequence, the bass, the lead, sequence2 or lead2"
-        ));
-    }
     if name == "spoken" {
         let patch = match line_patch(sounds, machine) {
             Some(patch) => patch,
             None => {
                 return Err(format!(
-                    "the {machine} has no setting called « spoken »: only a line of single notes is shaped by a recorded voice, the sequence, the bass, the lead, sequence2 or lead2"
+                    "the {machine} has no setting called « spoken »: a recorded voice shapes a line and nothing else, the sequence, the bass, the lead, sequence2, lead2 or one the piece declares for itself"
                 ))
             }
         };
@@ -2837,11 +2832,6 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
         match drummed {
         Some(Machine::Drum(_)) => format!(
             "the {machine} has no setting called « {name} »: a drum has a level and a kit of its own, and the rest is set for all the drums, in [sound drums]"
-        ),
-        // What the five machines have and a line of the piece's own
-        // has not, said as such where it is a setting there is.
-        Some(Machine::Named(_)) if Setting::named(name).is_some() => format!(
-            "the {machine} has no « {name} »: a line the piece declares for itself has no voice to be heard through. That is for the sequence, the bass, the lead, sequence2 and lead2"
         ),
         _ => format!("the {machine} has no setting called « {name} »"),
     }
@@ -8953,12 +8943,6 @@ kick: as floor
             ("[line hook]\nlike drums", 2, "like sequence"),
             ("[line hook]\nlike strings", 2, "instrument ensemble"),
             ("[line hook]\npan 0.5\nlike bass", 3, "comes first"),
-            ("[line hook]\nvocoder 1", 2, "no voice to be heard through"),
-            (
-                "[line hook]\nspoken recording lala",
-                2,
-                "no voice to be heard through",
-            ),
             ("[line hook]\nwarmth 3", 2, "no setting called « warmth »"),
             ("[line hook]\nkit box", 2, "no setting called « kit »"),
             ("[line hook]\n[sound hook]", 2, "[line hook]"),
@@ -8968,16 +8952,21 @@ kick: as floor
                 4,
                 "declares before its sections",
             ),
-            (
-                "[line hook]\n[a]\nbars 1\nhook: a4:16\nhook.vocoder: 0 > 1",
-                5,
-                "no setting called « vocoder »",
-            ),
         ] {
             let error = Piece::parse(text).expect_err(text);
             assert_eq!(error.line, line, "{text}: {error}");
             assert!(error.message.contains(said), "{text}: {error}");
         }
+        // It names a recorded voice to be heard through, as one of the
+        // five does, and a curve moves how much of it there is.
+        let spoken = Piece::parse(
+            "[line hook]\nspoken recording lala\nvocoder 0.8\nbands 24\n\
+             [a]\nbars 1\nhook: a4:16\nhook.vocoder: 0 > 1",
+        )
+        .unwrap_or_else(|error| panic!("{error}"));
+        let patch = spoken.sounds.patch(Layer::Named(0));
+        assert_eq!(patch.spoken, Label::new("lala"));
+        assert_eq!((patch.vocoder, patch.bands), (0.8, 24.0));
         let error = Piece::parse(&lines(Layer::NAMED + 1)).expect_err("one line too many");
         assert_eq!(error.line, Layer::NAMED + 1);
         assert!(
@@ -9075,7 +9064,7 @@ kick: as floor
             ),
             (
                 "[sound pad]\nspoken recording lala",
-                "only a line of single notes",
+                "shapes a line and nothing else",
             ),
             ("[sound pad]\nvocoder 1", "only a line of single notes"),
             ("[sound strings]\nbands 8", "only a line of single notes"),

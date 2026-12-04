@@ -1299,17 +1299,7 @@ impl Sounds {
             Machine::Lead => &mut self.lead,
             Machine::Sequence2 => &mut self.sequence2,
             Machine::Lead2 => &mut self.lead2,
-            Machine::Named(place) => {
-                // What only the five machines have: a voice to speak
-                // through.
-                if matches!(
-                    setting,
-                    Setting::Vocoder | Setting::Bands | Setting::Follow | Setting::Consonants
-                ) {
-                    return None;
-                }
-                &mut self.named.get_mut(place)?.as_mut()?.patch
-            }
+            Machine::Named(place) => &mut self.named.get_mut(place)?.as_mut()?.patch,
             Machine::Pad => &mut self.pad,
             Machine::Strings => {
                 return match setting {
@@ -3238,12 +3228,13 @@ impl Piece {
     /// the name the piece calls it by. Whoever plays the piece gives each
     /// its file, as it does a recording a line plays; a line whose voice
     /// is not given sounds as it is written.
-    pub fn voices(&self) -> Vec<(&'static str, String)> {
-        Layer::ALL
+    pub fn voices(&self) -> Vec<(&str, String)> {
+        Layer::EVERY
             .into_iter()
+            .filter(|layer| self.sounds.has(*layer))
             .filter_map(|layer| {
                 let label = self.sounds.patch(layer).spoken?;
-                Some((layer.name(), label.as_str().to_string()))
+                Some((self.sounds.name(layer), label.as_str().to_string()))
             })
             .collect()
     }
