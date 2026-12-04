@@ -632,13 +632,20 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   telles quelles. Une ligne `like lead` glisse sauf mention contraire ;
   les deux autres frappent la note tant qu'on ne leur donne pas de
   `glide`.
+- **Au casque**, une ligne sur un synthétiseur à elle a une place autour
+  de l'auditeur, comme une machine : là où son `pan` la met, le milieu
+  droit devant et `1` à hauteur de l'oreille droite, et une courbe sur
+  son `pan` la fait tourner. Elle y est aussi forte qu'entre les deux
+  côtés. Une ligne `like pad` s'entend elle aussi de ce seul endroit, là
+  où la nappe est large, et le nuage d'une ligne reste entre les deux
+  côtés. Une ligne à qui l'on donne un instrument n'est pas placée,
+  comme [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) ne
+  l'est pas.
 
 Ce qu'une telle ligne n'a pas encore : elle n'a pas de voix enregistrée
 à travers laquelle l'entendre, qui est aux cinq machines ; un `turn` ne
-reçoit pas les pas, et son oscillateur lent garde son `rate` ; `late`,
-`loose` et `uneven` ne peuvent pas la nommer ; et au casque elle se tient
-entre les deux côtés, comme pour des enceintes, et non autour de
-l'auditeur.
+reçoit pas les pas, et son oscillateur lent garde son `rate` ; et
+`late`, `loose` et `uneven` ne peuvent pas la nommer.
 
 ### Accords : `strings`
 
