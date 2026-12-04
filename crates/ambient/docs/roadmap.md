@@ -2003,6 +2003,18 @@ What is left, by what the sketches ran into:
   three ways: the pad turned down and the hat's last stroke left out
   of a bar that stops is kept, both stops then 18 to 19 dB under, in
   « open », « back » and « out ». Under the theme nothing is changed.
+  The four bars before the theme, « hold »: measured, they rose by
+  4 dB, all of it from the drums coming back, and from 500 Hz to
+  2 kHz nothing moved until the theme, 8 dB over them there. Three
+  were proposed: the pad's chord rising an octave with a noise that
+  climbs, the bottom of the whole piece drained away up to 900 Hz,
+  and a last beat with the bass and the pad stopped. **Heard by the
+  author on 2026-12-04: the second fails, « it sounds like a fault in
+  the sound »**: its last bar is 11 dB under what it was, and nothing
+  rises to say the loss is meant. **The author chose the first by
+  ear** (`foundry-build-climb.txt`), which adds 8 dB from 2 to 8 kHz
+  in the last bar; nothing was said of the third. Heard from the
+  build on, without the section before it.
   Not said: whether the piece through holds with its new theme and
   its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
