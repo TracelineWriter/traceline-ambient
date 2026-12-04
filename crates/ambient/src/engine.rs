@@ -24,7 +24,7 @@ use crate::reverb::{Early, Reverb, Shimmer};
 use crate::rng::Rng;
 use crate::score::{self, Score};
 use crate::soundfont::{self, SoundBank};
-use crate::spatial::Pair;
+use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
 use crate::voice::{midi_to_hz, LoopVoice, Sustained};
 
@@ -387,6 +387,10 @@ struct LinePlayer {
     /// How many frames that echo is still run once it is no longer
     /// asked for: see [`ECHO_RINGS_SECONDS`].
     ringing: u32,
+    /// For such a line, where it is heard from when the piece is for
+    /// headphones: around the listener, where its `pan` puts it. `None`
+    /// for loudspeakers, where it stands between the two sides.
+    around: Option<Orbit>,
     /// Whether the piece declares the line for itself, under a name of
     /// its own: only such a line moves the instrument that plays it.
     declared: bool,
@@ -477,6 +481,9 @@ impl LinePlayer {
             self.own = Some((crate::machines::panned(patch.pan), patch.echo));
             self.delay = patch.delay;
             self.player.set_patch(patch);
+            if let Some(orbit) = &mut self.around {
+                orbit.face(crate::machines::seat(patch.pan));
+            }
         }
         if let Some(mixed) = &mut self.mixed {
             mixed.set(patch);
@@ -1066,6 +1073,9 @@ impl AmbientEngine {
                             crate::machines::NOTES_SEND
                         },
                         ringing: 0,
+                        around: (own && binaural).then(|| {
+                            Orbit::new(crate::machines::seat(patch.pan), 0.0, sample_rate)
+                        }),
                         mixed: matches!(layer, Layer::Named(_))
                             .then(|| Mixed::new(patch, sample_rate as f32)),
                         declared: matches!(layer, Layer::Named(_)),
@@ -1126,6 +1136,7 @@ impl AmbientEngine {
                         delay: 0.0,
                         send: 1.0,
                         ringing: 0,
+                        around: None,
                         mixed: None,
                         declared: false,
                         stands: None,
@@ -2416,6 +2427,8 @@ impl AmbientEngine {
                 line.gain += (line.asked() - line.gain) * line_glide;
                 let through = line.heard * line.gain * line.trim;
                 let (l, r) = (through * l, through * r);
+                // What is heard of it from one place, for headphones.
+                let whole = 0.5 * (l + r);
                 // A synthesiser of the line's own stands where its block
                 // puts it, and feeds the echo as a machine does.
                 let (l, r) = match line.own {
@@ -2466,7 +2479,15 @@ impl AmbientEngine {
                         None => (l, r),
                     },
                 };
-                band = (band.0 + l, band.1 + r);
+                // For headphones such a line is heard from its place
+                // around the listener, as a machine is. What it feeds
+                // the echo and the rooms is what it is between the two
+                // sides, taken above, as a machine's is.
+                let heard = match &mut line.around {
+                    Some(orbit) => orbit.tick(crate::machines::LINE_PLACED * whole),
+                    None => (l, r),
+                };
+                band = (band.0 + heard.0, band.1 + heard.1);
                 if line.player.piano_table().is_some() {
                     piano = (piano.0 + l, piano.1 + r);
                     if line.reverb >= piano_rooms.0 {
@@ -5619,6 +5640,94 @@ mod tests {
             512,
         );
         assert!(six.iter().all(|sample| sample.is_finite()));
+    }
+
+    #[test]
+    fn for_headphones_a_line_of_the_piece_s_own_is_heard_from_its_place() {
+        let rate = RATE as usize;
+        // Eight seconds of a line heard alone and dry, with no air under
+        // it, for loudspeakers or for headphones.
+        let play = |spatial: Spatial, block: &str, track: &str, more: &str, frames: usize| {
+            let config = AmbientConfig {
+                seed: 5,
+                spatial,
+                sample_rate: RATE,
+                ..AmbientConfig::default()
+            };
+            let text = format!(
+                "tempo 120\nair 0\n{block}\nreverb 0\necho 0\n[a]\nbars 2\n\
+                 {track}: a3:2 c4:2 e4:2 a4:2 e4:2 c4:2 a3:2 e3:2 a3:2 c4:2 e4:2 a4:2 e4:2 c4:2 a3:2 e3:2\n{more}"
+            );
+            let piece = Piece::parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+            let heard =
+                Heard::only(Some(&piece), &[track]).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(config, piece);
+            engine.set_heard(heard);
+            let mut out = vec![0.0f32; 2 * rate * 8];
+            for block in out.chunks_mut(frames * 2) {
+                engine.render(block);
+            }
+            out
+        };
+        // How loud each ear is from so many seconds in, for so many.
+        let ears = |out: &[f32], from: usize, seconds: usize| {
+            let mut sums = [0.0f64; 2];
+            for frame in out[2 * from * rate..2 * (from + seconds) * rate].chunks(2) {
+                sums[0] += f64::from(frame[0] * frame[0]);
+                sums[1] += f64::from(frame[1] * frame[1]);
+            }
+            (sums[0].sqrt(), sums[1].sqrt())
+        };
+        let both = |out: &[f32]| {
+            let (left, right) = ears(out, 2, 6);
+            (left * left + right * right).sqrt()
+        };
+        const OWN: &str = "[line own]\nlike sequence";
+        let own = |pan: &str, spatial: Spatial| {
+            play(spatial, &format!("{OWN}\npan {pan}"), "own", "", 512)
+        };
+        // Placed, it is not what it is between the two sides, and it is
+        // as loud, to a decibel and a half.
+        for pan in ["0", "0.5", "-1"] {
+            let (plain, placed) = (own(pan, Spatial::Stereo), own(pan, Spatial::Binaural));
+            assert_ne!(placed, plain, "pan {pan}");
+            let ratio = both(&placed) / both(&plain);
+            assert!((0.84..1.19).contains(&ratio), "pan {pan}: {ratio}");
+        }
+        // Each ear hears it as it hears the sequence moved to the same
+        // place, which the machines put there.
+        let line = ears(&own("0.5", Spatial::Binaural), 2, 6);
+        let machine = ears(
+            &play(
+                Spatial::Binaural,
+                "[sound sequence]\npan 0.5",
+                "sequence",
+                "",
+                512,
+            ),
+            2,
+            6,
+        );
+        for (ear, ratio) in [line.0 / machine.0, line.1 / machine.1]
+            .into_iter()
+            .enumerate()
+        {
+            assert!((0.84..1.19).contains(&ratio), "ear {ear}: {ratio}");
+        }
+        // To the right it is the right ear that hears it most, and to
+        // the left the left one.
+        let (left, right) = ears(&own("1", Spatial::Binaural), 2, 6);
+        assert!(right > 1.5 * left, "{left} {right}");
+        let (left, right) = ears(&own("-1", Spatial::Binaural), 2, 6);
+        assert!(left > 1.5 * right, "{left} {right}");
+        // A curve carries it from one side to the other.
+        let swept = play(Spatial::Binaural, OWN, "own", "own.pan: -1 > 1", 512);
+        let (left, right) = ears(&swept, 0, 1);
+        assert!(left > right, "{left} {right}");
+        let (left, right) = ears(&swept, 3, 1);
+        assert!(right > left, "{left} {right}");
+        // Whatever the size of the blocks asked for.
+        assert!(swept == play(Spatial::Binaural, OWN, "own", "own.pan: -1 > 1", 37));
     }
 
     #[test]
