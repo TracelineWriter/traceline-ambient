@@ -2742,6 +2742,9 @@ pub(crate) struct Machines {
     pans: [f32; SYNTHS],
     /// What makes their stereo mix wider, when it is for loudspeakers.
     widen: Widen,
+    /// For one track of a piece rendered in tracks: how much the whole
+    /// piece is widened at this frame, which it is widened by too.
+    pub(crate) widen_led: Option<f32>,
     /// Which machines are heard, and how much of the wind is let through
     /// as that changes: the others' levels glide with the mix.
     heard: Heard,
@@ -2832,6 +2835,7 @@ impl Machines {
             stage: None,
             pans: pans(sounds),
             widen: Widen::new(STEREO_BREADTH.0, STEREO_BREADTH.1, rate),
+            widen_led: None,
             heard: Heard::ALL,
             wind_heard: 1.0,
         }
@@ -2869,8 +2873,23 @@ impl Machines {
 
     /// Chooses which machines are heard; see [`Heard`]. The others play
     /// on unheard, so that one let back in is where it would have been.
+    /// How much the machines' sum is widened at this frame.
+    pub(crate) fn widened(&self) -> f32 {
+        self.widen.more()
+    }
+
     pub(crate) fn set_heard(&mut self, heard: Heard) {
         self.heard = heard;
+    }
+
+    /// As `set_heard`, with nothing left of what is left out: for
+    /// machines that start with it out, where `set_heard` fades it.
+    pub(crate) fn hear_at_once(&mut self, heard: Heard) {
+        self.heard = heard;
+        if !heard.is_all() {
+            self.mix = self.mix.only(heard);
+        }
+        self.wind_heard = if heard.has(heard::WIND) { 1.0 } else { 0.0 };
     }
 
     /// Places the machines around the listener, for headphones. Without
@@ -3683,10 +3702,14 @@ impl Machines {
         let direct = match &mut self.stage {
             // For loudspeakers: the plain mix, widened if it is narrower
             // than records of this music are.
-            None => self.widen.tick(
-                pad.0 + notes.0 + echo.0 + bass + drums.0 + wind[0],
-                pad.1 + notes.1 + echo.1 + bass + drums.1 + wind[1],
-            ),
+            None => {
+                let left = pad.0 + notes.0 + echo.0 + bass + drums.0 + wind[0];
+                let right = pad.1 + notes.1 + echo.1 + bass + drums.1 + wind[1];
+                match self.widen_led {
+                    None => self.widen.tick(left, right),
+                    Some(more) => self.widen.led(left, right, more),
+                }
+            }
             Some(stage) => {
                 // Each from its own place; what each ear hears is the sum.
                 let heard = [

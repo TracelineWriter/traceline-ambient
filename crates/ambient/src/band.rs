@@ -569,6 +569,12 @@ pub(crate) struct Band {
     stage: Option<Stage>,
     /// What makes its stereo mix wider, when it is for loudspeakers.
     widen: Widen,
+    /// As the machines' `widen_led`.
+    pub(crate) widen_led: Option<f32>,
+    /// How much of the tape's hiss and the record's crackle this band
+    /// gives: all of it, or none for a band that plays one track of a
+    /// piece whose surface another track holds.
+    pub(crate) surface: f32,
 }
 
 /// Decodes embedded recordings. They are part of the crate, so one that
@@ -603,6 +609,8 @@ impl Band {
             bass: Bass::new(sample_rate),
             stage: None,
             widen: Widen::new(STEREO_BREADTH.0, STEREO_BREADTH.1, rate),
+            widen_led: None,
+            surface: 1.0,
         }
     }
 
@@ -657,6 +665,23 @@ impl Band {
     /// bass and of the drums is let through, each turned down before the
     /// tape and its share of the reverberation, so that a player heard
     /// alone is on a tape of its own. All at one, nothing is touched.
+    /// How much the band's sum is widened at this frame.
+    pub(crate) fn widened(&self) -> f32 {
+        self.widen.more()
+    }
+
+    /// What the tape made of each side at this frame, as a ratio.
+    pub(crate) fn taped(&self) -> [f32; 2] {
+        self.wear.shape()
+    }
+
+    /// Has this band take the widening and the tape of the band that
+    /// plays every player, of which it plays one.
+    pub(crate) fn follow(&mut self, widened: f32, taped: [f32; 2]) {
+        self.widen_led = Some(widened);
+        self.wear.led = Some(taped);
+    }
+
     pub(crate) fn tick(&mut self, heard: [f32; 3]) -> BandFrame {
         // The recordings are read at the tape's speed, which wobbles.
         let drift = self.wear.drift();
@@ -674,7 +699,7 @@ impl Band {
         let bass = heard_bass * (BASS_LEVEL * self.bass.tick());
         // The tape's hiss and the record's crackle are nobody's: they
         // stay as long as one player is heard, and go with the last.
-        let anyone = heard_keys.max(heard_bass).max(heard_drums);
+        let anyone = self.surface * heard_keys.max(heard_bass).max(heard_drums);
 
         // The piano and the drums go on the tape. The bass stays off it:
         // a deep note is the loudest thing in the band, and squeezed with
@@ -696,7 +721,10 @@ impl Band {
             }
             // For loudspeakers: the plain mix, widened if it is narrow.
             None => {
-                let wide = self.widen.tick(direct[0], direct[1]);
+                let wide = match self.widen_led {
+                    None => self.widen.tick(direct[0], direct[1]),
+                    Some(more) => self.widen.led(direct[0], direct[1], more),
+                };
                 direct = [wide.0, wide.1];
             }
         }

@@ -98,6 +98,22 @@ impl Widen {
         }
     }
 
+    /// How much is being added to the breadth just now; see
+    /// [`Widen::led`].
+    pub(crate) fn more(&self) -> f32 {
+        self.more
+    }
+
+    /// Widens a sound by as much as another was: `more` is what the
+    /// widening of the whole it is a part of read at this frame. The
+    /// parts of a sound widened this way add up to the sound widened.
+    pub(crate) fn led(&mut self, left: f32, right: f32, more: f32) -> (f32, f32) {
+        let side = 0.5 * (left - right);
+        self.low += self.split * (side - self.low);
+        let more = more * (side - self.low);
+        (left + more, right - more)
+    }
+
     pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
         let middle = 0.5 * (left + right);
         let side = 0.5 * (left - right);
