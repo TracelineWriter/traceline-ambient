@@ -1752,6 +1752,32 @@ not tried, and no ear asked for it.
   strokes; measured, every section is as loud as it was within
   0.1 dB. Not heard: the last refrain with it, nor the whole piece.
   The riff after the refrain is not touched.
+- **Strokes that move in pitch on the guitars of « Daemon Eleison ».**
+  Said by the author on 2026-12-05: the rhythm section, dark as it
+  should be, adds to the monotony, driven guitars playing long, long,
+  short, short, short on the same note; its notes could vary. Read
+  in the refrain: the richer wall changed when four of its eight
+  bars are struck, and every stroke of a bar is still one chord in
+  one place. Three sketches of the first refrain,
+  `pieces/sketches/daemon-chug-*.txt`: the strokes of each bar
+  climbing through the chord, the long ones low and the short ones a
+  fifth and an octave up; bars that climb and bars that come down;
+  and that with a chord leading to the next bar's twice, on D before
+  the C sharp and on B before the E, the bass and the low string
+  going there too. Read by hand against the voice and the choir: the
+  first two add no note to the chords; the leading chords are placed
+  only where the voice rests or sits on them and the choir is silent.
+  Measured: each is as loud as the piece within 0.1 dB, the guitars
+  within 0.4 dB. **Heard by the author that day**, the four in one
+  file: the third, with a wish, to keep the square figure in places,
+  for contrast and for bluntness. A fourth sketch,
+  `daemon-chug-brut.txt`, is the third with bars 1, 3 and 7 struck as
+  the piece struck them, where a phrase starts, and bars 2, 5 and 6
+  moving. **Heard against the third, and taken**: it is in the
+  piece, in both refrains, the last one's wider wall moving the same
+  way. Measured: the first refrain is as loud as the sketch heard,
+  and every section within 0.2 dB of what it was. Not heard: the
+  last refrain with it, nor the whole piece.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
