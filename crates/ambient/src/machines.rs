@@ -723,8 +723,9 @@ const MOUTH_THERE: f32 = 0.5;
 // - Its five bands are a singer's, by voice and by vowel:
 //   `Singer::sung`.
 // - Going up, a singer keeps the first band over the note, by opening
-//   the mouth: [`MOUTH_OVER`]. A band on the note itself leaves one
-//   harmonic, a flute's.
+//   the mouth: [`MOUTH_OVER`], a little nearer on a high « u »:
+//   [`over`]. A band on the note itself leaves one harmonic, a
+//   flute's.
 // - A mouth opened so rings less: [`MOUTH_OPENED`].
 // - On « a » the second band rises a little with the first; on the
 //   other vowels it stays where it is, and the second harmonic falls
@@ -733,7 +734,10 @@ const MOUTH_THERE: f32 = 0.5;
 // - The first two bands of a soprano's « a », « o » and « u » are
 //   those that give the harmonics of singers recorded:
 //   `Singer::sung`.
-// - Two bands never sit on one another: [`MOUTH_APART`].
+// - Two bands never sit on one another: [`MOUTH_APART`]. On « o » and
+//   « u » the second comes nearly onto the first from E5 to G5, and
+//   the note stands far over its second harmonic at the top, as
+//   singers' does: [`nears`] and [`high`].
 // - A singer has a ring near 3 kHz whatever the vowel, a peak with a
 //   hollow under it, more of it the harder they sing and the more
 //   open the vowel: [`RING_SHARP`], [`RING_SOFT`], [`RING_HARD`] and
@@ -928,6 +932,54 @@ fn follows(vowel: Vowel) -> f32 {
 }
 const MOUTH_FOLLOWED: f32 = 6.0;
 
+/// How high a note is in the stretch where a closed vowel changes, from
+/// 0 at [`NEAR_FROM`] and under to 1 at [`NEAR_WHOLLY`] and over.
+///
+/// Measured on nine singers, the second harmonic of « o » and « u » is
+/// 11 dB under the first at E5, as a second band left where it is
+/// gives, then 16 and 23 under at G5, which it does not give: it left
+/// both 9 under there. They change what they do between the two notes.
+/// A second singer, one woman holding each vowel on each note, has the
+/// same at G5, 14 and 19 under, and less still at E5.
+fn high(hertz: f32) -> f32 {
+    ((hertz - NEAR_FROM) / (NEAR_WHOLLY - NEAR_FROM)).clamp(0.0, 1.0)
+}
+const NEAR_FROM: f32 = 660.0;
+const NEAR_WHOLLY: f32 = 780.0;
+
+/// How many times higher than the note a vowel's first band is kept
+/// in a whole mouth: [`MOUTH_OVER`], and on « u » [`OVER_CLOSED`] once
+/// the note is [`high`]. With [`nears`] it puts the second harmonic of
+/// « u » 23 dB under the first at G5 and A5, the singers' 23 at G5,
+/// and leaves it 10 under at C5 and E5, where theirs is 10 and 11.
+fn over(vowel: Vowel, hertz: f32) -> f32 {
+    match vowel {
+        Vowel::U => MOUTH_OVER + (OVER_CLOSED - MOUTH_OVER) * high(hertz),
+        _ => MOUTH_OVER,
+    }
+}
+const OVER_CLOSED: f32 = 1.2;
+
+/// How many times higher than the first band the second is kept at
+/// the least in a whole mouth, once the first has followed a note up:
+/// [`MOUTH_APART`], and on « o » and « u » [`MOUTH_NEAR`], nearly on
+/// it, once the note is [`high`]. The two bands then lift the note
+/// together, and the second harmonic of « o » is 16 dB under the first
+/// at G5 and A5, the singers' 16 at G5, where it stays 5 and 10 under
+/// at C5 and E5, theirs 5 and 11.
+///
+/// Measured on women. Heard on a soprano with the two bands near from
+/// the lowest note, against what it was, and kept; then heard coming
+/// in between E5 and G5, against that, and kept. The other voices
+/// take it unheard.
+fn nears(vowel: Vowel, hertz: f32) -> f32 {
+    match vowel {
+        Vowel::O | Vowel::U => MOUTH_APART + (MOUTH_NEAR - MOUTH_APART) * high(hertz),
+        _ => MOUTH_APART,
+    }
+}
+const MOUTH_NEAR: f32 = 1.05;
+
 /// The air of a whole mouth. Five bands one after the other let nothing
 /// by above the last, and a voice has a little up there, which is most
 /// of what tells it from a sound heard through a wall. That share of
@@ -1106,7 +1158,7 @@ impl Mouth {
         let mut opened = [false; MOUTH_BANDS];
         let mut followed = false;
         if self.whole && count > 1 {
-            let rise = MOUTH_OVER * hertz - bands[0].hertz;
+            let rise = over(self.vowel, hertz) * hertz - bands[0].hertz;
             let follows = follows(self.vowel);
             if rise > 0.0 && follows > 0.0 {
                 bands[1].hertz += follows * rise;
@@ -1115,14 +1167,23 @@ impl Mouth {
         }
         if self.whole || self.singer != Singer::Off {
             let mut floor = if self.whole {
-                MOUTH_OVER * hertz
+                over(self.vowel, hertz) * hertz
             } else {
                 hertz
+            };
+            // Only the second band may come nearer the first than the
+            // others are kept from one another, and only in a whole
+            // mouth.
+            let mut apart = if self.whole {
+                nears(self.vowel, hertz)
+            } else {
+                MOUTH_APART
             };
             for (band, opened) in bands[..count].iter_mut().zip(&mut opened) {
                 if band.hertz < floor {
                     band.hertz = floor;
-                    floor = band.hertz * MOUTH_APART;
+                    floor = band.hertz * apart;
+                    apart = MOUTH_APART;
                     *opened = true;
                 } else {
                     floor = 0.0;
@@ -5224,6 +5285,30 @@ mod tests {
         let around: f32 = sound.iter().map(|s| band.tick(*s).band.powi(2)).sum();
         let whole: f32 = sound.iter().map(|s| s * s).sum();
         (around / whole).sqrt()
+    }
+
+    #[test]
+    fn the_second_band_of_a_closed_vowel_comes_near_the_first_at_the_top() {
+        let rate = 48_000.0;
+        let (e5, g5) = (659.26, 783.99);
+        let mut mouth = Mouth::new(Vowel::O, Singer::Soprano, true, rate);
+        mouth.sing(Vowel::O, g5, false);
+        assert!((mouth.places[0].hertz - MOUTH_OVER * g5).abs() < 0.01);
+        assert!((mouth.places[1].hertz - MOUTH_NEAR * MOUTH_OVER * g5).abs() < 0.01);
+        // « u » keeps its first band nearer the note as well.
+        mouth.sing(Vowel::U, g5, false);
+        assert!((mouth.places[0].hertz - OVER_CLOSED * g5).abs() < 0.01);
+        assert!((mouth.places[1].hertz - MOUTH_NEAR * OVER_CLOSED * g5).abs() < 0.01);
+        // At E5 and under nothing of it is there yet.
+        mouth.sing(Vowel::U, e5, false);
+        assert!((mouth.places[0].hertz - MOUTH_OVER * e5).abs() < 0.01);
+        assert!((mouth.places[1].hertz - MOUTH_APART * MOUTH_OVER * e5).abs() < 0.01);
+        // An open vowel keeps its second band a third above the first,
+        // and the third band of a closed one is kept as far as ever.
+        mouth.sing(Vowel::A, 1046.5, false);
+        assert!(mouth.places[1].hertz >= MOUTH_APART * mouth.places[0].hertz - 0.01);
+        mouth.sing(Vowel::U, 2000.0, false);
+        assert!(mouth.places[2].hertz >= MOUTH_APART * mouth.places[1].hertz - 0.01);
     }
 
     #[test]

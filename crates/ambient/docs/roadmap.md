@@ -3458,6 +3458,82 @@ and a sketch whose sound is not a voice render the same to the bit.
 **Heard the same day in `voice-cords.txt`, after the voice as it was,
 in one file: better.**
 
+**The closed vowels at the top, looked for and left** (2026-12-05;
+nothing changed). From G5 up the voice's « o » and « u » have their
+second harmonic 9 dB under the first, the singers' 16 and 23. Tried in
+the model of the mouth: no place and no sharpness of the first band
+gives « u » both the singers' 10 and 11 dB at C5 and E5 and their 23
+at G5, so they change what they do between the two; and letting the
+second band of « o » come nearer the first takes G5 to 13 under and E5
+to 14, where they have 11. What they do at G5 rests on four notes of
+« u » and six of « o ». The set's scales and arpeggios sung with an
+ordinary waver, and those sung with none, were unpacked and measured
+to have more: they hold no note held long enough above C5, and at G4
+and C5 they give what the first measure gave, to within 3 dB. So
+there is no rule here that the recordings can carry, and the mouth is
+left as it is. What would say more: recordings of a soprano alone
+holding closed vowels from E5 to A5.
+
+**One more thing free in the model, and a second singer** (the same
+day; measured, nothing heard, nothing changed). The search was run
+again with the distance kept between the first two bands left free
+for one vowel, where the mouth keeps 1.25 for all. For « u », a first
+band 1.2 above the note and a second at 950 to 1000 Hz allowed as
+near as 1.05 give 9, 9, 19 and 23 dB under at G4, C5, E5 and G5,
+where the singers have 9, 10, 11 and 23: the worst gap goes from 14
+dB to 8. For « o », a second band at 950 allowed as near as 1.05
+gives 3, 4, 16 and 17 against their 2, 5, 11 and 16: from 7 dB to 5.
+So what is missing is one number by vowel, how near the second band
+may come to the first, and it buys G5 at the price of 5 to 8 dB at
+E5. The other set on the disk, one woman holding nine vowels on each
+note up to G5, was measured on its plain takes, the vowels taken in
+the order its sheet gives: at G5 her « o » is 14 under and her « u »
+19, near the nine singers' 16 and 23; at E5 her « o » is 1 over and
+her « u » 8 under, further still from what the freed model gives
+there. Two sources now agree on G5, and both say the change comes
+between E5 and G5, quicker than bands that follow the note can make
+it. An open set of a soprano holding closed vowels above E5 was
+looked for and not found: what is published on it is measures of the
+mouth, not recordings.
+
+**The closed vowels at the top, corrected and heard** (the same
+day). Built from that: on « o » and « u » the second band may come
+to 1.05 of the first where the others keep 1.25 (`nears`), and on
+« u » the first band is kept 1.2 above the note where the others
+keep 1.3 (`over`). First with both from the lowest note, and the
+second band of « u » at 850 Hz: measured on a render with no room,
+« u » 23 dB under at G5 and « o » 17, the singers' 23 and 16, and at
+E5 23 and 17 where theirs are 11. Heard, « u » then « o » on C5, E5,
+G5 and A5, against the voice as it was: the author keeps it for
+both. Then asked whether E5 could be put right: both now come in
+with the note, nothing at E5 and under, all of it at G5 (`high`),
+and the second band of « u » is back at 700 Hz, which measures the
+same. Measured: « u » 10, 10, 23 and 23 dB under at C5, E5, G5 and
+A5, the singers' 10, 11 and 23; « o » 5, 10, 16 and 16, theirs 5, 11
+and 16; F5 between the two, 14 and 12. Heard in this second form
+against the first, on the same four notes: it suits, and is kept.
+Not heard: F5, where the colour changes within a minor third, and
+any voice other than a soprano, which takes the rule too. What is
+not measured: the singers at A5 and above, and how they pass from E5
+to G5.
+
+**The waver by way of singing** (the same day; measured, nothing
+changed). Asked: must an ordinary waver be told from that of a voice
+at full strength. In the nine women's scales and arpeggios, by the
+way asked of them: with an ordinary waver, 199 notes, 5.5 Hz and 99
+cents; loud, 547 notes, 5.4 Hz and 99 cents; soft, 659 notes, 5.4 Hz
+and 84 cents; belted, 74 notes that waver at all in 19 phrases, 5.7
+Hz and 40 cents. The same note found early and late in one phrase
+keeps its pace and its width in all four. So strength does not make
+another waver: the pace is the same, and a soft voice is narrower by
+a sixth, where its own notes run from 58 to 113. The belted voice
+is another matter, and not one of waver: it mostly holds straight,
+and its « a » at G4 has its third harmonic 16 dB over the first where
+the loud voice has 7, with 14 dB more between 2.5 and 4 kHz. That is
+another way of using the cords and the mouth, which a piece does not
+ask for today; its waver is what `vibrato` already says, small or
+none.
+
 **The breath before a phrase, measured, then heard written by hand**
 (the same day). What is written on speech says a breath is longer and
 deeper before a longer sentence. Measured in the 272 silences between

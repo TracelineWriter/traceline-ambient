@@ -1454,7 +1454,10 @@ elle est faite pour une voyelle et un chanteur :
   deuxième harmonique qu'elle est haute, comme mesuré sur des
   chanteuses. Le `a`, le `o` et le `u` d'une soprano ont les deux
   premières bandes qui donnent les harmoniques de neuf femmes
-  enregistrées, du sol 4 au sol 5. Et elle sonne vers 3 kHz quelle que soit la
+  enregistrées, du sol 4 au sol 5. Du mi 5 au sol 5 la deuxième bande
+  de `o` et de `u` vient presque sur la première, et la note domine
+  de loin son deuxième harmonique en haut, comme la leur. Et elle
+  sonne vers 3 kHz quelle que soit la
   voyelle, bien plus quand la note est chantée fort et plus quand la
   voyelle est ouverte, comme un chanteur,
   et a plus d'air au-dessus avec elle : chantée doucement elle est
