@@ -2120,10 +2120,8 @@ Wanted, by what each would open:
 - **Stems**: every sound of a piece in a file of its own, rendered
   together so that the files add up to the piece. It is what whoever
   mixes it elsewhere asks for, and a label that wants the piece without
-  its melody, and a game that brings a layer in and out. A first step
-  exists: `render --solo NAME` writes one sound alone. But that is one
-  render for each sound, and each goes through the engine's limiter and
-  the widening alone, so the files do not add up to the piece.
+  its melody, and a game that brings a layer in and out. Built on
+  2026-12-04, see below.
 - **MIDI out**: the notes of a piece as a MIDI file, track by track, with
   its tempo and its sections, so that a line written here can be played
   on any instrument elsewhere. What is generated is written as it fell
@@ -2140,11 +2138,32 @@ Wanted, by what each would open:
   renderer alone knows where a part gives way to the next.
 - Other formats of sampled instruments are in the entry on the bank.
 
-Open questions: what makes a stem, each machine or a few groups (the
-drums, the bass, what carries the harmony, what sings); and what a stem
-carries of the echo and of the reverberation, which the machines share:
-its own part of them, as a sound heard alone has now, or none, with the
-room in a file of its own.
+**Stems, built on 2026-12-04.** `render --stems FOLDER` writes the piece
+and, in the folder, one file for each sound that `solo` lists, each with
+its own share of the echo and of the reverberation. `Tracks`, in
+`engine`, runs one engine for the whole and one for each sound, frame by
+frame; each of the others takes from the first what it decided of the
+whole sound: how far the reverberation's return is turned down, how much
+the machines and the band are widened, what the band's tape made of what
+was on it, and what the limiter and the stage after it made of each
+side. The hiss and the crackle of the band's record go on the track of
+its first player. A track starts with the other sounds already out,
+where `set_heard` fades them.
+
+Measured, not heard: there is nothing here for an ear to settle, the
+piece itself is rendered to the bit as before. Over a minute and a half
+with the bank, the tracks added up are the piece to 132 dB under it for
+Lantern, 138 for Chapel and 137 for Attic, which is what adding 32-bit
+numbers loses. The same sounds rendered one by one with `--solo` were
+13.5, 22.9 and 31.3 dB under it. A test holds it for a written piece
+with drums past the limiter, for the lofi band and for what the engine
+composes by itself.
+
+Left open: groups in place of single sounds (the drums, the bass, what
+carries the harmony, what sings), which whoever mixes can make by adding
+files; and tracks without their echo and reverberation, with the room in
+a file of its own. `--stems` is for one piece: not for a playlist, and
+not with `--finish`, which is done to the whole.
 
 ## A desk the piece sets
 
@@ -2458,13 +2477,29 @@ Heard by the author on 2026-12-04, the two one after the other, twice:
 it is all right. Nothing was said of the chords against a single note
 through a voice, nor of how loud the one is against the other.
 
+Built on 2026-12-04, of an album: it may declare lines for its pieces,
+in `[line …]` blocks beside its motifs, its sounds and its backings. A
+backing of the album writes such a line as a piece does, and a piece
+retouches one in a block of the same name, where it cannot say `like`
+again. A line the album declares is among the eight of each of its
+pieces, written or not.
+
+Measured, and nothing to hear that was not heard: a sketch in three
+files, `cast-album` and the two parts `cast-shared-1` and
+`cast-shared-2`, the second retouching two of the album's lines. Each
+part, a minute of it for loudspeakers and for headphones, is the same
+to the bit as the same piece written out whole in one file; and a line
+that is declared and never written changes nothing, to the bit. The
+fifty-seven pieces and sketches that name an album, a minute of each,
+are the same to the bit before and after.
+
 Left, of such a line: a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones one
 on an instrument is not placed, as no instrument of a line is, and the
 cloud of one stays between the two sides; one like the
 pad stands in one place, where the pad spreads its notes over the two
 sides, and none is like the strings with their `tone` and their
-`phaser`; an album cannot hold one for its pieces; and
+`phaser`; and
 where `check` names the track of a note it calls it « line », and does
 not look for a held note of it that falls and comes back. Of the desk:
 more than one room.

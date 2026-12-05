@@ -75,7 +75,9 @@ returns to after its last section.
 
 `--example render` with the same `--piece FILE` writes a WAV file instead,
 and takes `--from TIME`, `--solo` and `--mute` as well: a passage, or one
-sound of a piece, in a file of its own. In code, `Piece::parse(text)` reads
+sound of a piece, in a file of its own. `--stems FOLDER` writes every
+sound of the piece at once, each to a file of its own in that folder, made
+so that the files laid one over the other are the piece. In code, `Piece::parse(text)` reads
 a piece, `AmbientEngine::with_piece` plays it, and `replace_piece` swaps
 another in while it plays; `start_from`, `go_to`, `stay` and `set_heard`
 are what the lines above call.
@@ -1120,9 +1122,9 @@ far from home: write such a passage out.
 ### An album
 
 Pieces that belong together, the parts of an album, share their motifs and
-their sounds through a file. The file holds `[motif …]`, `[sound …]` and
-`[backing …]` blocks and nothing else: it has no sections, and is not a
-piece.
+their sounds through a file. The file holds `[motif …]`, `[sound …]`,
+`[line …]` and `[backing …]` blocks and nothing else: it has no sections,
+and is not a piece.
 
 ```text
 # album.txt
@@ -1158,6 +1160,13 @@ there. The piece then plays its motifs like its own, and may retouch a
 sound for itself: what its own `[sound …]` block does not mention stays as
 the album set it. A motif cannot be written in both. A piece names one
 album, and an album names none.
+
+[A line the album declares](#lines-of-the-pieces-own) is each of its
+pieces', which a backing of the album may write as a piece does. It
+counts among the eight a piece has, whether the piece writes it or not.
+A piece retouches it in a `[line …]` block of the same name: what the
+block does not mention stays as the album set it, and it cannot say
+`like` again, the album having said what the line is.
 
 A motif of the album is in no key: each piece plays it in its own. The
 same theme, moved up a third in a piece in the relative major, is its major

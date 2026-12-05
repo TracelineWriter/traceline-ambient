@@ -3372,6 +3372,10 @@ impl Piece {
             }
         }
         let mut in_album = false;
+        // The lines the album declares, and whether the block being read
+        // is the piece's own word on one of them.
+        let mut album_lines: Vec<String> = Vec::new();
+        let mut retouching = false;
 
         for (line, inside, raw) in lines {
             // An error in the album is reported at the line that names
@@ -3415,13 +3419,15 @@ impl Piece {
                     })?;
                 if in_album
                     && !(name.starts_with("sound ")
+                        || name.starts_with("line ")
                         || name.starts_with("motif ")
                         || name.starts_with("backing "))
                 {
                     return Err(fail(format!(
-                        "an album holds motifs, sounds and backings, which its pieces share: [{name}] belongs in a piece"
+                        "an album holds motifs, sounds, lines and backings, which its pieces share: [{name}] belongs in a piece"
                     )));
                 }
+                retouching = false;
                 if let Some(machine) = name.strip_prefix("sound ") {
                     let machine = machine.trim();
                     if sounds.line(machine).is_some() {
@@ -3437,7 +3443,17 @@ impl Piece {
                     block = Block::Sound(machine.to_string());
                 } else if let Some(own) = name.strip_prefix("line ") {
                     let own = own.trim();
-                    declare_line(&mut sounds, own).map_err(fail)?;
+                    // A line the album declares is the piece's too: its
+                    // block here retouches it, as a [sound …] block
+                    // does a machine the album set.
+                    if !in_album && album_lines.iter().any(|shared| shared == own) {
+                        retouching = true;
+                    } else {
+                        declare_line(&mut sounds, own).map_err(fail)?;
+                        if in_album {
+                            album_lines.push(own.to_string());
+                        }
+                    }
                     block = Block::Sound(own.to_string());
                 } else if let Some(part) = name.strip_prefix("part ") {
                     let part = part.trim();
@@ -3746,7 +3762,7 @@ impl Piece {
                 .unwrap_or((content, ""));
             if in_album && matches!(block, Block::Top) && key != "format" {
                 return Err(fail(format!(
-                    "an album holds motifs and sounds, which its pieces share: « {key} » belongs in a piece"
+                    "an album holds motifs, sounds, lines and backings, which its pieces share: « {key} » belongs in a piece"
                 )));
             }
             match (&block, key) {
@@ -3756,6 +3772,11 @@ impl Piece {
                 // Which synthesiser a line of the piece's own is made
                 // as: said first, since it is where the line starts from.
                 (Block::Sound(machine), "like") if sounds.line(machine).is_some() => {
+                    if retouching {
+                        return Err(fail(format!(
+                            "the album says what « {machine} » is like, and a piece cannot make it another: change its settings here, or declare a line under another name, as in [line {machine}2]"
+                        )));
+                    }
                     make_like(&mut sounds, machine, value).map_err(fail)?;
                 }
                 (Block::Sound(machine), _)
@@ -7675,6 +7696,47 @@ kick: as floor
             ),
         ] {
             let error = read(piece, album).unwrap_err();
+            assert!(error.message.contains(said), "{said}: {error}");
+            assert_eq!(error.line, line, "{said}: {error}");
+        }
+        // An album declares a line for its pieces, which a backing of
+        // the album may write, and a piece retouches it in a block of
+        // the same name: what it does not mention stays as the album
+        // set it.
+        const CAST: &str = "[line hook]\nlike sequence\ncutoff 900\npan 0.4\n\
+            [backing riff]\nbars 1\nhook: a3:8 e4:8";
+        const PLAYS: &str = "album shared.txt\n[line hook]\ncutoff 1200\n\
+            [a]\nbars 1\nhook: as riff";
+        let piece = read(PLAYS, CAST).unwrap();
+        let hook = piece.sounds.line("hook").expect("the album's line");
+        assert_eq!(piece.sounds.like(hook), Like::Sequence);
+        let patch = piece.sounds.patch(hook);
+        assert_eq!((patch.cutoff, patch.pan), (1200.0, 0.4));
+        // It is the same piece as one that wrote all of it out.
+        let whole = "[line hook]\nlike sequence\ncutoff 900\npan 0.4\ncutoff 1200\n\
+            [backing riff]\nbars 1\nhook: a3:8 e4:8\n[a]\nbars 1\nhook: as riff";
+        assert_eq!(piece, Piece::parse(whole).unwrap());
+        for (piece, album, line, said) in [
+            (
+                PLAYS.replace("cutoff 1200", "like lead"),
+                CAST,
+                3,
+                "the album says what « hook » is like",
+            ),
+            (
+                PLAYS.replace("[a]", "[line hook]\npan 0\n[line other]\n[line other]\n[a]"),
+                CAST,
+                7,
+                "two lines called « other »",
+            ),
+            (
+                PLAYS.to_string(),
+                "[line hook]\n[line hook]",
+                1,
+                "in the album « shared.txt », line 2: there are two lines called « hook »",
+            ),
+        ] {
+            let error = read(&piece, album).unwrap_err();
             assert!(error.message.contains(said), "{said}: {error}");
             assert_eq!(error.line, line, "{said}: {error}");
         }

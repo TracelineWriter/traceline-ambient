@@ -79,7 +79,10 @@ le morceau revient après sa dernière section.
 
 `--example render`, avec le même `--piece FICHIER`, écrit un fichier WAV au
 lieu de jouer, et accepte aussi `--from INSTANT`, `--solo` et `--mute` : un
-passage, ou un seul son du morceau, dans un fichier à lui. Dans le code,
+passage, ou un seul son du morceau, dans un fichier à lui. `--stems DOSSIER`
+écrit d'un coup tous les sons du morceau, chacun dans son fichier dans ce
+dossier, faits de sorte que les fichiers superposés redonnent le morceau.
+Dans le code,
 `Piece::parse(texte)` lit un morceau, `AmbientEngine::with_piece` le joue,
 et `replace_piece` en met un autre à sa place pendant la lecture ;
 `start_from`, `go_to`, `stay` et `set_heard` sont ce qu'appellent les
@@ -1186,8 +1189,8 @@ voulu loin de son point de départ : écrivez un tel passage en entier.
 
 Des morceaux qui vont ensemble, les parties d'un album, partagent leurs
 motifs et leurs sons par un fichier. Ce fichier contient des blocs
-`[motif …]`, `[sound …]` et `[backing …]` et rien d'autre : il n'a pas de
-sections, et ce n'est pas un morceau.
+`[motif …]`, `[sound …]`, `[line …]` et `[backing …]` et rien d'autre :
+il n'a pas de sections, et ce n'est pas un morceau.
 
 ```text
 # album.txt
@@ -1224,6 +1227,14 @@ retoucher un son pour lui seul : ce que son propre bloc `[sound …]` ne
 mentionne pas reste comme l'album l'a réglé. Un motif ne peut pas être
 écrit dans les deux. Un morceau nomme un seul album, et un album n'en nomme
 aucun.
+
+[Une ligne que l'album déclare](#des-lignes-propres-au-morceau) est à
+chacun de ses morceaux, et un accompagnement de l'album peut l'écrire
+comme le fait un morceau. Elle compte parmi les huit qu'a un morceau,
+qu'il l'écrive ou non. Un morceau la retouche dans un bloc `[line …]`
+du même nom : ce que le bloc ne mentionne pas reste comme l'album l'a
+réglé, et il ne peut pas redire `like`, l'album ayant dit ce qu'est la
+ligne.
 
 Un motif de l'album n'est dans aucune tonalité : chaque morceau le joue
 dans la sienne. Le même thème, monté d'une tierce dans un morceau au
