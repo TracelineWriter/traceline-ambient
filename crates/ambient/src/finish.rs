@@ -130,6 +130,17 @@ const FLATTEN_PASSES: usize = 4;
 const PEAK_SIDE: usize = 6;
 const PEAK_TAPS: usize = 2 * PEAK_SIDE;
 
+/// How many times a render is heard through the chain before it is
+/// written, at most, and what ends the tries sooner: a try that fell this
+/// near the loudness asked, in decibels, with no peak this far over the
+/// ceiling. One try is enough for a master that asks little of the
+/// limiter. A loud one loses more to it with each decibel of gain, so the
+/// gain that makes up for what one try lost falls short in its turn, and
+/// its flattened peaks stand up again a little past the room left them.
+const TRIES: usize = 4;
+const TRY_NEAR: f64 = 0.25;
+const TRY_OVER: f64 = 0.05;
+
 fn decibels(ratio: f64) -> f64 {
     20.0 * ratio.max(1e-12).log10()
 }
@@ -515,6 +526,13 @@ impl Finisher {
     /// `measured` is the loudness of the render as it is, in LUFS: the
     /// compressor places itself from it. `gain` is in decibels.
     pub fn new(sample_rate: f64, finish: &Finish, measured: f64, gain: f64) -> Self {
+        Self::under(sample_rate, finish, measured, gain, 0.0)
+    }
+
+    /// The same, with its peaks kept `under` decibels below the ceiling:
+    /// what a try found them to pass it by.
+    fn under(sample_rate: f64, finish: &Finish, measured: f64, gain: f64, under: f64) -> Self {
+        let top = ratio(finish.ceiling.min(0.0) - under.max(0.0));
         let ahead = ((LIMIT_AHEAD * sample_rate) as usize).max(1);
         let glue = finish.glue.clamp(0.0, 1.0);
         let speed = |seconds: f64| 1.0 - (-1.0 / (seconds * sample_rate)).exp();
@@ -528,9 +546,9 @@ impl Finisher {
             mean: 0.0,
             followed: 0.0,
             gain: ratio(gain) as f32,
-            ceiling: (ratio(finish.ceiling.min(0.0)) * ratio(finish.clip.max(0.0))) as f32,
+            ceiling: (top * ratio(finish.clip.max(0.0))) as f32,
             flat: (finish.clip > 0.0).then(|| {
-                let level = FLATTEN_ROOM * ratio(finish.ceiling.min(0.0)) as f32;
+                let level = FLATTEN_ROOM * top as f32;
                 std::array::from_fn(|_| Flattener::new(level))
             }),
             recover: speed(LIMIT_RELEASE) as f32,
@@ -656,10 +674,11 @@ pub fn measure(sample_rate: f64, frames: u64, mut render: impl FnMut(&mut [f32])
 ///
 /// `open` starts the render again from its first frame each time it is
 /// called, and gives what fills a buffer of interleaved stereo with the
-/// next stretch of it. It is called three times: to hear how loud the
-/// piece is, to hear what the limiter takes from it at the gain that
-/// suggests, and to write. The render must therefore be the same each
-/// time, which a seeded engine is.
+/// next stretch of it. It is called three times at least: to hear how
+/// loud the piece is, to hear what the limiter takes from it at the gain
+/// that suggests, and to write; a loud master is heard up to [`TRIES`]
+/// times in the middle. The render must therefore be the same each time,
+/// which a seeded engine is.
 ///
 /// A render with nothing in it is written as it is.
 pub fn finish<R, W, E>(
@@ -726,20 +745,37 @@ where
 
     // What the compressor and the limiter take from the loudness is not
     // known until they have run: a first gain, then the one that makes up
-    // for what they took.
+    // for what they took, and again while a try falls far from what was
+    // asked. A peak found over the ceiling lowers what the next try lets
+    // them reach by as much.
     let mut gain = settings.loudness - before;
-    let mut meter = Meter::new(sample_rate);
-    let mut trial = Finisher::new(sample_rate, settings, before, gain);
-    passed(Some(&mut trial), &mut |sound| {
-        meter.hear(sound);
-        Ok(())
-    })?;
-    gain += settings.loudness - meter.loudness();
+    let mut under = 0.0;
+    for _ in 0..TRIES {
+        let mut meter = Meter::new(sample_rate);
+        let mut peaks = Peaks::new();
+        let mut peak = 0.0f32;
+        let mut trial = Finisher::under(sample_rate, settings, before, gain, under);
+        passed(Some(&mut trial), &mut |sound| {
+            meter.hear(sound);
+            for frame in sound.chunks_exact(2) {
+                peak = peak.max(peaks.tick(frame[0], frame[1]));
+            }
+            Ok(())
+        })?;
+        let short = settings.loudness - meter.loudness();
+        let over = decibels(f64::from(peak)) - settings.ceiling.min(0.0);
+        gain += short;
+        if over > TRY_OVER {
+            under += over;
+        } else if short.abs() < TRY_NEAR {
+            break;
+        }
+    }
 
     let mut meter = Meter::new(sample_rate);
     let mut peaks = Peaks::new();
     let mut peak = 0.0f32;
-    let mut finisher = Finisher::new(sample_rate, settings, before, gain);
+    let mut finisher = Finisher::under(sample_rate, settings, before, gain, under);
     passed(Some(&mut finisher), &mut |sound| {
         meter.hear(sound);
         for frame in sound.chunks_exact(2) {
@@ -854,6 +890,23 @@ mod tests {
             (flattened.after - loud.loudness).abs() <= (turned.after - loud.loudness).abs() + 0.1,
             "{flattened:?} {turned:?}"
         );
+    }
+
+    #[test]
+    fn a_loud_master_is_tried_again_until_it_is_as_loud_as_asked() {
+        // Asked for more than its drums leave room for, the first gain
+        // falls far short and the second still does.
+        let sound = tone_with_drums(8.0);
+        let loud = Finish {
+            loudness: -6.0,
+            glue: 0.0,
+            clip: 6.0,
+            ..Finish::default()
+        };
+        let (out, report) = finished(&loud, &sound);
+        assert!((report.after - loud.loudness).abs() < 0.15, "{report:?}");
+        assert!(report.peak <= loud.ceiling + TRY_OVER, "{report:?}");
+        assert!(true_peak(&out) <= loud.ceiling + TRY_OVER);
     }
 
     #[test]

@@ -2767,19 +2767,46 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     // of the drums, or of one drum taken from another kit than theirs.
     let drummed = sounds.machine(machine);
     if let (Some(Machine::Drums | Machine::Drum(_)), "kit") = (drummed, name) {
-        let kit = match value {
-            "box" => DrumKit::Box,
-            "recorded" => DrumKit::Recorded,
-            "hand" => DrumKit::Hand,
-            "deep" => DrumKit::Deep,
-            "dry" => DrumKit::Dry,
-            "hard" => DrumKit::Hard,
-            "gated" => DrumKit::Gated,
-            _ => {
-                return Err(format!(
-                    "« {value} » is not a kit: the drums are « box », the synthesised rhythm box, « deep », the box long and low, « dry », the box cut short, « hard », the box struck hard, « gated », the box big and shut, « recorded », a real kit, or « hand », a hand drum"
-                ))
+        let named = |value: &str| match value {
+            "box" => Some(DrumKit::Box),
+            "recorded" => Some(DrumKit::Recorded),
+            "hand" => Some(DrumKit::Hand),
+            "deep" => Some(DrumKit::Deep),
+            "dry" => Some(DrumKit::Dry),
+            "hard" => Some(DrumKit::Hard),
+            "gated" => Some(DrumKit::Gated),
+            _ => None,
+        };
+        // A kit read from a bank: « sampled », its name or its number,
+        // and then, if another than the usual box is wanted without a
+        // bank, the kit that stands in for it.
+        let mut words = value.split_whitespace();
+        let (kit, sampled) = if words.next() == Some("sampled") {
+            let wrong = || {
+                format!(
+                    "« kit {value} » is not a kit read from a bank: write « kit sampled », then its name, {}, or its number from 0 to 127, and then if wanted the kit that plays without a bank, as in « kit sampled power hard »",
+                    crate::soundfont::kit_names()
+                )
+            };
+            let sampled = words
+                .next()
+                .and_then(crate::soundfont::kit)
+                .ok_or_else(wrong)?;
+            let stand_in = match words.next() {
+                Some(word) => named(word).ok_or_else(wrong)?,
+                None => DrumKit::Box,
+            };
+            if words.next().is_some() {
+                return Err(wrong());
             }
+            (stand_in, Some(sampled))
+        } else {
+            let kit = named(value).ok_or_else(|| {
+                format!(
+                    "« {value} » is not a kit: the drums are « box », the synthesised rhythm box, « deep », the box long and low, « dry », the box cut short, « hard », the box struck hard, « gated », the box big and shut, « recorded », a real kit, « hand », a hand drum, or « sampled » and a name or a number, a kit read from a bank"
+                )
+            })?;
+            (kit, None)
         };
         match drummed {
             Some(Machine::Drum(place)) => {
@@ -2791,8 +2818,12 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
                     ));
                 }
                 sounds.drum_kits[place] = Some(kit);
+                sounds.drum_sampled[place] = sampled;
             }
-            _ => sounds.drums_kit = kit,
+            _ => {
+                sounds.drums_kit = kit;
+                sounds.drums_sampled = sampled;
+            }
         }
         return Ok(());
     }
@@ -2810,6 +2841,14 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
     if setting == Setting::Pan && matches!(machine_id, Machine::Bass | Machine::Pad) {
         return Err(format!(
             "the {machine} has no « pan »: the bass is in the middle and the pad on both sides. Write it under a sequence or a lead, as in [sound lead]"
+        ));
+    }
+    if setting == Setting::Grind
+        && matches!(machine_id, Machine::Named(_))
+        && sounds.slot(machine_id, setting).is_none()
+    {
+        return Err(format!(
+            "the {machine} has no « grind »: only the pad, and a line made as the pad is, have a chord to drive as one sound. Write « like pad » first in its block"
         ));
     }
     let slot = sounds.slot(machine_id, setting).ok_or_else(unknown)?;
@@ -7395,6 +7434,53 @@ kick: as floor
         }
         let wrong = error(&piece("kit jazz"));
         assert!(wrong.message.contains("is not a kit"), "{wrong}");
+        // A kit read from a bank, by its name or its number, with the
+        // kit that plays without a bank: the box unless another is said.
+        let drums = |blocks: &str| {
+            Piece::parse(&format!("{blocks}\n[a]\nbars 1\nkick: x..."))
+                .unwrap()
+                .sounds
+        };
+        for (kit, stands_in, sampled) in [
+            ("kit sampled power", DrumKit::Box, Some(16)),
+            ("kit sampled 25 hard", DrumKit::Hard, Some(25)),
+            ("kit hard", DrumKit::Hard, None),
+        ] {
+            let sounds = drums(&format!("[sound drums]\n{kit}"));
+            assert_eq!(
+                (sounds.drums_kit, sounds.drums_sampled),
+                (stands_in, sampled)
+            );
+        }
+        // A drum given a kit of its own leaves the drums', read from a
+        // bank or not.
+        let mixed = drums("[sound drums]\nkit sampled power\n[sound snare]\nkit hard");
+        assert_eq!(mixed.sampled_kit_of(Drum::Kick), Some(16));
+        assert_eq!(mixed.sampled_kit_of(Drum::Snare), None);
+        let one = drums("[sound snare]\nkit sampled room gated");
+        assert_eq!(one.sampled_kit_of(Drum::Kick), None);
+        assert_eq!(one.sampled_kit_of(Drum::Snare), Some(8));
+        assert_eq!(one.kit_of(Drum::Snare), DrumKit::Gated);
+        for wrong in [
+            "kit sampled",
+            "kit sampled loud",
+            "kit sampled 128",
+            "kit sampled power loud",
+            "kit sampled power hard twice",
+        ] {
+            let said = error(&format!("[sound drums]\n{wrong}\n[a]\nbars 1\nkick: x..."));
+            assert!(
+                said.message.contains("is not a kit read from a bank"),
+                "{wrong}: {said}"
+            );
+        }
+        // Without a bank, a piece says its stand-in plays.
+        let piece =
+            Piece::parse("[sound drums]\nkit sampled power hard\n[a]\nbars 1\nkick: x...").unwrap();
+        assert_eq!(
+            piece.players(None, 48_000),
+            vec![("drums", "sampled power".to_string(), "hard".to_string())]
+        );
         // It is a choice, not a number: no curve moves it.
         let curved = error("[a]\nbars 1\nkick: x...\ndrums.kit: 0 > 1");
         assert!(curved.message.contains("no setting called"), "{curved}");
@@ -7504,6 +7590,22 @@ kick: as floor
                 .expect("a score");
             assert_eq!(score.parts[0].instrument, Instrument::Sampled(program));
         }
+        // A kit, whose keys a line plays: by its name or its number.
+        for (written, kit) in [("sampled kit room", 8), ("sampled kit 25", 25)] {
+            let number = crate::soundfont::kit_number(kit);
+            assert_eq!(
+                Instrument::named(written),
+                Some(Instrument::Sampled(number))
+            );
+            assert_eq!(
+                Instrument::Sampled(number).name(),
+                format!("sampled kit {}", crate::soundfont::kit_name(kit))
+            );
+            assert!(crate::soundfont::is_kit(number));
+            assert!(!crate::soundfont::pedalled(Instrument::Sampled(number)));
+        }
+        assert_eq!(Instrument::named("sampled kit loud"), None);
+        assert!(!crate::soundfont::is_kit(48));
         for wrong in ["sampled kazoo", "sampled 128", "sampled 48.128", "sampled"] {
             let text = GENERATED.replace("loops 3", &format!("loops 3\ninstrument {wrong}"));
             let error = error(&text);
@@ -8835,6 +8937,13 @@ kick: as floor
             .unwrap_or_else(|error| panic!("{error}"));
         let haze = padded.sounds.named[0].expect("the line");
         assert_eq!((haze.like, haze.patch), (Like::Pad, usual.pad));
+        // It has the pad's grind, which a line like another has not.
+        let driven = Piece::parse("[line haze]\nlike pad\ngrind 0.6\n[a]\nbars 1\nhaze: a3:16")
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(driven.sounds.named[0].expect("the line").patch.grind, 0.6);
+        let error = Piece::parse("[line haze]\nlike sequence\ngrind 0.6\n[a]\nbars 1\nhaze: a3:16")
+            .expect_err("a line like the sequence has no chord to drive");
+        assert!(error.to_string().contains("« like pad »"), "{error}");
         // Its notes are its own, a chord among them, and a curve names
         // it as it names a machine.
         let layers: Vec<Layer> = piece.sections[0]
@@ -8920,10 +9029,10 @@ kick: as floor
         let patch = spoken.sounds.patch(Layer::Named(0));
         assert_eq!(patch.spoken, Label::new("lala"));
         assert_eq!((patch.vocoder, patch.bands), (0.8, 24.0));
-        let error = Piece::parse(&lines(Layer::NAMED + 1)).expect_err("nine lines");
+        let error = Piece::parse(&lines(Layer::NAMED + 1)).expect_err("one line too many");
         assert_eq!(error.line, Layer::NAMED + 1);
         assert!(
-            error.message.contains("8 lines of its own at most"),
+            error.message.contains("12 lines of its own at most"),
             "{error}"
         );
         assert!(Piece::parse(&format!("{}[a]\nbars 1\nown0: a4:16", lines(Layer::NAMED))).is_ok());

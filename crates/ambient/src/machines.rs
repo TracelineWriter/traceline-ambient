@@ -656,6 +656,27 @@ const GRIND_PUSH: f32 = 11.0;
 const GRIND_OUT: f32 = 2.0;
 const GRIND_EVEN: f32 = 0.6;
 const GRIND_CONE: f32 = 3500.0;
+
+/// How far the loudspeaker of a driven chord follows it in one frame.
+fn cone_follow(rate: f32) -> f32 {
+    1.0 - (-TAU * GRIND_CONE / rate).exp()
+}
+
+/// One side of a chord driven as one sound, `loud` being how loud its
+/// loudest note is: pushed into the curve as if it were at its full
+/// level and given its level back after, so that a chord that dies away
+/// keeps its colour as it goes and does not come back up, as one pushed
+/// harder into the curve would. Then dulled as a loudspeaker dulls an
+/// amplifier, which `cone` remembers.
+fn ground(side: f32, loud: f32, grind: f32, cone: &mut f32, follow: f32) -> f32 {
+    let push = GRIND_IN * (1.0 + GRIND_PUSH * grind) / loud;
+    let even = loud * GRIND_OUT / (1.0 + GRIND_EVEN * grind);
+    let driven = even * (push * side).tanh();
+    *cone += (driven - *cone) * follow;
+    // The dullness comes in with the drive: a little of it leaves the
+    // chord its top.
+    driven + (*cone - driven) * grind.min(1.0)
+}
 /// The same two for a drive that cuts peaks flat before the filter, and
 /// for one that turns them back: each is pushed as far as it takes to
 /// be what it is, and turned down to stand where the soft one does. Set
@@ -1977,7 +1998,7 @@ impl Mix {
             drums_reverb: sounds.drums_reverb,
             drums_drive: sounds.drums_drive,
             drums_pump: sounds.drums_pump,
-            pad_grind: sounds.pad_grind,
+            pad_grind: sounds.pad.grind,
             sequence2: sounds.sequence2.level,
             lead2: sounds.lead2.level,
             pad: sounds.pad.level,
@@ -2313,6 +2334,12 @@ pub(crate) struct PartSynth {
     /// read fewer times a second.
     worn: Worn,
     wear: (f32, f32),
+    /// How hard its chord is driven as one sound, for a line made as
+    /// the pad is, with the loudspeaker after it and how far that
+    /// follows in one frame. Nothing else has a `grind` to give it.
+    grind: f32,
+    cone: f32,
+    cone_follow: f32,
     /// The recorded voice it is heard through, for a line the piece
     /// declares for itself that was given one: see [`Spoken`].
     spoken: Option<Spoken>,
@@ -2352,6 +2379,9 @@ impl PartSynth {
             copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
             worn: Worn::default(),
             wear: (patch.crush, patch.downsample),
+            grind: patch.grind,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
             spoken: None,
             sample_rate: rate,
         }
@@ -2400,6 +2430,9 @@ impl PartSynth {
             copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
             worn: Worn::default(),
             wear: (patch.crush, patch.downsample),
+            grind: patch.grind,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
             spoken: None,
             sample_rate: rate,
         }
@@ -2413,6 +2446,7 @@ impl PartSynth {
         }
         self.copies = (patch.chorus, patch.chorus_rate, patch.chorus_depth);
         self.wear = (patch.crush, patch.downsample);
+        self.grind = patch.grind;
         if let Some(spoken) = &mut self.spoken {
             spoken.voice.set(&patch);
             spoken.asked = patch.vocoder;
@@ -2463,6 +2497,11 @@ impl PartSynth {
             ),
             worn: Worn::default(),
             wear: (sounds.pad.crush, sounds.pad.downsample),
+            // A part the engine composes on the pad's synthesiser has
+            // none.
+            grind: 0.0,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
             spoken: None,
             sample_rate: rate,
         }
@@ -2511,6 +2550,16 @@ impl PartSynth {
         if let Some(spoken) = &mut self.spoken {
             spoken.amount += (spoken.asked - spoken.amount) * spoken.glide;
             sum = spoken.voice.tick(sum, spoken.amount);
+        }
+        // A chord driven as one sound, as the pad's is.
+        if self.grind > 1e-4 {
+            let loud = self
+                .notes
+                .iter()
+                .fold(0.0f32, |loud, note| loud.max(note.level));
+            if loud > 1e-4 {
+                sum = ground(sum, loud, self.grind, &mut self.cone, self.cone_follow);
+            }
         }
         // Worn before its level and its chorus, as the written line is.
         let (crush, downsample) = self.wear;
@@ -2795,6 +2844,12 @@ pub(crate) struct Machines {
     /// And what such a line's echo of its own time gives back, kept
     /// where the line is played: heard with the machines' echoes.
     repeats: Option<(f32, f32)>,
+    /// The drums that are played outside, from a recorded kit read in
+    /// a bank: the box does not sound them, and each comes in with
+    /// every frame, to be mixed, driven and worn as a drum is.
+    outside: [bool; Drum::COUNT],
+    recorded: Option<[(f32, f32); Drum::COUNT]>,
+    worn_outside: [[Worn; 2]; Drum::COUNT],
     mix: Mix,
     mix_goal: Mix,
     mix_glide: f32,
@@ -2867,7 +2922,7 @@ impl Machines {
             pump: Pump::new(rate),
             duck: 0.0,
             cone: [0.0; 2],
-            cone_follow: 1.0 - (-TAU * GRIND_CONE / rate).exp(),
+            cone_follow: cone_follow(rate),
             hand: HandDrum::new(rate),
             echo: Echo::new(rate),
             wind: [Noise::new(&mut rng), Noise::new(&mut rng)],
@@ -2890,6 +2945,9 @@ impl Machines {
             echoes: 1.0,
             fed: None,
             repeats: None,
+            outside: [false; Drum::COUNT],
+            recorded: None,
+            worn_outside: [[Worn::default(); 2]; Drum::COUNT],
             mix: Mix::of(sounds),
             mix_goal: Mix::of(sounds),
             mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
@@ -3090,6 +3148,19 @@ impl Machines {
     /// Feeds the echo what a sound outside the machines sends it, on
     /// each side: heard from the next frame on, with the echoes of the
     /// machines and through the same tape.
+    /// Says which drums are played outside, from a recorded kit: the
+    /// machines no longer sound them, and still follow their kick.
+    pub(crate) fn drums_outside(&mut self, outside: [bool; Drum::COUNT]) {
+        self.outside = outside;
+    }
+
+    /// Hands over this frame of each drum played outside, as its kit
+    /// gives it: the machines put it at its level and through what the
+    /// drums go through.
+    pub(crate) fn feed_drums(&mut self, frames: [(f32, f32); Drum::COUNT]) {
+        self.recorded = Some(frames);
+    }
+
     pub(crate) fn feed_echo(&mut self, left: f32, right: f32) {
         self.fed = Some((left, right));
     }
@@ -3218,7 +3289,7 @@ impl Machines {
                 drum,
                 velocity,
                 late,
-            } => {
+            } if !self.outside[drum.place()] => {
                 let place = drum.place();
                 match self.kits[place] {
                     // The recorded kit mixes its drums itself: a drum's
@@ -3242,6 +3313,8 @@ impl Machines {
                     },
                 }
             }
+            // A drum played outside is struck there.
+            Event::Drum { .. } => {}
             Event::Wind { level } => self.set_wind(level),
             Event::Echo { seconds } => self.echo.set_frames(seconds as f32 * self.sample_rate),
             // No machine has a pedal: the engine hands it to an instrument.
@@ -3392,29 +3465,18 @@ impl Machines {
             // dulls an amplifier. A pad that is not asked for it is
             // left as it is.
             let poly = if mix.pad_grind > 1e-4 {
-                // How loud the chord is, as its loudest note is: it is
-                // driven as if it were at its full level, and given its
-                // level back after, so that a chord that dies away keeps
-                // its colour as it goes and does not come back up, as
-                // one pushed harder into the curve would.
+                // By how loud the chord is, as its loudest note is.
                 let loud = self
                     .poly
                     .notes
                     .iter()
                     .fold(0.0f32, |loud, note| loud.max(note.level));
                 if loud > 1e-4 {
-                    let push = GRIND_IN * (1.0 + GRIND_PUSH * mix.pad_grind) / loud;
-                    let even = loud * GRIND_OUT / (1.0 + GRIND_EVEN * mix.pad_grind);
-                    let driven = [poly.0, poly.1].map(|side| even * (push * side).tanh());
-                    for (cone, side) in self.cone.iter_mut().zip(driven) {
-                        *cone += (side - *cone) * self.cone_follow;
-                    }
-                    // The dullness comes in with the drive: a little of
-                    // it leaves the chord its top.
-                    let dull = mix.pad_grind.min(1.0);
+                    let follow = self.cone_follow;
+                    let [left, right] = &mut self.cone;
                     (
-                        driven[0] + (self.cone[0] - driven[0]) * dull,
-                        driven[1] + (self.cone[1] - driven[1]) * dull,
+                        ground(poly.0, loud, mix.pad_grind, left, follow),
+                        ground(poly.1, loud, mix.pad_grind, right, follow),
                     )
                 } else {
                     poly
@@ -3549,6 +3611,42 @@ impl Machines {
             drums_level * (kick + 0.8 * snare + 1.2 * hat) + kit.0,
             drums_level * (kick + snare + 0.8 * hat) + kit.1,
         );
+        // The drums played outside, from a kit read in a bank: each is
+        // driven and worn on its own and then put at its level, as a
+        // drum of the box is. They come on both sides, as their kit
+        // places them. With none, the drums are what they were, to the
+        // bit.
+        let outside = self.recorded.take().map(|frames| {
+            let driven = self.effects && mix.drums_drive > 1e-4;
+            let push = 1.0 + DRIVE_PUSH * mix.drums_drive;
+            let even = 1.0 + DRIVE_EVEN * mix.drums_drive;
+            let mut sum = (0.0f32, 0.0f32);
+            for ((frame, level), worn) in frames.iter().zip(mix.drum).zip(&mut self.worn_outside) {
+                let side = |sound: f32, worn: &mut Worn| {
+                    let sound = if driven {
+                        (push * sound).tanh() / even
+                    } else {
+                        sound
+                    };
+                    level
+                        * worn.tick(
+                            sound,
+                            mix.drums_crush,
+                            mix.drums_downsample,
+                            WORN_DRUM,
+                            rate,
+                        )
+                };
+                let [left, right] = worn;
+                sum.0 += side(frame.0, left);
+                sum.1 += side(frame.1, right);
+            }
+            (drums_level * sum.0, drums_level * sum.1)
+        });
+        let drums = match outside {
+            Some(outside) => (drums.0 + outside.0, drums.1 + outside.1),
+            None => drums,
+        };
         // The clap, the open hat and the cymbal, once a piece has played
         // one: driven and worn as the others are, the clap across from
         // the snare, the open hat where the closed one is, the cymbal on
@@ -3790,7 +3888,11 @@ impl Machines {
                     stage.echo[1].tick(ECHO_PLACED * echo.1),
                     stage.wind[0].tick(WIND_PLACED * wind[0]),
                     stage.wind[1].tick(WIND_PLACED * wind[1]),
-                    stage.kit.tick(kit.0, kit.1),
+                    // The drums played outside stand where a kit does.
+                    match outside {
+                        Some(outside) => stage.kit.tick(kit.0 + outside.0, kit.1 + outside.1),
+                        None => stage.kit.tick(kit.0, kit.1),
+                    },
                 ];
                 let (mut left, mut right) = (0.0f32, 0.0f32);
                 for (l, r) in heard {
@@ -4057,10 +4159,8 @@ mod tests {
         // of the two, an octave under the lower, which only two notes
         // bent by one curve make.
         let played = |grind: f32, notes: &[i32]| -> Vec<f32> {
-            let mut sounds = Sounds {
-                pad_grind: grind,
-                ..Sounds::default()
-            };
+            let mut sounds = Sounds::default();
+            sounds.pad.grind = grind;
             sounds.pad.wave = Wave::Sine;
             sounds.pad.voices = 1.0;
             sounds.pad.detune = 0.0;
@@ -4224,6 +4324,53 @@ mod tests {
             under > 0.45 * before && under < 0.8 * before,
             "{before} {under}"
         );
+    }
+
+    #[test]
+    fn a_drum_played_outside_is_not_sounded_and_what_it_hands_over_is_mixed() {
+        let kick = Event::Drum {
+            drum: Drum::Kick,
+            velocity: 0.6,
+            late: 0.0,
+        };
+        let mut outside = [false; Drum::COUNT];
+        outside[Drum::Kick.place()] = true;
+        // Struck, a drum played outside makes no more sound here than
+        // no stroke at all, where the box's own is heard.
+        let struck = |outside: Option<[bool; Drum::COUNT]>, played: bool| {
+            let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+            if let Some(outside) = outside {
+                machines.drums_outside(outside);
+            }
+            if played {
+                machines.play(&kick);
+            }
+            loudest(&mut machines, 0.5)
+        };
+        assert_eq!(struck(Some(outside), true), struck(None, false));
+        assert!(struck(None, true) > 10.0 * struck(None, false).max(1e-4));
+        // What it hands over is heard, at the drum's level beside the
+        // others.
+        let handed = |level: f32| {
+            let mut sounds = Sounds::default();
+            sounds.drum_levels[Drum::Kick.place()] = level;
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.drums_outside(outside);
+            let mut peak = 0.0f32;
+            for frame in 0..(0.2 * RATE) as usize {
+                if frame % 32 == 0 {
+                    machines.control(32.0 / RATE, 0.5);
+                }
+                let mut frames = [(0.0, 0.0); Drum::COUNT];
+                frames[Drum::Kick.place()] = (0.1, 0.1);
+                machines.feed_drums(frames);
+                peak = peak.max(machines.tick().direct.0.abs());
+            }
+            peak
+        };
+        let (full, half) = (handed(1.0), handed(0.5));
+        assert!(full > 0.01, "{full}");
+        assert!((half / full - 0.5).abs() < 0.05, "{half} against {full}");
     }
 
     #[test]

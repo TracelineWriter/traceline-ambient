@@ -103,7 +103,7 @@ into `target/ambient/bank-sources/`, and builds the bank. A source already
 there is not fetched again, and the builder refuses a file that is not the
 one the recipe means.
 
-The general bank, a download of 216 MB for a bank of 138 MB:
+The general bank, a download of 216 MB for a bank of 145 MB:
 
 ```bash
 crates/ambient/bank/fetch.sh

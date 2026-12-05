@@ -563,11 +563,11 @@ Three synthesisers, none of them one of the five, each in its place.
   the block. The line starts from the usual settings of that machine,
   not from what the piece makes of it in a `[sound …]` block, has its
   length of note, and is as loud as it is with the same notes. A line
-  `like pad` is a second pad: its chords swell in and die slowly, and
-  it gives way under the kick unless told. It stands in one place, the
-  one its `pan` says, where the pad spreads its notes over the two
-  sides. For a second string machine, give a line `instrument
-  ensemble`.
+  `like pad` is a second pad: its chords swell in and die slowly, it
+  gives way under the kick unless told, and it has the pad's `grind`,
+  which drives its chord as one sound. It stands in one place, the one
+  its `pan` says, where the pad spreads its notes over the two sides.
+  For a second string machine, give a line `instrument ensemble`.
 - **The rest of the block** is what a synthesiser's
   [`[sound …]` block](#sounds) takes: the filter, the wave, the
   envelopes, the slow oscillator, `drive`, `crush`, `downsample`, the
@@ -1163,7 +1163,7 @@ album, and an album names none.
 
 [A line the album declares](#lines-of-the-pieces-own) is each of its
 pieces', which a backing of the album may write as a piece does. It
-counts among the eight a piece has, whether the piece writes it or not.
+counts among the twelve a piece has, whether the piece writes it or not.
 A piece retouches it in a `[line …]` block of the same name: what the
 block does not mention stays as the album set it, and it cannot say
 `like` again, the album having said what the line is.
@@ -1655,7 +1655,7 @@ on the pad turns for all its notes together, so a chord opens and closes
 as one. `pieces/halo.txt` is a study of it.
 
 The pad has one setting that no other machine has, `grind`, from 0 to 1
-and 0 by default: how hard a chord is driven as one sound. A `drive`
+and 0 by default; a line the piece declares `like pad` has it too: how hard a chord is driven as one sound. A `drive`
 bends each note by itself, and a chord of driven notes is still a clean
 chord of them. Driven together, each note bends the others, and tones
 are heard that none of them plays, their sums and their differences:
@@ -1694,6 +1694,58 @@ does to them as to the others, and their hat is the usual box's. The
 `clap`, the `open` hat and the `crash` are the box's: `box`, `deep` and
 `dry` each have their own, and under any other kit they are the usual
 box's.
+
+**A kit read from a bank.** `kit sampled power` takes the drums from a
+kit of the bank of sampled instruments: a real kit, each drum recorded at
+several strengths, so that a soft hit and an accent are other recordings
+here too. A kit is named `standard`, `room`, `power`, `electronic`,
+`jazz`, `brush` or `orchestra`, or by its number among a bank's kits,
+from 0 to 127, as in `kit sampled 25`. It has all six drums, the clap,
+the open hat and the cymbal with the rest, and a closed hat closes its
+open one. Its drums go through what the drums go through: each has its
+`level`, and all of them the `drive`, the `crush`, the echo and the room
+of `[sound drums]`, and `pump` follows its kick.
+
+As a sampled instrument does, such a kit needs a bank that holds it.
+Without one, or with a bank that lacks that kit, the rhythm box plays,
+`box` unless another kit is named after it: `kit sampled power hard` is
+the `hard` box without a bank. A piece is never silent for want of one,
+and `play` says as it starts which of the two plays. A drum set apart
+may be read from a bank as well, a kick of one kit under the snare of
+another: `kit sampled room` in `[sound snare]`.
+
+```text
+[sound drums]
+kit sampled power hard
+drive 0.4
+
+[sound snare]
+kit sampled room
+```
+
+**The rest of a kit, on a line.** A kit has more drums than the six that
+have a grid: its toms, a ride cymbal, and others. A line plays them when
+its instrument is the kit, `instrument sampled kit room`: each note is
+then one of the kit's keys, a drum a key, and its length is not heard,
+a drum being struck and left to ring. Every kit keeps the same drum on
+the same key, as General MIDI lays them out. The toms, from the lowest
+to the highest, are `f2`, `g2`, `a2`, `b2`, `c3` and `d3`; the ride
+cymbal is `d#3` and its bell `f3`, a second cymbal `a3`, a splash `g3`.
+A drum is struck as hard as the line's `strike` and the note say: a kit
+is recorded to be struck hard, so `strike 0.8` is a fair start, an
+accent (`!`) then landing on its hardest recordings. As with any
+sampled instrument, `or` names what plays without a bank, a tom of the
+engine's own:
+
+```text
+[sound lead2]
+instrument sampled kit room or tom-deep
+strike 0.8
+
+[fill]
+bars 1
+lead2: -:12 d3! b2 a2 f2! |
+```
 
 **A drum set apart.** Each drum has a block of its own, by the name of
 its track: `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
@@ -3377,7 +3429,7 @@ are not forgotten and so that a writer does not look for what is not there.
 **Sound**
 
 - The machines are two sequences, two leads, one bass, one pad and one
-  string machine. A piece declares up to eight lines beside them, each
+  string machine. A piece declares up to twelve lines beside them, each
   a synthesiser like a sequence, a bass, a lead or the pad: none is a
   string machine unless an instrument plays it, and what such a line
   lacks is said [where it is declared](#lines-of-the-pieces-own). The
@@ -3445,11 +3497,11 @@ are not forgotten and so that a writer does not look for what is not there.
   one for all the oscillators of a note. A note carries it as it opens
   and closes, with `travel`, but how hard the note is struck does not
   move it.
-- The drive is each note's own, and the strings have none. Only the pad
-  drives a chord as one sound, with `grind`, and that has one curve and
-  one loudspeaker, the engine's: nothing chooses how it bites or how
-  dull it is. A part the engine composes on the pad's synthesiser has
-  none. The drive has no cut flatter than `soft` after the filter:
+- The drive is each note's own, and the strings have none. Only the pad,
+  and a line `like pad`, drive a chord as one sound, with `grind`, and
+  that has one curve and one loudspeaker, the engine's: nothing chooses
+  how it bites or how dull it is. A part the engine composes on the
+  pad's synthesiser has none. The drive has no cut flatter than `soft` after the filter:
   driven all the way, `soft` is all but flat already.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies

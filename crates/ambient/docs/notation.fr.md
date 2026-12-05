@@ -595,11 +595,12 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
   machine, et non de ce que le morceau en fait dans un bloc
   `[sound …]`, elle a sa longueur de note, et elle est aussi forte
   qu'elle avec les mêmes notes. Une ligne `like pad` est une seconde
-  nappe : ses accords enflent et meurent lentement, et elle cède sous
-  la grosse caisse sauf mention contraire. Elle se tient à un seul
-  endroit, celui que dit son `pan`, là où la nappe répartit ses notes
-  sur les deux côtés. Pour une seconde machine à cordes, donner à une
-  ligne `instrument ensemble`.
+  nappe : ses accords enflent et meurent lentement, elle cède sous la
+  grosse caisse sauf mention contraire, et elle a le `grind` de la
+  nappe, qui sature son accord comme un seul son. Elle se tient à un
+  seul endroit, celui que dit son `pan`, là où la nappe répartit ses
+  notes sur les deux côtés. Pour une seconde machine à cordes, donner à
+  une ligne `instrument ensemble`.
 - **Le reste du bloc** est ce que prend le
   [bloc `[sound …]`](#les-sons) d'un synthétiseur : le filtre, l'onde,
   les enveloppes, l'oscillateur lent, `drive`, `crush`, `downsample`, le
@@ -1230,7 +1231,7 @@ aucun.
 
 [Une ligne que l'album déclare](#des-lignes-propres-au-morceau) est à
 chacun de ses morceaux, et un accompagnement de l'album peut l'écrire
-comme le fait un morceau. Elle compte parmi les huit qu'a un morceau,
+comme le fait un morceau. Elle compte parmi les douze qu'a un morceau,
 qu'il l'écrive ou non. Un morceau la retouche dans un bloc `[line …]`
 du même nom : ce que le bloc ne mentionne pas reste comme l'album l'a
 réglé, et il ne peut pas redire `like`, l'album ayant dit ce qu'est la
@@ -1747,7 +1748,7 @@ lent sur la nappe tourne pour toutes ses notes ensemble : un accord s'ouvre
 et se referme d'un seul mouvement. `pieces/halo.txt` en est une étude.
 
 La nappe a un réglage qu'aucune autre machine n'a, `grind`, de 0 à 1 et 0
-par défaut : à quel point un accord est saturé comme un seul son. Un
+par défaut ; une ligne que le morceau déclare `like pad` l'a aussi : à quel point un accord est saturé comme un seul son. Un
 `drive` tord chaque note à part, et un accord de notes saturées reste un
 accord propre de ces notes. Saturées ensemble, chaque note tord les
 autres, et l'on entend des sons qu'aucune ne joue, leurs sommes et leurs
@@ -1790,6 +1791,61 @@ comme aux autres, et leur charleston est celui de la boîte habituelle. Le
 `clap`, le charleston `open` et le `crash` sont ceux de la boîte : `box`,
 `deep` et `dry` ont chacune les leurs, et sous tout autre kit ce sont ceux
 de la boîte habituelle.
+
+**Un kit lu dans une banque.** `kit sampled power` prend la batterie à un
+kit de la banque d'instruments échantillonnés : une vraie batterie, chaque
+tambour enregistré à plusieurs forces, si bien qu'un coup doux et un
+accent sont là aussi d'autres enregistrements. Un kit se nomme `standard`,
+`room`, `power`, `electronic`, `jazz`, `brush` ou `orchestra`, ou par son
+numéro parmi les kits d'une banque, de 0 à 127, comme dans
+`kit sampled 25`. Il a les six tambours, le clap, le charleston ouvert et
+la cymbale avec les autres, et un charleston fermé referme l'ouvert. Ses
+tambours passent par où passe la batterie : chacun a son `level`, et tous
+le `drive`, le `crush`, l'écho et la salle de `[sound drums]`, et `pump`
+suit sa grosse caisse.
+
+Comme un instrument échantillonné, un tel kit demande une banque qui le
+contient. Sans elle, ou avec une banque qui n'a pas ce kit, la boîte à
+rythmes joue, `box` à moins qu'un autre kit soit nommé après lui :
+`kit sampled power hard` est la boîte `hard` sans banque. Un morceau
+n'est jamais muet faute de banque, et `play` dit en démarrant lequel des
+deux joue. Un tambour réglé à part peut lui aussi être lu dans une
+banque, la grosse caisse d'un kit sous la caisse claire d'un autre :
+`kit sampled room` dans `[sound snare]`.
+
+```text
+[sound drums]
+kit sampled power hard
+drive 0.4
+
+[sound snare]
+kit sampled room
+```
+
+**Le reste d'un kit, sur une ligne.** Un kit a plus de tambours que les
+six qui ont une grille : ses toms, une cymbale ride, et d'autres. Une
+ligne les joue quand son instrument est le kit,
+`instrument sampled kit room` : chaque note est alors une touche du kit,
+un tambour par touche, et sa durée ne s'entend pas, un tambour étant
+frappé puis laissé sonner. Tous les kits gardent le même tambour sur la
+même touche, comme General MIDI les range. Les toms, du plus grave au
+plus aigu, sont `f2`, `g2`, `a2`, `b2`, `c3` et `d3` ; la cymbale ride
+est `d#3` et sa cloche `f3`, une seconde cymbale `a3`, une splash `g3`.
+Un tambour est frappé aussi fort que le disent le `strike` de la ligne
+et la note : un kit est enregistré pour être frappé fort, si bien que
+`strike 0.8` est un bon départ, un accent (`!`) tombant alors sur ses
+enregistrements les plus durs. Comme pour tout instrument échantillonné,
+`or` nomme ce qui joue sans banque, un tom du moteur :
+
+```text
+[sound lead2]
+instrument sampled kit room or tom-deep
+strike 0.8
+
+[fill]
+bars 1
+lead2: -:12 d3! b2 a2 f2! |
+```
 
 **Un tambour réglé à part.** Chaque tambour a un bloc à lui, au nom de sa
 piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
@@ -3570,7 +3626,7 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 **Son**
 
 - Les machines sont deux séquences, deux solistes, une basse, une nappe
-  et une machine à cordes. Un morceau déclare jusqu'à huit lignes à côté
+  et une machine à cordes. Un morceau déclare jusqu'à douze lignes à côté
   d'elles, chacune un synthétiseur fait comme une séquence, une basse,
   un soliste ou la nappe : aucune n'est une machine à cordes, sauf à
   être jouée par un instrument, et ce qui manque à une telle ligne est
@@ -3645,11 +3701,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
   `travel`, mais la force de sa frappe ne le déplace pas.
 - La saturation est celle de chaque note, et les cordes n'en ont pas.
-  Seule la nappe sature un accord comme un seul son, par `grind`, qui a
-  une seule courbe et un seul haut-parleur, ceux du moteur : rien ne
-  choisit comment il mord ni à quel point il est sourd. Une partie que le
-  moteur compose sur le synthétiseur de la nappe n'en a pas. La
-  saturation n'a pas de coupe plus plate que `soft` après le filtre :
+  Seules la nappe et une ligne `like pad` saturent un accord comme un
+  seul son, par `grind`, qui a une seule courbe et un seul
+  haut-parleur, ceux du moteur : rien ne choisit comment il mord ni à
+  quel point il est sourd. Une partie que le moteur compose sur le
+  synthétiseur de la nappe n'en a pas. La saturation n'a pas de coupe plus plate que `soft` après le filtre :
   poussé au bout, `soft` est déjà presque plat.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle
