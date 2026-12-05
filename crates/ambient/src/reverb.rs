@@ -35,6 +35,27 @@ const LENGTHS: [f64; LINES] = [
     0.0971, 0.1045, 0.1125, 0.1211, 0.1303, 0.1403, 0.1510, 0.1625, 0.1749, 0.1883, 0.2026, 0.2181, 0.2347, 0.2527, 0.2719, 0.2927,
 ];
 
+/// The even room: how many of the lines it uses, the length of the
+/// shortest in seconds, each 7.6 % longer than the one before as above,
+/// the seconds its lines alone would take to absorb 60 dB, and what its
+/// answer is raised by to stand where the other room's does.
+///
+/// The room above absorbs in its lines and is heard at their ends, and a
+/// held note comes back by what the lines make of its pitch: from 6 to
+/// 24 dB louder than it was sent, semitone by semitone. This one is heard
+/// through the matrix, with what is sent: fourteen lines and the two
+/// sides make its sixteen, nothing is lost in going round, and what goes
+/// in at a pitch comes out at that pitch, all of it. Its tail dies by
+/// what leaves for the ears, which fixes its lines: a second and a
+/// quarter in all for six seconds of tail. A little is absorbed all the
+/// same, or the few resonances that hardly reach the ears would ring for
+/// half a minute; with it a held note comes back within 3 dB of any
+/// other.
+const EVEN_LINES: usize = 14;
+const EVEN_SHORTEST: f64 = 0.052;
+const EVEN_DECAY_SECONDS: f64 = 25.0;
+const EVEN_GAIN: f32 = 6.0;
+
 /// Seconds for the tail to fall by 60 dB at low frequencies.
 const DECAY_SECONDS: f64 = 7.0;
 
@@ -82,6 +103,9 @@ pub(crate) struct Reverb {
     /// circle, and how far it turns per frame.
     sway: [(f32, f32); LINES],
     turn: [f32; LINES],
+    /// Whether this is the even room, and the rate it was made for.
+    even: bool,
+    sample_rate: f64,
 }
 
 /// The seconds of sound a grain of the shimmer is cut from, and the
@@ -297,6 +321,36 @@ impl Reverb {
             sway_glide: (1.0 - (-1.0 / (SWAY_SECONDS * sample_rate)).exp()) as f32,
             sway,
             turn,
+            even: false,
+            sample_rate,
+        }
+    }
+
+    /// Makes this the even room, or the usual one again: for a room that
+    /// has not sounded yet, since what it holds is let go.
+    pub(crate) fn set_even(&mut self, even: bool) {
+        if even == self.even {
+            return;
+        }
+        self.even = even;
+        let seconds = |index: usize| {
+            if even {
+                EVEN_SHORTEST * (LENGTHS[1] / LENGTHS[0]).powi(index as i32)
+            } else {
+                LENGTHS[index]
+            }
+        };
+        let decay = if even {
+            EVEN_DECAY_SECONDS
+        } else {
+            DECAY_SECONDS
+        };
+        for index in 0..LINES {
+            self.length[index] = next_prime((seconds(index) * self.sample_rate) as usize);
+            self.gain[index] =
+                10f64.powf(-3.0 * self.length[index] as f64 / self.sample_rate / decay) as f32;
+            self.lines[index].fill(0.0);
+            self.damped[index] = 0.0;
         }
     }
 
@@ -347,6 +401,9 @@ impl Reverb {
     #[allow(clippy::needless_range_loop)]
     pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
         self.sway_now += (self.sway_goal - self.sway_now) * self.sway_glide;
+        if self.even {
+            return self.tick_even(left, right);
+        }
         let mut taps = [0.0f32; LINES];
         let (mut out_left, mut out_right) = (0.0, 0.0);
         for i in 0..LINES {
@@ -372,6 +429,35 @@ impl Reverb {
             }
         }
         (out_left, out_right)
+    }
+}
+
+impl Reverb {
+    /// The even room's frame: what is sent goes through the matrix with
+    /// what the lines give back, and what is heard comes out of it.
+    #[allow(clippy::needless_range_loop)]
+    fn tick_even(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let mut taps = [0.0f32; LINES];
+        for i in 0..EVEN_LINES {
+            let tap = self.read(i);
+            let damped = self.damped[i] + self.damping * (tap - self.damped[i]);
+            self.damped[i] = if damped.abs() < 1e-20 { 0.0 } else { damped };
+            taps[i] = self.damped[i] * self.gain[i];
+        }
+        taps[EVEN_LINES] = left;
+        taps[EVEN_LINES + 1] = right;
+        hadamard(&mut taps);
+        for i in 0..EVEN_LINES {
+            self.lines[i][self.position[i]] = taps[i];
+            self.position[i] += 1;
+            if self.position[i] == self.lines[i].len() {
+                self.position[i] = 0;
+            }
+        }
+        (
+            EVEN_GAIN * taps[EVEN_LINES],
+            EVEN_GAIN * taps[EVEN_LINES + 1],
+        )
     }
 }
 
@@ -422,9 +508,10 @@ mod tests {
 
     /// How much louder than it went in a held sine comes back, in
     /// decibels, once the network has settled on it.
-    fn answer(hz: f64) -> f64 {
+    fn answer(hz: f64, even: bool) -> f64 {
         let rate = 48_000.0;
         let mut reverb = Reverb::new(rate);
+        reverb.set_even(even);
         let (mut sent, mut back) = (0.0f64, 0.0f64);
         for frame in 0..(14.0 * rate) as usize {
             let sample = (frame as f64 * hz * std::f64::consts::TAU / rate).sin() as f32;
@@ -440,15 +527,61 @@ mod tests {
     #[test]
     #[ignore = "a measure, printed"]
     fn how_unevenly_low_held_notes_come_back() {
-        for (name, notes) in [("low", 36..60), ("middle", 60..84)] {
+        for (name, even, notes) in [
+            ("low", false, 36..60),
+            ("middle", false, 60..84),
+            ("low, even", true, 36..60),
+            ("middle, even", true, 60..84),
+        ] {
             let answers: Vec<f64> = notes
-                .map(|note| answer(440.0 * 2f64.powf((f64::from(note) - 69.0) / 12.0)))
+                .map(|note| answer(440.0 * 2f64.powf((f64::from(note) - 69.0) / 12.0), even))
                 .collect();
             let mean = answers.iter().sum::<f64>() / answers.len() as f64;
             let most = answers.iter().copied().fold(f64::MIN, f64::max);
             let least = answers.iter().copied().fold(f64::MAX, f64::min);
             eprintln!("{name}: mean {mean:.1} dB, from {least:.1} to {most:.1}: {answers:.0?}");
         }
+    }
+
+    #[test]
+    fn the_even_room_gives_back_held_notes_alike() {
+        // Eight notes from C2 up, a fourth and a bit apart: the usual
+        // room gives them back 12 dB apart, the even one within 3.
+        let spread = |even: bool| {
+            let answers: Vec<f64> = (0..8)
+                .map(|step| answer(65.41 * 2f64.powf(f64::from(step) * 5.3 / 12.0), even))
+                .collect();
+            let most = answers.iter().copied().fold(f64::MIN, f64::max);
+            let least = answers.iter().copied().fold(f64::MAX, f64::min);
+            println!("even {even}: {answers:.1?}");
+            (most - least, answers.iter().sum::<f64>() / 8.0)
+        };
+        let (usual, even) = (spread(false), spread(true));
+        assert!(even.0 < 4.0, "{}", even.0);
+        assert!(usual.0 > 2.0 * even.0, "{} {}", usual.0, even.0);
+        // And as loud as the other does, on the whole.
+        assert!((usual.1 - even.1).abs() < 3.0, "{} {}", usual.1, even.1);
+    }
+
+    #[test]
+    fn the_even_room_dies_away() {
+        let sample_rate = 8_000.0;
+        let mut reverb = Reverb::new(sample_rate);
+        reverb.set_even(true);
+        reverb.tick(1.0, 1.0);
+        let mut loudest_over = |seconds: f64| {
+            (0..(seconds * sample_rate) as usize)
+                .map(|_| {
+                    let (l, r) = reverb.tick(0.0, 0.0);
+                    l.abs().max(r.abs())
+                })
+                .fold(0.0f32, f32::max)
+        };
+        let early = loudest_over(2.0);
+        loudest_over(DECAY_SECONDS);
+        let late = loudest_over(1.0);
+        assert!(early > 0.0);
+        assert!(late < early * 0.02, "early {early}, late {late}");
     }
 
     #[test]

@@ -3367,6 +3367,7 @@ impl Piece {
         let mut clip = 0.0f32;
         let mut shimmer = 0.0f32;
         let mut walls = 0.0f32;
+        let mut even_room = false;
         let mut dip = None;
         let mut tuning: Option<(usize, String)> = None;
         let mut sits = [Sits::default(); Sits::TRACKS];
@@ -3923,6 +3924,17 @@ impl Piece {
                 (Block::Top, "walls") => {
                     walls = range(value, "the walls", 0.0, 2.0).map_err(fail)?.0 as f32;
                 }
+                (Block::Top, "room") => {
+                    even_room = match value {
+                        "even" => true,
+                        "deep" => false,
+                        other => {
+                            return Err(fail(format!(
+                                "« {other} » is no room: expected deep, the usual one, or even"
+                            )));
+                        }
+                    };
+                }
                 (Block::Top, "tuning") => tuning = Some((line, value.to_string())),
                 (Block::Top, "late") => late_of(value, &mut sits).map_err(fail)?,
                 (Block::Top, "loose") => loose_of(value, &mut sits).map_err(fail)?,
@@ -4127,7 +4139,7 @@ impl Piece {
                 }
                 (Block::Top, _) => {
                     return Err(fail(format!(
-                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, dip, air, rise, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, repeat, or a section such as [intro]"
+                        "« {key} » means nothing here: expected format, title, tempo, level, clip, shimmer, walls, room, dip, air, rise, wind-profile, swing, late, loose, uneven, key, tuning, album, play, loop, repeat, or a section such as [intro]"
                     )))
                 }
             }
@@ -4591,6 +4603,7 @@ impl Piece {
             clip,
             shimmer,
             walls,
+            even_room,
             dip,
             air,
             rise,

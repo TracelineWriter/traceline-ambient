@@ -3344,7 +3344,22 @@ What is left:
   stretch of Daemon Eleison and of Mirage stands further out than
   before. The ceiling follows the whole return and cannot turn one
   ringing note down without the rest. The author kept it as it is.
-  Left: a reverberation that answers held notes more evenly.
+  Built on 2026-12-05: `room even`, a second room a piece may ask for.
+  The usual room gives a held note back 6 to 24 dB louder than it was
+  sent, semitone by semitone from C2 to B5, and letting all of its
+  lines breathe changes nothing to that. The even room loses next to
+  nothing in its lines and is heard through its matrix, so that what
+  goes in at a pitch comes out at that pitch: 10.9 to 15.1 dB in the
+  low two octaves, 13.0 to 15.2 in the next two, with a tail of six
+  seconds as before. Shore with it stands 1.8 to 2.7 dB over its usual
+  for six seeds, where it stood 2.1 to 5.2, and about a decibel lower
+  as a whole. A piece that does not ask is the same to the bit. Heard
+  by the author on Shore's surge, seed 6, one room after the other, and
+  kept as a setting. Shore asks for it, with a `level` of 1.1 that puts
+  it back where it stood, -23.3 dB over six seeds as before: the
+  author's choice after hearing that passage. No other piece asks, and
+  the room's tail, made another way, was heard on that passage only:
+  not yet on a piece with drums or a piano to the fore.
 - The rule changed the sound of every piece with loops, the default
   ambient style among them, by about a decibel at its loudest and half a
   decibel on average. Measured, not yet heard.
