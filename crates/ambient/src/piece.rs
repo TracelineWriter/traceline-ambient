@@ -2533,6 +2533,9 @@ pub struct Piece {
     /// How much of the room's first echoes is heard, those of the walls
     /// nearest the sound, from `0`, none, to `2`.
     pub(crate) walls: f32,
+    /// Whether the piece asks for the even room, which gives back every
+    /// held note alike, in place of the usual one.
+    pub(crate) even_room: bool,
     /// How much of the dip the engine cuts in the low middle of the mix
     /// the piece keeps, from `0`, none, to `1`, all of it; `None` where
     /// it says nothing, and the engine then decides by what plays.
