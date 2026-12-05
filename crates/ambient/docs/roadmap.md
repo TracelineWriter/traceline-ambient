@@ -1702,8 +1702,35 @@ not tried, and no ear asked for it.
   to starts 25 to 45 cents under; and with its room a note left rings
   on as loud as the next for a second. That this is what was heard is
   a guess. Written a third time, by step as the themes go and leaping
-  no further than a third: **heard, and it sounds right**; whether
-  it goes into the piece was not said. The two
+  no further than a third: **heard, and it sounds right**, but a
+  little muddled at its start, said on 2026-12-05. Read there: four
+  notes all different in its first bar, and an E and a D sharp one
+  after the other, which ring together in the voice's long room.
+  Written a fourth time: it starts as the theme does, turns over the
+  top where the theme turned under, and its first theme has no half
+  step left: **heard, its notes are right, its rhythm does not
+  sit**. Read there: the rhythm is the theme's note for note, but
+  the E was sung at the end of the first bar and again on the next,
+  one note held over the bar line in that room. The first bar now
+  ends on its C sharp said again, and the E comes on the beat: a
+  guess, which the author set aside, the impression having come from
+  the sketch itself, which played the themes bare and then the verse
+  over its drums and bass. **Heard against the verse as it is, over
+  the same drums and bass: a rush is left in the notes that end its
+  phrases.** Read there: where the themes end a phrase on a note
+  said twice, the variation moves through three or four. The piece
+  keeps its verse; each rewriting has brought the variation nearer
+  the theme, and what the bank's voice sings cleanly leaves little
+  room for one. The two other sketches were written again from the
+  piece with its richer wall, the cello on notes of the chords only,
+  for a hearing of each against the piece over the same
+  accompaniment. **Heard by the author that day, and taken: the
+  cello under the verse and the last refrain lifted**, which are in
+  the piece; the horns were not taken. Measured on the whole piece:
+  the verse is 0.5 dB louder for the cello, the last refrain 0.2 dB,
+  and the amen 1 dB, the voice's last note now held high and ringing
+  into it; the five sections before the verse are identical to the
+  bit. Not heard: the whole piece with them. The two
   other sketches were played by the author, who has not said what of
   them.
 - **A richer wall of guitars for « Daemon Eleison ».** Said by the
