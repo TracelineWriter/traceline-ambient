@@ -273,12 +273,7 @@ level 0.52
 # dominant with its raised third, half a bar each; and the second time
 # F sharp major, bright where the key has a minor chord, and a whole
 # bar of the dominant. The wall is struck with the kick, five times a
-# bar in most bars; bars 2 and 6 push two strokes off the beat, bar 5
-# holds a chord under the voice's rest and answers with four short
-# ones, and bar 8 stops on its third beat. Two of the guitars, one
-# each side, play a figure in eighths through the notes of each chord
-# instead, the right one starting where the left is halfway, turned
-# up to stand where their chords stood. The bass and the low string
+# bar, and let go between the strokes; the bass and the low string
 # gallop under it, an eighth and two sixteenths; the timpani mark every
 # second bar. The piano is silent. The choir is silent while the voice
 # moves, and answers it where it holds a note or breathes: two short
@@ -289,8 +284,6 @@ bars 8
 strings: -:10 [e3 g#3 c#4]:2 [e3 g#3 c#4]:2 [g#3 c#4 e4]:2 | [g3 b3 e4]:4 -:12 | -:12 [g#3 c#4 e4]:2 [g#3 c#4 e4]:2 | [a3 c#4 e4]:8 [g#3 c4 d#4]:2 [g#3 c4 d#4]:2 [g#3 c4 d#4]:4 |
 strings: [g#3 c#4 e4 g#4]:4 -:12 | -:2 [g3 b3 e4]:2 [g3 b3 e4]:2 [b3 e4 g4]:4 -:6 | -:8 [f#3 a#3 c#4]:2 [f#3 a#3 c#4]:2 [a#3 c#4 f#4]:4 | -:8 [g#3 c4 d#4]:2 [g#3 c4 d#4]:2 [g#3 c4 d#4 g#4]:4 |
 strings.level: 1.65 > 1.65
-left2.level: 0.66 > 0.66
-right2.level: 0.62 > 0.62
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:2 [e2 b2 e3]:3 -:1 [e2 b2 e3]:2 [e2 b2 e3]:3 -:1 |
 pad: [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:3 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:3 -:1 | [a1 e2 a2]:3 -:1 [a1 e2 a2]:3 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:1 -:1 [g#1 d#2 g#2]:3 -:1 |
 pad: [c#2 g#2 c#3]:6 -:2 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 [c#2 g#2 c#3]:1 -:1 | [e2 b2 e3]:3 -:1 [e2 b2 e3]:2 [e2 b2 e3]:3 -:1 [e2 b2 e3]:2 [e2 b2 e3]:3 -:1 |
