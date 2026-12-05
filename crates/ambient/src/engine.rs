@@ -955,6 +955,7 @@ impl AmbientEngine {
             0
         };
         let walls = piece.as_ref().map_or(0.0, |piece| piece.walls);
+        let even_room = piece.as_ref().is_some_and(|piece| piece.even_room);
         let dip = piece.as_ref().and_then(|piece| piece.dip);
         let tuning = piece.as_ref().map_or(Tuning::EQUAL, |piece| piece.tuning);
         let air_asked = piece.as_ref().map_or(1.0, |piece| piece.air);
@@ -1395,10 +1396,15 @@ impl AmbientEngine {
             climbed: (0.0, 0.0),
             crest_release: (1.0 - (-1.0 / (LIMIT_RELEASE_SECONDS * sample_rate)).exp()) as f32,
             return_follow: (1.0 - (-1.0 / (RETURN_SECONDS * sample_rate)).exp()) as f32,
-            reverb: Reverb::new(sample_rate),
+            reverb: {
+                let mut reverb = Reverb::new(sample_rate);
+                reverb.set_even(even_room);
+                reverb
+            },
             still: {
                 let mut still = Reverb::new(sample_rate);
                 still.set_sway(0.0, true);
+                still.set_even(even_room);
                 still
             },
             still_low: [0.0; 2],
@@ -1467,6 +1473,8 @@ impl AmbientEngine {
         self.flattens = written.piece.clip > 0.0;
         self.shimmer = written.piece.shimmer;
         self.walls = written.piece.walls;
+        self.reverb.set_even(written.piece.even_room);
+        self.still.set_even(written.piece.even_room);
         self.scoop_depth = written
             .piece
             .dip
@@ -4536,6 +4544,24 @@ mod tests {
         println!("whole {:.5} {:.5}", whole.0, whole.1);
         // They place the sound; they do not make the piece louder.
         assert!(whole.1 < 1.25 * whole.0, "{} {}", whole.0, whole.1);
+    }
+
+    #[test]
+    fn a_piece_gets_the_even_room_only_by_asking() {
+        const SHORT: &str = "tempo 120\n[sound lead]\nrelease 0.01\nreverb 1\n\
+                             echo 0\n[a]\nbars 2\nlead: a3:1 -:31";
+        let heard = |text: &str| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            let mut engine = AmbientEngine::with_piece(AmbientConfig::default(), piece);
+            let mut out = vec![0.0f32; 2 * 48_000 * 5];
+            engine.render(&mut out);
+            out
+        };
+        let plain = heard(SHORT);
+        assert_eq!(plain, heard(&format!("room deep\n{SHORT}")));
+        assert!(plain != heard(&format!("room even\n{SHORT}")));
+        let error = Piece::parse(&format!("room big\n{SHORT}")).unwrap_err();
+        assert!(error.to_string().contains("expected deep"), "{error}");
     }
 
     #[test]
