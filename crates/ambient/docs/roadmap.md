@@ -2428,11 +2428,27 @@ Heard by the author on 2026-12-04, the two one after the other, twice:
 it is all right. Nothing was said of the chords against a single note
 through a voice, nor of how loud the one is against the other.
 
+Built on 2026-12-04, of an album: it may declare lines for its pieces,
+in `[line …]` blocks beside its motifs, its sounds and its backings. A
+backing of the album writes such a line as a piece does, and a piece
+retouches one in a block of the same name, where it cannot say `like`
+again. A line the album declares is among the twelve of each of its
+pieces, written or not.
+
+Measured, and nothing to hear that was not heard: a sketch in three
+files, `cast-album` and the two parts `cast-shared-1` and
+`cast-shared-2`, the second retouching two of the album's lines. Each
+part, a minute of it for loudspeakers and for headphones, is the same
+to the bit as the same piece written out whole in one file; and a line
+that is declared and never written changes nothing, to the bit. The
+fifty-seven pieces and sketches that name an album, a minute of each,
+are the same to the bit before and after.
+
 Built on 2026-12-04 beside that, for a piece of dark and hard
-synthesiser music that wants many layers: a line like the pad has the pad's `grind`,
-its chord driven as one sound, by the same curve and the same
-loudspeaker; and a piece declares twelve lines where it declared
-eight. Measured: every tracked piece renders as it did, to the bit,
+synthesiser music that wants many layers: a line like the pad has the
+pad's `grind`, its chord driven as one sound, by the same curve and
+the same loudspeaker; and a piece declares twelve lines where it
+declared eight. Measured: every tracked piece renders as it did, to the bit,
 for loudspeakers and for headphones.
 
 Foundry had ten of them then. Beside the three it had, chosen by ear on a
@@ -2529,7 +2545,7 @@ on an instrument is not placed, as no instrument of a line is, and the
 cloud of one stays between the two sides; one like the
 pad stands in one place, where the pad spreads its notes over the two
 sides, and none is like the strings with their `tone` and their
-`phaser`; an album cannot hold one for its pieces; and
+`phaser`; and
 where `check` names the track of a note it calls it « line », and does
 not look for a held note of it that falls and comes back. Of the desk:
 more than one room.
