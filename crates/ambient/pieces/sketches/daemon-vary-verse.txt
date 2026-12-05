@@ -18,9 +18,21 @@
 # voice alone: each note is in tune, but a note left rings on as loud
 # as the next for a second, the voice being far back in the room, and
 # a note leapt to starts up to a quarter of a tone under. That this is
-# what was heard is a guess. This third one moves by step, as the
-# themes do: heard that day, and it sounds right. Whether it goes
-# into the piece was not said.
+# what was heard is a guess. A third moved by step, as the themes do:
+# heard, and it sounds right, but a little muddled at its start, said
+# the next day. Read there: four notes all different in its first
+# bar, and an E and a D sharp one after the other, which ring
+# together in the voice's long room. This fourth starts as the theme
+# does, and its first theme has no half step left: heard, its notes
+# are right, but its rhythm does not sit. Read there: its rhythm is
+# the theme's, note for note, but it sang the E at the end of the
+# first bar and again on the next, which the room makes one note held
+# over the bar line. Here the first bar ends on its C sharp said
+# again, and the E comes on the beat. Heard against the verse as it
+# is, over the same drums and bass: there is still a rush in the
+# notes that end its phrases. Read there: where the themes end a
+# phrase on a note said twice, this moves through three or four. It
+# is left here as it was last heard, and the piece keeps its verse.
 #
 # Play it:
 #   cargo run -p traceline-ambient --release --features playback,soundfont \
@@ -56,11 +68,13 @@ play theme verse
 [motif plea]
 -:2 c#5:2 c#5:2 e5:2 e5:6 c#5:2 | f#5:3 e5:3 c#5:2 c#5:6 -:2 | -:2 c#5:2 d#5:2 e5:2 d#5:3 c#5:3 d#5:2 | c5:10 -:6 |
 
-# The first theme as the verse sings it: by step, as the theme goes,
-# up to the E where it stopped on the C sharp, and the second line
-# coming down from there. It leaps no further than a third.
+# The first theme as the verse sings it: it starts as the theme does,
+# and turns over the top, by the E, where the theme turned under by
+# the B; its third bar goes up through the chord and comes down as
+# the theme does. No two notes a half step apart follow each other:
+# far back in the room as the voice is, they ring together.
 [motif kyrie2]
--:2 g#4:2 b4:2 c#5:2 e5:6 d#5:2 | c#5:3 b4:3 c#5:2 e5:6 -:2 | -:2 e5:2 d#5:2 c#5:2 c#5:3 b4:3 a4:2 | g#4:10 -:6 |
+-:2 g#4:2 g#4:2 b4:2 c#5:6 c#5:2 | e5:3 c#5:3 b4:2 a4:6 -:2 | -:2 a4:2 c#5:2 e5:2 c#5:3 b4:3 a4:2 | g#4:10 -:6 |
 
 # The second theme as the verse sings it: from the E, turning round
 # it and round the D sharp, where the theme climbed to them.

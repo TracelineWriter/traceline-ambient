@@ -84,6 +84,8 @@
 #   the low string      sequence2, a guitar muted by the palm or
 #                       sawtooths through a fuzz
 #   piano               sequence, the bank's piano or the engine's own
+#   cello               a line of its own, the bank's cello or its
+#                       synthesiser
 #   bass                bass, a sawtooth through a fuzz
 #   timpani             lead2, the bank's timpani
 #   drums               the rhythm box, its big kit
@@ -124,6 +126,14 @@
 # change from bar to bar, and two of its four guitars play a figure
 # through the notes of each chord. The last refrain has it too, which
 # was not heard.
+#
+# Two things were added on 2026-12-05 where the piece says again what
+# it said, the author finding the whole a little monotonous. From
+# sketches/daemon-vary-*.txt, each heard against the piece: a cello
+# under the voice in the verse, and the last refrain's second half
+# lifted, up to the C sharp above. Not taken: the verse on the themes
+# varied, heard five times and never right, and horns under the last
+# refrain.
 #
 # The levels are set by measure, not by ear. The bank is given with
 # --soundfont. Without one the piano is the engine's own, the timpani
@@ -176,6 +186,14 @@ play intro theme build chorus riff verse bridge last amen
 [motif refrain]
 c#5:6 g#4:2 c#5:2 e5:6 | -:2 e5:2 g5:6 e5:2 b4:2 -:2 | c#5:6 g#4:2 c#5:2 e5:2 g#5:4 | e5:3 c#5:3 a4:2 c5:8 |
 -:4 g#4:2 c#5:2 e5:2 c#5:2 e5:2 g#5:2 | g5:8 -:2 e5:2 d5:2 b4:2 | a#4:6 c#5:2 f#5:8 | d#5:3 c5:3 d#5:2 g#4:8 |
+
+# The refrain as the last one sings it: its first half as it was, its
+# second lifted. It climbs to the C sharp above, comes down by step
+# over E minor, rises through F sharp major and ends on the dominant
+# held high, where it used to fall.
+[motif refrain2]
+c#5:6 g#4:2 c#5:2 e5:6 | -:2 e5:2 g5:6 e5:2 b4:2 -:2 | c#5:6 g#4:2 c#5:2 e5:2 g#5:4 | e5:3 c#5:3 a4:2 c5:8 |
+-:4 g#4:2 c#5:2 e5:2 g#5:2 c#6:4 | b5:8 -:2 g5:2 e5:2 b4:2 | a#4:4 c#5:2 f#5:2 a#5:8 | g#5:3 d#5:3 c5:2 g#5:8 |
 
 # The roll of the timpani: a bar of eighths, then a bar of sixteenths.
 [motif roll]
@@ -404,6 +422,15 @@ echo 0
 reverb 0.12
 level 0.52
 
+# A cello under the voice in the verse: long notes, every one of the
+# chord under it, moving where the voice holds or breathes.
+[line cello]
+instrument sampled cello
+strike 0.8
+vibrato 0.004
+reverb 0.9
+level 0.72
+
 # The piano alone: the first theme over the bass note, which takes the
 # place of the breath before each line.
 [intro]
@@ -575,6 +602,8 @@ kick:  x...............
 snare: ........o.......
 hat:   x.x.o.x.x.x.o.x.
 drums.level: 0.65 > 0.65
+cello: e3:8 g#3:8 | a3:8 e3:8 | f#3:8 a3:4 c#4:4 | c#4:4 g#3:4 e3:4 g#3:4 |
+cello: a3:8 c#4:8 | a3:6 f#3:2 c#3:4 f#3:2 a3:2 | g#3:8 d#3:4 g#3:4 | d#3:4 g#3:2 c4:2 d#4:8 |
 
 # The choir alone, with nothing under it: the two themes in four
 # parts, every part on the words at once, as in a hymn. The sopranos
@@ -601,6 +630,7 @@ pad: [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#
 pad: [c#2 g#2 c#3 g#3 c#4]:6 -:2 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [c#2 g#2 c#3 g#3 c#4]:1 -:1 | [e2 b2 e3 b3 e4]:3 -:1 [e2 b2 e3 b3 e4]:2 [e2 b2 e3 b3 e4]:3 -:1 [e2 b2 e3 b3 e4]:2 [e2 b2 e3 b3 e4]:3 -:1 |
 pad: [f#2 c#3 f#3 c#4 f#4]:3 -:1 [f#2 c#3 f#3 c#4 f#4]:3 -:1 [f#2 c#3 f#3 c#4 f#4]:1 -:1 [f#2 c#3 f#3 c#4 f#4]:1 -:1 [f#2 c#3 f#3 c#4 f#4]:3 -:1 | [g#1 d#2 g#2 d#3 g#3]:3 -:1 [g#1 d#2 g#2 d#3 g#3]:3 -:1 [g#1 d#2 g#2 d#3 g#3]:4 -:4 |
 crash: X............... ................ ................ ................
+lead: refrain2
 
 # The choir alone, in octaves, coming to rest on C sharp major: the
 # third of the key raised, written here as F. A bar of silence after it
