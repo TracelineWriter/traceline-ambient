@@ -1676,6 +1676,55 @@ not tried, and no ear asked for it.
   measured section by section, the voice is within 0.5 dB of what it
   was where it sings, the choir within 0.2 dB, and the whole within
   0.2 dB. Not heard: the whole piece with it.
+- **Something new where « Daemon Eleison » says again what it said.**
+  Said by the author on 2026-12-04, the piece heard through: the whole
+  is a little monotonous over its length, and wants enriching and
+  melodic variations. Read in the piece: its two themes are heard four
+  times note for note, on the piano, the voice twice and the choir,
+  and its refrain twice. Three sketches,
+  `pieces/sketches/daemon-vary-*.txt`, each another kind of answer:
+  the verse on the themes varied; the last refrain with its second half
+  lifted to the C sharp above, ending on the dominant held high; and
+  the melodies left alone over a line added under the voice, a cello
+  in the verse and horns in the last refrain. Measured: the varied
+  voice is 1.6 dB louder in the verse and 1 dB in the last refrain,
+  singing higher; the cello stands at the piano's level and the horns
+  3 dB under the choir. **Heard by the author that day**, the varied
+  verse alone: it sounds strange or false in places. Read against the
+  chords: it held a ninth over C sharp minor, a seventh against the A,
+  and a fourth and a third over the dominant's held fourth; `check`
+  marks none of this, hearing the bass against the chords and not the
+  melody. Written again on the notes of the chords, and no higher
+  than the refrain goes: **heard, and still false**, at three places
+  the author named, where the voice leaps a fourth or holds the note
+  it leapt to. Measured on the voice alone, dry: every note from E4
+  to C sharp 6 is in tune within 15 cents; in the verse a note leapt
+  to starts 25 to 45 cents under; and with its room a note left rings
+  on as loud as the next for a second. That this is what was heard is
+  a guess. Written a third time, by step as the themes go and leaping
+  no further than a third: **heard, and it sounds right**; whether
+  it goes into the piece was not said. The two
+  other sketches were played by the author, who has not said what of
+  them.
+- **A richer wall of guitars for « Daemon Eleison ».** Said by the
+  author on 2026-12-05: what makes the piece monotonous may be the
+  wall above all, its riff being poor. Read in the refrain: the
+  synthesiser and the four guitars strike one chord, root, fifth and
+  octave, the same five times in every one of its eight bars. Three
+  sketches of the first refrain, `pieces/sketches/daemon-wall-*.txt`:
+  the strokes varied from bar to bar, two pushed off the beat, a chord
+  held under the voice's rest, a stop under its last note; a figure
+  in eighths through the notes of each chord on two of the four
+  guitars, one each side, the right one starting where the left is
+  halfway; and both. Read by hand: every note of the figure is of the
+  chord under it. Measured: the whole is as loud as the piece within
+  0.1 dB, the four guitars together within 0.4 dB, the two of the
+  figure turned up to stand where their chords stood. **Heard by the
+  author that day**, the four in one file: both, which is in the
+  piece. The last refrain has it too, its wider wall on the same
+  strokes; measured, every section is as loud as it was within
+  0.1 dB. Not heard: the last refrain with it, nor the whole piece.
+  The riff after the refrain is not touched.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
