@@ -1455,7 +1455,8 @@ elle est faite pour une voyelle et un chanteur :
   chanteuses. Le `a`, le `o` et le `u` d'une soprano ont les deux
   premières bandes qui donnent les harmoniques de neuf femmes
   enregistrées, du sol 4 au sol 5. Et elle sonne vers 3 kHz quelle que soit la
-  voyelle, bien plus quand la note est chantée fort, comme un chanteur,
+  voyelle, bien plus quand la note est chantée fort et plus quand la
+  voyelle est ouverte, comme un chanteur,
   et a plus d'air au-dessus avec elle : chantée doucement elle est
   sombre. Un `u` et un `o` ne laissent presque rien là-haut d'eux-mêmes.
   Ce sont les bandes mesurées sur des chanteurs de chaque

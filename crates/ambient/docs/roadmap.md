@@ -3440,6 +3440,24 @@ the sixth and seventh harmonics, near 3 kHz.
 **Heard the same day in `voice-cords.txt`, after the voice as it was,
 in one file: better.**
 
+**A ring that follows how open the vowel is** (2026-12-05).
+The ring of the mouth was the same on every vowel. On the same
+measure, sung loud at C5, the sixth and seventh harmonics against the
+first, in dB: the singers' « a » -13 and -15, « e » -15 and -22,
+« i » -21 and -24, « o » -20 and -23, « u » -28 and -26; the voice's
+-23 and -27 on « a », -26 and -29 on « e », and -22 to -31 on the
+three others. The ring is now as many times stronger as the first
+band of the vowel times its second is over 355 000, which is 2.2
+times on « a », 2 on « e », 1.6 on « i », 1.4 on « o » and two
+thirds on « u »: a mouth lets the more of its top out the more open
+it is. The voice now has -16 and -20 on « a », -17 and -24 on « e »,
+-22 and -23 on « i », -20 and -27 on « o », -26 and -35 on « u ».
+Sung softly nothing moves: the ring is next to nothing there, and
+what is measured is breath. Only the voice changes; shipped pieces
+and a sketch whose sound is not a voice render the same to the bit.
+**Heard the same day in `voice-cords.txt`, after the voice as it was,
+in one file: better.**
+
 **The breath before a phrase, measured, then heard written by hand**
 (the same day). What is written on speech says a breath is longer and
 deeper before a longer sentence. Measured in the 272 silences between

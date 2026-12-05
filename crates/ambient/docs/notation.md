@@ -1379,7 +1379,8 @@ a singer:
   the higher it is, as measured on singers. A soprano's `a`, `o` and
   `u` have the first two bands that give the harmonics of nine women
   recorded, from G4 to G5. And it rings near 3 kHz whatever
-  the vowel, far more the harder the note is sung, as a singer does,
+  the vowel, far more the harder the note is sung and more the more
+  open the vowel, as a singer does,
   and has more air above with it: sung softly it is dark. An
   `u` and an `o` leave next to nothing up there by themselves. They
   are the

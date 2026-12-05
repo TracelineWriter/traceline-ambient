@@ -735,8 +735,9 @@ const MOUTH_THERE: f32 = 0.5;
 //   `Singer::sung`.
 // - Two bands never sit on one another: [`MOUTH_APART`].
 // - A singer has a ring near 3 kHz whatever the vowel, a peak with a
-//   hollow under it, and more of it the harder they sing:
-//   [`RING_SHARP`], [`RING_SOFT`] and [`RING_HARD`].
+//   hollow under it, more of it the harder they sing and the more
+//   open the vowel: [`RING_SHARP`], [`RING_SOFT`], [`RING_HARD`] and
+//   [`RING_OPEN`].
 // - A voice has a little air above its last band: [`MOUTH_AIR`].
 // - The mouth moves from one vowel to the next; it does not jump.
 //
@@ -956,6 +957,17 @@ const MOUTH_AIR_FROM: f32 = 6_000.0;
 const RING_SHARP: f32 = 6.0;
 const RING_SOFT: f32 = 0.05;
 const RING_HARD: f32 = 2.4;
+/// How open a vowel must be for its ring to be what those say: the
+/// first band of the vowel times its second, in hertz squared. A more
+/// open vowel rings more by as much, a closed one less.
+///
+/// The ring was the same on every vowel. Measured on nine singers
+/// holding a C5 loud, what lies between 3 and 3.7 kHz stands 13 to 15
+/// dB under the note on « a », 20 to 23 on « o » and 26 to 28 on
+/// « u », where the voice had 23 to 31 on all three: a mouth lets the
+/// more of its top out the more open it is, and the first two bands
+/// say how open.
+const RING_OPEN: f32 = 355_000.0;
 
 /// What sung softly leaves of the sharpness of a whole mouth's bands
 /// from the third up, and of its air. Measured on four singers swelling
@@ -1020,6 +1032,10 @@ struct Mouth {
     /// follows how hard the voice sings.
     ring: Filter,
     ringing: f32,
+    /// How many times its ring the vowel has, by how open it is, and
+    /// where that is going as the mouth moves.
+    open: f32,
+    open_aim: f32,
     /// For a whole mouth: what how hard it sings leaves of its high
     /// bands' sharpness, and how many times its air it has.
     soft: f32,
@@ -1046,6 +1062,8 @@ impl Mouth {
             airing: 1.0 - (-TAU * MOUTH_AIR_FROM / sample_rate).exp(),
             ring: Filter::default(),
             ringing: RING_SOFT,
+            open: 1.0,
+            open_aim: 1.0,
             soft: 1.0,
             airy: 1.0,
             sample_rate,
@@ -1136,6 +1154,7 @@ impl Mouth {
             self.settle(index);
         }
         self.rings();
+        self.open = self.open_aim;
     }
 
     /// Sets one band where it is. The bands of a whole mouth from the
@@ -1152,7 +1171,7 @@ impl Mouth {
 
     /// Tells a whole mouth how hard the voice sings, from 0 to 1.
     fn press(&mut self, effort: f32) {
-        self.ringing = RING_SOFT + (RING_HARD - RING_SOFT) * effort * effort;
+        self.ringing = self.open * (RING_SOFT + (RING_HARD - RING_SOFT) * effort * effort);
         self.airy = AIR_SOFT + (AIR_HARD - AIR_SOFT) * effort;
         let soft = MOUTH_SOFT + (1.0 - MOUTH_SOFT) * effort;
         if self.whole && (soft - self.soft).abs() > 0.005 {
@@ -1168,6 +1187,9 @@ impl Mouth {
         if self.whole && self.count > 3 {
             let between = 0.5 * (self.places[2].hertz + self.places[3].hertz);
             self.ring.set(between, RING_SHARP, self.sample_rate);
+            if let Some(bands) = self.singer.sung(self.vowel) {
+                self.open_aim = bands[0].0 * bands[1].0 / RING_OPEN;
+            }
         }
     }
 
@@ -1211,6 +1233,7 @@ impl Mouth {
             self.settle(index);
         }
         self.rings();
+        self.open += (self.open_aim - self.open) * self.easing;
         if there {
             self.arrive();
         }
