@@ -1815,6 +1815,26 @@ not tried, and no ear asked for it.
   `under` the figure is 4.7 dB lower. **Heard by the author that day**,
   the four in one file: `under` is taken, and is in the piece, in
   its four refrains. Not heard: the whole piece with it.
+- **What the engine gained since, set against « Daemon Eleison ».**
+  Asked by the author on 2026-12-06. Two are taken up. The piece
+  says `repeat no`: it came round to its piano after the last chord,
+  which the author heard in a render asked six seconds too long.
+  Measured: the render is what it was up to its last tenth of a
+  second, and a render with no length asked is 3:42 long, the choir's
+  last chord dying to silence. Not heard. And a recorded kit, in two
+  sketches of the first refrain, `pieces/sketches/daemon-drums-*.txt`:
+  `room`, the whole kit from the bank's « room », and `kick`, the
+  same over the box's kick. Measured: the drums of `room` are where
+  the box's stood within 0.2 dB, those of `kick` 0.8 dB over; under
+  the recorded kit the limiter turned the refrain down by up to
+  2.8 dB on a hit, where the box asks 0.8 dB of it, and with
+  `clip 3`, which both sketches have, by 0.65 dB at most. **Heard by
+  the author that day**, the three in one file: `room` is taken, and
+  is in the piece with `clip 3`, the levels its sections give their
+  drums raised as the kit's is. Not heard: the kit outside the first
+  refrain. Without a bank the box plays, 3.5 dB louder than it did.
+  Left, read and not tried: `room even` for the voice's held
+  notes, and a section's `room` to shut the room on a stop.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
