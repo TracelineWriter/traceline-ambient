@@ -1798,6 +1798,22 @@ not tried, and no ear asked for it.
   time. **Heard by the author on 2026-12-06, and both taken**: the
   piece has them, and is 3:33 long. Not heard: the whole piece with
   them.
+- **A rhythm that reads in the refrain of « Daemon Eleison ».** Said
+  by the author on 2026-12-06, the longer piece heard through: its
+  rhythm section no longer reads well, and is something of a muddle.
+  Read in the refrain, and not heard: the guitars' strokes have gaps,
+  and the figure in eighths of the two other guitars, as loud as the
+  strokes, fills every one of them; the kick has one pattern for
+  every bar, which is the strokes of four bars and falls across
+  those of the four others. Three sketches of the first refrain,
+  `pieces/sketches/daemon-read-*.txt`: `under`, the figure set under
+  the strokes and nothing else changed; `lock`, the kick falling in
+  each bar where the guitars strike; `square`, every bar struck on
+  the one rhythm, the kick's, the strokes still moving in pitch.
+  Measured: each is as loud as the piece within 0.2 dB, and in
+  `under` the figure is 4.7 dB lower. **Heard by the author that day**,
+  the four in one file: `under` is taken, and is in the piece, in
+  its four refrains. Not heard: the whole piece with it.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
