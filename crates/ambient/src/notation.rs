@@ -8339,6 +8339,7 @@ kick: as floor
                 7,
                 include_str!("../pieces/blazing-rides-4.txt"),
             ),
+            ("Foundry", 8, include_str!("../pieces/foundry.txt")),
         ];
         for (title, sections, text) in shipped {
             assert!(
