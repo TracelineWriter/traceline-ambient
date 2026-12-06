@@ -1,6 +1,6 @@
-# « Foundry »: dark, hard synthesiser music of the 1980s kind, whole,
-# kept as a sketch. It is made from the sketches beside this file,
-# « brut-*.txt ».
+# « Foundry »: dark, hard synthesiser music of the 1980s kind, whole.
+# It is made from the sketches in « sketches/ », « brut-*.txt », and
+# every other file named below is there too.
 #
 # Its riff is « brut-riff-stop.txt », which the author chose by
 # ear on 2026-12-02 among three made to be less common than the first:
@@ -143,6 +143,10 @@
 # same notes to the right, the two as loud together as the one was:
 # « foundry-guitar-sides.txt », chosen by ear on 2026-12-04 among
 # three and the guitar in the middle, on these sixteen bars joined.
+# Heard in the piece whole on 2026-12-06: small squeaks to the right,
+# a little loud. Measured, the overdrive held nearly all there is from
+# 2 to 5 kHz on that side. Heard as it was, 3 dB lower and 6 dB lower:
+# it is 6 dB lower, and no longer as loud as the guitar to the left.
 #
 # The drums are a recorded kit, « room », read from the bank, chosen
 # on 2026-12-04 among three and the rhythm box they replace,
@@ -163,7 +167,7 @@
 # Play it, with the bank, for its guitar and its drums:
 #   cargo run -p traceline-ambient --release \
 #       --features playback,soundfont --example play -- \
-#       --piece crates/ambient/pieces/sketches/foundry.txt \
+#       --piece crates/ambient/pieces/foundry.txt \
 #       --soundfont target/ambient/traceline-ambient.sf2
 
 format 1
@@ -481,7 +485,7 @@ length 0.5
 echo 0
 reverb 0.3
 pan 0.5
-level 0.82
+level 0.58
 
 # The noise that climbs: a breath through a narrow filter that a curve
 # carries up, as in « brut-build.txt ».

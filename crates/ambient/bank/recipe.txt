@@ -136,7 +136,7 @@ take 28
 take 29
 
 # A kit heard with the room it was recorded in, for the drums of
-# pieces/sketches/foundry.txt: « kit sampled room » there. Chosen by ear
+# pieces/foundry.txt: « kit sampled room » there. Chosen by ear
 # on 2026-12-04 on that piece's riff, in two rounds: against the rhythm
 # box and the kits named « power » and « electronic »,
 # pieces/sketches/foundry-kit-*.txt, then against « power », found a

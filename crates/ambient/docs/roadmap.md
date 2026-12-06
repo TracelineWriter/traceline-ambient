@@ -12,7 +12,7 @@ Last gone through on 2026-11-28, against the commits of that day.
 ## Where things stand
 
 - **Three kinds of piece in one notation**, written, generated and groove,
-  and pieces that mix them. Twenty-nine shipped pieces, an album of eight, a
+  and pieces that mix them. Thirty shipped pieces, an album of eight, a
   smaller one of three and a piece in four parts among them, and five
   playlists.
 - **A player** that plays a piece or a playlist, reloads a file as it is
@@ -2058,8 +2058,10 @@ What is left, by what the sketches ran into:
   and not something a measure can say: that none of them is some
   existing riff. Not heard: their « open » sections, where the second
   and the third change the chords under the pad.
-- **A piece from that riff, « Foundry ».** Kept as a sketch,
-  `pieces/sketches/foundry.txt`, 1:57: the riff alone, doubled, over
+- **A piece from that riff, « Foundry ».** Shipped on 2026-12-06,
+  at the author's word, `pieces/foundry.txt`: until then it was kept
+  as a sketch, and what follows was written of it as one. 1:57: the
+  riff alone, doubled, over
   a pad, a bar that holds and rolls into a theme, the theme and its
   answer, the riff again, and an end on the bar that stops. It was
   first put among the shipped pieces, which the author had not asked
@@ -2695,8 +2697,15 @@ sides are kept, and Foundry has them, `chug` and `chug2`: with the
 noise of its build that makes twelve lines, as many as a piece may
 declare. Measured there by `check`: the two hold the same power, and the
 overdrive, brighter, stands 2.8 dB over the muted guitar on the
-measure of loudness, as it did when heard. Not heard: the whole piece
-with them, nor for headphones.
+measure of loudness, as it did when heard. Heard on 2026-12-06, the
+piece whole for loudspeakers: small squeaks to the right, a little
+loud. Measured in « open », the overdrive alone holds from 2 to 5 kHz
+within 2 dB of what the whole mix has in the right ear. Heard after
+that, the end of « riff » and « open » with it as it was, 3 dB lower
+and 6 dB lower: it is 6 dB lower, its `level` 0.58 where it was 0.82.
+Measured: the right then stands 0.5 dB over the left from 2 to 5 kHz,
+where it stood 2.3 dB over, and the passage is 0.2 dB quieter. Nothing
+was said of the piece whole beyond that, nor of it for headphones.
 
 Left, of such a line: a `turn` is not told the
 steps; `late`, `loose` and `uneven` cannot name it; for headphones one
