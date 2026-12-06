@@ -133,7 +133,7 @@ pub use heard::Heard;
 pub use notation::PieceError;
 pub use piece::{
     AddedNote, Bite, ComesRound, DrumKit, Ending, Held, Lfo, LfoShape, OffChord, Pass, Passage,
-    Patch, Piece, Round, Sounds, Table, Vowel, Wave,
+    Patch, Piece, Round, Singer, Sounds, Table, Vowel, Wave,
 };
 #[cfg(feature = "playback")]
 pub use playback::{Load, PlaybackError, PlaybackPosition, Player, PositionReader, VolumeControl};

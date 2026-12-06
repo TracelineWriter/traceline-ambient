@@ -159,6 +159,13 @@ pub(crate) enum Event {
         velocity: f32,
         late: f64,
     },
+    /// A voice draws breath before a phrase: `late` seconds after the
+    /// step, for `seconds`.
+    Breath {
+        layer: Layer,
+        seconds: f64,
+        late: f64,
+    },
     /// The wind rises or falls to this level, from `0` to `1`.
     Wind { level: f32 },
     /// The tape echo's time.
@@ -202,16 +209,23 @@ pub enum Wave {
     /// between two of them: moving the place moves the harmonics
     /// themselves, with no filter. See the `table` and `scan` of a patch.
     Table,
+    /// The cords of a singer, where the others are an oscillator: every
+    /// harmonic, as a sawtooth has, with its top let through the harder
+    /// a note is sung, a breath that takes its place when it is soft,
+    /// and a pitch and a waver that are never quite regular. Given a
+    /// vowel, its mouth is a whole one: see [`Singer::sung`].
+    Voice,
 }
 
 impl Wave {
-    pub(crate) const NAMED: [(&'static str, Self); 6] = [
+    pub(crate) const NAMED: [(&'static str, Self); 7] = [
         ("saw", Self::Saw),
         ("square", Self::Square),
         ("triangle", Self::Triangle),
         ("sine", Self::Sine),
         ("fm", Self::Fm),
         ("table", Self::Table),
+        ("voice", Self::Voice),
     ];
 }
 
@@ -279,6 +293,159 @@ impl Vowel {
             Self::O => [(570.0, 1.0), (840.0, 0.45), (2410.0, 0.15)],
             Self::U => [(300.0, 1.0), (870.0, 0.35), (2240.0, 0.12)],
         })
+    }
+}
+
+/// How many vowels a voice may go round at the most: its first and
+/// those after it.
+pub(crate) const VOWELS_MOST: usize = 8;
+
+/// Who sings, when a sound given a vowel is a singer's and not only a
+/// sound through a mouth. A singer has a mouth of their own size, and
+/// opens it as they go up: the first band of the vowel follows a note
+/// that rises above it, which is where a soprano's power at the top
+/// comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Singer {
+    /// No one: the mouth is the three bands of the vowel, wherever the
+    /// note is.
+    #[default]
+    Off,
+    /// The highest voice, with the smallest mouth.
+    Soprano,
+    /// A low woman's voice.
+    Alto,
+    /// A high man's voice: the mouth the vowels were written for.
+    Tenor,
+    /// The lowest voice, with the largest mouth.
+    Bass,
+}
+
+impl Singer {
+    pub(crate) const NAMED: [(&'static str, Self); 5] = [
+        ("off", Self::Off),
+        ("soprano", Self::Soprano),
+        ("alto", Self::Alto),
+        ("tenor", Self::Tenor),
+        ("bass", Self::Bass),
+    ];
+
+    /// How many times higher than written the bands of a vowel sit in
+    /// this singer's mouth: a shorter mouth rings higher.
+    pub(crate) fn mouth(self) -> f32 {
+        match self {
+            Self::Off | Self::Tenor => 1.0,
+            Self::Soprano => 1.17,
+            Self::Alto => 1.1,
+            Self::Bass => 0.92,
+        }
+    }
+
+    /// The five bands of a whole mouth for a vowel this singer sings,
+    /// which the `voice` wave is given: where each is and how wide, in
+    /// hertz. They are the formants measured on singers of each voice,
+    /// as the tables of sung vowels give them; a tenor's stand for no
+    /// one in particular. The first two bands of a soprano's « a »,
+    /// « o » and « u » are not the tables': they are those that give
+    /// the first harmonics of nine women recorded holding notes from
+    /// G4 to G5, found by trying the mouth as it is shaped here
+    /// against them. The tables' gave an « a » whose second harmonic
+    /// stood 18 dB over the first at G4 and 10 at C5, where the
+    /// singers' stands 5 over and level; and an « o » level with its
+    /// first at C5 and E5, where theirs is 5 and 11 under. The three highest of a man's sit close
+    /// together near 3 kHz, which is the ring a trained voice carries
+    /// over an orchestra with. `None` for no vowel.
+    pub(crate) fn sung(self, vowel: Vowel) -> Option<[(f32, f32); 5]> {
+        let bands = |hertz: [f32; 5], wide: [f32; 5]| {
+            let mut bands = [(0.0, 0.0); 5];
+            for (band, pair) in bands.iter_mut().zip(hertz.into_iter().zip(wide)) {
+                *band = pair;
+            }
+            Some(bands)
+        };
+        match (self, vowel) {
+            (_, Vowel::Off) => None,
+            (Self::Soprano, Vowel::A) => bands(
+                [680.0, 1150.0, 2900.0, 3900.0, 4950.0],
+                [136.0, 90.0, 120.0, 130.0, 140.0],
+            ),
+            (Self::Soprano, Vowel::E) => bands(
+                [350.0, 2000.0, 2800.0, 3600.0, 4950.0],
+                [60.0, 100.0, 120.0, 150.0, 200.0],
+            ),
+            (Self::Soprano, Vowel::I) => bands(
+                [270.0, 2140.0, 2950.0, 3900.0, 4950.0],
+                [60.0, 90.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Soprano, Vowel::O) => bands(
+                [540.0, 920.0, 2830.0, 3800.0, 4950.0],
+                [70.0, 184.0, 100.0, 130.0, 135.0],
+            ),
+            (Self::Soprano, Vowel::U) => bands(
+                [325.0, 700.0, 2700.0, 3800.0, 4950.0],
+                [50.0, 233.0, 170.0, 180.0, 200.0],
+            ),
+            (Self::Alto, Vowel::A) => bands(
+                [800.0, 1150.0, 2800.0, 3500.0, 4950.0],
+                [80.0, 90.0, 120.0, 130.0, 140.0],
+            ),
+            (Self::Alto, Vowel::E) => bands(
+                [400.0, 1600.0, 2700.0, 3300.0, 4950.0],
+                [60.0, 80.0, 120.0, 150.0, 200.0],
+            ),
+            (Self::Alto, Vowel::I) => bands(
+                [350.0, 1700.0, 2700.0, 3700.0, 4950.0],
+                [50.0, 100.0, 120.0, 150.0, 200.0],
+            ),
+            (Self::Alto, Vowel::O) => bands(
+                [450.0, 800.0, 2830.0, 3500.0, 4950.0],
+                [70.0, 80.0, 100.0, 130.0, 135.0],
+            ),
+            (Self::Alto, Vowel::U) => bands(
+                [325.0, 700.0, 2530.0, 3500.0, 4950.0],
+                [50.0, 60.0, 170.0, 180.0, 200.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::A) => bands(
+                [650.0, 1080.0, 2650.0, 2900.0, 3250.0],
+                [80.0, 90.0, 120.0, 130.0, 140.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::E) => bands(
+                [400.0, 1700.0, 2600.0, 3200.0, 3580.0],
+                [70.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::I) => bands(
+                [290.0, 1870.0, 2800.0, 3250.0, 3540.0],
+                [40.0, 90.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::O) => bands(
+                [400.0, 800.0, 2600.0, 2800.0, 3000.0],
+                [40.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Off | Self::Tenor, Vowel::U) => bands(
+                [350.0, 600.0, 2700.0, 2900.0, 3300.0],
+                [40.0, 60.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Bass, Vowel::A) => bands(
+                [600.0, 1040.0, 2250.0, 2450.0, 2750.0],
+                [60.0, 70.0, 110.0, 120.0, 130.0],
+            ),
+            (Self::Bass, Vowel::E) => bands(
+                [400.0, 1620.0, 2400.0, 2800.0, 3100.0],
+                [40.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Bass, Vowel::I) => bands(
+                [250.0, 1750.0, 2600.0, 3050.0, 3340.0],
+                [60.0, 90.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Bass, Vowel::O) => bands(
+                [400.0, 750.0, 2400.0, 2600.0, 2900.0],
+                [40.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+            (Self::Bass, Vowel::U) => bands(
+                [350.0, 600.0, 2400.0, 2675.0, 2950.0],
+                [40.0, 80.0, 100.0, 120.0, 120.0],
+            ),
+        }
     }
 }
 
@@ -447,6 +614,11 @@ pub struct Patch {
     /// and half an octave duller, at its fullest past its middle. Only a
     /// note that lasts swells; a short one is played as it was.
     pub swell: f32,
+    /// For a voice: how loud the breath it takes before a phrase is,
+    /// `1` being a singer's as measured, some twenty decibels under the
+    /// phrase. `0`, and it takes none. Where the breaths fall is the
+    /// piece's business: see [`Breath`].
+    pub inhale: f32,
     /// Seconds the level of a held note takes to fall from where it was
     /// struck to what `sustain` holds it at, counted from its start.
     pub decay: f32,
@@ -475,6 +647,17 @@ pub struct Patch {
     /// The vowel its sound is given, if any: a voice rather than a
     /// synthesiser.
     pub vowel: Vowel,
+    /// The vowels it goes on to after that one, a note each, and round
+    /// again: its mouth moves from one to the next. The first `Off` ends
+    /// them, and with none it keeps to `vowel`.
+    pub after: [Vowel; VOWELS_MOST - 1],
+    /// Who sings, if its vowel is a singer's: see [`Singer`].
+    pub singer: Singer,
+    /// How unsteady its pitch is, from `0`, exactly on the note, to `1`:
+    /// it wanders a few cents either side, slowly, and a note that is
+    /// not slid into starts a little under and comes up, as a voice
+    /// does.
+    pub drift: f32,
     /// The shape of its oscillators.
     pub wave: Wave,
     /// For a square wave: the share of each cycle it spends up, from
@@ -954,7 +1137,9 @@ pub(crate) enum Setting {
     Vibrato,
     VibratoRate,
     VibratoDelay,
+    Drift,
     Swell,
+    Inhale,
     Decay,
     Sustain,
     Detune,
@@ -1007,7 +1192,7 @@ pub(crate) enum Setting {
 }
 
 impl Setting {
-    pub(crate) const NAMED: [(&'static str, Self); 63] = [
+    pub(crate) const NAMED: [(&'static str, Self); 65] = [
         ("cutoff", Self::Cutoff),
         ("opening", Self::Opening),
         ("closing", Self::Closing),
@@ -1021,7 +1206,9 @@ impl Setting {
         ("vibrato", Self::Vibrato),
         ("vibrato_rate", Self::VibratoRate),
         ("vibrato_delay", Self::VibratoDelay),
+        ("drift", Self::Drift),
         ("swell", Self::Swell),
+        ("inhale", Self::Inhale),
         ("decay", Self::Decay),
         ("sustain", Self::Sustain),
         ("detune", Self::Detune),
@@ -1097,7 +1284,8 @@ impl Setting {
             Self::Vibrato => (0.0, 0.05),
             Self::VibratoRate => (0.5, 12.0),
             Self::VibratoDelay => (0.0, 8.0),
-            Self::Swell | Self::Sustain => (0.0, 1.0),
+            Self::Swell | Self::Sustain | Self::Drift => (0.0, 1.0),
+            Self::Inhale => (0.0, 4.0),
             Self::Decay => (0.005, 10.0),
             Self::Detune => (0.0, 50.0),
             Self::Voices => (1.0, 7.0),
@@ -1349,7 +1537,9 @@ impl Sounds {
             Setting::Vibrato => &mut patch.vibrato,
             Setting::VibratoRate => &mut patch.vibrato_rate,
             Setting::VibratoDelay => &mut patch.vibrato_delay,
+            Setting::Drift => &mut patch.drift,
             Setting::Swell => &mut patch.swell,
+            Setting::Inhale => &mut patch.inhale,
             Setting::Decay => &mut patch.decay,
             Setting::Sustain => &mut patch.sustain,
             Setting::Detune => &mut patch.detune,
@@ -1471,6 +1661,7 @@ impl Default for Sounds {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            inhale: 0.0,
             decay: 0.3,
             sustain: 1.0,
             pump: 0.0,
@@ -1479,6 +1670,9 @@ impl Default for Sounds {
             detune: 0.0,
             voices: 2.0,
             vowel: Vowel::Off,
+            after: [Vowel::Off; VOWELS_MOST - 1],
+            singer: Singer::Off,
+            drift: 0.0,
             wave: Wave::Saw,
             width: 0.5,
             ratio: 1.0,
@@ -1544,6 +1738,7 @@ impl Default for Sounds {
             vibrato_rate: 5.2,
             vibrato_delay: 0.5,
             swell: 0.0,
+            inhale: 0.0,
             decay: 0.3,
             sustain: 1.0,
             pump: 0.0,
@@ -1553,6 +1748,9 @@ impl Default for Sounds {
             detune: 8.0,
             voices: 2.0,
             vowel: Vowel::Off,
+            after: [Vowel::Off; VOWELS_MOST - 1],
+            singer: Singer::Off,
+            drift: 0.0,
             wave: Wave::Saw,
             width: 0.5,
             ratio: 1.0,
@@ -1631,6 +1829,7 @@ impl Default for Sounds {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                inhale: 0.0,
                 decay: 0.3,
                 sustain: 1.0,
                 pump: 1.0,
@@ -1639,6 +1838,9 @@ impl Default for Sounds {
                 detune: 0.0,
                 voices: 2.0,
                 vowel: Vowel::Off,
+                after: [Vowel::Off; VOWELS_MOST - 1],
+                singer: Singer::Off,
+                drift: 0.0,
                 wave: Wave::Saw,
                 width: 0.5,
                 ratio: 1.0,
@@ -1706,6 +1908,7 @@ impl Default for Sounds {
                 vibrato_rate: 5.2,
                 vibrato_delay: 0.5,
                 swell: 0.0,
+                inhale: 0.0,
                 decay: 0.3,
                 sustain: 1.0,
                 pump: 1.0,
@@ -1714,6 +1917,9 @@ impl Default for Sounds {
                 detune: 14.0,
                 voices: 3.0,
                 vowel: Vowel::Off,
+                after: [Vowel::Off; VOWELS_MOST - 1],
+                singer: Singer::Off,
+                drift: 0.0,
                 wave: Wave::Saw,
                 width: 0.5,
                 ratio: 1.0,
@@ -2031,6 +2237,74 @@ pub(crate) struct Home {
     pub scale: Option<Scale>,
 }
 
+/// A breath a voice takes before a phrase. No one writes it: it is
+/// placed where a singer takes one, once the piece is read, on the
+/// lines whose sound is a `voice` wave that asks for it with `inhale`.
+///
+/// Measured on 2026-12-03 in the 272 silences between two phrases of
+/// 119 sung excerpts, by twenty singers: a breath lasts 0.20 s, 0.15
+/// to 0.28 for most, and ends 0.11 s before the note. The silences
+/// are 0.4 to 0.8 s long. How long a breath lasts hardly follows the
+/// phrase to come, 0.20 of a correlation, so it is one length here.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Breath {
+    /// The line that takes it, and where its track is among the
+    /// section's, and which version of it.
+    pub layer: Layer,
+    pub track: usize,
+    pub version: usize,
+    /// The step of that track it starts on, in the steps the section
+    /// is counted in, and how long after it, in seconds.
+    pub at: usize,
+    pub late: f64,
+}
+
+impl Breath {
+    /// How long a breath lasts, in seconds.
+    pub(crate) const SECONDS: f64 = 0.2;
+    /// The silence between its end and the note, in seconds.
+    const BEFORE: f64 = 0.1;
+    /// The shortest silence a breath is taken in, in seconds: under
+    /// it a singer goes on, and detached notes are not each breathed
+    /// before.
+    const REST: f64 = 0.4;
+
+    /// The breaths of one line on one track, which comes round every
+    /// `track.length` steps of `step` seconds: one before each note
+    /// that follows a silence long enough. The silence before the
+    /// first note runs back through the end of the track, as the track
+    /// does when it comes round.
+    fn before(layer: Layer, track: &Track, step: f64, mut found: impl FnMut(usize, f64)) {
+        let notes = || {
+            track.marks.iter().filter(
+                move |mark| matches!(mark.what, What::Note { layer: of, .. } if of == layer),
+            )
+        };
+        let Some(last) = notes().map(|mark| mark.at + mark.steps).max() else {
+            return;
+        };
+        let whole = track.length as f64 * step;
+        // Where the line last stopped sounding, in steps from the
+        // start of the track: before its first note, that is the end
+        // of the pass before.
+        let mut ended = last as f64 - track.length as f64;
+        let mut starts: Vec<&Mark> = notes().collect();
+        starts.sort_by_key(|mark| mark.at);
+        for mark in starts {
+            let silence = (mark.at as f64 - ended) * step;
+            if silence >= Self::REST {
+                let from = mark.at as f64 * step - Self::BEFORE - Self::SECONDS;
+                let from = from.rem_euclid(whole);
+                // On the step it reaches but for a rounding, not at the
+                // very end of the one before.
+                let at = ((from / step + 1e-9) as usize).min(track.length - 1);
+                found(at, (from - at as f64 * step).max(0.0));
+            }
+            ended = ended.max((mark.at + mark.steps) as f64);
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Section {
     pub name: String,
@@ -2070,6 +2344,9 @@ pub(crate) struct Section {
     /// spans, each as long as the slice it says. It repeats as a track
     /// does.
     pub again: Option<Track>,
+    /// The breaths its voices take, which no one writes: the piece
+    /// places them once it is read, with [`Piece::breathe`].
+    pub breaths: Vec<Breath>,
     /// How loud each of the piece's generated parts is here, by its place
     /// in the score: `0` is out, `1` as the part says. A part this does
     /// not reach plays as it says.
@@ -2551,6 +2828,41 @@ pub struct Piece {
 }
 
 impl Piece {
+    /// Places the breaths of the piece's voices: on each line, of the
+    /// five or of the piece's own, whose sound is a `voice` wave with an
+    /// `inhale`, one before every phrase, in every section and every
+    /// version of its track.
+    /// A piece with no such sound is left as it is. The tempo is the
+    /// section's: where it moves, a breath is placed as if it did not.
+    pub(crate) fn breathe(&mut self) {
+        let sounds = self.sounds;
+        for section in &mut self.sections {
+            section.breaths.clear();
+            let step = 15.0 / section.tempo / section.fine as f64;
+            for layer in Layer::EVERY {
+                let patch = sounds.patch(layer);
+                if !sounds.has(layer) || patch.wave != Wave::Voice || patch.inhale <= 0.0 {
+                    continue;
+                }
+                for (place, line) in section.tracks.iter().enumerate() {
+                    for (version, track) in line.versions.iter().enumerate() {
+                        let mut found = Vec::new();
+                        Breath::before(layer, track, step, |at, late| found.push((at, late)));
+                        section
+                            .breaths
+                            .extend(found.into_iter().map(|(at, late)| Breath {
+                                layer,
+                                track: place,
+                                version,
+                                at,
+                                late,
+                            }));
+                    }
+                }
+            }
+        }
+    }
+
     /// Whether the piece ends after its last section, having said
     /// `repeat no`, where every other piece comes round for ever. It then
     /// lasts what [`Piece::pass_seconds`] says of one pass.
@@ -2652,6 +2964,7 @@ impl Piece {
                 harmony: None,
                 pedal: None,
                 again: None,
+                breaths: Vec::new(),
                 parts: Vec::new(),
                 drone: 0.0,
                 band: [0.0; PLAYERS],
@@ -3637,6 +3950,19 @@ impl Playhead {
             if let Some(mark) = down {
                 out.push(Event::Pedal {
                     seconds: lasting(mark.steps.min(section.steps - now)),
+                });
+            }
+        }
+        // The breaths its voices take on this step, each on the version
+        // of its track picked for this pass.
+        for breath in &section.breaths {
+            let line = &section.tracks[breath.track];
+            let picked = self.picked[breath.track] % line.versions.len();
+            if breath.version == picked && breath.at == self.step % line.versions[picked].length {
+                out.push(Event::Breath {
+                    layer: breath.layer,
+                    seconds: Breath::SECONDS,
+                    late: breath.late,
                 });
             }
         }

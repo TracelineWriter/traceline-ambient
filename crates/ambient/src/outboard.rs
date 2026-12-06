@@ -223,6 +223,14 @@ impl PartPlayer {
         }
     }
 
+    /// Has a line's own synthesiser draw a breath, `late` seconds from
+    /// now and for `seconds`. An instrument draws none.
+    pub(crate) fn inhale(&mut self, seconds: f64, late: f64) {
+        if let Sound::Synth(synth) = &mut self.sound {
+            synth.inhale(seconds, late);
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn with(
         outboard: Outboard,

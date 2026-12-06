@@ -1206,7 +1206,9 @@ filter that opens when a note starts and closes as it dies.
 | `vibrato` | How far the pitch wavers on a held note, as a ratio. 0.006 is about ten cents | 0 to 0.05 | 0 | 0 | 0.006 |
 | `vibrato_rate` | How many times a second it wavers. A player's is between 5 and 6; slower is a wide, old-fashioned waver | 0.5 to 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Seconds a note is held before its waver is all there. A long delay keeps the waver for the notes that last | 0 to 8 | 0.5 | 0.5 | 0.5 |
+| `drift` | How unsteady the pitch is, as a voice's: it wanders a few cents either side of the note, slowly, and a note that is not slid into starts a little under and comes up. 0 is exactly on the note; 0.5 is a singer; 1 is unsure | 0 to 1 | 0 | 0 | 0 |
 | `swell` | How much a held note swells and falls back, as a bow or a breath leans into it. 0 holds it level; 1 starts it at half its level and duller | 0 to 1 | 0 | 0 | 0 |
+| `inhale` | For a `voice` wave: how loud the breath it draws before each phrase is. 0, and it draws none; 1 is a singer's, some twenty decibels under the phrase | 0 to 4 | 0 | 0 | 0 |
 | `decay` | Seconds the level of a held note takes to fall to what `sustain` holds it at, counted from its start. It says nothing while `sustain` is 1 | 0.005 to 10 | 0.3 | 0.3 | 0.3 |
 | `sustain` | The share of its level a note is held at once it has fallen. 1 holds all of it: the note does not fall while it is held. 0 lets it die away under the hand: a note struck, not held | 0 to 1 | 1 | 1 | 1 |
 | `detune` | How far apart its two oscillators are tuned, in cents. A few cents make them beat slowly against each other, which gives the sound its body; 0 is one oscillator alone, thin and still | 0 to 50 | 0 | 0 | 8 |
@@ -1333,6 +1335,117 @@ vowel is a choice and not a number, so no curve moves it. It tells most on
 a sound rich in harmonics: a sawtooth, several `voices`, a low or middle
 note; a high note has too few harmonics to fill a mouth.
 
+A voice may go **from vowel to vowel**: `vowel a o u` gives the first note
+« a », the next « o », the next « u », and round again, up to eight. The
+mouth moves from one to the next in a few hundredths of a second under a
+note that starts while another sounds, as it does inside a word; after a
+silence it is there as the note starts. Each pass of a section starts from
+the first again, so the vowels fall on the same notes every time. `off`
+is not one of them: it stands alone. The strings keep to one vowel. On the
+pad, and on a line of the piece's own, which have a few notes to
+themselves, each of those goes round for itself.
+
+**`singer`** says who sings: `soprano`, `alto`, `tenor` or `bass`, and
+`singer off`, the default, for no one. It needs a vowel. A singer has a
+mouth of their own size, a tenor's being the one the vowels are written
+for, a bass's larger and darker, an alto's and a soprano's smaller and
+brighter. And a singer opens the mouth going up: the first band of the
+vowel never stays under the note, it follows it, and the two above keep
+their distance. Without that a note above the first band has nothing of
+itself let through, which is the thin top of a bare vowel; with it a high
+note keeps its body, and every vowel leans towards « a » at the top, as a
+soprano's do. The mouth moves to its new shape as it does between two
+vowels.
+
+Neither makes a voice louder: a mouth is still tuned to each note. A voice
+that rises in power is written with curves, as any line is: its `level`,
+its `cutoff`, which is how open the throat is, and its `vibrato`.
+
+```text
+[sound lead]
+voices 1
+detune 0
+vowel u o a
+singer soprano
+drift 0.5
+noise 0.08
+swell 0.4
+
+[rise]
+bars 8
+lead.level: 0.45 > 1.3
+lead.cutoff: 1400 > 5000
+lead.vibrato: 0.003 > 0.012
+```
+
+All of that is a mouth laid on a synthesiser's sound: three slices of a
+sawtooth. **`wave voice`** is nearer a voice, and is made for a vowel and
+a singer:
+
+- **Its cords** are a singer's and not an oscillator's. A sawtooth has all
+  of its top however it is played; a voice sung softly has little above
+  its note, and sung hard has all of it. How hard it sings is how loud the
+  note is: its strength as written, soft, plain or accented, the `level`
+  of the sound and a curve on it, and a `swell`. A note that starts
+  from silence has its top a little after its body, in a fifth of a
+  second, as a singer's does; a note linked to the one before does
+  not, nor one that starts an instant after the last: it takes the
+  silence of a breath. A voice that rises in
+  power then needs no curve on its `cutoff`: leave the filter open, at
+  8000 or more with an `opening` of 0, and move its `level`.
+- **Its breath** is its `noise`, in puffs, one each time the cords open,
+  and half as much again at its softest as at its hardest.
+- **It breathes in before a phrase** if its sound says `inhale`. No
+  one writes the breaths: once the piece is read, one is placed before
+  every note that follows a silence of four tenths of a second or
+  more, a fifth of a second long and over a tenth of a second before
+  the note, as singers' are, measured. Detached notes are not each
+  breathed before: their silences are too short. A breath is as loud
+  before a soft phrase as before a loud one, and `inhale` says how
+  loud; a curve may move it, from a value the sound sets above 0. A
+  line the piece declares for itself breathes as one of the five does,
+  unless an instrument plays it. A phrase that starts a piece has one
+  only after a rest written before it.
+- **Its pitch is never quite regular**: it trembles by a few cents, too
+  little to be heard as a pitch, and its `vibrato` goes now a little
+  faster and shallower, now slower and deeper. `drift` is still what has
+  it wander and come up to a note.
+- **Its notes are linked**: from a note still sounding its pitch
+  travels to the next in a few hundredths of a second, a little past
+  it and back, and its waver goes on, whether or not the note is marked as slid. Only a note that
+  starts in silence is struck. A `glide` is still what a marked note
+  takes.
+- **Its mouth is whole**: five bands, one after the other as a throat, a
+  mouth and lips are, each as wide as a singer's, in place of three
+  slices side by side. Nothing is cut out between them, and a little
+  air is let by above the last. The first is kept a third above the
+  note at the least: on the note itself it would let that one harmonic
+  through and little else, a flute. Above a high C it comes nearly
+  onto the note all the same, as a soprano's does up there, where the
+  octave above would otherwise sound over the note. On `a` the second rises a little
+  with it, as a dropped jaw raises both; on the other vowels it stays
+  where it is, and the note stands further above its second harmonic
+  the higher it is, as measured on singers. A soprano's `a`, `o` and
+  `u` have the first two bands that give the harmonics of nine women
+  recorded, from G4 to G5. From E5 to G5 the second band of `o` and of
+  `u` comes nearly onto the first, and the note stands far above
+  its second harmonic at the top, as theirs does. And it rings near
+  3 kHz whatever
+  the vowel, far more the harder the note is sung and more the more
+  open the vowel, as a singer does,
+  and has more air above with it: sung softly it is dark. An
+  `u` and an `o` leave next to nothing up there by themselves. They
+  are the
+  bands measured on singers of each voice, so a `singer` is no longer a
+  size but a mouth of their own; the three highest of a tenor and of a
+  bass sit close together near 3 kHz, the ring of a trained voice.
+  Without a `singer` it is a tenor's. Without a `vowel` there is no
+  mouth, and the wave is its cords alone.
+
+Its `voices` and `detune` are several singers on one line. What the
+other waves have for themselves, `width`, `ratio`, `scan`, says nothing
+to it.
+
 `[sound strings]` has five settings, and takes a `vowel` as well: with
 one, the string machine is a choir. It may also name an instrument that
 plays its chords in place of the machine: see
@@ -1357,6 +1470,7 @@ before anything is done to it. `wave` chooses it:
 | `sine` | no harmonic at all | a pure tone: a whistle, a sub-bass, a bell with an `interval` |
 | `fm` | a pure tone whose pitch another pure tone bends, many times a cycle | struck things: an electric piano, bells, glass, a bass with metal in it |
 | `table` | one cycle read from a row of shapes that are kin, anywhere between two of them | held things that move: a pad whose colour travels, a voice that opens, an organ filling out |
+| `voice` | the cords of a singer: every harmonic, with its top let through the harder a note is sung, a breath, and a pitch that is never quite regular | a sung line, with a `vowel` and a `singer`: see above |
 
 It is a choice and not a number, so no curve moves it. The settings that
 go with it are numbers, and curves do move them: `sequence.width:

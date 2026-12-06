@@ -23,8 +23,8 @@ use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
 use crate::piece::{
-    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Like, Pass, Patch, Played, Sounds, Table, Vowel,
-    Wave, WindProfile,
+    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Like, Pass, Patch, Played, Singer, Sounds, Table,
+    Vowel, Wave, WindProfile,
 };
 use crate::piece::{PAN_LEAD, PAN_LEAD2, PAN_SEQUENCE, PAN_SEQUENCE2};
 use crate::rng::Rng;
@@ -170,7 +170,9 @@ impl Saw {
     /// to round. Each is scaled to be about as loud as the sawtooth, so
     /// that changing a sound's shape does not change its place in the mix.
     fn shaped(&mut self, step: f32, wave: Wave, width: f32) -> f32 {
-        if wave == Wave::Saw {
+        // The `voice` wave is a sawtooth here: what makes it a voice is
+        // done to it afterwards, where a synthesiser plays it.
+        if wave == Wave::Saw || wave == Wave::Voice {
             return self.tick(step);
         }
         let t = self.phase;
@@ -179,7 +181,7 @@ impl Saw {
             self.phase -= 1.0;
         }
         match wave {
-            Wave::Saw => 0.0,
+            Wave::Saw | Wave::Voice => 0.0,
             Wave::Square => {
                 // Up for `width` of the cycle, down for the rest, less
                 // what that leaves it off-centre.
@@ -719,73 +721,733 @@ fn vowel_level(vowel: Vowel) -> f32 {
     }
 }
 
-/// The mouth: three narrow bands, side by side, that a sound is passed
-/// through to be given a vowel.
+/// Seconds a singer's mouth takes to go most of the way from one shape
+/// to the next: from a vowel to another, or opening after a note that
+/// rises. About what a mouth takes between two vowels of a word.
+const MOUTH_GLIDE: f32 = 0.07;
+
+/// How many frames go by between two settings of a mouth that moves.
+const MOUTH_EVERY: u32 = 8;
+
+/// How many times higher than the band below it a band is kept at the
+/// least, once a singer's first band has followed a note up: two bands
+/// on one another would be one, twice as loud.
+const MOUTH_APART: f32 = 1.25;
+
+/// How near its shape a moving mouth is counted as there, in hertz.
+const MOUTH_THERE: f32 = 0.5;
+
+// The `voice` wave: what it takes from singing.
+//
+// A synthesiser on the `voice` wave is a singer alone: cords, which are
+// a sawtooth under a top, then a whole mouth of five bands one after
+// the other. Each rule below was taken from recordings of singers held
+// beside the voice, or from what is written on singing, and each has
+// one owner, named here; the figures and where they come from are on
+// that owner. What the author's ear said of each is in the roadmap.
+//
+// How hard it sings. One number, the effort, from 0 to 1: the strength
+// of the note, the level of the part and how far a swelling note has
+// swollen. It is counted in `Mono::tick` and everything that follows
+// strength is read from it.
+//
+// - While a note is held the effort is what the note was asked for,
+//   not how loud it has got to: a note that brightens as it grows
+//   louder starts as a flute's.
+// - The top of a voice that starts from silence comes a little after
+//   its body, and a silence as long as a breath takes it away again:
+//   [`TOP_STARTS`], [`TOP_COMES`] and [`TOP_GOES`]. A note linked to
+//   the one before, or let go for an instant, has little of it.
+// - Sung softly a voice has little above its note, sung hard all of
+//   it: the top over the cords, [`CORDS_SOFT`] to [`CORDS_OPEN`].
+// - Sung softly it has more breath, and the breath comes in puffs, one
+//   to each turn of the cords: [`BREATH_SOFT`].
+// - Cords that barely close damp what rings above them: sung softly,
+//   the bands of the mouth from the third up are blunter and the air
+//   above them less, [`MOUTH_SOFT`], [`AIR_SOFT`] and [`AIR_HARD`], in
+//   `Mouth::press`.
+//
+// The mouth, in `Mouth::shape`.
+//
+// - Its five bands are a singer's, by voice and by vowel:
+//   `Singer::sung`.
+// - Going up, a singer keeps the first band over the note, by opening
+//   the mouth: [`MOUTH_OVER`], a little nearer on a high « u »:
+//   [`over`]. A band on the note itself leaves one harmonic, a
+//   flute's. Above a high C it comes onto the note all the same, as
+//   a soprano's does, and the note stands over its octave:
+//   [`OVER_TOP`].
+// - A mouth opened so rings less: [`MOUTH_OPENED`].
+// - On « a » the second band rises a little with the first; on the
+//   other vowels it stays where it is, and the second harmonic falls
+//   under the first as the note rises: [`follows`] and
+//   [`MOUTH_FOLLOWED`].
+// - The first two bands of a soprano's « a », « o » and « u » are
+//   those that give the harmonics of singers recorded:
+//   `Singer::sung`.
+// - Two bands never sit on one another: [`MOUTH_APART`]. On « o » and
+//   « u » the second comes nearly onto the first from E5 to G5, and
+//   the note stands far over its second harmonic at the top, as
+//   singers' does: [`nears`] and [`high`].
+// - A singer has a ring near 3 kHz whatever the vowel, a peak with a
+//   hollow under it, more of it the harder they sing and the more
+//   open the vowel: [`RING_SHARP`], [`RING_SOFT`], [`RING_HARD`] and
+//   [`RING_OPEN`].
+// - A voice has a little air above its last band: [`MOUTH_AIR`].
+// - The mouth moves from one vowel to the next; it does not jump.
+//
+// The pitch.
+//
+// - A voice never jumps from a note still sounding to the next. It
+//   carries its pitch there in some 60 ms and goes a little past the
+//   note before settling, whether or not the note is marked as slid
+//   into; its waver goes on through the link, and the note is not
+//   struck again: [`LINK_RATE`] and [`LINK_DAMPING`], in `Mono::tick`.
+// - A note that starts from silence starts a little under and comes
+//   up, and a held note wanders a few cents: the part's `drift`, with
+//   [`SCOOP_CENTS`] and [`DRIFT_CENTS`].
+// - A voice's pitch also sways two to four times a second, and it is
+//   less steady under a waver than without one: [`SWAY_CENTS`] and
+//   [`SWAY_WAVER`], in `Mono::unsteady`.
+// - The top of a voice goes up and down with its waver, up as the
+//   pitch goes up: [`WAVER_TOP`].
+// - The waver is never quite regular, now faster, now slower, now
+//   shallower, now deeper, each apart from the other, on a pitch that
+//   trembles: [`VIBRATO_UNEVEN`],
+//   [`VIBRATO_UNEVEN_DEPTH`] and [`TREMOR_CENTS`].
+//
+// What the piece decides, and the engine does not: how wide and how
+// fast the waver is and how late it comes; which vowels, in what
+// order; how fast a note comes up and lets go. A phrase ends in a
+// silence written in the piece, where a singer breathes: a note
+// written up to the next one is linked to it, however far the leap.
+// Detached notes are written short, with a silence after each, and a
+// sound that lets go at once.
+//
+// Measured on singers and not here: a waver that widens through a soft
+// note; a note started from above as often as from under; a waver
+// whose turns are not a pure curve; a pitch that
+// leans the other way just before a note changes; a leap carried more
+// slowly than a step. And the cords are not a pulse with a time shut
+// and a time open, nothing says a consonant, and the vowels go round
+// in an order where words would be written under the notes.
+
+/// The cords of the `voice` wave. A sawtooth has every harmonic at full
+/// strength however it is played; a voice sung softly has little above
+/// its note and a voice sung hard has all of it. The sound is passed
+/// under a top that stands [`CORDS_SOFT`] hertz above the note at no
+/// effort, and at [`CORDS_OPEN`] hertz at full effort. The first was
+/// 300 at first, and the author heard a flute in the low and middle
+/// notes: a soft voice still has its harmonics up to two kilohertz or
+/// so, where a flute has its note and little else.
+const CORDS_SOFT: f32 = 1_600.0;
+const CORDS_OPEN: f32 = 7_000.0;
+/// How much of its effort a voice has in the first instant of a note
+/// that starts from silence, how many seconds it takes to have it
+/// all, and how many seconds of silence take it all away again. The
+/// level of the note is not touched: its body is there as its
+/// `attack` says, and its top comes after.
+///
+/// Measured on 35 loud held notes of nine singers: what they have
+/// under 1.5 kHz is within 3 dB of what it will be after 0.11 s, what
+/// they have from 2.5 to 4 kHz after 0.21 s; 20 ms in, the first is
+/// 8 dB under and the second 16, and 80 ms in, 5 and 10. The voice
+/// had both there in 25 ms. With these two its top is 14, 11, 7 and 3
+/// dB under at 20, 40, 80 and 150 ms, and there in 0.15 s. Heard on
+/// the syllables of an aria, against a top there at once: less of a
+/// flute, and kept. A body that comes as slowly as theirs was heard
+/// too, an `attack` of 0.08, and not kept.
+///
+/// It went with the age of the note first, and every syllable let go
+/// before the next started dark again: three notes of 0.16 s, 0.05 s
+/// apart, had 6 dB less from 2.5 to 4 kHz than the same note held, and
+/// the author heard the first notes as a flute's still. A singer does
+/// not start again from nothing between two syllables. The silence
+/// that takes the top away is that of a breath, measured at 0.2 s and
+/// more between two phrases.
+const TOP_STARTS: f32 = 0.5;
+const TOP_COMES: f32 = 0.2;
+const TOP_GOES: f32 = 0.4;
+
+/// How many times more breath a voice has at no effort than at full
+/// effort, where it has what its `noise` says.
+const BREATH_SOFT: f32 = 1.6;
+/// What is uneven in a voice. Its mood is sent somewhere new every
+/// [`MOOD_EVERY`] seconds and takes [`MOOD_SLOW`] to get there; its
+/// waver goes that share faster or slower with it. How deep the waver
+/// is moves by that share too, at the same moments and by a chance of
+/// its own: one mood for both made every faster turn a narrower one,
+/// a waver that tightens, which the author heard as too fast when a
+/// held note ended. Measured turn by turn on nine singers, a faster
+/// turn is hardly a narrower one, by -0.1 to -0.2 where 1 is always;
+/// the voice had -0.87, and has -0.26. Its tremor is sent somewhere new every
+/// [`TREMOR_EVERY`] seconds, and moves the pitch by that many cents
+/// either side at the most: too little to be heard as a pitch, enough
+/// for the sound not to stand still.
+const MOOD_EVERY: f32 = 0.43;
+const MOOD_SLOW: f32 = 0.3;
+const VIBRATO_UNEVEN: f32 = 0.08;
+const VIBRATO_UNEVEN_DEPTH: f32 = 0.35;
+const TREMOR_EVERY: f32 = 0.023;
+const TREMOR_SLOW: f32 = 0.012;
+const TREMOR_CENTS: f32 = 5.0;
+/// The sway of a voice: what its pitch does between its slow wander and
+/// its waver, two to four times a second. It is sent somewhere new
+/// every [`SWAY_EVERY`] seconds, takes [`SWAY_SLOW`] to get there, and
+/// moves the pitch by [`SWAY_CENTS`] either side at the most at a
+/// `drift` of `1`. And a voice that wavers is less steady than one
+/// that does not: its wander and its sway are [`SWAY_WAVER`] times
+/// wider for each part of the pitch its waver takes.
+///
+/// Measured on nine singers holding a note, the pitch split by how
+/// fast it moves: under 2 turns a second it moves by 10 cents, and
+/// from 2 to 4 by 9, where the voice had 3.3 and 3.6; sung with no
+/// waver they have 4.3 and 3.9, the voice 2.0 and 1.0. A turn of their
+/// waver is 5% longer or shorter than the next and 13 to 17% wider or
+/// narrower, the voice's 3% and 8%. A pitch that still is a flute's.
+/// With these a fifth wider, at the `drift` of 0.5 a piece gives a
+/// singer, the voice had 11 and 9 to 12 under a waver, 5.1 and 3.7
+/// without. Heard so, it was better; neither out of tune nor unsure,
+/// said the author, and it could move a little less: it has 8 and 7
+/// under a waver.
+const SWAY_EVERY: f32 = 0.13;
+const SWAY_SLOW: f32 = 0.055;
+const SWAY_CENTS: f32 = 26.0;
+const SWAY_WAVER: f32 = 25.0;
+/// The top of a voice goes up and down with its waver. What the cords
+/// give above [`WAVER_TOP_FROM`] times the note is that many times
+/// stronger or weaker for each part the waver moves the pitch, so by
+/// [`WAVER_TOP`] times 0.05 at the widest waver a piece can ask for.
+///
+/// Measured on nine singers holding a C5 loud, with a waver of 80 to 90
+/// cents either side: what lies between 2.5 and 4 kHz moves by 2 dB
+/// with it, up with the pitch on every vowel, and the voice's by 0.3
+/// to 0.8; with this, by 1.8 to 2.1. The colour of a singer's note
+/// breathes with her waver, and a flute's does not. It starts well
+/// above the note because the first harmonic already moves as theirs
+/// does, by 1 dB, as the note nears the first band of the mouth. Sung
+/// softly, what lies up there is breath, in a singer as in the voice,
+/// and nothing of this was measured.
+const WAVER_TOP: f32 = 7.0;
+const WAVER_TOP_FROM: f32 = 4.0;
+/// What the chance of a voice's unevenness starts from.
+const CORDS_CHANCE: u32 = 0x1B87_3593;
+
+/// An unsteady pitch, at a `drift` of `1`: how many cents it wanders
+/// either side of its note, how often it is sent somewhere else and how
+/// slowly it goes there, in seconds; and how many cents under itself a
+/// note starts, and the seconds it takes to come up. A singer holds a
+/// note within a few cents and reaches it from below.
+const DRIFT_CENTS: f32 = 14.0;
+const DRIFT_EVERY: f32 = 0.31;
+const DRIFT_SLOW: f32 = 0.25;
+const SCOOP_CENTS: f32 = 45.0;
+const SCOOP_SECONDS: f32 = 0.06;
+/// What the chance of an unsteady pitch starts from.
+const DRIFT_CHANCE: u32 = 0x6C8E_9CF5;
+
+/// How a voice carries its pitch from one note to the next when the
+/// first still sounds: as a weight on a spring goes to where it is
+/// pulled, at [`LINK_RATE`] radians a second and damped by
+/// [`LINK_DAMPING`], which takes it there in some 60 ms, a seventh of
+/// the step past the note, and back. The two figures are those of a
+/// published model of the pitch of sung notes (Saitou, Unoki and Akagi,
+/// 2005), whose authors found that going past the note counts more for
+/// the ear than any other movement of a singer's pitch.
+///
+/// Measured here on nine singers over 3246 links of scales and
+/// arpeggios: the pitch goes from a fifth of the way to four fifths in
+/// 40 to 50 ms whatever the length of the notes either side, and the
+/// level dips by a decibel or two. A pitch that is on the next note at
+/// once, under a level that does not move, is a flute's fingers; and
+/// one that goes straight there and stops was heard by the author as
+/// better, and too short.
+const LINK_RATE: f32 = 34.8;
+const LINK_DAMPING: f32 = 0.5422;
+
+/// How many bands a mouth has at the most: three for a vowel laid on a
+/// sound, five for the whole mouth of the `voice` wave.
+const MOUTH_BANDS: usize = 5;
+
+/// The sharpest a band of a whole mouth is. Its bands are as wide as a
+/// singer's, a hundred hertz or so, which high up is sharper than a
+/// filter set every few frames should be asked to ring.
+const MOUTH_SHARPEST: f32 = 16.0;
+
+/// The sharpest a band of a whole mouth is once it has followed a note
+/// up. A band on the note itself lets that one harmonic through many
+/// times stronger than the rest, the more so the sharper it is, and a
+/// note with one harmonic is a flute's. A mouth opened that wide rings
+/// less than one at rest.
+const MOUTH_OPENED: f32 = 3.0;
+
+/// How many times higher than the note the first band of a whole mouth
+/// is kept at the least. On the note itself it lets the note through
+/// far above its second harmonic, twenty decibels and more; a third
+/// above, the two come out nearer one another, and the voice has a
+/// body and a colour. A singer going up keeps the first band a little
+/// over the note in the same way.
+const MOUTH_OVER: f32 = 1.3;
+
+/// How much of the rise of its first band a vowel's second band takes
+/// when a whole mouth opens on a note above it, and the sharpest that
+/// second band then is. A singer going up drops the jaw, and on « a »
+/// the second band rises a little with the first.
+///
+/// It was all of the rise on « a » and « o » and two fifths on « u »,
+/// from what is written on sopranos, and that made one sound of « a »
+/// and « o » from E5 up. Measured on nine singers from G4 to G5, the
+/// second harmonic of « o » falls under the first as the note rises,
+/// 5 dB at C5, 11 at E5 and 16 at G5, as that of « u » does, where
+/// that of « a » stays within 6: their second band stays where it is
+/// on « o » and « u ». With the bands found for a soprano, the three
+/// vowels are the singers' to within 3 dB from G4 to E5.
+fn follows(vowel: Vowel) -> f32 {
+    match vowel {
+        Vowel::A => 0.2,
+        _ => 0.0,
+    }
+}
+const MOUTH_FOLLOWED: f32 = 6.0;
+
+/// How high a note is in the stretch where a closed vowel changes, from
+/// 0 at [`NEAR_FROM`] and under to 1 at [`NEAR_WHOLLY`] and over.
+///
+/// Measured on nine singers, the second harmonic of « o » and « u » is
+/// 11 dB under the first at E5, as a second band left where it is
+/// gives, then 16 and 23 under at G5, which it does not give: it left
+/// both 9 under there. They change what they do between the two notes.
+/// A second singer, one woman holding each vowel on each note, has the
+/// same at G5, 14 and 19 under, and less still at E5.
+fn high(hertz: f32) -> f32 {
+    ((hertz - NEAR_FROM) / (NEAR_WHOLLY - NEAR_FROM)).clamp(0.0, 1.0)
+}
+const NEAR_FROM: f32 = 660.0;
+const NEAR_WHOLLY: f32 = 780.0;
+
+/// How many times higher than the note a vowel's first band is kept
+/// in a whole mouth: [`MOUTH_OVER`], and on « u » [`OVER_CLOSED`] once
+/// the note is [`high`]. With [`nears`] it puts the second harmonic of
+/// « u » 23 dB under the first at G5 and A5, the singers' 23 at G5,
+/// and leaves it 10 under at C5 and E5, where theirs is 10 and 11.
+///
+/// At the very top the band comes nearly onto the note, whatever the
+/// vowel: [`OVER_TOP`], from [`TOP_FROM`] hertz to [`TOP_WHOLLY`]. A
+/// third above the note, it left the octave above an F6 9 dB over the
+/// note itself and level with a D6, where a soprano recorded in 1953
+/// has it 8 and 9 dB under: a shrill sound, heard as not right at all.
+/// What is written on sopranos says a resonance sits on the note up
+/// there. With it the octave is 12, 17 and 11 dB under at D6, E6 and
+/// F6, and a high C hardly moves, 8 under where it was 5 and hers is
+/// 8 and more. Her E6 and anything above her F6 are not measured.
+fn over(vowel: Vowel, hertz: f32) -> f32 {
+    let over = match vowel {
+        Vowel::U => MOUTH_OVER + (OVER_CLOSED - MOUTH_OVER) * high(hertz),
+        _ => MOUTH_OVER,
+    };
+    let top = ((hertz - TOP_FROM) / (TOP_WHOLLY - TOP_FROM)).clamp(0.0, 1.0);
+    over + (OVER_TOP - over) * top
+}
+const OVER_CLOSED: f32 = 1.2;
+const OVER_TOP: f32 = 1.05;
+const TOP_FROM: f32 = 1000.0;
+const TOP_WHOLLY: f32 = 1320.0;
+
+/// How many times higher than the first band the second is kept at
+/// the least in a whole mouth, once the first has followed a note up:
+/// [`MOUTH_APART`], and on « o » and « u » [`MOUTH_NEAR`], nearly on
+/// it, once the note is [`high`]. The two bands then lift the note
+/// together, and the second harmonic of « o » is 16 dB under the first
+/// at G5 and A5, the singers' 16 at G5, where it stays 5 and 10 under
+/// at C5 and E5, theirs 5 and 11.
+///
+/// Measured on women. Heard on a soprano with the two bands near from
+/// the lowest note, against what it was, and kept; then heard coming
+/// in between E5 and G5, against that, and kept. The other voices
+/// take it unheard.
+fn nears(vowel: Vowel, hertz: f32) -> f32 {
+    match vowel {
+        Vowel::O | Vowel::U => MOUTH_APART + (MOUTH_NEAR - MOUTH_APART) * high(hertz),
+        _ => MOUTH_APART,
+    }
+}
+const MOUTH_NEAR: f32 = 1.05;
+
+/// The air of a whole mouth. Five bands one after the other let nothing
+/// by above the last, and a voice has a little up there, which is most
+/// of what tells it from a sound heard through a wall. That share of
+/// what goes in above [`MOUTH_AIR_FROM`] hertz is added to what comes
+/// out.
+const MOUTH_AIR: f32 = 0.15;
+const MOUTH_AIR_FROM: f32 = 6_000.0;
+
+/// The ring of a whole mouth. A sung « u » or « o » keeps its first two
+/// bands low, and five bands one after the other then leave next to
+/// nothing above them: measured on the first sketch of the wave, what
+/// lay between 2.5 and 4 kHz was 40 to 55 dB under the note, where a
+/// recorded choir has it 15 to 27 dB under, and the author heard a flute
+/// twice. A singer has a ring there whatever the vowel, and more of it
+/// the harder they sing. It is one band, given what goes into the mouth
+/// and added to what comes out: [`RING_SOFT`] of it at no effort,
+/// [`RING_HARD`] at full effort.
+///
+/// It was first three times as wide, on the third band, and the author
+/// still heard a flute on the low notes. Measured on nine singers
+/// holding a C5 on « u » and on « o », there is a hollow near 2 kHz, 40
+/// to 50 dB under the note, and then a peak between 3.1 and 3.7 kHz, 26
+/// to 34 dB under sung loud; the voice had one slope from 1.5 kHz up,
+/// 25 dB under, and no peak. A slope is a flute's and a peak a
+/// singer's: the ring is narrow, between the third band and the
+/// fourth, and grows as the square of the effort.
+const RING_SHARP: f32 = 6.0;
+const RING_SOFT: f32 = 0.05;
+const RING_HARD: f32 = 2.4;
+/// How open a vowel must be for its ring to be what those say: the
+/// first band of the vowel times its second, in hertz squared. A more
+/// open vowel rings more by as much, a closed one less.
+///
+/// The ring was the same on every vowel. Measured on nine singers
+/// holding a C5 loud, what lies between 3 and 3.7 kHz stands 13 to 15
+/// dB under the note on « a », 20 to 23 on « o » and 26 to 28 on
+/// « u », where the voice had 23 to 31 on all three: a mouth lets the
+/// more of its top out the more open it is, and the first two bands
+/// say how open.
+const RING_OPEN: f32 = 355_000.0;
+
+/// What sung softly leaves of the sharpness of a whole mouth's bands
+/// from the third up, and of its air. Measured on four singers swelling
+/// a note, what they have near 3 kHz is 10 to 20 dB lower sung softly
+/// than sung loud, against the note, where the mouth as first built
+/// lost 2 to 5 dB: it had one colour however it sang. Cords that barely
+/// close damp what rings above them.
+const MOUTH_SOFT: f32 = 0.12;
+const AIR_SOFT: f32 = 0.3;
+/// How many times its air a whole mouth has at full effort: measured on
+/// the same singers on « a », what they have above 6 kHz sung loud
+/// stood 15 dB over what the mouth had. It was twice this at first,
+/// and from 4 kHz: on « u » and « o » that filled the hollow they have
+/// near 2 kHz.
+const AIR_HARD: f32 = 6.0;
+
+/// The least a whole mouth makes up for what it adds. Its bands follow
+/// one another, and a note that sits on the first comes out many times
+/// louder than it went in.
+const MOUTH_LEAST: f32 = 0.02;
+
+/// One band of a mouth: where it is, in hertz, how strong against the
+/// first, and how sharp.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Band {
+    hertz: f32,
+    gain: f32,
+    sharp: f32,
+}
+
+/// The mouth, which a sound is passed through to be given a vowel. Laid
+/// on a synthesiser's sound it is three narrow bands side by side, which
+/// keep three slices of the sound and nothing else. The `voice` wave has
+/// a whole one: five bands one after the other, as the throat, the mouth
+/// and the lips follow one another, each as wide as a singer's. Nothing
+/// is cut out between them, and how strong each band comes out follows
+/// from where the others are, as it does in a mouth.
 struct Mouth {
-    bands: [Filter; 3],
-    gains: [f32; 3],
+    bands: [Filter; MOUTH_BANDS],
     level: f32,
     vowel: Vowel,
+    /// Who sings, and the note they sing: a singer's mouth is of their
+    /// size, and opens as the note rises above its first band.
+    singer: Singer,
+    note: f32,
+    /// Whether it is a whole mouth, the `voice` wave's.
+    whole: bool,
+    /// Its bands, how many of them there are, and where each is going: a
+    /// singer's mouth moves from one shape to the next, and is set
+    /// again every few frames while it does.
+    places: [Band; MOUTH_BANDS],
+    aims: [Band; MOUTH_BANDS],
+    count: usize,
+    moving: bool,
+    wait: u32,
+    easing: f32,
+    /// For a whole mouth: what goes in, under where its air starts, and
+    /// how fast that follows.
+    under: f32,
+    airing: f32,
+    /// For a whole mouth: its ring, and how much of it there is, which
+    /// follows how hard the voice sings.
+    ring: Filter,
+    ringing: f32,
+    /// How many times its ring the vowel has, by how open it is, and
+    /// where that is going as the mouth moves.
+    open: f32,
+    open_aim: f32,
+    /// For a whole mouth: what how hard it sings leaves of its high
+    /// bands' sharpness, and how many times its air it has.
+    soft: f32,
+    airy: f32,
+    sample_rate: f32,
 }
 
 impl Mouth {
-    fn new(vowel: Vowel, sample_rate: f32) -> Self {
+    fn new(vowel: Vowel, singer: Singer, whole: bool, sample_rate: f32) -> Self {
         let mut mouth = Self {
-            bands: [0, 1, 2].map(|_| Filter::default()),
-            gains: [0.0; 3],
+            bands: [0; MOUTH_BANDS].map(|_| Filter::default()),
             level: 1.0,
             vowel: Vowel::Off,
+            singer,
+            note: 0.0,
+            whole,
+            places: [Band::default(); MOUTH_BANDS],
+            aims: [Band::default(); MOUTH_BANDS],
+            count: 0,
+            moving: false,
+            wait: 0,
+            easing: smoothing(MOUTH_GLIDE, sample_rate / MOUTH_EVERY as f32),
+            under: 0.0,
+            airing: 1.0 - (-TAU * MOUTH_AIR_FROM / sample_rate).exp(),
+            ring: Filter::default(),
+            ringing: RING_SOFT,
+            open: 1.0,
+            open_aim: 1.0,
+            soft: 1.0,
+            airy: 1.0,
+            sample_rate,
         };
         mouth.set(vowel, sample_rate);
         mouth
+    }
+
+    /// The bands of the mouth's vowel as its singer shapes them on a
+    /// note at `hertz`, and how many they are. With no singer they are
+    /// the vowel's three, as written. A singer's are moved by the size
+    /// of their mouth, or for a whole mouth are that singer's own five.
+    /// And a singer's first band is never under the note: above it a
+    /// band passes nothing of a note, so a singer going up opens the
+    /// mouth to keep the first band on the note itself, and whatever
+    /// that would leave too close above it is moved up as well.
+    fn shape(&self, hertz: f32) -> Option<([Band; MOUTH_BANDS], usize)> {
+        let mut bands = [Band::default(); MOUTH_BANDS];
+        let mut wide = [0.0f32; MOUTH_BANDS];
+        let count = if self.whole {
+            let formants = self.singer.sung(self.vowel)?;
+            for (index, (hertz, width)) in formants.into_iter().enumerate() {
+                bands[index].hertz = hertz;
+                bands[index].gain = 1.0;
+                wide[index] = width;
+            }
+            formants.len()
+        } else {
+            let formants = self.vowel.formants()?;
+            let size = self.singer.mouth();
+            for (index, (hertz, gain)) in formants.into_iter().enumerate() {
+                bands[index] = Band {
+                    hertz: hertz * size,
+                    gain,
+                    sharp: VOWEL_SHARPNESS,
+                };
+            }
+            formants.len()
+        };
+        let mut opened = [false; MOUTH_BANDS];
+        let mut followed = false;
+        if self.whole && count > 1 {
+            let rise = over(self.vowel, hertz) * hertz - bands[0].hertz;
+            let follows = follows(self.vowel);
+            if rise > 0.0 && follows > 0.0 {
+                bands[1].hertz += follows * rise;
+                followed = true;
+            }
+        }
+        if self.whole || self.singer != Singer::Off {
+            let mut floor = if self.whole {
+                over(self.vowel, hertz) * hertz
+            } else {
+                hertz
+            };
+            // Only the second band may come nearer the first than the
+            // others are kept from one another, and only in a whole
+            // mouth.
+            let mut apart = if self.whole {
+                nears(self.vowel, hertz)
+            } else {
+                MOUTH_APART
+            };
+            for (band, opened) in bands[..count].iter_mut().zip(&mut opened) {
+                if band.hertz < floor {
+                    band.hertz = floor;
+                    floor = band.hertz * apart;
+                    apart = MOUTH_APART;
+                    *opened = true;
+                } else {
+                    floor = 0.0;
+                }
+            }
+        }
+        if self.whole {
+            for (index, ((band, width), opened)) in
+                bands.iter_mut().zip(wide).zip(opened).enumerate()
+            {
+                let sharpest = if index == 1 && followed {
+                    MOUTH_FOLLOWED
+                } else if opened {
+                    MOUTH_OPENED
+                } else {
+                    MOUTH_SHARPEST
+                };
+                band.sharp = (band.hertz / width.max(1.0)).min(sharpest);
+            }
+        }
+        Some((bands, count))
+    }
+
+    /// Puts the bands where the mouth is going, at once.
+    fn arrive(&mut self) {
+        self.places = self.aims;
+        self.moving = false;
+        for index in 0..self.count {
+            self.settle(index);
+        }
+        self.rings();
+        self.open = self.open_aim;
+    }
+
+    /// Sets one band where it is. The bands of a whole mouth from the
+    /// third up are less sharp the more softly it sings.
+    fn settle(&mut self, index: usize) {
+        let place = self.places[index];
+        let sharp = if self.whole && index >= 2 {
+            (place.sharp * self.soft).max(0.7)
+        } else {
+            place.sharp
+        };
+        self.bands[index].set(place.hertz, sharp, self.sample_rate);
+    }
+
+    /// Tells a whole mouth how hard the voice sings, from 0 to 1.
+    fn press(&mut self, effort: f32) {
+        self.ringing = self.open * (RING_SOFT + (RING_HARD - RING_SOFT) * effort * effort);
+        self.airy = AIR_SOFT + (AIR_HARD - AIR_SOFT) * effort;
+        let soft = MOUTH_SOFT + (1.0 - MOUTH_SOFT) * effort;
+        if self.whole && (soft - self.soft).abs() > 0.005 {
+            self.soft = soft;
+            for index in 2..self.count {
+                self.settle(index);
+            }
+        }
+    }
+
+    /// Puts the ring of a whole mouth between its third band and its fourth.
+    fn rings(&mut self) {
+        if self.whole && self.count > 3 {
+            let between = 0.5 * (self.places[2].hertz + self.places[3].hertz);
+            self.ring.set(between, RING_SHARP, self.sample_rate);
+            if let Some(bands) = self.singer.sung(self.vowel) {
+                self.open_aim = bands[0].0 * bands[1].0 / RING_OPEN;
+            }
+        }
     }
 
     /// Changes the vowel. The bands keep what rings in them, so that a
     /// vowel changed under a held note is not a click.
     fn set(&mut self, vowel: Vowel, sample_rate: f32) {
         self.vowel = vowel;
+        self.sample_rate = sample_rate;
         self.level = vowel_level(vowel);
-        if let Some(formants) = vowel.formants() {
-            for (index, (hertz, gain)) in formants.into_iter().enumerate() {
-                self.bands[index].set(hertz, VOWEL_SHARPNESS, sample_rate);
-                self.gains[index] = gain;
-            }
+        if let Some((aims, count)) = self.shape(self.note) {
+            self.aims = aims;
+            self.count = count;
+            self.arrive();
+        }
+    }
+
+    /// Has a singer's mouth take `vowel` for a note at `hertz`. `joined`
+    /// says a note is still sounding: the mouth then moves to its new
+    /// shape, as it does inside a word; after a silence it is there as
+    /// the note starts.
+    fn sing(&mut self, vowel: Vowel, hertz: f32, joined: bool) {
+        self.vowel = vowel;
+        self.tune(hertz);
+        if joined {
+            self.moving = true;
+        } else {
+            self.arrive();
+        }
+    }
+
+    /// Moves the bands a little nearer the shape the mouth is going to.
+    fn travel(&mut self) {
+        let mut there = true;
+        for index in 0..self.count {
+            let (mut place, aim) = (self.places[index], self.aims[index]);
+            place.hertz += (aim.hertz - place.hertz) * self.easing;
+            place.gain += (aim.gain - place.gain) * self.easing;
+            place.sharp += (aim.sharp - place.sharp) * self.easing;
+            there &= (aim.hertz - place.hertz).abs() < MOUTH_THERE;
+            self.places[index] = place;
+            self.settle(index);
+        }
+        self.rings();
+        self.open += (self.open_aim - self.open) * self.easing;
+        if there {
+            self.arrive();
         }
     }
 
     /// Sets the mouth's level for one note at `hertz`, so that the note
     /// is as loud with the vowel as without. How much of a note a mouth
-    /// lets through depends on where its harmonics fall against the three
+    /// lets through depends on where its harmonics fall against the
     /// bands: a note whose fundamental sits in the first band passes
     /// nearly whole, one well under it loses most of itself. A single
     /// level for all notes leaves a high line several decibels above a
     /// low one. This works it out for the note: the strength of each
     /// harmonic of a sawtooth, with and without the bands.
+    ///
+    /// It is also told where the mouth is going for that note: a
+    /// singer's bands depend on it. With no singer they are where they
+    /// were, and nothing moves.
     fn tune(&mut self, hertz: f32) {
-        let Some(formants) = self.vowel.formants() else {
+        self.note = hertz;
+        let Some((aims, count)) = self.shape(hertz) else {
             return;
         };
+        self.aims = aims;
+        self.count = count;
         let (mut plain, mut sung) = (0.0f32, 0.0f32);
         let mut harmonic = 1.0f32;
         while harmonic * hertz < VOWEL_TOP && harmonic < 64.0 {
             let strength = 1.0 / (harmonic * harmonic);
             plain += strength;
-            // The three bands are added as they stand, and between two
-            // of them they pull opposite ways and cancel: each is kept
-            // as its two parts, and only their sum is measured.
-            let (mut real, mut imaginary) = (0.0f32, 0.0f32);
-            for (centre, gain) in formants {
-                let at = harmonic * hertz / centre;
-                let (along, across) = (1.0 - at * at, at / VOWEL_SHARPNESS);
-                let size = along * along + across * across;
-                real += gain * across * across / size;
-                imaginary += gain * across * along / size;
+            if self.whole {
+                // One band after the other: what each lets through of
+                // the harmonic, multiplied.
+                let mut passed = 1.0f32;
+                for band in &aims[..count] {
+                    let at = harmonic * hertz / band.hertz;
+                    let (along, across) = (1.0 - at * at, at / band.sharp);
+                    passed /= along * along + across * across;
+                }
+                sung += strength * passed;
+            } else {
+                // The three bands are added as they stand, and between
+                // two of them they pull opposite ways and cancel: each
+                // is kept as its two parts, and only their sum is
+                // measured.
+                let (mut real, mut imaginary) = (0.0f32, 0.0f32);
+                for band in &aims[..count] {
+                    let (centre, gain) = (band.hertz, band.gain);
+                    let at = harmonic * hertz / centre;
+                    let (along, across) = (1.0 - at * at, at / VOWEL_SHARPNESS);
+                    let size = along * along + across * across;
+                    real += gain * across * across / size;
+                    imaginary += gain * across * along / size;
+                }
+                sung += strength * (real * real + imaginary * imaginary);
             }
-            sung += strength * (real * real + imaginary * imaginary);
             harmonic += 1.0;
         }
         if sung > 0.0 {
-            self.level = (plain / sung).sqrt().clamp(0.5, VOWEL_MOST);
+            let least = if self.whole { MOUTH_LEAST } else { 0.5 };
+            self.level = (plain / sung).sqrt().clamp(least, VOWEL_MOST);
         }
     }
 
@@ -803,14 +1465,102 @@ impl Mouth {
         if self.vowel == Vowel::Off {
             return input;
         }
+        if self.moving {
+            self.wait += 1;
+            if self.wait >= MOUTH_EVERY {
+                self.wait = 0;
+                self.travel();
+            }
+        }
         let input = self.level * input;
+        if self.whole {
+            let mut sound = input;
+            for band in &mut self.bands[..self.count] {
+                sound = band.tick(sound).low;
+            }
+            self.under += (input - self.under) * self.airing;
+            let ring = self.ring.tick(input).band / RING_SHARP;
+            return sound + self.ringing * ring + self.airy * MOUTH_AIR * (input - self.under);
+        }
         let mut sum = 0.0;
-        for (band, gain) in self.bands.iter_mut().zip(self.gains) {
+        for (band, place) in self.bands.iter_mut().zip(self.places).take(self.count) {
             // Each band at its own strength at its centre, whatever its
             // sharpness.
-            sum += gain * band.tick(input).band / VOWEL_SHARPNESS;
+            sum += place.gain * band.tick(input).band / VOWEL_SHARPNESS;
         }
         sum
+    }
+}
+
+/// How loud a breath drawn at an `inhale` of 1 is, before the level of
+/// its sound: set so that it comes out some twenty decibels under the
+/// phrase it is drawn for, which is what was heard and kept on
+/// 2026-12-03, written by hand in a sketch. Singers measured the same
+/// day are 27 dB under for those loud enough to be found.
+const INHALE_LEVEL: f32 = 0.042;
+
+/// The level of a sound under which its breath falls with it: a voice
+/// turned down to nothing does not breathe.
+const INHALE_UNDER: f32 = 0.1;
+
+/// The shares of a breath spent coming up and dying away, with what
+/// is left between them held: air drawn in rises slowly and stops
+/// short.
+const INHALE_RISE: f32 = 0.45;
+const INHALE_FALL: f32 = 0.15;
+
+/// Where the top of a breath is taken away, in hertz: it is air in a
+/// throat, not a hiss.
+const INHALE_TOP: f32 = 6_000.0;
+
+/// The note a breath's mouth is shaped for: low enough that the mouth
+/// is not opened for it, as it is under a high note.
+const INHALE_NOTE: f32 = 65.0;
+
+/// The breath a voice draws before a phrase: noise and no note, through
+/// a mouth of its own, the singer's, open as on an « a ». The breaths
+/// heard and kept on 2026-12-03 were all through that one shape.
+/// It is apart from the note's own path, which is silent between two
+/// phrases and is left so.
+struct Inhale {
+    mouth: Mouth,
+    top: Filter,
+    chance: u32,
+    /// Frames before it starts, frames it has left, and frames it
+    /// lasts in all. Nothing left, and there is no breath.
+    wait: u32,
+    left: u32,
+    span: u32,
+}
+
+impl Inhale {
+    fn new(singer: Singer, sample_rate: f32) -> Self {
+        Self {
+            mouth: Mouth::new(Vowel::Off, singer, false, sample_rate),
+            top: Filter::new(INHALE_TOP, 0.5, sample_rate),
+            chance: 0x9e37_79b9,
+            wait: 0,
+            left: 0,
+            span: 0,
+        }
+    }
+
+    /// One frame of it, before its level.
+    fn tick(&mut self) -> f32 {
+        if self.wait > 0 {
+            self.wait -= 1;
+            return 0.0;
+        }
+        self.chance ^= self.chance << 13;
+        self.chance ^= self.chance >> 17;
+        self.chance ^= self.chance << 5;
+        let white = self.chance as f32 / 2_147_483_648.0 - 1.0;
+        let through = 1.0 - self.left as f32 / self.span as f32;
+        self.left -= 1;
+        let ease = |share: f32| 0.5 - 0.5 * (std::f32::consts::PI * share.clamp(0.0, 1.0)).cos();
+        let shape = ease(through / INHALE_RISE) * ease((1.0 - through) / INHALE_FALL);
+        let dulled = self.top.tick(white).low;
+        shape * self.mouth.tick(dulled)
     }
 }
 
@@ -835,10 +1585,19 @@ struct Mono {
     /// more voices.
     more: [Saw; UNISON - 2],
     mouth: Mouth,
+    /// The breath a voice draws before a phrase.
+    air: Inhale,
     filter: Filter,
     pitch: f32,
     goal: f32,
     glide: f32,
+    /// For a voice: how hard its pitch is pulled to a note that follows
+    /// another, in radians a frame, and whether the note in hand is
+    /// such a one.
+    link: f32,
+    linked: bool,
+    /// How fast the pitch of a linked note is moving, in hertz a frame.
+    carried: f32,
     level: f32,
     peak: f32,
     hold: u32,
@@ -898,6 +1657,57 @@ struct Mono {
     chance: u32,
     /// The state of the noise mixed into the sound.
     hiss: u32,
+    /// Which of its vowels the next note takes, for a voice that goes
+    /// from one to another.
+    sung: usize,
+    /// An unsteady pitch: the chance it is drawn from, where it wanders
+    /// to and where it is, from `-1` to `1`, how many frames until it is
+    /// sent elsewhere, and how far under itself a note that has just
+    /// started still is, from `1` to `0`; and how fast each moves.
+    nerve: u32,
+    wander_aim: f32,
+    wander: f32,
+    wander_wait: u32,
+    scoop: f32,
+    wandering: f32,
+    arriving: f32,
+    /// The cords of the `voice` wave: what is left of the sound under
+    /// its top and how fast that follows; the chance its unevenness is
+    /// drawn from; a mood that moves over seconds, from `-1` to `1`,
+    /// which its waver follows, and a tremor many times faster, which
+    /// its pitch does; for each, where it is going, how many frames
+    /// until it is sent elsewhere, and how fast it goes.
+    tilt: f32,
+    tilting: f32,
+    /// What of a voice's cords lies under twice its note, and how much
+    /// of the rest its waver adds or takes away right now.
+    body: f32,
+    bodying: f32,
+    shimmer: f32,
+    cord_chance: u32,
+    mood: f32,
+    mood_aim: f32,
+    mood_wait: u32,
+    mooding: f32,
+    /// How deep its waver is right now against what is asked, from
+    /// `-1` to `1`: sent somewhere new when the mood is, and apart
+    /// from it.
+    girth: f32,
+    girth_aim: f32,
+    tremor: f32,
+    tremor_aim: f32,
+    tremor_wait: u32,
+    trembling: f32,
+    /// The sway of a voice, between its wander and its waver, and how
+    /// many times wider its waver makes both: 1 for any other sound.
+    swerve: f32,
+    swerve_aim: f32,
+    swerve_wait: u32,
+    swerving: f32,
+    lively: f32,
+    /// How much of its top a voice has got to since it last was silent,
+    /// from 0 to 1.
+    come: f32,
     /// A note waiting for its moment: frames, hertz, loudness, frames held,
     /// and whether it is slid into.
     next: Option<(u32, f32, f32, u32, bool)>,
@@ -918,10 +1728,19 @@ impl Mono {
             // Each started elsewhere in its cycle: a wall of oscillators
             // that began together would begin as one loud one.
             more: [0.71, 0.13, 0.54, 0.89, 0.26].map(|phase| Saw { phase, bender: 0.0 }),
-            mouth: Mouth::new(patch.vowel, sample_rate),
+            mouth: Mouth::new(
+                patch.vowel,
+                patch.singer,
+                patch.wave == Wave::Voice,
+                sample_rate,
+            ),
+            air: Inhale::new(patch.singer, sample_rate),
             filter: Filter::new(patch.cutoff, patch.resonance, sample_rate),
             pitch: 110.0,
             goal: 110.0,
+            link: LINK_RATE / sample_rate,
+            linked: false,
+            carried: 0.0,
             glide: if patch.glide > 0.0 {
                 smoothing(patch.glide, sample_rate)
             } else {
@@ -962,6 +1781,36 @@ impl Mono {
             held: 0.0,
             chance: LFO_CHANCE,
             hiss: 0x2545_F491,
+            sung: 0,
+            nerve: DRIFT_CHANCE,
+            wander_aim: 0.0,
+            wander: 0.0,
+            wander_wait: 0,
+            scoop: 0.0,
+            wandering: smoothing(DRIFT_SLOW, sample_rate),
+            arriving: smoothing(SCOOP_SECONDS, sample_rate),
+            tilt: 0.0,
+            tilting: 1.0,
+            body: 0.0,
+            bodying: 1.0,
+            shimmer: 0.0,
+            cord_chance: CORDS_CHANCE,
+            mood: 0.0,
+            mood_aim: 0.0,
+            mood_wait: 0,
+            mooding: smoothing(MOOD_SLOW, sample_rate),
+            girth: 0.0,
+            girth_aim: 0.0,
+            tremor: 0.0,
+            tremor_aim: 0.0,
+            tremor_wait: 0,
+            trembling: smoothing(TREMOR_SLOW, sample_rate),
+            swerve: 0.0,
+            swerve_aim: 0.0,
+            swerve_wait: 0,
+            swerving: smoothing(SWAY_SLOW, sample_rate),
+            lively: 1.0,
+            come: 0.0,
             next: None,
             fm_room: 0.0,
             tine_room: 0.0,
@@ -980,6 +1829,8 @@ impl Mono {
     /// stepping at random do not step alike.
     fn drawing(mut self, which: u32) -> Self {
         self.chance = LFO_CHANCE ^ which.wrapping_mul(0x85EB_CA6B);
+        self.nerve = DRIFT_CHANCE ^ (which + 1).wrapping_mul(0x9E37_79B9);
+        self.cord_chance = CORDS_CHANCE ^ (which + 1).wrapping_mul(0xC2B2_AE35);
         self.draw();
         self
     }
@@ -998,8 +1849,15 @@ impl Mono {
     /// slow oscillator counted in steps is put where that many steps
     /// bring it, at the start of its turn as a pass begins; one that
     /// keeps to its `rate` is left where it is.
+    ///
+    /// A voice that goes from vowel to vowel starts again from its
+    /// first as a pass begins: the vowels fall on the same notes each
+    /// time a section comes round.
     fn keep_time(&mut self, step_frames: f32, into: f32) {
         self.step_frames = step_frames;
+        if into == 0.0 {
+            self.sung = 0;
+        }
         if self.patch.turn > 0.0 {
             self.turn = (into / self.patch.turn.max(LFO_FASTEST)).fract();
             self.draw();
@@ -1024,11 +1882,131 @@ impl Mono {
         self.spread = fresh.spread;
         self.above = fresh.above;
         self.rise = fresh.rise;
-        if patch.vowel != self.patch.vowel {
+        let whole = patch.wave == Wave::Voice;
+        if patch.vowel != self.patch.vowel
+            || patch.singer != self.patch.singer
+            || whole != self.mouth.whole
+        {
+            self.mouth.singer = patch.singer;
+            self.mouth.whole = whole;
             self.mouth.set(patch.vowel, self.sample_rate);
             self.mouth.tune(self.goal);
         }
+        self.air.mouth.singer = patch.singer;
         self.patch = patch;
+    }
+
+    /// Whether its mouth is a singer's, which moves: it has someone to
+    /// sing, or more than one vowel.
+    fn sings(&self) -> bool {
+        self.patch.vowel != Vowel::Off
+            && (self.patch.singer != Singer::Off
+                || self.patch.after[0] != Vowel::Off
+                || self.patch.wave == Wave::Voice)
+    }
+
+    /// The vowel the note that starts takes: the patch's, then each of
+    /// those after it, and round again.
+    fn vowel(&mut self) -> Vowel {
+        let more = self
+            .patch
+            .after
+            .iter()
+            .take_while(|vowel| **vowel != Vowel::Off)
+            .count();
+        let place = self.sung.min(more);
+        self.sung = (place + 1) % (more + 1);
+        if place == 0 {
+            self.patch.vowel
+        } else {
+            self.patch.after[place - 1]
+        }
+    }
+
+    /// Draws a breath, `late` seconds from now and for `seconds`. A
+    /// sound that asks for none draws none.
+    fn inhale(&mut self, seconds: f64, late: f64) {
+        let frames = |seconds: f64| (seconds.max(0.0) * f64::from(self.sample_rate)) as u32;
+        let span = frames(seconds);
+        if self.patch.inhale <= 0.0 || span == 0 {
+            return;
+        }
+        self.air.mouth.sing(Vowel::A, INHALE_NOTE, false);
+        self.air.wait = frames(late);
+        self.air.left = span;
+        self.air.span = span;
+    }
+
+    /// One frame: the note, and the breath drawn between two phrases.
+    fn tick(&mut self, brightness: f32) -> f32 {
+        let sung = self.sung_frame(brightness);
+        if self.air.left == 0 {
+            return sung;
+        }
+        // A breath is as loud before a soft phrase as before a loud
+        // one, as singers' are, measured: what the level of the sound
+        // will make of it is taken away beforehand.
+        let level = self.patch.level.max(INHALE_UNDER);
+        sung + INHALE_LEVEL * self.patch.inhale / level * self.air.tick()
+    }
+
+    /// Moves what is uneven in a voice by one frame: its mood, sent
+    /// somewhere new a couple of times a second and slow to get there,
+    /// and its tremor, sent somewhere new many times a second.
+    fn humour(&mut self) {
+        let mut draw = || {
+            self.cord_chance ^= self.cord_chance << 13;
+            self.cord_chance ^= self.cord_chance >> 17;
+            self.cord_chance ^= self.cord_chance << 5;
+            self.cord_chance as f32 / 2_147_483_648.0 - 1.0
+        };
+        if self.mood_wait == 0 {
+            self.mood_aim = draw();
+            self.girth_aim = draw();
+            self.mood_wait = (MOOD_EVERY * self.sample_rate) as u32;
+        } else {
+            self.mood_wait -= 1;
+        }
+        if self.tremor_wait == 0 {
+            self.tremor_aim = draw();
+            self.tremor_wait = (TREMOR_EVERY * self.sample_rate) as u32;
+        } else {
+            self.tremor_wait -= 1;
+        }
+        if self.swerve_wait == 0 {
+            self.swerve_aim = draw();
+            self.swerve_wait = (SWAY_EVERY * self.sample_rate) as u32;
+        } else {
+            self.swerve_wait -= 1;
+        }
+        self.mood += (self.mood_aim - self.mood) * self.mooding;
+        self.girth += (self.girth_aim - self.girth) * self.mooding;
+        self.tremor += (self.tremor_aim - self.tremor) * self.trembling;
+        self.swerve += (self.swerve_aim - self.swerve) * self.swerving;
+    }
+
+    /// By what ratio an unsteady pitch stands from its note right now.
+    /// It wanders slowly either side, towards a place drawn again a few
+    /// times a second, and a note just started is still on its way up.
+    fn unsteady(&mut self) -> f32 {
+        if self.wander_wait == 0 {
+            self.nerve ^= self.nerve << 13;
+            self.nerve ^= self.nerve >> 17;
+            self.nerve ^= self.nerve << 5;
+            self.wander_aim = self.nerve as f32 / 2_147_483_648.0 - 1.0;
+            self.wander_wait = (DRIFT_EVERY * self.sample_rate) as u32;
+        } else {
+            self.wander_wait -= 1;
+        }
+        self.wander += (self.wander_aim - self.wander) * self.wandering;
+        self.scoop -= self.scoop * self.arriving;
+        // A voice sways as well, and both are wider under a waver; for
+        // any other sound the sway is nothing and the width is one.
+        let astray = (DRIFT_CENTS * self.wander + SWAY_CENTS * self.swerve) * self.lively;
+        let cents = self.patch.drift * (astray - SCOOP_CENTS * self.scoop);
+        // Near enough two to the power of that many twelve-hundredths
+        // of an octave, for so few cents.
+        1.0 + cents * (std::f32::consts::LN_2 / 1200.0)
     }
 
     /// Where the note in hand is in its swell, from 0 to 1, and how much
@@ -1060,18 +2038,33 @@ impl Mono {
         ));
     }
 
-    fn tick(&mut self, brightness: f32) -> f32 {
+    fn sung_frame(&mut self, brightness: f32) -> f32 {
         if let Some((wait, hz, velocity, hold, slide)) = self.next {
             if wait == 0 {
                 // A note starts on pitch unless it is slid into, and there
                 // is a note sounding to slide from.
-                let slid = slide && self.level >= 0.01;
+                //
+                // A voice never jumps from a note still sounding to the
+                // next: it carries its pitch there, and its waver with
+                // it, whether or not the note is marked.
+                let sounding = self.level >= 0.01;
+                self.linked = self.patch.wave == Wave::Voice && sounding && !slide;
+                let slid = (slide || self.linked) && sounding;
                 if !slid {
                     self.pitch = hz;
                     self.age = 0;
                 }
                 self.goal = hz;
-                self.mouth.tune(hz);
+                if self.sings() {
+                    let (vowel, joined) = (self.vowel(), self.level >= 0.01);
+                    self.mouth.sing(vowel, hz, joined);
+                } else {
+                    self.mouth.tune(hz);
+                }
+                // A voice comes up to a note it does not slide into.
+                if !slid {
+                    self.scoop = 1.0;
+                }
                 self.peak = velocity;
                 self.hold = hold;
                 self.since = 0;
@@ -1081,7 +2074,7 @@ impl Mono {
                 // pitch travels is a wah, and is heard as a quack. A
                 // synthesiser set not to glide has nothing to carry on,
                 // and strikes every note.
-                if slid && self.patch.glide > 0.0 {
+                if slid && (self.patch.glide > 0.0 || self.linked) {
                     // Nor does its level start to fall again: it goes
                     // on falling from where the note before left it.
                     //
@@ -1167,10 +2160,19 @@ impl Mono {
             self.level -= self.level * self.release;
             if self.level < 1e-5 {
                 self.level = 0.0;
+                // A silent voice loses the top it had come to.
+                self.come = (self.come - 1.0 / (TOP_GOES * self.sample_rate)).max(0.0);
                 return 0.0;
             }
         }
-        self.pitch += (self.goal - self.pitch) * self.glide;
+        if self.linked {
+            let pull = self.link * self.link * (self.goal - self.pitch);
+            self.carried += pull - 2.0 * LINK_DAMPING * self.link * self.carried;
+            self.pitch += self.carried;
+        } else {
+            self.carried = 0.0;
+            self.pitch += (self.goal - self.pitch) * self.glide;
+        }
         if self.swelling {
             // Aimed a little past fully open, so that it gets there in
             // the time asked rather than only ever nearer.
@@ -1195,12 +2197,69 @@ impl Mono {
         // The swell: where the note is in its own length, from 0 at its
         // ends to 1 past its middle, and how much of it this note takes.
         let (bloom, swell) = self.bloom();
-        let bend = 1.0 + self.patch.vibrato * held * (self.waver * TAU).sin();
+        // A voice: how hard it sings right now, from 0 to 1, which is
+        // its level as the note, the swell and the piece make it. And
+        // its waver is a singer's, now a little faster, now slower,
+        // now shallower, now deeper, on a pitch that trembles.
+        let sung = self.patch.wave == Wave::Voice;
+        let effort = if sung {
+            self.humour();
+            let leant = 1.0 - BLOOM_DEPTH * swell * (1.0 - bloom);
+            // While the note is held it is as hard as it was asked for,
+            // not as loud as it has got to: one whose colour follows
+            // its level all the way up starts as a flute's.
+            let strength = if self.hold > 0 {
+                self.peak.max(self.level)
+            } else {
+                self.level
+            };
+            // And the top of a voice comes after its body once it has
+            // been silent: it comes while a note sounds and goes while
+            // none does, more slowly, so that a syllable let go for an
+            // instant starts with nearly the top the last one had.
+            let step = if self.level >= 0.01 {
+                1.0 / (TOP_COMES * self.sample_rate)
+            } else {
+                -1.0 / (TOP_GOES * self.sample_rate)
+            };
+            self.come = (self.come + step).clamp(0.0, 1.0);
+            let come = TOP_STARTS + (1.0 - TOP_STARTS) * self.come;
+            (strength * self.patch.level * leant).clamp(0.0, 1.0) * come
+        } else {
+            0.0
+        };
+        let bend = if sung {
+            let more = VIBRATO_UNEVEN * self.mood * self.patch.vibrato_rate / self.sample_rate;
+            self.waver = (self.waver + more).rem_euclid(1.0);
+            let deep = 1.0 - VIBRATO_UNEVEN_DEPTH * self.girth;
+            self.lively = 1.0 + SWAY_WAVER * self.patch.vibrato * held;
+            let astray = self.patch.vibrato * held * deep * (self.waver * TAU).sin();
+            self.shimmer = WAVER_TOP * astray;
+            let waver = 1.0 + astray;
+            waver * (1.0 + TREMOR_CENTS * self.tremor * (std::f32::consts::LN_2 / 1200.0))
+        } else {
+            1.0 + self.patch.vibrato * held * (self.waver * TAU).sin()
+        };
         let bend = if moved == Lfo::Pitch {
             bend * (1.0 + LFO_BEND * swing)
         } else {
             bend
         };
+        let bend = if self.patch.drift > 0.0 {
+            bend * self.unsteady()
+        } else {
+            bend
+        };
+        if sung && self.age % 8 == 1 {
+            // The top of a voice: from just above the note when it is
+            // sung softly up to [`CORDS_OPEN`] at full strength.
+            let soft = self.pitch + CORDS_SOFT;
+            let top = soft * (CORDS_OPEN / soft).max(1.0).powf(effort);
+            self.tilting = 1.0 - (-TAU * top / self.sample_rate).exp();
+            let from = WAVER_TOP_FROM * self.pitch;
+            self.bodying = 1.0 - (-TAU * from / self.sample_rate).exp();
+            self.mouth.press(effort);
+        }
         if self.age % 8 == 1 {
             let hz = self.patch.cutoff * (1.0 + self.patch.opening * self.open * high) * brightness;
             // A note that swells brightens as it does, half an octave
@@ -1332,14 +2391,33 @@ impl Mono {
         } else {
             self.saw.voiced(step, shape, width, &voicing)
         };
+        // The cords of a voice let less of their top through the more
+        // softly they sing.
+        let wave = if sung {
+            self.tilt += (wave - self.tilt) * self.tilting;
+            // And more of it as the waver takes the pitch up, less as
+            // it brings it down.
+            self.body += (self.tilt - self.body) * self.bodying;
+            self.tilt + self.shimmer * (self.tilt - self.body)
+        } else {
+            wave
+        };
         // The breath: noise, mixed in before the filter so that the
-        // filter shapes it with the rest.
+        // filter shapes it with the rest. A voice's comes in puffs, one
+        // each time the cords open, and there is more of it the more
+        // softly it sings.
         let wave = if self.patch.noise > 0.0 {
             self.hiss ^= self.hiss << 13;
             self.hiss ^= self.hiss >> 17;
             self.hiss ^= self.hiss << 5;
             let white = self.hiss as f32 / 2_147_483_648.0 - 1.0;
-            wave + NOISE_LEVEL * self.patch.noise * white
+            if sung {
+                let puff = 0.5 + 0.5 * (self.saw.phase * TAU).cos();
+                let breathy = BREATH_SOFT + (1.0 - BREATH_SOFT) * effort;
+                wave + NOISE_LEVEL * self.patch.noise * breathy * puff * white
+            } else {
+                wave + NOISE_LEVEL * self.patch.noise * white
+            }
         } else {
             wave
         };
@@ -2129,7 +3207,7 @@ impl StringMachine {
         Self {
             tuning: Tuning::EQUAL,
             notes: [StringNote::default(); PAD_VOICES],
-            mouth: Mouth::new(vowel, rate),
+            mouth: Mouth::new(vowel, Singer::Off, false, rate),
             tone: Filter::new(Sounds::default().strings_tone, 0.7, rate),
             ensemble: Ensemble::new(rate),
             sample_rate: rate,
@@ -2235,6 +3313,9 @@ impl Poly {
                 // note played by two of them is two notes, not one louder.
                 note.saw.phase = (0.137 * index as f32).fract();
                 note.second.phase = (0.37 + 0.211 * index as f32).fract();
+                // Nor do two wander together, where their pitch does.
+                note.nerve ^= (index as u32 + 1).wrapping_mul(0x9E37_79B9);
+                note.cord_chance ^= (index as u32 + 1).wrapping_mul(0xC2B2_AE35);
                 note
             }),
         }
@@ -2528,6 +3609,15 @@ impl PartSynth {
     pub(crate) fn play(&mut self, note: i32, velocity: f32, seconds: f64) {
         self.notes[self.next].play(note, velocity, seconds, 0.0, false);
         self.next = (self.next + 1) % self.notes.len();
+    }
+
+    /// Draws a breath, `late` seconds from now and for `seconds`: one
+    /// singer has one mouth to breathe through, so the first of its
+    /// notes draws it, whichever sings next.
+    pub(crate) fn inhale(&mut self, seconds: f64, late: f64) {
+        if let Some(first) = self.notes.first_mut() {
+            first.inhale(seconds, late);
+        }
     }
 
     /// Slides into a note from the one before: on the synthesiser that
@@ -2884,7 +3974,7 @@ impl Machines {
             pad_fall: smoothing(2.2, rate),
             pad_tone: Filter::new(sounds.strings_tone, 0.7, rate),
             pad_tone_hertz: sounds.strings_tone,
-            pad_mouth: Mouth::new(sounds.strings_vowel, rate),
+            pad_mouth: Mouth::new(sounds.strings_vowel, Singer::Off, false, rate),
             ensemble: Ensemble::new(rate),
             phaser: Phaser::new(rng.unit() as f32, sounds.phaser, rate),
             sequence: Mono::new(sounds.sequence, rate).drawing(0),
@@ -3281,6 +4371,27 @@ impl Machines {
                 }
                 // A line of the piece's own is not one of the machines:
                 // the engine plays it, and its notes do not come here.
+                Layer::Named(_) => {}
+            },
+            // A breath is drawn by the voice that will sing. A line of
+            // the piece's own has its synthesiser elsewhere, and draws
+            // it there.
+            Event::Breath {
+                layer,
+                seconds,
+                late,
+            } => match layer {
+                Layer::Sequence => self.sequence.inhale(seconds, late),
+                Layer::Bass => self.bass.inhale(seconds, late),
+                Layer::Lead => self.lead.inhale(seconds, late),
+                Layer::Sequence2 => {
+                    self.wake_seconds();
+                    self.sequence2.inhale(seconds, late);
+                }
+                Layer::Lead2 => {
+                    self.wake_seconds();
+                    self.lead2.inhale(seconds, late);
+                }
                 Layer::Named(_) => {}
             },
             // Each drum is played by the kit it is taken from: the
@@ -4562,6 +5673,522 @@ mod tests {
         }
     }
 
+    /// How much of a sound sits around `hertz`, against the whole of it.
+    fn share_around(sound: &[f32], hertz: f32, rate: f32) -> f32 {
+        let mut band = Filter::new(hertz, 4.0, rate);
+        let around: f32 = sound.iter().map(|s| band.tick(*s).band.powi(2)).sum();
+        let whole: f32 = sound.iter().map(|s| s * s).sum();
+        (around / whole).sqrt()
+    }
+
+    #[test]
+    fn the_second_band_of_a_closed_vowel_comes_near_the_first_at_the_top() {
+        let rate = 48_000.0;
+        let (e5, g5) = (659.26, 783.99);
+        let mut mouth = Mouth::new(Vowel::O, Singer::Soprano, true, rate);
+        mouth.sing(Vowel::O, g5, false);
+        assert!((mouth.places[0].hertz - MOUTH_OVER * g5).abs() < 0.01);
+        assert!((mouth.places[1].hertz - MOUTH_NEAR * MOUTH_OVER * g5).abs() < 0.01);
+        // « u » keeps its first band nearer the note as well.
+        mouth.sing(Vowel::U, g5, false);
+        assert!((mouth.places[0].hertz - OVER_CLOSED * g5).abs() < 0.01);
+        assert!((mouth.places[1].hertz - MOUTH_NEAR * OVER_CLOSED * g5).abs() < 0.01);
+        // Above a high C the first band comes nearly onto the note,
+        // whatever the vowel.
+        for vowel in [Vowel::A, Vowel::U] {
+            mouth.sing(vowel, 1396.9, false);
+            assert!((mouth.places[0].hertz - OVER_TOP * 1396.9).abs() < 0.01);
+        }
+        // At E5 and under nothing of it is there yet.
+        mouth.sing(Vowel::U, e5, false);
+        assert!((mouth.places[0].hertz - MOUTH_OVER * e5).abs() < 0.01);
+        assert!((mouth.places[1].hertz - MOUTH_APART * MOUTH_OVER * e5).abs() < 0.01);
+        // An open vowel keeps its second band a third above the first,
+        // and the third band of a closed one is kept as far as ever.
+        mouth.sing(Vowel::A, 1046.5, false);
+        assert!(mouth.places[1].hertz >= MOUTH_APART * mouth.places[0].hertz - 0.01);
+        mouth.sing(Vowel::U, 2000.0, false);
+        assert!(mouth.places[2].hertz >= MOUTH_APART * mouth.places[1].hertz - 0.01);
+    }
+
+    #[test]
+    fn a_singer_opens_the_mouth_on_a_note_above_its_first_band() {
+        let rate = 48_000.0;
+        // The first band of « i » is at 270 Hz. With no singer it stays
+        // there under a note at 880; a soprano's is on the note, and the
+        // two above keep their distance.
+        let mut plain = Mouth::new(Vowel::I, Singer::Off, false, rate);
+        plain.sing(Vowel::I, 880.0, false);
+        assert_eq!(plain.places[0].hertz, 270.0);
+        let mut soprano = Mouth::new(Vowel::I, Singer::Soprano, false, rate);
+        soprano.sing(Vowel::I, 880.0, false);
+        assert_eq!(soprano.places[0].hertz, 880.0);
+        assert!(soprano.places[1].hertz >= MOUTH_APART * 880.0);
+        // Low down, her mouth is the vowel's, a little smaller.
+        soprano.sing(Vowel::I, 220.0, false);
+        assert!((soprano.places[0].hertz - 270.0 * Singer::Soprano.mouth()).abs() < 0.01);
+        // A tenor's is the mouth the vowels are written for.
+        let mut tenor = Mouth::new(Vowel::A, Singer::Tenor, false, rate);
+        tenor.sing(Vowel::A, 110.0, false);
+        assert_eq!(
+            Some([0, 1, 2].map(|band| (tenor.places[band].hertz, tenor.places[band].gain))),
+            Vowel::A.formants()
+        );
+
+        // Heard: the high note keeps its body with a singer, where the
+        // bare mouth leaves little of the note itself.
+        let sung = |singer: Singer| -> Vec<f32> {
+            let patch = Patch {
+                vowel: Vowel::I,
+                singer,
+                vibrato: 0.0,
+                detune: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate);
+            lead.play(81, 0.6, 1.0, 0.0, false);
+            (0..48_000).map(|_| lead.tick(1.0)).skip(12_000).collect()
+        };
+        let (bare, soprano) = (sung(Singer::Off), sung(Singer::Soprano));
+        let body = |sound: &[f32]| share_around(sound, 880.0, rate);
+        assert!(
+            body(&soprano) > 2.0 * body(&bare),
+            "{} {}",
+            body(&soprano),
+            body(&bare)
+        );
+        // And is no louder for it: the mouth is tuned to the note.
+        let rms =
+            |sound: &[f32]| (sound.iter().map(|s| s * s).sum::<f32>() / sound.len() as f32).sqrt();
+        let ratio = rms(&soprano) / rms(&bare);
+        assert!((0.3..3.0).contains(&ratio), "{ratio}");
+    }
+
+    #[test]
+    fn a_voice_draws_a_breath_only_when_its_sound_asks() {
+        let rate = 48_000.0;
+        let voice = |inhale: f32| Patch {
+            wave: Wave::Voice,
+            vowel: Vowel::A,
+            singer: Singer::Soprano,
+            inhale,
+            ..Sounds::default().lead
+        };
+        let breath = |inhale: f32| {
+            let mut lead = Mono::new(voice(inhale), rate);
+            lead.inhale(0.2, 0.05);
+            (0..24_000).map(|_| lead.tick(1.0)).collect::<Vec<f32>>()
+        };
+        // Asked for nothing, it is silent to the bit.
+        assert!(breath(0.0).iter().all(|sample| sample.to_bits() == 0));
+        let drawn = breath(1.0);
+        let loud = |from: usize, to: usize| {
+            drawn[from..to].iter().map(|s| s * s).sum::<f32>() / (to - from) as f32
+        };
+        // Nothing before it is due, air while it lasts, and it is over
+        // a little after its time, once its mouth has stopped ringing.
+        assert!(drawn[..2_400].iter().all(|sample| *sample == 0.0));
+        assert!(loud(4_800, 11_000) > 1e-7, "{}", loud(4_800, 11_000));
+        assert!(loud(14_400, 24_000) < 1e-3 * loud(4_800, 11_000));
+        // It rises slowly and stops short.
+        assert!(loud(2_400, 4_000) < loud(9_000, 10_600));
+        // Twice the breath is twice as loud, and no other sound.
+        let twice = breath(2.0);
+        assert!(drawn
+            .iter()
+            .zip(&twice)
+            .all(|(one, two)| (2.0 * one - two).abs() < 1e-6));
+    }
+
+    #[test]
+    fn a_voice_carries_its_pitch_to_a_note_that_follows_another() {
+        let rate = 48_000.0;
+        let after = |wave: Wave, frames: usize| -> f32 {
+            let patch = Patch {
+                wave,
+                glide: 0.0,
+                vibrato: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate);
+            lead.play(57, 0.8, 1.0, 0.0, false);
+            for _ in 0..24_000 {
+                lead.tick(1.0);
+            }
+            lead.play(60, 0.8, 1.0, 0.0, false);
+            for _ in 0..frames {
+                lead.tick(1.0);
+            }
+            lead.pitch
+        };
+        let (from, to) = (hertz(57), hertz(60));
+        // A millisecond in, a sawtooth is on the next note and a voice
+        // has hardly left the first; most of a second in, it is there.
+        assert_eq!(after(Wave::Saw, 48), to);
+        let soon = after(Wave::Voice, 48);
+        assert!(soon > from && soon < from + 0.1 * (to - from), "{soon}");
+        // On the way it goes a little past the note, and comes back.
+        let past = (2_000..8_000)
+            .step_by(500)
+            .map(|frames| after(Wave::Voice, frames))
+            .fold(0.0f32, f32::max);
+        assert!(past > to + 0.05 * (to - from), "{past}");
+        assert!(past < to + 0.25 * (to - from), "{past}");
+        assert!((after(Wave::Voice, 40_000) - to).abs() < 0.05);
+    }
+
+    #[test]
+    fn the_voice_wave_is_brighter_sung_hard_and_has_a_whole_mouth() {
+        let rate = 48_000.0;
+        let sung = |wave: Wave, vowel: Vowel, singer: Singer, velocity: f32| -> Vec<f32> {
+            let patch = Patch {
+                wave,
+                vowel,
+                singer,
+                vibrato: 0.0,
+                detune: 0.0,
+                cutoff: 9_000.0,
+                opening: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate);
+            lead.play(57, velocity, 2.0, 0.0, false);
+            (0..72_000).map(|_| lead.tick(1.0)).skip(24_000).collect()
+        };
+        let rms =
+            |sound: &[f32]| (sound.iter().map(|s| s * s).sum::<f32>() / sound.len() as f32).sqrt();
+        // The cords alone: the same note sung hard has more of its top
+        // than sung softly, where a sawtooth has the same share of it
+        // however it is played.
+        let top = |sound: &[f32]| share_around(sound, 3_500.0, rate);
+        let (soft, hard) = (
+            sung(Wave::Voice, Vowel::Off, Singer::Off, 0.15),
+            sung(Wave::Voice, Vowel::Off, Singer::Off, 0.95),
+        );
+        assert!(
+            top(&hard) > 1.3 * top(&soft),
+            "{} {}",
+            top(&hard),
+            top(&soft)
+        );
+        let (quiet, loud) = (
+            sung(Wave::Saw, Vowel::Off, Singer::Off, 0.15),
+            sung(Wave::Saw, Vowel::Off, Singer::Off, 0.95),
+        );
+        assert!((top(&loud) / top(&quiet) - 1.0).abs() < 0.05);
+
+        // The ring of its mouth: on a « u », whose first two bands leave
+        // next to nothing above them, there is still something near
+        // 3 kHz, and more of it sung hard.
+        let ring = |sound: &[f32]| share_around(sound, 2_800.0, rate);
+        let (low, full) = (
+            sung(Wave::Voice, Vowel::U, Singer::Soprano, 0.15),
+            sung(Wave::Voice, Vowel::U, Singer::Soprano, 0.95),
+        );
+        assert!(ring(&low) > 0.02, "{}", ring(&low));
+        assert!(
+            ring(&full) > 1.5 * ring(&low),
+            "{} {}",
+            ring(&full),
+            ring(&low)
+        );
+
+        // Its mouth is whole: five bands, a tenor's unless someone else
+        // sings, the three highest close together near 3 kHz.
+        let patch = Patch {
+            wave: Wave::Voice,
+            vowel: Vowel::A,
+            ..Sounds::default().lead
+        };
+        let mut lead = Mono::new(patch, rate);
+        lead.play(45, 0.6, 1.0, 0.0, false);
+        lead.tick(1.0);
+        assert!(lead.mouth.whole && lead.mouth.count == 5);
+        assert_eq!(lead.mouth.places[0].hertz, 650.0);
+        assert_eq!(lead.mouth.places[4].hertz, 3_250.0);
+        // And the vowels are told apart through it, « i » bright and
+        // « u » dark, and « a » open in the middle.
+        let (a, i, u) = (
+            sung(Wave::Voice, Vowel::A, Singer::Tenor, 0.8),
+            sung(Wave::Voice, Vowel::I, Singer::Tenor, 0.8),
+            sung(Wave::Voice, Vowel::U, Singer::Tenor, 0.8),
+        );
+        let bright =
+            |sound: &[f32]| share_around(sound, 2_000.0, rate) / share_around(sound, 600.0, rate);
+        assert!(
+            bright(&i) > 2.0 * bright(&u),
+            "{} {}",
+            bright(&i),
+            bright(&u)
+        );
+        let middle = |sound: &[f32]| share_around(sound, 1_000.0, rate);
+        assert!(middle(&a) > 1.5 * middle(&i) && middle(&a) > 1.2 * middle(&u));
+        // A voice is about as loud as the synthesiser it replaces, on a
+        // low note and on a high one, a soprano's top included.
+        let plain = rms(&sung(Wave::Saw, Vowel::Off, Singer::Off, 0.8));
+        for (name, sound) in [("a", &a), ("i", &i), ("u", &u)] {
+            let ratio = rms(sound) / plain;
+            assert!((0.25..2.5).contains(&ratio), "{name}: {ratio}");
+        }
+        let patch = Patch {
+            wave: Wave::Voice,
+            vowel: Vowel::A,
+            singer: Singer::Soprano,
+            ..Sounds::default().lead
+        };
+        let mut high = Mono::new(patch, rate);
+        high.play(86, 0.8, 2.0, 0.0, false);
+        let high: Vec<f32> = (0..72_000).map(|_| high.tick(1.0)).skip(24_000).collect();
+        assert!(high.iter().all(|sample| sample.is_finite()));
+        let ratio = rms(&high) / plain;
+        assert!((0.2..2.5).contains(&ratio), "{ratio}");
+    }
+
+    #[test]
+    fn a_voice_does_not_stand_still_and_two_do_not_move_together() {
+        let rate = 48_000.0;
+        let patch = Patch {
+            wave: Wave::Voice,
+            vowel: Vowel::A,
+            ..Sounds::default().lead
+        };
+        let held = |which: u32| {
+            let mut lead = Mono::new(patch, rate).drawing(which);
+            lead.play(57, 0.6, 4.0, 0.0, false);
+            let (mut low, mut high) = (f32::MAX, f32::MIN);
+            for _ in 0..(3.0 * rate) as usize {
+                lead.tick(1.0);
+                low = low.min(lead.mood);
+                high = high.max(lead.mood);
+                assert!(lead.mood.abs() <= 1.0 && lead.tremor.abs() <= 1.0);
+                assert!(lead.girth.abs() <= 1.0);
+            }
+            (high - low, lead.mood, lead.waver)
+        };
+        let (moved, mood, waver) = held(2);
+        assert!(moved > 0.2, "{moved}");
+        let (_, other, elsewhere) = held(4);
+        assert!((mood - other).abs() > 1e-3 && (waver - elsewhere).abs() > 1e-4);
+        // Another wave has none of it.
+        let mut saw = Mono::new(Sounds::default().lead, rate);
+        saw.play(57, 0.6, 1.0, 0.0, false);
+        for _ in 0..1_000 {
+            saw.tick(1.0);
+        }
+        assert_eq!(
+            (saw.cord_chance, saw.mood, saw.tilt),
+            (CORDS_CHANCE, 0.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn a_voice_goes_from_vowel_to_vowel_a_note_each() {
+        let rate = 48_000.0;
+        let mut after = [Vowel::Off; crate::piece::VOWELS_MOST - 1];
+        after[0] = Vowel::I;
+        let patch = Patch {
+            vowel: Vowel::U,
+            after,
+            vibrato: 0.0,
+            detune: 0.0,
+            ..Sounds::default().lead
+        };
+        let mut lead = Mono::new(patch, rate);
+        let second = rate as usize;
+        let mut notes = Vec::new();
+        for _ in 0..3 {
+            // Joined: each note starts while the one before sounds.
+            lead.play(45, 0.6, 1.5, 0.0, false);
+            let note: Vec<f32> = (0..second).map(|_| lead.tick(1.0)).collect();
+            notes.push(note);
+        }
+        // « u », then « i », then « u » again: dark, bright, dark.
+        let bright = |sound: &[f32]| share_around(&sound[second / 2..], 2_300.0, rate);
+        let (first, then, again) = (bright(&notes[0]), bright(&notes[1]), bright(&notes[2]));
+        assert!(
+            then > 2.0 * first && then > 2.0 * again,
+            "{first} {then} {again}"
+        );
+
+        // The mouth moves there: a moment into the second note it is
+        // between the two vowels, and later it has arrived.
+        let mut lead = Mono::new(patch, rate);
+        lead.play(45, 0.6, 1.5, 0.0, false);
+        for _ in 0..second {
+            lead.tick(1.0);
+        }
+        lead.play(45, 0.6, 1.5, 0.0, false);
+        for _ in 0..(0.02 * rate) as usize {
+            lead.tick(1.0);
+        }
+        let on_the_way = lead.mouth.places[1].hertz;
+        assert!(on_the_way > 900.0 && on_the_way < 2_200.0, "{on_the_way}");
+        for _ in 0..second {
+            lead.tick(1.0);
+        }
+        assert_eq!(
+            Some(
+                [0, 1, 2].map(|band| (lead.mouth.places[band].hertz, lead.mouth.places[band].gain))
+            ),
+            Vowel::I.formants()
+        );
+        assert!(!lead.mouth.moving);
+
+        // A pass that begins starts from the first vowel again.
+        lead.keep_time(6_000.0, 0.0);
+        assert_eq!(lead.vowel(), Vowel::U);
+    }
+
+    #[test]
+    fn the_top_of_a_voice_goes_up_and_down_with_its_waver() {
+        let rate = 48_000.0;
+        let held = |wave: Wave, vibrato: f32| {
+            let patch = Patch {
+                wave,
+                vibrato,
+                vibrato_delay: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate).drawing(2);
+            lead.play(69, 0.6, 4.0, 0.0, false);
+            let (mut low, mut high) = (f32::MAX, f32::MIN);
+            for _ in 0..(2.0 * rate) as usize {
+                lead.tick(1.0);
+                low = low.min(lead.shimmer);
+                high = high.max(lead.shimmer);
+            }
+            (low, high)
+        };
+        // Any other sound, and a voice with no waver, has none of it.
+        assert_eq!(held(Wave::Saw, 0.04), (0.0, 0.0));
+        assert_eq!(held(Wave::Voice, 0.0), (0.0, 0.0));
+        // A voice that wavers has as much either side, and no more
+        // than the waver and its unevenness allow.
+        let (low, high) = held(Wave::Voice, 0.04);
+        let most = WAVER_TOP * 0.04 * (1.0 + VIBRATO_UNEVEN_DEPTH);
+        assert!(high > 0.5 * most && high <= most, "{high}");
+        assert!(low < -0.5 * most && low >= -most, "{low}");
+    }
+
+    #[test]
+    fn the_top_of_a_voice_comes_after_a_note_starts() {
+        let rate = 48_000.0;
+        let patch = Patch {
+            wave: Wave::Voice,
+            level: 1.0,
+            release: 0.01,
+            ..Sounds::default().lead
+        };
+        let mut lead = Mono::new(patch, rate);
+        lead.play(69, 1.0, 0.7, 0.0, false);
+        let run = |lead: &mut Mono, seconds: f32| {
+            for _ in 0..(seconds * rate) as usize {
+                lead.tick(1.0);
+            }
+            lead.tilting
+        };
+        // How far the top over the cords is open: little at first, all
+        // of it once the note has been held, and no more after that.
+        let (first, held) = (run(&mut lead, 0.01), run(&mut lead, 0.4));
+        assert!(first < 0.8 * held, "{first} against {held}");
+        assert_eq!(run(&mut lead, 0.2), held);
+        // A note linked to it starts with the top it had.
+        lead.play(72, 1.0, 0.3, 0.0, false);
+        assert!(run(&mut lead, 0.01) > 0.95 * held);
+        // So does, nearly, one that starts an instant after it has
+        // ended, and not one that starts after a breath.
+        run(&mut lead, 0.35);
+        lead.play(72, 1.0, 0.3, 0.0, false);
+        assert!(run(&mut lead, 0.01) > 0.85 * held);
+        run(&mut lead, 1.0);
+        lead.play(72, 1.0, 0.3, 0.0, false);
+        assert!(run(&mut lead, 0.01) < 0.8 * held);
+    }
+
+    #[test]
+    fn a_voice_sways_and_is_less_steady_under_a_waver() {
+        let rate = 48_000.0;
+        let held = |wave: Wave, vibrato: f32| {
+            let patch = Patch {
+                wave,
+                drift: 0.5,
+                vibrato,
+                vibrato_delay: 0.0,
+                ..Sounds::default().lead
+            };
+            let mut lead = Mono::new(patch, rate).drawing(2);
+            lead.play(69, 0.6, 4.0, 0.0, false);
+            let (mut low, mut high) = (f32::MAX, f32::MIN);
+            for _ in 0..(3.0 * rate) as usize {
+                lead.tick(1.0);
+                low = low.min(lead.swerve);
+                high = high.max(lead.swerve);
+            }
+            (high - low, lead.lively)
+        };
+        // Any other sound has no sway, and is as steady as it was.
+        assert_eq!(held(Wave::Saw, 0.04), (0.0, 1.0));
+        // A voice sways within its bounds, without standing still.
+        let (still, plain) = held(Wave::Voice, 0.0);
+        assert!(still > 0.5 && still <= 2.0, "{still}");
+        assert_eq!(plain, 1.0);
+        // Under a waver it wanders and sways twice as far.
+        let (_, wavering) = held(Wave::Voice, 0.04);
+        assert!(
+            (wavering - (1.0 + SWAY_WAVER * 0.04)).abs() < 0.001,
+            "{wavering}"
+        );
+    }
+
+    #[test]
+    fn an_unsteady_pitch_stays_near_its_note_and_comes_up_to_it() {
+        let rate = 48_000.0;
+        let patch = Patch {
+            drift: 1.0,
+            vibrato: 0.0,
+            ..Sounds::default().lead
+        };
+        let mut lead = Mono::new(patch, rate).drawing(2);
+        lead.play(57, 0.6, 4.0, 0.0, false);
+        lead.tick(1.0);
+        // Just started, it is under its note by most of the scoop.
+        let cents = |ratio: f32| 1200.0 * ratio.log2();
+        let start = cents(lead.unsteady());
+        assert!(
+            start < -0.8 * SCOOP_CENTS && start > -SCOOP_CENTS - DRIFT_CENTS,
+            "{start}"
+        );
+        // Held, it has come up, and wanders within its few cents
+        // without standing still.
+        let (mut low, mut high) = (f32::MAX, f32::MIN);
+        for frame in 0..(4.0 * rate) as usize {
+            lead.tick(1.0);
+            if frame > (0.5 * rate) as usize {
+                low = low.min(lead.wander);
+                high = high.max(lead.wander);
+            }
+        }
+        assert!(lead.scoop < 0.001);
+        assert!(
+            low >= -1.0 && high <= 1.0 && high - low > 0.2,
+            "{low} {high}"
+        );
+        // Two lines do not wander together.
+        let mut other = Mono::new(patch, rate).drawing(4);
+        other.play(57, 0.6, 4.0, 0.0, false);
+        for _ in 0..(4.0 * rate) as usize + 1 {
+            other.tick(1.0);
+        }
+        assert!((other.wander - lead.wander).abs() > 1e-3);
+        // With no drift nothing is drawn: the pitch is the note's.
+        let mut steady = Mono::new(Sounds::default().lead, rate);
+        steady.play(57, 0.6, 1.0, 0.0, false);
+        for _ in 0..1_000 {
+            steady.tick(1.0);
+        }
+        assert_eq!((steady.nerve, steady.wander), (DRIFT_CHANCE, 0.0));
+    }
+
     #[test]
     fn a_vowel_keeps_three_bands_of_a_sound_and_each_vowel_its_own() {
         let rate = 48_000.0;
@@ -4649,7 +6276,7 @@ mod tests {
             }
         }
         // Without one, the mouth is not there at all.
-        let mut mouth = Mouth::new(Vowel::Off, rate);
+        let mut mouth = Mouth::new(Vowel::Off, Singer::Off, false, rate);
         assert_eq!(mouth.tick(0.37), 0.37);
         // The strings take one too, and are then a choir.
         let chord = |vowel: Vowel| -> Vec<f32> {
