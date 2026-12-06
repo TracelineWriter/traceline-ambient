@@ -1778,6 +1778,26 @@ not tried, and no ear asked for it.
   way. Measured: the first refrain is as loud as the sketch heard,
   and every section within 0.2 dB of what it was. Not heard: the
   last refrain with it, nor the whole piece.
+- **A longer « Daemon Eleison ».** Said by the author on 2026-12-05,
+  the piece heard through, 2:49 long: it is perhaps short for its
+  kind, and a longer one needs other ways to vary. Two sketches,
+  `pieces/sketches/daemon-form-*.txt`, each adding eight bars, 22
+  seconds, and each played between what would come before and after
+  it. `second`: the refrain a second time, after the verse, its first
+  four bars stripped to the voice, the choir, a bass struck with a
+  kick in half time and the cello rising by half steps, the wall and
+  the kit coming in on the fifth. `lift`: the last refrain twice, the
+  second time a tone higher, in D sharp minor, with no chord to
+  prepare it; the voice sings the refrain as the first has it, then
+  lifted, and the ending moves with it, onto D sharp major. Read by
+  hand: every note of the cello is of the chord under it. Measured:
+  in `second` the verse, the stripped half and the full half stand
+  at -23.3, -19.9 and -18.0 dB; in `lift` the voice reaches the D
+  sharp above, a tone over its highest note in the piece, every held
+  note of it within 11 cents, and the voice is 2 dB louder the second
+  time. **Heard by the author on 2026-12-06, and both taken**: the
+  piece has them, and is 3:33 long. Not heard: the whole piece with
+  them.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
