@@ -1415,7 +1415,11 @@ elle est faite pour une voyelle et un chanteur :
   chantée doucement a peu de chose au-dessus de sa note, et chantée fort
   elle a tout. La force avec laquelle elle chante est celle de la note :
   sa nuance écrite, douce, simple ou accentuée, le `level` du son et une
-  courbe sur lui, et un `swell`. Une voix qui monte en puissance n'a alors
+  courbe sur lui, et un `swell`. Une note qui part du silence a son
+  aigu un peu après son corps, en un cinquième de seconde, comme celle
+  d'un chanteur ; une note liée à la précédente non, ni une note qui
+  part un instant après la dernière : il y faut le silence d'une
+  respiration. Une voix qui monte en puissance n'a alors
   plus besoin de courbe sur son `cutoff` : laisser le filtre ouvert, à
   8000 ou plus avec un `opening` de 0, et bouger son `level`.
 - **Son souffle** est son `noise`, par bouffées, une à chaque ouverture des
@@ -1448,7 +1452,9 @@ elle est faite pour une voyelle et un chanteur :
   entre elles, et un peu d'air passe au-dessus de la dernière. La
   première est tenue au moins une tierce au-dessus de la note : sur la
   note même elle laisserait passer ce seul harmonique et presque rien
-  d'autre, une flûte. Sur `a` la deuxième monte un peu avec elle, comme
+  d'autre, une flûte. Au-dessus du contre-ut elle vient pourtant
+  presque sur la note, comme celle d'une soprano là-haut, où sans cela
+  l'octave sonnerait au-dessus de la note. Sur `a` la deuxième monte un peu avec elle, comme
   une mâchoire qui s'ouvre les monte toutes les deux ; sur les autres
   voyelles elle reste où elle est, et la note domine d'autant plus son
   deuxième harmonique qu'elle est haute, comme mesuré sur des

@@ -706,9 +706,13 @@ const MOUTH_THERE: f32 = 0.5;
 // swollen. It is counted in `Mono::tick` and everything that follows
 // strength is read from it.
 //
-// - A note has its colour from its first instant. While it is held the
-//   effort is what the note was asked for, not how loud it has got to:
-//   a note that brightens as it grows louder starts as a flute's.
+// - While a note is held the effort is what the note was asked for,
+//   not how loud it has got to: a note that brightens as it grows
+//   louder starts as a flute's.
+// - The top of a voice that starts from silence comes a little after
+//   its body, and a silence as long as a breath takes it away again:
+//   [`TOP_STARTS`], [`TOP_COMES`] and [`TOP_GOES`]. A note linked to
+//   the one before, or let go for an instant, has little of it.
 // - Sung softly a voice has little above its note, sung hard all of
 //   it: the top over the cords, [`CORDS_SOFT`] to [`CORDS_OPEN`].
 // - Sung softly it has more breath, and the breath comes in puffs, one
@@ -725,7 +729,9 @@ const MOUTH_THERE: f32 = 0.5;
 // - Going up, a singer keeps the first band over the note, by opening
 //   the mouth: [`MOUTH_OVER`], a little nearer on a high « u »:
 //   [`over`]. A band on the note itself leaves one harmonic, a
-//   flute's.
+//   flute's. Above a high C it comes onto the note all the same, as
+//   a soprano's does, and the note stands over its octave:
+//   [`OVER_TOP`].
 // - A mouth opened so rings less: [`MOUTH_OPENED`].
 // - On « a » the second band rises a little with the first; on the
 //   other vowels it stays where it is, and the second harmonic falls
@@ -791,6 +797,33 @@ const MOUTH_THERE: f32 = 0.5;
 /// so, where a flute has its note and little else.
 const CORDS_SOFT: f32 = 1_600.0;
 const CORDS_OPEN: f32 = 7_000.0;
+/// How much of its effort a voice has in the first instant of a note
+/// that starts from silence, how many seconds it takes to have it
+/// all, and how many seconds of silence take it all away again. The
+/// level of the note is not touched: its body is there as its
+/// `attack` says, and its top comes after.
+///
+/// Measured on 35 loud held notes of nine singers: what they have
+/// under 1.5 kHz is within 3 dB of what it will be after 0.11 s, what
+/// they have from 2.5 to 4 kHz after 0.21 s; 20 ms in, the first is
+/// 8 dB under and the second 16, and 80 ms in, 5 and 10. The voice
+/// had both there in 25 ms. With these two its top is 14, 11, 7 and 3
+/// dB under at 20, 40, 80 and 150 ms, and there in 0.15 s. Heard on
+/// the syllables of an aria, against a top there at once: less of a
+/// flute, and kept. A body that comes as slowly as theirs was heard
+/// too, an `attack` of 0.08, and not kept.
+///
+/// It went with the age of the note first, and every syllable let go
+/// before the next started dark again: three notes of 0.16 s, 0.05 s
+/// apart, had 6 dB less from 2.5 to 4 kHz than the same note held, and
+/// the author heard the first notes as a flute's still. A singer does
+/// not start again from nothing between two syllables. The silence
+/// that takes the top away is that of a breath, measured at 0.2 s and
+/// more between two phrases.
+const TOP_STARTS: f32 = 0.5;
+const TOP_COMES: f32 = 0.2;
+const TOP_GOES: f32 = 0.4;
+
 /// How many times more breath a voice has at no effort than at full
 /// effort, where it has what its `noise` says.
 const BREATH_SOFT: f32 = 1.6;
@@ -952,13 +985,28 @@ const NEAR_WHOLLY: f32 = 780.0;
 /// the note is [`high`]. With [`nears`] it puts the second harmonic of
 /// « u » 23 dB under the first at G5 and A5, the singers' 23 at G5,
 /// and leaves it 10 under at C5 and E5, where theirs is 10 and 11.
+///
+/// At the very top the band comes nearly onto the note, whatever the
+/// vowel: [`OVER_TOP`], from [`TOP_FROM`] hertz to [`TOP_WHOLLY`]. A
+/// third above the note, it left the octave above an F6 9 dB over the
+/// note itself and level with a D6, where a soprano recorded in 1953
+/// has it 8 and 9 dB under: a shrill sound, heard as not right at all.
+/// What is written on sopranos says a resonance sits on the note up
+/// there. With it the octave is 12, 17 and 11 dB under at D6, E6 and
+/// F6, and a high C hardly moves, 8 under where it was 5 and hers is
+/// 8 and more. Her E6 and anything above her F6 are not measured.
 fn over(vowel: Vowel, hertz: f32) -> f32 {
-    match vowel {
+    let over = match vowel {
         Vowel::U => MOUTH_OVER + (OVER_CLOSED - MOUTH_OVER) * high(hertz),
         _ => MOUTH_OVER,
-    }
+    };
+    let top = ((hertz - TOP_FROM) / (TOP_WHOLLY - TOP_FROM)).clamp(0.0, 1.0);
+    over + (OVER_TOP - over) * top
 }
 const OVER_CLOSED: f32 = 1.2;
+const OVER_TOP: f32 = 1.05;
+const TOP_FROM: f32 = 1000.0;
+const TOP_WHOLLY: f32 = 1320.0;
 
 /// How many times higher than the first band the second is kept at
 /// the least in a whole mouth, once the first has followed a note up:
@@ -1612,6 +1660,9 @@ struct Mono {
     swerve_wait: u32,
     swerving: f32,
     lively: f32,
+    /// How much of its top a voice has got to since it last was silent,
+    /// from 0 to 1.
+    come: f32,
     /// A note waiting for its moment: frames, hertz, loudness, frames held,
     /// and whether it is slid into.
     next: Option<(u32, f32, f32, u32, bool)>,
@@ -1714,6 +1765,7 @@ impl Mono {
             swerve_wait: 0,
             swerving: smoothing(SWAY_SLOW, sample_rate),
             lively: 1.0,
+            come: 0.0,
             next: None,
             fm_room: 0.0,
             tine_room: 0.0,
@@ -2063,6 +2115,8 @@ impl Mono {
             self.level -= self.level * self.release;
             if self.level < 1e-5 {
                 self.level = 0.0;
+                // A silent voice loses the top it had come to.
+                self.come = (self.come - 1.0 / (TOP_GOES * self.sample_rate)).max(0.0);
                 return 0.0;
             }
         }
@@ -2106,16 +2160,26 @@ impl Mono {
         let effort = if sung {
             self.humour();
             let leant = 1.0 - BLOOM_DEPTH * swell * (1.0 - bloom);
-            // While the note is held it is as hard as it was asked for
-            // from its first instant, not as loud as it has got to: a
-            // singer's note starts with the colour it will have, where
-            // one that opens as it grows louder starts as a flute's.
+            // While the note is held it is as hard as it was asked for,
+            // not as loud as it has got to: one whose colour follows
+            // its level all the way up starts as a flute's.
             let strength = if self.hold > 0 {
                 self.peak.max(self.level)
             } else {
                 self.level
             };
-            (strength * self.patch.level * leant).clamp(0.0, 1.0)
+            // And the top of a voice comes after its body once it has
+            // been silent: it comes while a note sounds and goes while
+            // none does, more slowly, so that a syllable let go for an
+            // instant starts with nearly the top the last one had.
+            let step = if self.level >= 0.01 {
+                1.0 / (TOP_COMES * self.sample_rate)
+            } else {
+                -1.0 / (TOP_GOES * self.sample_rate)
+            };
+            self.come = (self.come + step).clamp(0.0, 1.0);
+            let come = TOP_STARTS + (1.0 - TOP_STARTS) * self.come;
+            (strength * self.patch.level * leant).clamp(0.0, 1.0) * come
         } else {
             0.0
         };
@@ -5299,6 +5363,12 @@ mod tests {
         mouth.sing(Vowel::U, g5, false);
         assert!((mouth.places[0].hertz - OVER_CLOSED * g5).abs() < 0.01);
         assert!((mouth.places[1].hertz - MOUTH_NEAR * OVER_CLOSED * g5).abs() < 0.01);
+        // Above a high C the first band comes nearly onto the note,
+        // whatever the vowel.
+        for vowel in [Vowel::A, Vowel::U] {
+            mouth.sing(vowel, 1396.9, false);
+            assert!((mouth.places[0].hertz - OVER_TOP * 1396.9).abs() < 0.01);
+        }
         // At E5 and under nothing of it is there yet.
         mouth.sing(Vowel::U, e5, false);
         assert!((mouth.places[0].hertz - MOUTH_OVER * e5).abs() < 0.01);
@@ -5668,6 +5738,41 @@ mod tests {
         let most = WAVER_TOP * 0.04 * (1.0 + VIBRATO_UNEVEN_DEPTH);
         assert!(high > 0.5 * most && high <= most, "{high}");
         assert!(low < -0.5 * most && low >= -most, "{low}");
+    }
+
+    #[test]
+    fn the_top_of_a_voice_comes_after_a_note_starts() {
+        let rate = 48_000.0;
+        let patch = Patch {
+            wave: Wave::Voice,
+            level: 1.0,
+            release: 0.01,
+            ..Sounds::default().lead
+        };
+        let mut lead = Mono::new(patch, rate);
+        lead.play(69, 1.0, 0.7, 0.0, false);
+        let run = |lead: &mut Mono, seconds: f32| {
+            for _ in 0..(seconds * rate) as usize {
+                lead.tick(1.0);
+            }
+            lead.tilting
+        };
+        // How far the top over the cords is open: little at first, all
+        // of it once the note has been held, and no more after that.
+        let (first, held) = (run(&mut lead, 0.01), run(&mut lead, 0.4));
+        assert!(first < 0.8 * held, "{first} against {held}");
+        assert_eq!(run(&mut lead, 0.2), held);
+        // A note linked to it starts with the top it had.
+        lead.play(72, 1.0, 0.3, 0.0, false);
+        assert!(run(&mut lead, 0.01) > 0.95 * held);
+        // So does, nearly, one that starts an instant after it has
+        // ended, and not one that starts after a breath.
+        run(&mut lead, 0.35);
+        lead.play(72, 1.0, 0.3, 0.0, false);
+        assert!(run(&mut lead, 0.01) > 0.85 * held);
+        run(&mut lead, 1.0);
+        lead.play(72, 1.0, 0.3, 0.0, false);
+        assert!(run(&mut lead, 0.01) < 0.8 * held);
     }
 
     #[test]

@@ -3517,6 +3517,60 @@ any voice other than a soprano, which takes the rule too. What is
 not measured: the singers at A5 and above, and how they pass from E5
 to G5.
 
+**How a note begins, measured and heard** (2026-12-06). On
+`pieces/sketches/voice-night.txt`, the first half of an aria of 1791
+on « a », the low start was heard as a flute's. Heard in turn on its
+first twelve bars: each syllable let go before the next, better;
+sung harder, since softer it had 9 dB less near 3 kHz than singers
+singing loud, kept; the waver from the first instant of a note, as a
+singer of 1953 has it on these quick notes where ours were straight,
+kept, and still a little of a flute. Its held colour is not the
+cause: from A4 to F5 its first two harmonics are within 3 dB of nine
+singers' loud « a », and it has more above them than they do, not
+less. Then the start of a note, measured on 35 loud held notes of
+theirs: the body, under 1.5 kHz, is there in 0.11 s and the top, 2.5
+to 4 kHz, in 0.21 s, 16 dB under 20 ms in; ours had both in 25 ms.
+An `attack` of 0.08, which gives their 0.11 s: heard, not kept. The
+top coming after the body (`TOP_STARTS`, `TOP_COMES`), 14 dB under
+20 ms in and there in 0.15 s: heard against a top there at once,
+better, and kept, with a little of a flute left on the first notes.
+Measured there: each syllable let go before the next started dark
+again, 6 dB less from 2.5 to 4 kHz than the same note held. The top
+now goes only with a silence as long as a breath (`TOP_GOES`), and
+the second and third notes have what a held one has; the sketch
+starts at once (`rise 0`), where its first notes were 5 to 7 dB
+under the next. Not heard yet in this form. This goes back on part
+of what was settled before,
+that a note has its colour from its first instant: what stays is
+that the colour does not follow the level of a note as it grows.
+Not measured: how a syllable that follows another begins, since only
+notes from silence could be found; not heard: the other sketches of
+the voice, which take the rule too.
+
+**The very top, measured and corrected** (2026-12-06). On the same
+sketch the notes above a high C were heard as not right at all.
+Measured on the voice alone: the octave above an F6 is 9 dB over the
+note itself, level with it on a D6, where a soprano recorded in 1953
+has it 8 and 9 dB under. The ring near 3 kHz was tried first, taken
+away up there: 1 dB, and left as it was. The first band of the mouth,
+kept a third above the note, now comes nearly onto it from 1000 Hz
+to 1320 (`OVER_TOP`): 12, 17 and 11 dB under at D6, E6 and F6, and a
+high C at 8 under where it was 5. The author keeps it; whether after
+hearing the two endings side by side is not known here. What the
+measure rests on: five notes of one recording with its orchestra, no
+E6 and nothing above F6. Heard after that, the large leaps down of
+the last run, written linked, squeal as an accordion does: a voice
+here carries its pitch over a sixth or an octave as it does over a
+step, and the links were measured on steps and thirds. The sketch
+detaches them; how a singer takes a large leap is not measured.
+Detached, they squealed still. Measured: a silence of half a step
+does not unlink two notes, the pitch slid all the same, and with the
+waver there at once each detached note of 0.1 s bent by half a
+semitone, where the singer's eight high Cs stay within a quarter.
+The sketch gives a whole step of silence where a leap is not to
+slide, and its detached notes a line of their own with a waver that
+waits. The author keeps it.
+
 **The waver by way of singing** (the same day; measured, nothing
 changed). Asked: must an ordinary waver be told from that of a voice
 at full strength. In the nine women's scales and arpeggios, by the

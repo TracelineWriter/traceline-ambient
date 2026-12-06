@@ -1343,7 +1343,11 @@ a singer:
   of its top however it is played; a voice sung softly has little above
   its note, and sung hard has all of it. How hard it sings is how loud the
   note is: its strength as written, soft, plain or accented, the `level`
-  of the sound and a curve on it, and a `swell`. A voice that rises in
+  of the sound and a curve on it, and a `swell`. A note that starts
+  from silence has its top a little after its body, in a fifth of a
+  second, as a singer's does; a note linked to the one before does
+  not, nor one that starts an instant after the last: it takes the
+  silence of a breath. A voice that rises in
   power then needs no curve on its `cutoff`: leave the filter open, at
   8000 or more with an `opening` of 0, and move its `level`.
 - **Its breath** is its `noise`, in puffs, one each time the cords open,
@@ -1373,7 +1377,9 @@ a singer:
   slices side by side. Nothing is cut out between them, and a little
   air is let by above the last. The first is kept a third above the
   note at the least: on the note itself it would let that one harmonic
-  through and little else, a flute. On `a` the second rises a little
+  through and little else, a flute. Above a high C it comes nearly
+  onto the note all the same, as a soprano's does up there, where the
+  octave above would otherwise sound over the note. On `a` the second rises a little
   with it, as a dropped jaw raises both; on the other vowels it stays
   where it is, and the note stands further above its second harmonic
   the higher it is, as measured on singers. A soprano's `a`, `o` and
