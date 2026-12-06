@@ -1278,7 +1278,9 @@ qu'elle s'éteint.
 | `vibrato` | Ampleur du tremblement de hauteur sur une note tenue, en proportion. 0.006 vaut environ dix cents | 0 à 0.05 | 0 | 0 | 0.006 |
 | `vibrato_rate` | Combien de fois par seconde la hauteur tremble. Un musicien se tient entre 5 et 6 ; plus lent donne un vibrato large, à l'ancienne | 0.5 à 12 | 5.2 | 5.2 | 5.2 |
 | `vibrato_delay` | Secondes de tenue avant que le vibrato soit entier. Un long délai le réserve aux notes qui durent | 0 à 8 | 0.5 | 0.5 | 0.5 |
+| `drift` | À quel point la hauteur est instable, comme celle d'une voix : elle erre de quelques cents de part et d'autre de la note, lentement, et une note qui n'est pas prise en glissant part un peu dessous et remonte. 0 est exactement sur la note ; 0.5 est un chanteur ; 1 est mal assuré | 0 à 1 | 0 | 0 | 0 |
 | `swell` | À quel point une note tenue enfle puis retombe, comme un archet ou un souffle qui s'y appuie. 0 la tient égale ; 1 la fait partir à la moitié de son niveau, plus sourde | 0 à 1 | 0 | 0 | 0 |
+| `inhale` | Pour une onde `voice` : la force de l'inspiration qu'elle prend avant chaque phrase. À 0 elle n'en prend pas ; 1 est celle d'un chanteur, une vingtaine de décibels sous la phrase | 0 à 4 | 0 | 0 | 0 |
 | `decay` | Secondes que met le niveau d'une note tenue à retomber jusqu'à celui où `sustain` la tient, comptées depuis son début. Sans effet tant que `sustain` vaut 1 | 0.005 à 10 | 0.3 | 0.3 | 0.3 |
 | `sustain` | La part de son niveau à laquelle une note est tenue une fois retombée. 1 la tient entière : la note ne retombe pas tant qu'elle est tenue. 0 la laisse mourir sous la main : une note frappée, pas tenue | 0 à 1 | 1 | 1 | 1 |
 | `detune` | L'écart d'accord entre ses deux oscillateurs, en cents. Quelques cents les font battre lentement l'un contre l'autre, ce qui donne du corps au son ; 0 est un oscillateur seul, mince et immobile | 0 à 50 | 0 | 0 | 8 |
@@ -1409,6 +1411,125 @@ courbe ne la déplace. Elle s'entend surtout sur un son riche en
 harmoniques : une dent de scie, plusieurs `voices`, une note grave ou
 médium ; une note aiguë a trop peu d'harmoniques pour remplir une bouche.
 
+Une voix peut aller **de voyelle en voyelle** : `vowel a o u` donne « a » à
+la première note, « o » à la suivante, « u » à celle d'après, et
+recommence, jusqu'à huit. La bouche passe de l'une à l'autre en quelques
+centièmes de seconde sous une note qui commence pendant qu'une autre
+sonne, comme à l'intérieur d'un mot ; après un silence elle y est dès que
+la note commence. Chaque passage d'une section repart de la première : les
+voyelles tombent sur les mêmes notes à chaque fois. `off` n'en fait pas
+partie : il s'écrit seul. Les cordes s'en tiennent à une voyelle. Sur le
+pad, et sur une ligne propre à la pièce, qui ont quelques notes à eux,
+chacune de ces notes fait le tour pour elle-même.
+
+**`singer`** dit qui chante : `soprano`, `alto`, `tenor` ou `bass`, et
+`singer off`, par défaut, pour personne. Il lui faut une voyelle. Un
+chanteur a une bouche à sa taille, celle d'un ténor étant celle pour
+laquelle les voyelles sont écrites, celle d'une basse plus grande et plus
+sombre, celles d'une alto et d'une soprano plus petites et plus claires.
+Et un chanteur ouvre la bouche en montant : la première bande de la
+voyelle ne reste jamais sous la note, elle la suit, et les deux du dessus
+gardent leur distance. Sans cela une note au-dessus de la première bande
+ne laisse rien passer d'elle-même, et c'est l'aigu mince d'une voyelle
+nue ; avec, une note aiguë garde son corps, et toutes les voyelles tirent
+vers « a » dans l'aigu, comme celles d'une soprano. La bouche prend sa
+nouvelle forme comme elle passe d'une voyelle à l'autre.
+
+Ni l'un ni l'autre ne rend une voix plus forte : une bouche reste accordée
+à chaque note. Une voix qui monte en puissance s'écrit avec des courbes,
+comme toute ligne : son `level`, son `cutoff`, qui dit combien la gorge
+est ouverte, et son `vibrato`.
+
+```text
+[sound lead]
+voices 1
+detune 0
+vowel u o a
+singer soprano
+drift 0.5
+noise 0.08
+swell 0.4
+
+[rise]
+bars 8
+lead.level: 0.45 > 1.3
+lead.cutoff: 1400 > 5000
+lead.vibrato: 0.003 > 0.012
+```
+
+Tout cela est une bouche posée sur le son d'un synthétiseur : trois
+tranches d'une dent de scie. **`wave voice`** est plus près d'une voix, et
+elle est faite pour une voyelle et un chanteur :
+
+- **Ses cordes** sont celles d'un chanteur et non un oscillateur. Une dent
+  de scie a tout son aigu de quelque façon qu'on la joue ; une voix
+  chantée doucement a peu de chose au-dessus de sa note, et chantée fort
+  elle a tout. La force avec laquelle elle chante est celle de la note :
+  sa nuance écrite, douce, simple ou accentuée, le `level` du son et une
+  courbe sur lui, et un `swell`. Une note qui part du silence a son
+  aigu un peu après son corps, en un cinquième de seconde, comme celle
+  d'un chanteur ; une note liée à la précédente non, ni une note qui
+  part un instant après la dernière : il y faut le silence d'une
+  respiration. Une voix qui monte en puissance n'a alors
+  plus besoin de courbe sur son `cutoff` : laisser le filtre ouvert, à
+  8000 ou plus avec un `opening` de 0, et bouger son `level`.
+- **Son souffle** est son `noise`, par bouffées, une à chaque ouverture des
+  cordes, et moitié plus fort au plus doux qu'au plus fort.
+- **Elle inspire avant une phrase** si son son dit `inhale`. Personne
+  n'écrit les respirations : une fois le morceau lu, il en est placé une
+  avant chaque note qui suit un silence de quatre dixièmes de seconde ou
+  plus, longue d'un cinquième de seconde et finie un dixième de seconde
+  avant la note, comme celles des chanteurs, mesurées. Les notes
+  détachées n'en reçoivent pas chacune : leurs silences sont trop
+  courts. Une respiration est aussi forte avant une phrase douce
+  qu'avant une phrase forte, et `inhale` dit combien ; une courbe peut
+  le bouger, depuis une valeur que le son met au-dessus de 0. Une ligne
+  que le morceau déclare lui-même respire comme l'une des cinq, sauf si
+  un instrument la joue. Une phrase qui ouvre un morceau n'en a une
+  qu'après un silence écrit avant elle.
+- **Sa hauteur n'est jamais tout à fait régulière** : elle tremble de
+  quelques cents, trop peu pour s'entendre comme une hauteur, et son
+  `vibrato` va tantôt un peu plus vite et moins large, tantôt plus lent et
+  plus large. `drift` reste ce qui la fait errer et prendre une note par
+  dessous.
+- **Ses notes sont liées** : depuis une note qui sonne encore, sa
+  hauteur va à la suivante en quelques centièmes de seconde, un peu
+  au-delà puis revient, et son vibrato continue, que la note soit marquée comme glissée ou non.
+  Seule une note qui part du silence est attaquée. `glide` reste le
+  temps que prend une note marquée.
+- **Sa bouche est entière** : cinq bandes, l'une après l'autre comme le
+  sont une gorge, une bouche et des lèvres, chacune large comme celle d'un
+  chanteur, à la place de trois tranches côte à côte. Rien n'est retiré
+  entre elles, et un peu d'air passe au-dessus de la dernière. La
+  première est tenue au moins une tierce au-dessus de la note : sur la
+  note même elle laisserait passer ce seul harmonique et presque rien
+  d'autre, une flûte. Au-dessus du contre-ut elle vient pourtant
+  presque sur la note, comme celle d'une soprano là-haut, où sans cela
+  l'octave sonnerait au-dessus de la note. Sur `a` la deuxième monte un peu avec elle, comme
+  une mâchoire qui s'ouvre les monte toutes les deux ; sur les autres
+  voyelles elle reste où elle est, et la note domine d'autant plus son
+  deuxième harmonique qu'elle est haute, comme mesuré sur des
+  chanteuses. Le `a`, le `o` et le `u` d'une soprano ont les deux
+  premières bandes qui donnent les harmoniques de neuf femmes
+  enregistrées, du sol 4 au sol 5. Du mi 5 au sol 5 la deuxième bande
+  de `o` et de `u` vient presque sur la première, et la note domine
+  de loin son deuxième harmonique en haut, comme la leur. Et elle
+  sonne vers 3 kHz quelle que soit la
+  voyelle, bien plus quand la note est chantée fort et plus quand la
+  voyelle est ouverte, comme un chanteur,
+  et a plus d'air au-dessus avec elle : chantée doucement elle est
+  sombre. Un `u` et un `o` ne laissent presque rien là-haut d'eux-mêmes.
+  Ce sont les bandes mesurées sur des chanteurs de chaque
+  voix : un `singer` n'est donc plus une taille mais une bouche à lui ;
+  les trois plus hautes d'un ténor et d'une basse sont serrées vers
+  3 kHz, le timbre d'une voix travaillée. Sans `singer` c'est celle d'un
+  ténor. Sans `vowel` il n'y a pas de bouche, et l'onde est ses cordes
+  seules.
+
+Ses `voices` et son `detune` sont plusieurs chanteurs sur une ligne. Ce
+que les autres ondes ont pour elles, `width`, `ratio`, `scan`, ne lui dit
+rien.
+
 `[sound strings]` a cinq réglages, et prend aussi une `vowel` : avec
 elle, la machine à cordes est un chœur. Il peut aussi nommer un instrument
 qui joue ses accords à la place de la machine : voir
@@ -1433,6 +1554,7 @@ qu'il sonne avant tout traitement. `wave` la choisit :
 | `sine` | aucun harmonique | un son pur : un sifflement, une sous-basse, une cloche avec un `interval` |
 | `fm` | un son pur dont un autre son pur tord la hauteur, plusieurs fois par cycle | ce qui est frappé : un piano électrique, des cloches, du verre, une basse avec du métal dedans |
 | `table` | un cycle lu dans une rangée de formes parentes, n'importe où entre deux d'entre elles | ce qui est tenu et qui bouge : une nappe dont la couleur voyage, une voix qui s'ouvre, un orgue qui s'étoffe |
+| `voice` | les cordes d'un chanteur : tous les harmoniques, dont l'aigu passe d'autant plus que la note est chantée fort, un souffle, et une hauteur jamais tout à fait régulière | une ligne chantée, avec une `vowel` et un `singer` : voir plus haut |
 
 C'est un choix et non un nombre : aucune courbe ne le déplace. Les
 réglages qui l'accompagnent sont des nombres, et les courbes les déplacent :

@@ -2408,6 +2408,19 @@ impl AmbientEngine {
                             continue;
                         }
                     }
+                    // A breath goes the same way: to the line's own
+                    // synthesiser, or nowhere if an instrument plays it.
+                    if let Event::Breath {
+                        layer,
+                        seconds,
+                        late,
+                    } = *event
+                    {
+                        if let Some(line) = &mut written.lines[layer.place()] {
+                            line.player.inhale(seconds, late);
+                            continue;
+                        }
+                    }
                     // The pedal is for the piano's free strings, which
                     // answer under it: no machine has one.
                     if let Event::Pedal { seconds } = *event {

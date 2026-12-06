@@ -290,8 +290,9 @@ What is left:
   over A, which is its whole point: its chords and its bass are written
   out twice.
 - **What is chosen rather than measured is set once for the piece**: the
-  kit, a wave, a vowel. A section cannot change kit, and a voice cannot
-  go from one vowel to another.
+  kit, a wave, a vowel. A section cannot change kit. A voice goes from
+  one vowel to another since 2026-12-03, a note each, in an order set
+  once for the piece: a section cannot give it other vowels.
 - **A written line on an instrument.** Built on 2026-11-29: the sound
   block of a line of single notes names an instrument, sampled, struck,
   the recorded piano or a string machine, and the line's notes go to it;
@@ -3652,6 +3653,718 @@ sequence; struck instruments made from their modes (`marimba`, `vibes`,
 set by measure. What has been heard in a piece and approved: the vowel,
 the choir, the wall of voices, the vibraphone, the kalimba, the bowl and
 the hand drum.
+
+**A singer on the mouth** (built on 2026-12-03, and one sketch chosen). The
+author asked whether a voice could be made that sings as a singing
+synthesiser does, and then for one that rises in power as a soprano
+does. The engine had most of a voice made from formants already: a
+sawtooth for the cords, the filter for the throat, a mouth of three
+bands, a slide, a late waver, a breath. Three things were added to a
+synthesiser's sound, each off unless a piece asks:
+
+- `vowel a o u`: several vowels, a note each and round again, the mouth
+  moving from one to the next in seven hundredths of a second under
+  joined notes.
+- `singer soprano`, `alto`, `tenor` or `bass`: a mouth of the singer's
+  size, whose first band follows a note that rises above it, with the
+  two above kept a third higher each at the least. It is what a soprano
+  does at the top, and why a bare vowel thins there.
+- `drift`: a pitch that wanders up to 14 cents either side and starts
+  each note up to 45 cents under, coming up in a few hundredths of a
+  second.
+
+Measured, in tests: on an A at 880 Hz sung on « i », whose first band
+is at 270, a soprano has more than twice the share of the note itself
+that the bare mouth leaves, and is not louder; a voice on « u » and
+« i » is dark, bright and dark again on three joined notes. Eight
+shipped pieces, six minutes of each, render as they did, to the bit:
+Chapel, Shore, Daemon Eleison, Nebula II and VII, the three of
+Solstice.
+
+Three sketches play the same eight bars, a line climbing from D5 to D6
+and growing by curves on its level, its filter and its waver:
+`pieces/sketches/voice-soprano-bare.txt`, the mouth as it was,
+`voice-soprano.txt`, a soprano with a drift, and
+`voice-soprano-vowels.txt`, the same from « u » to « o » to « a ». The
+voice alone rises by 14 dB from the first bar to the last in each, the
+piece's own fade in counted. **The author chose the third on
+2026-12-03**, the soprano from vowel to vowel, as the one to go on
+from. Heard that day: its top is bright, and its vowels tell more
+between the low notes and the high, but its notes want holding longer,
+as the soprano on one vowel holds them. A fourth sketch,
+`voice-soprano-mix.txt`, mixes the two: fewer and longer notes, « u »
+and « o » in turn low down, and the C and the D at the top held two
+bars each on « a ». **The author heard it the same day and said it
+was good.** It stays a sketch. Two more play it a fourth lower, from
+A4 to A5, after the author asked whether a voice a little lower would
+still be a soprano: `voice-low-soprano.txt`, the same singer in the
+middle of her voice, and `voice-low-alto.txt`, alike but for an alto's
+mouth. **The author heard them the same day and said: rather the
+soprano.**
+
+Having heard those, the author said on 2026-12-03 that it was better
+and still far from singing, and far from a singing synthesiser. Two
+things stand between: the sound is a synthesiser through a vowel and
+not a throat, and it has no words; and such a synthesiser plays a
+recorded singer back, which a voice made from rules will not equal.
+The author chose to start with the throat.
+
+**The `voice` wave** (built on 2026-12-03, heard five times that day
+as it was corrected; the last hearing is at the end of this entry). A
+seventh wave, the cords of a singer and a whole mouth:
+
+- The cords are a sawtooth passed under a top that follows how hard the
+  note is sung, its level as the note, the swell and the piece make
+  it: 1600 Hz above the note at no effort, 7 kHz at full effort.
+- Its `noise` is a breath in puffs, one a cycle, half as much again at
+  no effort.
+- Its pitch trembles by up to 5 cents, and its waver goes up to 8 %
+  faster or slower and a quarter shallower or deeper, with a mood that
+  moves over seconds.
+- With a vowel its mouth is five bands one after the other, each as
+  wide as a singer's, taken from the formants measured on sopranos,
+  altos, tenors and basses. The first is kept a third above the note at
+  the least, and rings less once it has been moved; a little of what
+  goes in above 6 kHz is added to what comes out, the air of a voice.
+- From a note still sounding it goes to the next as a singer does,
+  marked as slid or not: the pitch travels there in a few hundredths
+  of a second and the waver carries on.
+- Its mouth rings near 3 kHz whatever the vowel: one band between the
+  third of the five and the fourth, more of it the harder the note is
+  sung. Sung
+  softly its bands from the third up ring less and it has less air.
+
+Measured, in tests: the same note has a third more of its top sung
+hard than sung softly, where a sawtooth has the same; « i »
+is brighter than « u » through it and « a » more open in the middle;
+it is within a few decibels of the sawtooth it replaces, at the top of
+a soprano too. The eight shipped pieces above and the six sketches
+already heard render as they did, to the bit.
+
+`pieces/sketches/voice-cords.txt` is `voice-low-soprano.txt`, the one
+the author would rather have, on this wave: same notes, vowels and
+singer, the filter left open and its curve taken away. Measured on the
+voice alone, as first built: within 2 dB of the other bar by bar, and
+the share of its sound above 3 kHz rose by 4 dB from the first bar to
+the last, where the other's does not rise.
+
+**Heard on 2026-12-03: better at the very top, and something of a
+flute everywhere else.** Measured on held notes of the voice alone,
+each harmonic against the first: the second stood 12 to 40 dB under,
+where the sawtooth through three bands has it 1 to 23 dB under, and
+the eighth 93 to 152 dB under. A sound with one harmonic is a flute's.
+Three causes, each corrected the same day. The first band sat on the
+note itself, and a band a note sits on lets that one harmonic through
+far above the rest: it is now kept a third above the note, and rings
+less once moved. The top of a soft voice stood 300 Hz above its note
+and is at 1600. And nothing came out above the last band: a little air
+is added. Measured again on the same notes: the second harmonic is 8
+to 13 dB under the first, the third 20 to 34, the eighth 53 to 61.
+
+**Heard again as corrected, the same day: still a flute.** Measured
+this time against recordings, the same line played by the choir and
+by the flute of a general bank, ten harmonics a note. Between 2.5 and
+4 kHz the choir stands 15 to 27 dB under its strongest harmonic; the
+voice stood 40 to 55 dB under, less than the flute itself has there.
+The cause is the vowels and not the cords: sung at full effort the
+figures were the same within 2 dB. An « u » or an « o » keeps its first
+two bands low, and five bands one after the other then leave next to
+nothing above them, as they do in a mouth; a singer has a ring near
+3 kHz all the same. The mouth is given one: a wide band on its third,
+fed what goes into the mouth and added to what comes out, half of it
+at no effort and twice at full effort. Measured again: 24 to 30 dB
+under between 2.5 and 3.5 kHz on the first six notes, and the second
+harmonic 6 to 13 dB under the first. The shipped pieces and the
+sketches already heard still render as they did, to the bit.
+**Heard with its ring, the same day: a voice from the long high note
+on, still a flute before it.** That note is where the sketch has its
+« a », its widest waver and its full strength at once.
+
+**Measured beside singers, the same day.** A note that swells, on
+« a » near F5, by four women of a set of recordings of solo singers
+(Wilkins, Seetharaman, Wahl and Pardo, 2018, CC BY 4.0; kept outside
+the repository, under `target/ambient/voice-sources/`), and by the
+voice on the same note with its level raised from 0.2 to 1.3. Each
+harmonic against the first, at the quietest and at the loudest second:
+
+- Sung loud, the voice is where they are: its fourth and fifth
+  harmonics, near 3 kHz, 21 and 31 dB under the first, theirs 21 to 29
+  and 21 to 30.
+- Sung softly it is not. Theirs fall to 37 to 43 and 30 to 56 dB
+  under, 10 to 20 dB darker than loud; the voice's to 23 and 36, 2 to
+  5 dB darker. Its colour hardly follows how hard it sings.
+- Above 6 kHz, sung loud, they have 35 to 50 dB under the first and
+  the voice 54 to 67.
+- Three of the four waver several times wider than the sketch asks
+  for, which is 18 cents either side at its widest; the fourth sings
+  nearly straight. The width was read roughly, off a pitch tracked
+  every hundredth of a second.
+
+
+**Corrected on that measure, the same day; not heard.** How hard the
+voice sings now reaches its mouth: the bands from the third up are an
+eighth as sharp at no effort, the ring a fortieth of what it is at
+full effort, and the air above 4 kHz forty times less. Measured again
+on the same swelling note: near 3 kHz the fourth and fifth harmonics
+are 33 and 44 dB under the first sung softly and 20 and 31 sung loud,
+13 dB apart where they were 2 to 5; above 6 kHz, sung loud, 42 to 54
+dB under. The sketch's waver is two and a half times wider, 52 cents
+either side at its widest. The shipped pieces and the sketches already
+heard render as they did, to the bit.
+
+**Heard so, the same day: the start still a flute, and the flute is in
+the attack of each note.** Measured every 50 ms from where a held note
+starts: two singers have the colour of the note from its first
+instant, and are within 10 dB of their level after 50 ms; the voice
+started with its fourth and fifth harmonics 12 dB lower than it had
+them 300 ms later. How hard it sang followed how loud the note had
+got to, so each note opened as it rose. A held note is now as hard as
+it was asked for from its first instant: its harmonics 2 to 5 stay
+within 2 dB over the first 200 ms. The sketch's attack is halved, to
+0.04 s. Shipped pieces and heard sketches still render to the bit.
+
+**Heard so, the same day: better, and still something of a flute on
+the lowest notes.** Those are the sketch's « u » and « o », from A4 to
+D5, and the singers were only measured on « a ».
+
+**Measured on those vowels, the same day; the correction not heard.**
+Nine women holding a C5 on « u » and on « o », soft, straight and
+loud, fourteen harmonics each, and the voice on the same. Theirs has a
+hollow near 2 kHz, 40 to 50 dB under the note, then a peak between 3.1
+and 3.7 kHz, 26 to 34 dB under sung loud. The voice had one slope from
+1.5 kHz up, 25 dB under at middling strength, and no peak: its ring
+was too wide, and the air given it the same day filled the hollow.
+The ring is now half as wide, between the third band and the fourth,
+and grows as the square of the effort; the air starts at 6 kHz, and
+is half what it was at full effort. Measured again on « u »: 32, 37
+and 40 dB under at 1.6, 2.1 and 2.6 kHz, then 35 at 3.1 kHz, at
+middling strength; 29, 31, 31 then 26 sung loud. On the swelling
+« a » the fourth and fifth harmonics sung loud are 32 and 31 dB under,
+a little under the singers' 21 to 30.
+
+**Heard so, the same day: still a movement at the start of the low
+notes that is a flute's.** Five renders of the first bars, each with
+one moving thing taken away (the pitch's travel and scoop, the change
+of vowel, the swell, the waver): none convincing. Two singers' notes
+taken apart and built again in five steps down to one colour on a
+fixed pitch: the author's answer was that the trouble lies in notes
+that are linked against notes that start in silence. The sketch with
+a silence after each low note: more of a voice, but the line is meant
+to be linked.
+
+Measured on nine singers, 586 links of slow scales on « u » and « o »:
+from one note to the next the pitch goes from a fifth of the way to
+four fifths in 40 ms, 25 to 105 from one link to another, and the
+level dips by 1.2 dB. The voice's level did not dip either, but its
+pitch was on the next note in 5 ms, its waver started over and it
+came up to the note from under again: a note not marked as slid was
+struck, under a level that never fell. A flute's fingers do that. A
+voice now carries its pitch to any note that follows one still
+sounding, and its waver goes on.
+
+**Heard so: better, the links perhaps a little short.** Twice and
+three times as long, heard side by side: better, and the author asked
+whether a link should follow the length of the notes either side.
+Measured on the same singers, 3246 links of slow and fast scales and
+arpeggios: it does not. The pitch takes 40 to 50 ms whether the
+shorter of the two notes lasts a fifth of a second or more than one,
+and the two go together by -0.15. What a published model of sung pitch
+has that a straight glide lacks is a pitch that goes past the note and
+comes back (Saitou, Unoki and Akagi, 2005, whose listeners counted it
+the movement that matters most). The link is now that model's: a
+weight on a spring, there in some 60 ms, a seventh of the step past
+the note. Measured on the sketch: 35 to 165 ms a link, 50 at the
+median. Shipped pieces and heard sketches render as they did, to the
+bit. **Heard, the same day, beside the link twice as long: better.**
+
+**The mouth opens by vowel** (the same day). What is
+written on sopranos says that going up they bring the first band of
+the mouth onto the note by dropping the jaw, that every vowel then
+turns towards « a », and that « i », « a » and « u » stay themselves
+the longest. The second band of a whole mouth now rises with the
+first: by all of its rise on « a » and « o », by two fifths on « u »,
+whose round lips hold it down, and it keeps more of its sharpness.
+Measured at C5 against the nine singers: the second harmonic is 13 dB
+under the first on « u », theirs 11 to 12, and level with it on « o »,
+theirs 0 to 3 under; on the swelling « a » near F5 it is 5 dB under,
+where it was 10. « e » and « i » are left as they were, unmeasured.
+**Heard later the same day, in `voice-cords.txt`: how the vowels are
+handled suits the author.**
+
+**Detached notes, placed as a soprano places them** (the same day).
+Measured on a recording of 1953 of an aria known for
+them, with its orchestra, so roughly: eight high Cs in a row come one
+every 195 ms, each sounds about 125 ms, two thirds of its time, with
+45 to 65 ms of silence. Nothing of this is in the engine: it is how
+the notes are written and how fast the sound lets go.
+`pieces/sketches/voice-detached.txt` writes a line so, the voice
+letting go in 0.012 s; measured on the voice alone its notes sound
+114 ms, one every 195, and fall 66 dB between two. One thing the
+engine already does that matters here: a voice links any note that
+starts while another sounds, so a note meant detached must have
+fallen silent. **Heard later the same day: the detached notes suit the
+author.**
+
+**Heard with the vowels, the same day: where the line comes round,
+from its last high note down to its first low one, not everything can
+be linked so abruptly.** The last note was written up to the bar line
+and the voice let go over 0.4 s, so the first note of the next pass
+found it sounding and was linked to it: an octave down in 60 ms, with
+the strength, the vowel and the mouth all changing at once. A singer
+ends a phrase there and starts another. The sketch now ends its last
+note a quarter of a bar early and lets go in 0.08 s; measured on the
+voice alone it is silent, 70 dB down, before the line starts again
+and before the high G, so both are struck and neither linked. Nothing
+changed in the engine. **Heard, the end of the line and its start
+again, linked then with the breath: better.** What this leaves open: a wide
+leap written without a silence is still linked in the same 60 ms as a
+step, and goes a seventh of the leap past its note.
+
+**How a held note starts, wavers and ends, measured and not heard**
+(the same day; nothing changed). The nine women's long notes, 66 to 93
+of them a way of singing, beside six notes of the voice held soft,
+medium and loud with the sound of `voice-cords.txt`, dry. A median,
+then where the middle three fifths of the notes fall. A waver's width
+is counted either side of the note.
+
+| | Singers, loud | Singers, soft | Singers, swelling | The voice, soft to loud |
+| --- | --- | --- | --- | --- |
+| The waver's width, in cents | 96 (81 to 127) | 73 (53 to 130) | 92 (69 to 108) | 17 to 61 |
+| Its width early in the note, then late | 87, 97 | 58, 106 | 56, 100 | 15, 17 to 53, 66 |
+| Its rate, in Hz | 5.4 (5.0 to 5.7) | 5.0 (4.9 to 5.7) | 4.9 (4.8 to 5.9) | 5.5 |
+| The level moving with it, in dB | 1.5 (1.0 to 2.4) | 1.5 (0.9 to 2.2) | 1.5 (1.0 to 2.0) | 0.2 to 0.6 |
+| The slow wander of the pitch, in cents | 14 (12 to 19) | 13 (10 to 19) | 14 (10 to 18) | 2 to 5 |
+| The pitch unsteady under 50 ms, in cents | 2.7 | 1.9 | 2.1 | 0.9 to 1.3 |
+| Where the pitch starts, in cents from the note | 10 (-48 to 67) | 38 (-24 to 107) | 23 (-46 to 71) | -11 to -18 |
+| The pitch on its note after, in ms | 105 (0 to 211) | 95 (0 to 185) | 80 (2 to 181) | 0 |
+| The level up, from 20 dB under to 3, in ms | 160 (44 to 215) | 198 (30 to 305) | 315 (122 to 428) | 65 to 100 |
+| The level down by 20 dB, in ms | 65 (35 to 138) | 140 (60 to 185) | 175 (130 to 205) | about 230 |
+
+What it says. The singers' waver is wide however softly they sing,
+three quarters of a tone to a tone from top to bottom, where the sketch
+asks the voice for a quarter of that when soft and two thirds when loud; a soft
+note's waver nearly doubles as the note goes on, a loud one's is there
+from the start. Its rate does not move through a note. Their level goes
+up and down with the waver three times more than the voice's, and with
+the pitch on some notes, against it on others: it is the harmonics
+passing over the bands of the mouth, which the voice has, and a part
+of the gap is only its narrower waver. Their pitch wanders three to
+five times further than `drift 0.5` takes the voice, and is twice as
+unsteady from one instant to the next. A singer starts a note from
+either side, as often above as under and by up to a quarter tone, and
+is on it in a tenth of a second; the voice always starts some
+15 cents under. Sung with no waver, the same singers wander 6 cents and
+are unsteady by 0.6: the waver and the unsteadiness come together. The
+voice comes up twice as fast as they do, which is the attack the
+author's ear halved against the flute, and is not to be undone by this
+measure. Where the pitch goes as a note ends was measured and is not
+kept: the voice shows the same figure on a loud note, so it is the
+waver cut at any point of its turn.
+
+What is written agrees on the waver: 5 to 6 turns a second, 50 to 100
+cents either side for singers of opera, women the widest, and a singer
+changes its width far more than its rate; a voice made too regular,
+with less of the unsteadiness from one turn of the cords to the next
+than a singer has, is the one heard as made. Teachers name three ways
+of starting a note, on a breath, on closed cords, and balanced between
+the two, and the same three of ending one; the voice has one of each.
+
+Where each would live. In the piece, today: the width of the waver
+(`vibrato`), how late it comes, the attack and how fast a
+note lets go. In the engine, and not there: a waver that widens
+through a soft note; a start from above as well as under; more wander
+and more unsteadiness than `drift` gives, tied to the waver; a start
+on a breath.
+
+The first, tried: `voice-cords.txt` with its waver from 0.036 to 0.047
+of the pitch, where it had 0.008 to 0.03, which measured on held notes
+is the singers' 73 to 96 cents. A `drift` of 1 in place of 0.5 was
+measured beside it and left out: the pitch wanders one cent further.
+**Heard the same day, after the voice as it was, in one file: better.**
+`voice-cords.txt` has that waver since. The rules the voice takes from
+singing are now gathered in one comment above its cords in
+`machines.rs`, each with the constant that owns it; a render is the
+same to the bit.
+
+**The waver along one breath, measured and not heard** (the same
+day; nothing changed). The author asked whether the waver quickens as
+the breath runs out. On the nine women's slow scales and arpeggios,
+232 phrases of 8 to 9 s each on one breath, 1206 notes that waver: the
+same note sung early and late in one phrase, 195 pairs, wavers 0.01 Hz
+slower sung loud and 0.02 faster sung softly, each within what chance
+gives, 0.1 Hz, and as wide to within 5 cents. By thirds of a phrase the
+rate goes from 5.4 to 5.5 Hz sung loud and 5.3 to 5.5 sung softly,
+less than one singer differs from the next; the waver is widest in the
+middle, 108 cents against 94, where the line is highest and 10 dB
+louder. The last note of a phrase wavers as the others do. So the
+width follows the pitch and the strength, and neither it nor the rate
+follows where the breath is. What this does not say: these breaths
+are short and easy, and a singer truly out of breath was not
+measured.
+
+**A pitch as unsteady as a singer's** (2026-12-04). The
+author still heard something of a flute, less than before the breath.
+The held notes were measured again, the pitch split by how fast it
+moves, since the first measure of its wander let a tenth of the waver
+through. In cents, a median over the notes:
+
+| | Under 2 turns a second | 2 to 4 | 8 to 15 | A turn of the waver: its length, its width |
+| --- | --- | --- | --- | --- |
+| Singers, loud | 10.2 | 8.9 | 6.8 | uneven by 5%, 13% |
+| Singers, soft | 9.1 | 8.9 | 4.8 | 5%, 15% |
+| Singers, no waver | 4.3 | 3.9 | 1.8 | |
+| The voice as it was, soft | 3.3 | 3.6 | 1.8 | 3%, 8% |
+| The voice as it was, no waver | 2.0 | 1.0 | 1.1 | |
+| The voice now, loud | 11.5 | 11.6 | 2.9 | 4%, 15% |
+| The voice now, soft | 11.1 | 9.2 | 2.4 | 4%, 13% |
+| The voice now, no waver | 5.1 | 3.7 | 1.4 | |
+
+A voice's pitch now sways as well as wanders, two to four times a
+second, and both are wider under a waver, as the singers' are: one who
+sings with no waver is twice as steady. The depth of its waver is
+less even from one moment to the next, 0.35 where it was 0.25. All of
+it is the voice's alone and follows the part's `drift`: any other
+sound that drifts is what it was, and the shipped pieces and two
+sketches whose drifting sound is not a voice render the same to the
+bit. Every sketch on the `voice` wave changes. What is still short:
+from 8 to 15 turns a second the singers move twice as much under a
+waver, which is most likely their waver not being a pure curve; the
+voice's is one. **Heard the same day in `voice-cords.txt`, after the
+voice as it was, in one file: better.**
+
+Heard again, the author found it neither out of tune nor unsure, and
+asked for a little less: the sway is a fifth narrower, and measured on
+C5 and G4 the pitch now moves by 8 cents under 2 turns a second and 7
+from 2 to 4, a little under the singers.
+
+**The top of a voice moves with its waver** (the same day).
+What moves with the waver of a held note was measured, harmonic by
+harmonic, in dB either side and with or against the pitch, on C5 sung
+loud. The level as a whole was already the singers', 0.6 to 1.5 dB,
+and so was the first harmonic, 1 dB up with the pitch: the first
+measure of it, which said three times less, took in every rate and
+compared notes a fifth apart. What lies between 2.5 and 4 kHz moves by
+2 dB in the singers, up with the pitch on every vowel, and by 0.3 to
+0.8 in the voice: the cords now give more above four times the note
+as the waver takes the pitch up, less as it comes down, and it moves
+by 1.8 to 2.1. Only the voice changes; the shipped pieces and a sketch
+whose sound is not a voice render the same to the bit. What this
+leaves: the singers' second, third and fourth harmonics move by 3 to 4
+dB, the voice's by 1 to 2, now with the pitch and now against it in
+both, as each passes a band of the mouth, so their bands are sharper
+than the voice's, which the ear had blunted against the flute. Sung
+softly, what was measured up there is breath, in them as in the voice.
+And at C5 the voice's « a » has its second harmonic 10 dB over the
+first, where the singers have it 4 to 7 under: the table of the mouth
+drawn from recordings is where that goes. **Heard the same day in
+`voice-cords.txt`, with the narrower sway, after the voice as it was,
+in one file: better.**
+
+Heard once more: the waver held on the high notes is perhaps a little
+too much. That width is the piece's: the sketch asked for 0.047 of the
+pitch at the top, the singers' 96 cents sung loud near C5, and now
+asks for 0.04, about 82. Nothing changed in the engine. **Heard:
+perhaps still too much; the end sounds like a siren of two tones.**
+
+Measured on the voice alone, on the two long high notes: a waver of 70
+to 73 cents either side, the level moving by half a decibel, and the
+first harmonic going up by 1.3 dB as the second goes down by 2 to 3,
+turn for turn. That was taken for the two tones and is not: on the
+singers' slow scales and arpeggios sung loud, on « a » between 600 and
+750 Hz, the first goes up by 1.5 dB as the second goes down by 4.4,
+just so, and the second stands 6 dB under the first as the voice's
+does. What the same measure does say: above 750 Hz the singers' waver
+is 59 to 74 cents, where under 600 Hz it is 87 to 98, on few notes,
+five or six a vowel. So the voice is as they are up there by every
+figure taken, and what makes two tones of it is not found by measure.
+Left to the ear: the same ending without the echo, then in half the
+room, since an echo and a long room lay the top of a wide waver over
+its bottom. **Heard: without the echo, and without it in half the
+room, both better, and no longer quite a siren; the waver is perhaps
+too fast as the held note ends.** The sketch has no echo now and keeps
+its room, and its waver turns 5.2 times a second where it turned 5.6:
+the singers' is 5.0 sung softly and 5.4 sung loud, and the voice's
+goes up to a twelfth faster or slower as its mood moves. **Heard:
+still too fast.** Measured turn by turn on the last note, the voice
+alone: 4.8 to 5.4 turns a second, 5.1 at the median, under the
+singers' 5.4 sung loud; and from 5.0 to 5.4 over its last second, as
+its width fell from 80 cents to 57, by the chance of its mood. The
+singers' waver is no faster as a note ends than as it starts, by 0.1
+Hz. The sketch now asks for 4.8, the slowest of the singers measured.
+**Heard, after 5.2, in one file: better; and heard again, the author
+thinks it is still the engine's.** Measured turn by turn on the held
+notes, how the pace of a waver changes within one:
+
+| | Singers, loud | Singers, soft | The voice as it was | The voice now |
+| --- | --- | --- | --- | --- |
+| From one turn to the next | 4.6% | 5.4% | 2.7 to 3.2% | 2.8 to 3.1% |
+| Runs of four turns, the fastest from the slowest | 7% | 13% | 5% | 6 to 7% |
+| The last four turns against the middle: pace | +4.8% | +8.8% | +1.7% | -1.6 to +1.6% |
+| The last four turns against the middle: width | +5% | +9% | -5% | -5 to -2% |
+| A faster turn is a narrower one, where -1 is always | -0.20 | -0.11 | -0.87 to -0.89 | -0.26 to -0.27 |
+
+The voice's waver changed pace no more than the singers', less if
+anything. What it had and they have not: one mood made it faster and
+shallower together, so that every quicker turn was a narrower one, a
+waver that tightens; on the last second of the sketch it went from 5.0
+to 5.4 turns a second as it fell from 80 cents to 57. The depth of the
+waver now moves by a chance of its own, at the same moments as its
+pace. Only the voice changes. What the measure also says and the
+engine does not do: the singers' waver quickens by 5 to 9% over the
+last four turns of a note and widens as much, which is what a study
+of the 1990s found; the ear has just found a quicker end too fast, on
+a waver that narrowed, so it is left. **Heard, the end of the sketch
+before and after in one file: better.**
+
+**The mouth's first two bands, drawn from the recordings** (the same
+day). The first eight harmonics of the nine women were
+measured on their held notes, scales and arpeggios, by vowel, by pitch
+from G4 to G5 and by strength, 3 to 37 notes a case, and the voice's
+on the same notes. The second harmonic against the first, in dB, sung
+loud; sung softly they are within 3 dB of this:
+
+| | G4 | C5 | E5 | G5 |
+| --- | --- | --- | --- | --- |
+| « a », singers | +5 | 0 | -5 | -6 |
+| « a », the voice as it was | +18 | +10 | -2 | -4 |
+| « a », the voice now | +6 | 0 | -3 | -9 |
+| « o », singers | -2 | -5 | -11 | -16 |
+| « o », the voice as it was | -1 | +2 | -1 | -4 |
+| « o », the voice now | -2 | -5 | -10 | -9 |
+| « u », singers | -9 | -10 | -11 | -23 |
+| « u », the voice as it was | +1 | -9 | -9 | -8 |
+| « u », the voice now | -8 | -10 | -10 | -9 |
+| « e », singers | -6 | -17 | -18 | -15 |
+| « e », the voice | -11 | -9 | -7 | -3 |
+| « i », singers | -20 | -25 | -24 | |
+| « i », the voice | -12 | -9 | -8 | -5 |
+
+A model of the mouth as the engine shapes it gives the engine's
+second harmonic to within 3 dB, and was used to try bands against the
+singers'. A soprano's « a » has its first band at 680 Hz, half as
+sharp, where the tables put it at 800; her « o » has 540 and 920 for
+450 and 800, the second a third as sharp; her « u » keeps its places
+with a second band a quarter as sharp. And the second band no longer
+rises with the first on « o » and « u », and by a fifth of its rise on
+« a »: with all of it, as what is written on sopranos had it, « a » and
+« o » were one sound from E5 up, to the decibel. Shipped pieces and a
+sketch whose sound is not a voice render the same to the bit; every
+sketch on the `voice` wave changes, and the two vowels the author
+found right on 2026-12-03 are not what they were.
+
+What this leaves. From G5 up the voice's three vowels are one, 8 or 9
+dB under the first, where the singers' « o » and « u » are 16 and 23
+under: a singer puts the first band of a closed vowel on the note
+itself, and sharp, and the voice keeps it a third above and blunt,
+which is what took the flute out of it for the ear. « e » and « i »
+are far from the singers' for the same reason, 8 to 16 dB at C5, and
+are left: no band tried a third above the note comes near. And on
+« a » sung loud at C5 the singers have 10 dB more than the voice on
+the sixth and seventh harmonics, near 3 kHz.
+
+**Heard the same day in `voice-cords.txt`, after the voice as it was,
+in one file: better.**
+
+**A ring that follows how open the vowel is** (2026-12-05).
+The ring of the mouth was the same on every vowel. On the same
+measure, sung loud at C5, the sixth and seventh harmonics against the
+first, in dB: the singers' « a » -13 and -15, « e » -15 and -22,
+« i » -21 and -24, « o » -20 and -23, « u » -28 and -26; the voice's
+-23 and -27 on « a », -26 and -29 on « e », and -22 to -31 on the
+three others. The ring is now as many times stronger as the first
+band of the vowel times its second is over 355 000, which is 2.2
+times on « a », 2 on « e », 1.6 on « i », 1.4 on « o » and two
+thirds on « u »: a mouth lets the more of its top out the more open
+it is. The voice now has -16 and -20 on « a », -17 and -24 on « e »,
+-22 and -23 on « i », -20 and -27 on « o », -26 and -35 on « u ».
+Sung softly nothing moves: the ring is next to nothing there, and
+what is measured is breath. Only the voice changes; shipped pieces
+and a sketch whose sound is not a voice render the same to the bit.
+**Heard the same day in `voice-cords.txt`, after the voice as it was,
+in one file: better.**
+
+**The closed vowels at the top, looked for and left** (2026-12-05;
+nothing changed). From G5 up the voice's « o » and « u » have their
+second harmonic 9 dB under the first, the singers' 16 and 23. Tried in
+the model of the mouth: no place and no sharpness of the first band
+gives « u » both the singers' 10 and 11 dB at C5 and E5 and their 23
+at G5, so they change what they do between the two; and letting the
+second band of « o » come nearer the first takes G5 to 13 under and E5
+to 14, where they have 11. What they do at G5 rests on four notes of
+« u » and six of « o ». The set's scales and arpeggios sung with an
+ordinary waver, and those sung with none, were unpacked and measured
+to have more: they hold no note held long enough above C5, and at G4
+and C5 they give what the first measure gave, to within 3 dB. So
+there is no rule here that the recordings can carry, and the mouth is
+left as it is. What would say more: recordings of a soprano alone
+holding closed vowels from E5 to A5.
+
+**One more thing free in the model, and a second singer** (the same
+day; measured, nothing heard, nothing changed). The search was run
+again with the distance kept between the first two bands left free
+for one vowel, where the mouth keeps 1.25 for all. For « u », a first
+band 1.2 above the note and a second at 950 to 1000 Hz allowed as
+near as 1.05 give 9, 9, 19 and 23 dB under at G4, C5, E5 and G5,
+where the singers have 9, 10, 11 and 23: the worst gap goes from 14
+dB to 8. For « o », a second band at 950 allowed as near as 1.05
+gives 3, 4, 16 and 17 against their 2, 5, 11 and 16: from 7 dB to 5.
+So what is missing is one number by vowel, how near the second band
+may come to the first, and it buys G5 at the price of 5 to 8 dB at
+E5. The other set on the disk, one woman holding nine vowels on each
+note up to G5, was measured on its plain takes, the vowels taken in
+the order its sheet gives: at G5 her « o » is 14 under and her « u »
+19, near the nine singers' 16 and 23; at E5 her « o » is 1 over and
+her « u » 8 under, further still from what the freed model gives
+there. Two sources now agree on G5, and both say the change comes
+between E5 and G5, quicker than bands that follow the note can make
+it. An open set of a soprano holding closed vowels above E5 was
+looked for and not found: what is published on it is measures of the
+mouth, not recordings.
+
+**The closed vowels at the top, corrected and heard** (the same
+day). Built from that: on « o » and « u » the second band may come
+to 1.05 of the first where the others keep 1.25 (`nears`), and on
+« u » the first band is kept 1.2 above the note where the others
+keep 1.3 (`over`). First with both from the lowest note, and the
+second band of « u » at 850 Hz: measured on a render with no room,
+« u » 23 dB under at G5 and « o » 17, the singers' 23 and 16, and at
+E5 23 and 17 where theirs are 11. Heard, « u » then « o » on C5, E5,
+G5 and A5, against the voice as it was: the author keeps it for
+both. Then asked whether E5 could be put right: both now come in
+with the note, nothing at E5 and under, all of it at G5 (`high`),
+and the second band of « u » is back at 700 Hz, which measures the
+same. Measured: « u » 10, 10, 23 and 23 dB under at C5, E5, G5 and
+A5, the singers' 10, 11 and 23; « o » 5, 10, 16 and 16, theirs 5, 11
+and 16; F5 between the two, 14 and 12. Heard in this second form
+against the first, on the same four notes: it suits, and is kept.
+Not heard: F5, where the colour changes within a minor third, and
+any voice other than a soprano, which takes the rule too. What is
+not measured: the singers at A5 and above, and how they pass from E5
+to G5.
+
+**How a note begins, measured and heard** (2026-12-06). On
+`pieces/sketches/voice-night.txt`, the first half of an aria of 1791
+on « a », the low start was heard as a flute's. Heard in turn on its
+first twelve bars: each syllable let go before the next, better;
+sung harder, since softer it had 9 dB less near 3 kHz than singers
+singing loud, kept; the waver from the first instant of a note, as a
+singer of 1953 has it on these quick notes where ours were straight,
+kept, and still a little of a flute. Its held colour is not the
+cause: from A4 to F5 its first two harmonics are within 3 dB of nine
+singers' loud « a », and it has more above them than they do, not
+less. Then the start of a note, measured on 35 loud held notes of
+theirs: the body, under 1.5 kHz, is there in 0.11 s and the top, 2.5
+to 4 kHz, in 0.21 s, 16 dB under 20 ms in; ours had both in 25 ms.
+An `attack` of 0.08, which gives their 0.11 s: heard, not kept. The
+top coming after the body (`TOP_STARTS`, `TOP_COMES`), 14 dB under
+20 ms in and there in 0.15 s: heard against a top there at once,
+better, and kept, with a little of a flute left on the first notes.
+Measured there: each syllable let go before the next started dark
+again, 6 dB less from 2.5 to 4 kHz than the same note held. The top
+now goes only with a silence as long as a breath (`TOP_GOES`), and
+the second and third notes have what a held one has; the sketch
+starts at once (`rise 0`), where its first notes were 5 to 7 dB
+under the next. Not heard yet in this form. This goes back on part
+of what was settled before,
+that a note has its colour from its first instant: what stays is
+that the colour does not follow the level of a note as it grows.
+Not measured: how a syllable that follows another begins, since only
+notes from silence could be found; not heard: the other sketches of
+the voice, which take the rule too.
+
+**The very top, measured and corrected** (2026-12-06). On the same
+sketch the notes above a high C were heard as not right at all.
+Measured on the voice alone: the octave above an F6 is 9 dB over the
+note itself, level with it on a D6, where a soprano recorded in 1953
+has it 8 and 9 dB under. The ring near 3 kHz was tried first, taken
+away up there: 1 dB, and left as it was. The first band of the mouth,
+kept a third above the note, now comes nearly onto it from 1000 Hz
+to 1320 (`OVER_TOP`): 12, 17 and 11 dB under at D6, E6 and F6, and a
+high C at 8 under where it was 5. The author keeps it; whether after
+hearing the two endings side by side is not known here. What the
+measure rests on: five notes of one recording with its orchestra, no
+E6 and nothing above F6. Heard after that, the large leaps down of
+the last run, written linked, squeal as an accordion does: a voice
+here carries its pitch over a sixth or an octave as it does over a
+step, and the links were measured on steps and thirds. The sketch
+detaches them; how a singer takes a large leap is not measured.
+Detached, they squealed still. Measured: a silence of half a step
+does not unlink two notes, the pitch slid all the same, and with the
+waver there at once each detached note of 0.1 s bent by half a
+semitone, where the singer's eight high Cs stay within a quarter.
+The sketch gives a whole step of silence where a leap is not to
+slide, and its detached notes a line of their own with a waver that
+waits. The author keeps it.
+
+**The waver by way of singing** (the same day; measured, nothing
+changed). Asked: must an ordinary waver be told from that of a voice
+at full strength. In the nine women's scales and arpeggios, by the
+way asked of them: with an ordinary waver, 199 notes, 5.5 Hz and 99
+cents; loud, 547 notes, 5.4 Hz and 99 cents; soft, 659 notes, 5.4 Hz
+and 84 cents; belted, 74 notes that waver at all in 19 phrases, 5.7
+Hz and 40 cents. The same note found early and late in one phrase
+keeps its pace and its width in all four. So strength does not make
+another waver: the pace is the same, and a soft voice is narrower by
+a sixth, where its own notes run from 58 to 113. The belted voice
+is another matter, and not one of waver: it mostly holds straight,
+and its « a » at G4 has its third harmonic 16 dB over the first where
+the loud voice has 7, with 14 dB more between 2.5 and 4 kHz. That is
+another way of using the cords and the mouth, which a piece does not
+ask for today; its waver is what `vibrato` already says, small or
+none.
+
+**The breath before a phrase, measured, then heard written by hand**
+(the same day). What is written on speech says a breath is longer and
+deeper before a longer sentence. Measured in the 272 silences between
+two phrases of the set's 119 sung excerpts, twenty singers: a breath
+is found in 128, lasts 0.20 s (0.15 to 0.28), starts 0.11 s after the
+phrase and ends 0.11 s before the note, 27 dB under the phrase that
+follows. Its length hardly follows the phrase to come (0.20) and a
+little more the one before (0.32); its level does not either (0.18).
+What this does not say: only a breath 8 dB over the room is found, so
+the level is that of the loudest, and nothing was checked by ear to
+be a breath; the phrases are 4 to 9 s long, none short.
+`pieces/sketches/voice-breath.txt` first had them written by hand as
+a line of noise through a mouth, 0.2 s, ended 0.1 s before the note.
+Heard 20 dB under the phrase: too discreet. Heard 12 dB under: the
+author would rather keep the first.
+
+**`inhale`, built and not heard** (the same day). A `voice` wave
+whose sound says `inhale` has its breaths placed once the piece is
+read, one before every note that follows 0.4 s of silence or more, in
+each section and each version of a track; the playhead says them and
+the voice draws them, through a mouth of its own open as on « a »,
+as loud whatever the level of the sound. Measured on the sketch, they
+fall where the ones written by hand did, within a hundredth of a
+second, at the same level and within 3 dB of them in each band up to
+6 kHz; a piece without the setting renders to the same bytes. A line
+a piece declares for itself breathes too, through the first note of
+its own synthesiser: the sketch's voice moved to such a line draws
+its breaths at the same moments and the same level, measured, and
+the sketch itself renders to the same bytes. A line an instrument
+plays draws none. What is left: a breath is placed by its section's
+tempo, not by one that moves; the last pass of a piece that ends
+draws one before a phrase that does not come; and the first note of
+a piece has none unless a rest is written before it.
+
+Left out of the link: the same model has the pitch lean
+the other way just before a note changes, which needs the next note
+known before it starts.
+
+One thing measured and corrected later the same day, below: at C5 the
+voice's « o » was its « u », to the decibel. Both have their first band under the note,
+both are moved to the same place above it, and their second bands
+follow. The singers' second harmonic is 11 to 12 dB under the first
+on « u » and 0 to 3 on « o ». Five bands from a book do not say where
+a singer puts them on a high note; the recordings do.
+
+Left, first: the low notes. Measure the singers on « u » and « o » at
+those pitches beside the voice, as was done on « a », and correct what
+that shows. Then: a table of the mouth drawn from the recordings, for
+every vowel, pitch and strength, in place of five bands from a book;
+the cords are still a sawtooth under a top, not a pulse with a time
+shut and a time open; nothing says a consonant; and the vowels go
+round in an order, where words would be written under the notes.
 
 **A crack where a sung note began over the one before** (2026-12-02).
 Heard by the author as cracks in a sketch whose lead has a vowel. A

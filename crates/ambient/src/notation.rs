@@ -74,8 +74,8 @@ use crate::groove::{
 use crate::instrument::{Instrument, Label};
 use crate::piece::{
     note_name, Aim, Arp, Bite, Curve, DrumKit, Home, Layer, Lfo, LfoShape, Like, Line, Machine,
-    Mark, Named, Pass, Patch, Piece, Played, Section, Setting, Sits, Slot, Sounds, Table, Track,
-    Vowel, Wave, What, WindProfile, BAR, CHORD, LINES,
+    Mark, Named, Pass, Patch, Piece, Played, Section, Setting, Singer, Sits, Slot, Sounds, Table,
+    Track, Vowel, Wave, What, WindProfile, BAR, CHORD, LINES, VOWELS_MOST,
 };
 use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
@@ -2722,11 +2722,66 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
                 None => return Err(format!("the {machine} has no setting called « vowel »")),
             },
         };
-        *vowel = Vowel::NAMED
+        let named = |word: &str| {
+            Vowel::NAMED
+                .iter()
+                .find(|(known, _)| *known == word)
+                .map(|(_, vowel)| *vowel)
+        };
+        let mut words = value.split_whitespace();
+        let first = words.next().unwrap_or(value);
+        let rest: Vec<&str> = words.collect();
+        if rest.is_empty() {
+            *vowel = named(first).ok_or_else(|| {
+                format!("« {value} » is not a vowel: write a, e, i, o or u, or off")
+            })?;
+            // One vowel alone takes the place of any that went round.
+            if let Some(patch) = synth_patch(sounds, machine) {
+                patch.after = [Vowel::Off; VOWELS_MOST - 1];
+            }
+            return Ok(());
+        }
+        // Several: a voice that goes from one to the next, a note each.
+        let Some(patch) = synth_patch(sounds, machine) else {
+            return Err(format!(
+                "the {machine} keeps to one vowel: write « vowel a », e, i, o or u, or « vowel off ». A synthesiser goes from one vowel to the next, as in « vowel a o u »"
+            ));
+        };
+        if rest.len() > VOWELS_MOST - 1 {
+            return Err(format!(
+                "« vowel {value} » is {} vowels: a voice goes round {VOWELS_MOST} at the most",
+                rest.len() + 1
+            ));
+        }
+        let sung = |word: &str| {
+            named(word).filter(|vowel| *vowel != Vowel::Off).ok_or_else(|| {
+                format!(
+                    "« {word} » is not a vowel a voice can go to: write a, e, i, o or u, as in « vowel a o u ». « off » stands alone, as « vowel off »"
+                )
+            })
+        };
+        let mut after = [Vowel::Off; VOWELS_MOST - 1];
+        let first = sung(first)?;
+        for (place, word) in rest.into_iter().enumerate() {
+            after[place] = sung(word)?;
+        }
+        patch.vowel = first;
+        patch.after = after;
+        return Ok(());
+    }
+    // Who sings is a choice as well.
+    if name == "singer" {
+        let patch = match synth_patch(sounds, machine) {
+            Some(patch) => patch,
+            None => return Err(format!("the {machine} has no setting called « singer »")),
+        };
+        patch.singer = Singer::NAMED
             .iter()
             .find(|(known, _)| *known == value)
-            .map(|(_, vowel)| *vowel)
-            .ok_or_else(|| format!("« {value} » is not a vowel: write a, e, i, o or u, or off"))?;
+            .map(|(_, singer)| *singer)
+            .ok_or_else(|| {
+                format!("« {value} » is not a singer: write soprano, alto, tenor or bass, or off")
+            })?;
         return Ok(());
     }
     // A synthesiser's shape is a choice, not a number.
@@ -2741,7 +2796,7 @@ fn set_sound(sounds: &mut Sounds, machine: &str, name: &str, value: &str) -> Rea
             .map(|(_, wave)| *wave)
             .ok_or_else(|| {
                 format!(
-                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle, sine, fm or table"
+                    "« {value} » is not a wave: a synthesiser's is saw, square, triangle, sine, fm, table or voice"
                 )
             })?;
         return Ok(());
@@ -3245,6 +3300,7 @@ fn finish(
         harmony: section_harmony,
         pedal,
         again,
+        breaths: Vec::new(),
         parts: Vec::new(),
         drone: draft.drone.map_or(1.0, |(_, level)| level),
         band: draft.band.map_or([1.0; PLAYERS], |(_, band)| band),
@@ -4585,7 +4641,7 @@ impl Piece {
             }
             None => Tuning::EQUAL,
         };
-        Ok(Self {
+        let mut piece = Self {
             title,
             wind_profile: wind_profile.map_or(WindProfile::Classic, |(_, profile)| profile),
             sections,
@@ -4607,13 +4663,86 @@ impl Piece {
             dip,
             air,
             rise,
-        })
+        };
+        // Its voices breathe where a singer would, if their sounds ask.
+        piece.breathe();
+        Ok(piece)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_voice_that_asks_breathes_before_each_phrase_and_no_other_does() {
+        // At 150 beats a minute a step lasts a tenth of a second. The
+        // line: a rest of a bar, a phrase of two notes that touch, a
+        // rest of two steps, too short to breathe in, a note, a rest of
+        // six steps, a note to the end of the second bar.
+        let written = |inhale: &str| {
+            format!(
+                "format 1\ntempo 150\n[sound lead]\nwave voice\nvowel a\n{inhale}\n[a]\nbars 2\n\
+                 lead: -:16 | a4:2 b4:2 -:2 c5:2 -:6 d5:2 |\nbass: a1:16 | a1:8 -:8 |\n"
+            )
+        };
+        let breaths = |text: &str| {
+            let piece = Piece::parse(text).unwrap_or_else(|error| panic!("{error}"));
+            piece.sections[0]
+                .breaths
+                .iter()
+                .map(|breath| {
+                    assert_eq!(breath.layer, Layer::Lead);
+                    (breath.at, (breath.late * 1e6).round() as i64)
+                })
+                .collect::<Vec<_>>()
+        };
+        // Before the first note, which is on step 16, and before the
+        // last, on step 30: each starts three tenths of a second before
+        // its note, to last two and leave one. None before the note
+        // that follows two steps of rest, none at the end of the line,
+        // which stops sounding as it comes round, and none for the
+        // bass.
+        assert_eq!(breaths(&written("inhale 1")), [(13, 0), (27, 0)]);
+        // A voice that does not ask takes none, and neither does a
+        // sound that asks and is no voice.
+        assert_eq!(breaths(&written("")), []);
+        assert_eq!(
+            breaths(&written("inhale 1").replace("wave voice", "wave saw")),
+            []
+        );
+        // A breath that does not start on a step waits for its time:
+        // here six tenths of a step of an eighth of a second.
+        let slower = written("inhale 1").replace("tempo 150", "tempo 120");
+        assert_eq!(breaths(&slower), [(13, 75_000), (27, 75_000)]);
+        // And the playhead says each on its step.
+        let piece = Piece::parse(&written("inhale 1")).unwrap();
+        let mut playhead = crate::piece::Playhead::seeded(1);
+        let mut events = crate::events::Events::new();
+        let mut said = Vec::new();
+        for step in 0..32 {
+            playhead.advance(&piece, &mut events);
+            said.extend(events.iter().filter_map(|event| match event {
+                crate::piece::Event::Breath { seconds, .. } => Some((step, *seconds)),
+                _ => None,
+            }));
+        }
+        assert_eq!(said, [(13, 0.2), (27, 0.2)]);
+        // A line the piece declares for itself breathes as the lead
+        // does, and one it declares with no `inhale` does not.
+        let own = written("inhale 1")
+            .replace("[sound lead]", "[line singer]")
+            .replace("lead:", "singer:");
+        let piece = Piece::parse(&own).unwrap_or_else(|error| panic!("{error}"));
+        let placed: Vec<_> = piece.sections[0]
+            .breaths
+            .iter()
+            .map(|breath| (breath.layer, breath.at))
+            .collect();
+        assert_eq!(placed, [(Layer::Named(0), 13), (Layer::Named(0), 27)]);
+        let none = Piece::parse(&own.replace("inhale 1", "")).unwrap();
+        assert!(none.sections[0].breaths.is_empty());
+    }
 
     #[test]
     fn wind_profile_is_one_header_choice_for_sectioned_pieces() {
@@ -7393,6 +7522,50 @@ kick: as floor
     }
 
     #[test]
+    fn a_voice_is_given_vowels_to_go_round_a_singer_and_a_drift() {
+        let piece = |lines: &str| format!("{lines}\n[a]\nbars 1\nlead: a4:16");
+        let read = Piece::parse(&piece(
+            "[sound lead]\nvowel a o u\nsinger soprano\ndrift 0.4",
+        ))
+        .unwrap();
+        let lead = read.sounds.lead;
+        assert_eq!(lead.vowel, Vowel::A);
+        assert_eq!(lead.after[..3], [Vowel::O, Vowel::U, Vowel::Off]);
+        assert_eq!((lead.singer, lead.drift), (Singer::Soprano, 0.4));
+        // What a piece does not say is as it was: no one sings, one
+        // vowel at the most, a pitch on its note.
+        let plain = Piece::parse(&piece("[sound lead]\nvowel o"))
+            .unwrap()
+            .sounds;
+        assert_eq!(plain.lead.after, [Vowel::Off; VOWELS_MOST - 1]);
+        assert_eq!((plain.lead.singer, plain.lead.drift), (Singer::Off, 0.0));
+        // One vowel written after several takes their place.
+        let back = Piece::parse(&piece("[sound lead]\nvowel a o\nvowel e")).unwrap();
+        assert_eq!(back.sounds.lead.vowel, Vowel::E);
+        assert_eq!(back.sounds.lead.after[0], Vowel::Off);
+        for (lines, said) in [
+            ("[sound lead]\nvowel a off", "« off » stands alone"),
+            (
+                "[sound lead]\nvowel a y",
+                "is not a vowel a voice can go to",
+            ),
+            ("[sound lead]\nvowel a e i o u a e i o", "8 at the most"),
+            ("[sound strings]\nvowel a o", "keeps to one vowel"),
+            ("[sound lead]\nsinger mezzo", "is not a singer"),
+            (
+                "[sound strings]\nsinger alto",
+                "no setting called « singer »",
+            ),
+            ("[sound lead]\ndrift 2", "drift"),
+        ] {
+            let wrong = error(&piece(lines));
+            assert!(wrong.message.contains(said), "{said}: {wrong}");
+        }
+        // The drift is a number, and a curve moves it.
+        assert!(Piece::parse("[a]\nbars 1\nlead: a4:16\nlead.drift: 0 > 1").is_ok());
+    }
+
+    #[test]
     fn a_groove_says_how_worn_its_tape_is() {
         // What a groove leaves out is the shipped style's.
         let shipped = Rules::lofi().tape;
@@ -8266,6 +8439,12 @@ kick: as floor
                     defaults.sequence.vibrato_delay,
                     defaults.bass.vibrato_delay,
                     defaults.lead.vibrato_delay,
+                ),
+                (
+                    "drift",
+                    defaults.sequence.drift,
+                    defaults.bass.drift,
+                    defaults.lead.drift,
                 ),
                 (
                     "swell",
