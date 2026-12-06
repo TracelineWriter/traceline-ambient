@@ -90,7 +90,8 @@
 #                       synthesiser
 #   bass                bass, a sawtooth through a fuzz
 #   timpani             lead2, the bank's timpani
-#   drums               the rhythm box, its big kit
+#   drums               the bank's kit « room », or the rhythm box's
+#                       big kit
 #
 # What of the draft is not here:
 #
@@ -151,6 +152,11 @@
 # strokes and filled their gaps. Chosen from sketches/daemon-read-*.txt,
 # heard in the first refrain.
 #
+# The drums are a recorded kit since 2026-12-06, the engine reading
+# one from a bank since the 4th. Chosen from sketches/daemon-drums-*.txt
+# against the rhythm box and against the kit over the box's kick,
+# heard in the first refrain.
+#
 # The levels are set by measure, not by ear. The bank is given with
 # --soundfont. Without one the piano is the engine's own, the timpani
 # are their synthesiser and the choir is the string machine.
@@ -167,11 +173,16 @@ format 1
 title Daemon Eleison
 tempo 88
 level 0.81
+# A recorded drum has a sharper peak than the box has: 3 dB of it are
+# flattened, where the limiter would turn the whole piece down on it.
+clip 3
 # Recorded instruments leave the top of the sound empty: the bed of air
 # would be heard alone there, as hiss.
 air 0.2
 # The piano is struck on the first beat: nothing rises from silence.
 rise 0
+# It ends on its last chord: nothing comes round again after it.
+repeat no
 play intro theme build chorus riff verse second bridge last lift amen
 
 # The two themes are written to be sung, like the refrain, and lower
@@ -354,15 +365,18 @@ vowel a
 reverb 1.2
 level 1
 
-# The big kit, driven and all but dry: its snare has a room of its own,
-# which a gate shuts. The choir and the bass give way a little under
-# its kick.
+# A recorded kit, heard with the room it was recorded in, driven and
+# all but dry. The choir and the bass give way a little under its
+# kick. Without a bank it is the rhythm box's big kit, whose snare has
+# a room of its own that a gate shuts, and which is then louder than
+# the recorded one: the level is the recorded kit's, set by measure to
+# where the box stood.
 [sound drums]
-kit gated
+kit sampled room gated
 drive 0.6
 reverb 0.15
 pump 0.2
-level 0.9
+level 1.35
 
 [sound crash]
 level 0.7
@@ -494,7 +508,7 @@ lead2: -:32 roll
 lead2.strike: 0.4 > 0.4 > 0.4 > 0.7 > 1.3
 kick: x...............
 hat:  x.o.o.o.o.o.o.o.
-drums.level: 0.45 > 0.7
+drums.level: 0.68 > 1.05
 drums.pump: 0 > 0
 
 # What the refrain stands on: C sharp minor answered by E minor, a minor
@@ -622,7 +636,7 @@ bass.level: 0.25 > 0.25
 kick:  x...............
 snare: ........o.......
 hat:   x.x.o.x.x.x.o.x.
-drums.level: 0.65 > 0.65
+drums.level: 0.98 > 0.98
 cello: e3:8 g#3:8 | a3:8 e3:8 | f#3:8 a3:4 c#4:4 | c#4:4 g#3:4 e3:4 g#3:4 |
 cello: a3:8 c#4:8 | a3:6 f#3:2 c#3:4 f#3:2 a3:2 | g#3:8 d#3:4 g#3:4 | d#3:4 g#3:2 c4:2 d#4:8 |
 
