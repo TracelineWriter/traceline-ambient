@@ -10,9 +10,11 @@
 #   chorus   the refrain: the voice, the choir answering it, the wall
 #   riff     the driven guitar in front, and the choir chanting over it
 #   verse    the two themes, held back, over chords of the piano
+#   second   the refrain again: four bars stripped, then the wall
 #   bridge   the choir alone on the two themes, and the roll again
 #   last     the refrain, the wall and the choir wider, a cymbal on each half
-#   amen     the choir alone, ending on C sharp major
+#   lift     the last refrain again, a tone higher, the voice lifted
+#   amen     the choir alone, a tone higher too, ending on D sharp major
 #
 # The refrain is no longer the draft's, in what is under the voice nor
 # in what it sings. The author chose each by ear, from sketches kept
@@ -164,7 +166,7 @@ level 0.81
 air 0.2
 # The piano is struck on the first beat: nothing rises from silence.
 rise 0
-play intro theme build chorus riff verse bridge last amen
+play intro theme build chorus riff verse second bridge last lift amen
 
 # The two themes are written to be sung, like the refrain, and lower
 # than it, so that the refrain rises: from G sharp to F sharp, no leap
@@ -195,10 +197,11 @@ play intro theme build chorus riff verse bridge last amen
 c#5:6 g#4:2 c#5:2 e5:6 | -:2 e5:2 g5:6 e5:2 b4:2 -:2 | c#5:6 g#4:2 c#5:2 e5:2 g#5:4 | e5:3 c#5:3 a4:2 c5:8 |
 -:4 g#4:2 c#5:2 e5:2 c#5:2 e5:2 g#5:2 | g5:8 -:2 e5:2 d5:2 b4:2 | a#4:6 c#5:2 f#5:8 | d#5:3 c5:3 d#5:2 g#4:8 |
 
-# The refrain as the last one sings it: its first half as it was, its
-# second lifted. It climbs to the C sharp above, comes down by step
-# over E minor, rises through F sharp major and ends on the dominant
-# held high, where it used to fall.
+# The refrain as it is sung the last time, where it sounds a tone
+# higher than it is written here: its first half as it was, its second
+# lifted. It climbs to the C sharp above, comes down by step over E
+# minor, rises through F sharp major and ends on the dominant held
+# high, where it used to fall.
 [motif refrain2]
 c#5:6 g#4:2 c#5:2 e5:6 | -:2 e5:2 g5:6 e5:2 b4:2 -:2 | c#5:6 g#4:2 c#5:2 e5:2 g#5:4 | e5:3 c#5:3 a4:2 c5:8 |
 -:4 g#4:2 c#5:2 e5:2 g#5:2 c#6:4 | b5:8 -:2 g5:2 e5:2 b4:2 | a#4:4 c#5:2 f#5:2 a#5:8 | g#5:3 d#5:3 c5:2 g#5:8 |
@@ -617,6 +620,42 @@ drums.level: 0.65 > 0.65
 cello: e3:8 g#3:8 | a3:8 e3:8 | f#3:8 a3:4 c#4:4 | c#4:4 g#3:4 e3:4 g#3:4 |
 cello: a3:8 c#4:8 | a3:6 f#3:2 c#3:4 f#3:2 a3:2 | g#3:8 d#3:4 g#3:4 | d#3:4 g#3:2 c4:2 d#4:8 |
 
+# The refrain a second time, after the verse, and stripped: four bars
+# of the voice and the choir over a bass struck with a kick in half
+# time, and a cello rising by half steps under them, E, G, G sharp, A,
+# every note of the chord under it. The wall, the gallop and the kit
+# come in on the fifth bar, behind a roll of the snare.
+[second]
+like ground
+lead: refrain
+lead.level: 0.766 > 0.766
+pad: -:64 |
+pad: [c#2 g#2 c#3]:6 -:2 [c#2 g#2 c#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [c#3 g#3 c#4]:1 -:1 [b1 f#2 b2]:2 | [e3 b3 e4]:3 -:1 [e3 b3 e4]:2 [b2 e3 b3]:3 -:1 [e2 b2 e3]:2 [b2 e3 b3]:3 -:1 |
+pad: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [d#2 g#2 d#3]:4 -:4 |
+left: -:64 |
+left: [c#2 g#2 c#3]:6 -:2 [c#2 g#2 c#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [c#3 g#3 c#4]:1 -:1 [b1 f#2 b2]:2 | [e3 b3 e4]:3 -:1 [e3 b3 e4]:2 [b2 e3 b3]:3 -:1 [e2 b2 e3]:2 [b2 e3 b3]:3 -:1 |
+left: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [d#2 g#2 d#3]:4 -:4 |
+right: -:64 |
+right: [c#2 g#2 c#3]:6 -:2 [c#2 g#2 c#3]:1 -:1 [g#2 c#3 g#3]:1 -:1 [c#3 g#3 c#4]:1 -:1 [b1 f#2 b2]:2 | [e3 b3 e4]:3 -:1 [e3 b3 e4]:2 [b2 e3 b3]:3 -:1 [e2 b2 e3]:2 [b2 e3 b3]:3 -:1 |
+right: [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:3 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:1 -:1 [f#2 c#3 f#3]:3 -:1 | [g#1 d#2 g#2]:3 -:1 [g#1 d#2 g#2]:3 -:1 [d#2 g#2 d#3]:4 -:4 |
+left2: -:64 |
+left2: c#3:2 g#3:2 c#4:2 g#3:2 e4:2 g#3:2 c#4:2 g#3:2 | e3:2 b3:2 e4:2 b3:2 g4:2 b3:2 e4:2 b3:2 |
+left2: f#3:2 c#4:2 f#4:2 c#4:2 a#4:2 c#4:2 f#4:2 c#4:2 | g#2:2 d#3:2 g#3:2 d#3:2 c4:2 d#3:2 g#3:2 d#3:2 |
+right2: -:64 |
+right2: e4:2 g#3:2 c#4:2 g#3:2 c#3:2 g#3:2 c#4:2 g#3:2 | g4:2 b3:2 e4:2 b3:2 e3:2 b3:2 e4:2 b3:2 |
+right2: a#4:2 c#4:2 f#4:2 c#4:2 f#3:2 c#4:2 f#4:2 c#4:2 | c4:2 d#3:2 g#3:2 d#3:2 g#2:2 d#3:2 g#3:2 d#3:2 |
+sequence2: -:64 |
+sequence2: c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2! c#3 c#3 c#3:2 b2:2 | e3:2! e3 e3 e3:2! e3 e3 e3:2! e3 e3 e3:2 e4:2 | f#3:2! f#3 f#3 f#3:2! f#3 f#3 f#3:2! f#3 f#3 f#3:2 f#4:2 | g#2:2! g#2 g#2 g#2:2! g#2 g#2 g#2:2! g#2 g#2 g#2:2 g#3:2 |
+bass: c#2:6! c#2:4 c#2:6 | e2:6! e2:4 e2:4 d2:2 | c#2:6! c#2:4 c#2:6 | a1:6! a1:2 g#1:2 g#1:6 |
+bass: c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2! c#2 c#2 c#2:2 b1:2 | e2:2! e2 e2 e2:2! e2 e2 e2:2! e2 e2 e2:2 e3:2 | f#2:2! f#2 f#2 f#2:2! f#2 f#2 f#2:2! f#2 f#2 f#2:2 f#3:2 | g#1:2! g#1 g#1 g#1:2! g#1 g#1 g#1:2! g#1 g#1 g#1:2 g#2:2 |
+cello: e3:16 | g3:16 | g#3:16 | a3:8 g#3:8 | -:64 |
+kick:  x.....x...x..... x.....x...x..... x.....x...x..... x.....x...x..... x...x...x.x.x... x...x...x.x.x... x...x...x.x.x... x...x...x.x.x...
+snare: ........X....... ........X....... ........X....... ........X...{<xxxxxxxx} ........X....... ........X....... ........X....... ........X.......
+clap:  ................ ................ ................ ................ ........X....... ........X....... ........X....... ........X.......
+hat:   x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x. X.x.o.x.X.x.o.x. X.x.o.x.X.x.o.x. X.x.o.x.X.x.o.x. X.x.o.x.X.x.o.x.
+open:  ................ ................ ................ ................ ..............x. ..............x. ..............x. ..............x.
+crash: ................ ................ ................ ................ X............... ................ ................ ................
+
 # The choir alone, with nothing under it: the two themes in four
 # parts, every part on the words at once, as in a hymn. The sopranos
 # have the themes as the voice sings them; the basses hold the C sharp
@@ -632,7 +671,8 @@ lead2.strike: 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.4 > 0.7 > 1.3
 
 # The refrain again, and here it widens: the wall up to the octave
 # above the next, the choir over two octaves and louder, a cymbal on
-# each half.
+# each half. The voice sings the refrain as the first has it, and a
+# roll of the snare leads to the same a tone higher.
 [last]
 like chorus
 strings: [c#3 g#3 c#4 e4 g#4 c#5]:16 [e3 b3 e4 g4 b4 e5]:16 [c#3 g#3 c#4 e4 g#4 c#5]:16 [a2 e3 a3 c#4 e4 a4]:8 [g#2 d#3 g#3 c4 d#4 g#4]:8 [c#3 g#3 c#4 e4 g#4 c#5]:16 [e3 b3 e4 g4 b4 e5]:16 [f#3 c#4 f#4 a#4 c#5 f#5]:16 [g#2 d#3 g#3 c4 d#4 g#4]:16
@@ -642,13 +682,26 @@ pad: [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#4]:3 -:1 [c#2 g#2 c#3 g#3 c#
 pad: [c#2 g#2 c#3 g#3 c#4]:6 -:2 [c#2 g#2 c#3 g#3 c#4]:1 -:1 [g#2 c#3 g#3 c#4 g#4]:1 -:1 [c#3 g#3 c#4 g#4 c#5]:1 -:1 [b1 f#2 b2 f#3 b3]:2 | [e3 b3 e4 b4 e5]:3 -:1 [e3 b3 e4 b4 e5]:2 [b2 e3 b3 e4 b4]:3 -:1 [e2 b2 e3 b3 e4]:2 [b2 e3 b3 e4 b4]:3 -:1 |
 pad: [f#2 c#3 f#3 c#4 f#4]:3 -:1 [f#2 c#3 f#3 c#4 f#4]:3 -:1 [f#2 c#3 f#3 c#4 f#4]:1 -:1 [f#2 c#3 f#3 c#4 f#4]:1 -:1 [f#2 c#3 f#3 c#4 f#4]:3 -:1 | [g#1 d#2 g#2 d#3 g#3]:3 -:1 [g#1 d#2 g#2 d#3 g#3]:3 -:1 [d#2 g#2 d#3 g#3 d#4]:4 -:4 |
 crash: X............... ................ ................ ................
-lead: refrain2
+lead: refrain
+snare: ........X....... ........X....... ........X....... ........X....... ........X....... ........X....... ........X....... ........X...{<xxxxxxxx}
 
-# The choir alone, in octaves, coming to rest on C sharp major: the
-# third of the key raised, written here as F. A bar of silence after it
-# lets the room die away.
+# The last refrain again, a tone higher, in D sharp minor, with no
+# chord to prepare it: the voice sings it lifted, and reaches the D
+# sharp above. The roll that led into it is not said again.
+[lift]
+like last
+higher 2
+lead: refrain2
+snare: ........X.......
+
+# The choir alone, in octaves, coming to rest on the major chord: the
+# third of the key raised, written here as F. It is written in C sharp
+# and sounds a tone higher, as the refrain before it, so that the piece
+# ends on D sharp major. A bar of silence after it lets the room die
+# away.
 [amen]
 bars 6
+higher 2
 strings: [g#3 g#4]:16 | [a3 a4]:4 [g#3 g#4]:4 [e4 e5]:8 | [c#4 c#5]:4 [e4 e5]:4 [g#3 g#4]:8 |
 strings: [f#3 f#4]:4 [e3 e4]:4 [c#3 c#4 f4 g#4 c#5]:24 | -:16 |
 strings.level: 0.73 > 0.73
