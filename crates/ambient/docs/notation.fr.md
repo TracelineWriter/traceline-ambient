@@ -79,7 +79,10 @@ le morceau revient après sa dernière section.
 
 `--example render`, avec le même `--piece FICHIER`, écrit un fichier WAV au
 lieu de jouer, et accepte aussi `--from INSTANT`, `--solo` et `--mute` : un
-passage, ou un seul son du morceau, dans un fichier à lui. Dans le code,
+passage, ou un seul son du morceau, dans un fichier à lui. `--stems DOSSIER`
+écrit d'un coup tous les sons du morceau, chacun dans son fichier dans ce
+dossier, faits de sorte que les fichiers superposés redonnent le morceau.
+Dans le code,
 `Piece::parse(texte)` lit un morceau, `AmbientEngine::with_piece` le joue,
 et `replace_piece` en met un autre à sa place pendant la lecture ;
 `start_from`, `go_to`, `stay` et `set_heard` sont ce qu'appellent les
@@ -144,6 +147,7 @@ Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 | `rise 0` | Le nombre de secondes que le morceau met à monter du silence quand il commence, de 0 à 30 ; 4 est la valeur par défaut. Une musique qui s'installe veut la valeur par défaut. Un morceau dont la première note est frappée, un piano seul ou un tambour, veut `rise 0` : il commence alors d'emblée, et sa première note est aussi forte que la suivante. Cela ne concerne que le début du morceau : une section demandée par son nom arrive déjà d'emblée |
 | `shimmer 0.5` | La part de la queue de la réverbération qui monte d'une octave et repasse par elle, de 0 à 1 ; 0, la valeur par défaut, n'en met pas. La queue s'éclaircit alors en mourant au lieu de s'assombrir : le halo au-dessus d'un accord lent. Ce qui est sous 250 Hz ne monte pas. Le réglage vaut pour tout le morceau, et sert mieux des notes rares et lentes : sur un passage chargé, c'est une brume |
 | `walls 1` | La part des premiers échos de la salle, ceux des murs les plus proches du son, de 0 à 2 ; 0, la valeur par défaut, n'en met pas. La réverbération répond à un son un dixième de seconde après lui, sans rien avant : une longue queue derrière un instrument qui n'est nulle part. Les murs répondent entre les deux, et l'instrument s'entend alors posé dans la salle, quelques pas en arrière. Chaque son en reçoit selon sa part de `reverb`. Le réglage vaut pour tout le morceau |
+| `room even` | La salle qu'est la réverbération : `deep`, la valeur par défaut, ou `even`. La salle habituelle rend une note tenue selon ce que sa hauteur y trouve, de 6 à 24 dB plus fort qu'elle n'a été envoyée, demi-ton par demi-ton : une seule longue note de nappe peut dépasser de loin le morceau tant qu'elle dure, et cette note change avec la graine. La salle égale rend toutes les notes tenues pareil, à 3 dB près, avec une queue aussi longue et, dans l'ensemble, aussi forte. Sa queue n'est pas faite de la même façon et commence aussitôt au lieu d'un dixième de seconde plus tard : c'est une autre salle, à choisir à l'oreille. Le réglage vaut pour tout le morceau |
 | `dip 0` | Ce que le morceau garde du creux que le moteur taille dans le bas-médium du mixage, environ 5 dB autour de 450 Hz : de 0, rien, à 1, tout. Les synthétiseurs tenus s'y accumulent, et ce creux laisse la basse sonner profonde sous eux ; sans rien dire, un morceau l'a en entier, et un morceau avec un groupe pas du tout, son piano enregistré vivant là. Les instruments enregistrés, violoncelles, pupitre de cordes, y ont aussi leur corps : un morceau écrit pour eux peut en demander moins |
 | `key a minor` | La tonalité, pour un morceau qui a des parties générées ou un groupe : voir [Les morceaux générés](#les-morceaux-générés) |
 | `album fichier.txt` | Le fichier avec lequel ce morceau partage ses motifs et ses sons, à côté de lui : voir [Un album](#un-album) |
@@ -584,36 +588,75 @@ Trois synthétiseurs, dont aucun n'est l'un des cinq, chacun à sa place.
 - **Son nom** est un mot de lettres sans accents, de chiffres et de
   tirets, 24 au plus, qui ne commence pas par un chiffre et n'est pas
   déjà une piste, une machine ou un son du moteur. Un morceau en déclare
-  jusqu'à huit.
+  jusqu'à huit, et une section peut les écrire toutes à côté des treize
+  pistes de la distribution.
 - **`like`** dit comme quel synthétiseur la ligne est faite : `sequence`,
-  `bass` ou `lead`, un soliste si rien n'est dit. Il vient en premier
-  dans le bloc. La ligne part des réglages habituels de cette machine,
-  et non de ce que le morceau en fait dans un bloc `[sound …]`, elle a
-  sa longueur de note, et elle est aussi forte qu'elle avec les mêmes
-  notes.
+  `bass`, `lead` ou `pad`, un soliste si rien n'est dit. Il vient en
+  premier dans le bloc. La ligne part des réglages habituels de cette
+  machine, et non de ce que le morceau en fait dans un bloc
+  `[sound …]`, elle a sa longueur de note, et elle est aussi forte
+  qu'elle avec les mêmes notes. Une ligne `like pad` est une seconde
+  nappe : ses accords enflent et meurent lentement, elle cède sous la
+  grosse caisse sauf mention contraire, et elle a le `grind` de la
+  nappe, qui sature son accord comme un seul son. Elle se tient à un
+  seul endroit, celui que dit son `pan`, là où la nappe répartit ses
+  notes sur les deux côtés. Pour une seconde machine à cordes, donner à
+  une ligne `instrument ensemble`.
 - **Le reste du bloc** est ce que prend le
   [bloc `[sound …]`](#les-sons) d'un synthétiseur : le filtre, l'onde,
   les enveloppes, l'oscillateur lent, `drive`, `crush`, `downsample`, le
   chorus, un `cloud`, `level`, `echo`, `reverb`, `still`. Son `pan` est
   le milieu, `0`, tant que le bloc ne dit pas où elle se tient. Un
   `instrument` donne la ligne à un instrument, comme à
-  [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) : elle se
-  tient alors là où l'instrument la met, hors de l'écho.
+  [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) : elle est
+  alors hors de l'écho, et se tient là où l'instrument la met tant que
+  le bloc ne dit pas de `pan`, qui la déplace d'un côté : ce que ses
+  deux côtés ont en commun y va, et ce qui les distingue se resserre en
+  chemin. Deux lignes sur un même instrument, une de chaque côté, sont
+  une partie jouée deux fois, comme une guitare rythmique.
+- **Sa place dans le mixage** se règle comme celle d'une machine : `eq`
+  et `eq_gain` sont son égaliseur, et `pump` est la part qu'elle prend
+  de ce que demande le `pump` de `[sound drums]`. Une ligne `like bass`
+  le prend entier sauf mention contraire, comme la basse et la nappe, et
+  les deux autres n'en prennent rien. Les deux valent aussi quand un instrument
+  joue la ligne. Un `delay` lui donne un écho à son propre temps,
+  compté en pas comme celui d'une machine, entendu avec les autres
+  échos et fermé avec eux.
 - **Une courbe** déplace n'importe lequel, écrite avec le nom de la
   ligne : `hook.cutoff: 400 > 1600`. Et la ligne s'écoute seule ou se
   laisse de côté sous ce nom : `solo hook`.
 - **Elle a quelques notes à elle**, là où une machine en a une. Une
   note sonne encore pendant sa retombée sous la suivante, et la ligne
   peut écrire un [accord](#des-accords-sur-une-ligne) de quatre notes au
-  plus ; une cinquième prend la place de la première.
+  plus ; une cinquième prend la place de la première. Une ligne
+  `like pad` en a huit, pour qu'un accord de six garde une note chacune
+  pendant que l'accord d'avant s'éteint.
+- **Un glissé**, `~`, porte la note d'avant jusqu'à la suivante, dans
+  les secondes que dit son `glide` : cette note-là voyage, comme celle
+  d'une machine, et les autres que la ligne laisse sonner restent
+  telles quelles. Une ligne `like lead` glisse sauf mention contraire ;
+  les deux autres frappent la note tant qu'on ne leur donne pas de
+  `glide`.
+- **Au casque**, une ligne sur un synthétiseur à elle a une place autour
+  de l'auditeur, comme une machine : là où son `pan` la met, le milieu
+  droit devant et `1` à hauteur de l'oreille droite, et une courbe sur
+  son `pan` la fait tourner. Elle y est aussi forte qu'entre les deux
+  côtés. Une ligne `like pad` s'entend elle aussi de ce seul endroit, là
+  où la nappe est large, et le nuage d'une ligne reste entre les deux
+  côtés. Une ligne à qui l'on donne un instrument n'est pas placée,
+  comme [l'une des cinq](#un-instrument-à-la-place-du-synthétiseur) ne
+  l'est pas.
+- **Une voix enregistrée**, que nomme `spoken recording`, est une voix
+  [à travers laquelle](#une-ligne-à-travers-une-voix-enregistrée) la
+  ligne s'entend comme l'une des cinq, pour la part que dit son
+  `vocoder`, avec ses `bands`, son `follow` et ses `consonants`. Une
+  ligne `like pad` dit alors ses accords, ce qu'aucune machine ne peut.
+  Une ligne à qui l'on donne un instrument ne s'entend pas à travers
+  une voix.
 
-Ce qu'une telle ligne n'a pas encore : un glissé, `~`, est joué comme
-une note simple ; elle n'a ni `pump`, ni `delay`, ni `eq`, ni voix enregistrée
-à travers laquelle l'entendre, qui sont aux cinq machines ; un `turn` ne
-reçoit pas les pas, et son oscillateur lent garde son `rate` ; `late`,
-`loose` et `uneven` ne peuvent pas la nommer ; et au casque elle se tient
-entre les deux côtés, comme pour des enceintes, et non autour de
-l'auditeur.
+Ce qu'une telle ligne n'a pas encore : un `turn` ne reçoit pas les pas,
+et son oscillateur lent garde son `rate` ; et `late`, `loose` et
+`uneven` ne peuvent pas la nommer.
 
 ### Accords : `strings`
 
@@ -1148,8 +1191,8 @@ voulu loin de son point de départ : écrivez un tel passage en entier.
 
 Des morceaux qui vont ensemble, les parties d'un album, partagent leurs
 motifs et leurs sons par un fichier. Ce fichier contient des blocs
-`[motif …]`, `[sound …]` et `[backing …]` et rien d'autre : il n'a pas de
-sections, et ce n'est pas un morceau.
+`[motif …]`, `[sound …]`, `[line …]` et `[backing …]` et rien d'autre :
+il n'a pas de sections, et ce n'est pas un morceau.
 
 ```text
 # album.txt
@@ -1186,6 +1229,14 @@ retoucher un son pour lui seul : ce que son propre bloc `[sound …]` ne
 mentionne pas reste comme l'album l'a réglé. Un motif ne peut pas être
 écrit dans les deux. Un morceau nomme un seul album, et un album n'en nomme
 aucun.
+
+[Une ligne que l'album déclare](#des-lignes-propres-au-morceau) est à
+chacun de ses morceaux, et un accompagnement de l'album peut l'écrire
+comme le fait un morceau. Elle compte parmi les douze qu'a un morceau,
+qu'il l'écrive ou non. Un morceau la retouche dans un bloc `[line …]`
+du même nom : ce que le bloc ne mentionne pas reste comme l'album l'a
+réglé, et il ne peut pas redire `like`, l'album ayant dit ce qu'est la
+ligne.
 
 Un motif de l'album n'est dans aucune tonalité : chaque morceau le joue
 dans la sienne. Le même thème, monté d'une tierce dans un morceau au
@@ -1820,7 +1871,7 @@ lent sur la nappe tourne pour toutes ses notes ensemble : un accord s'ouvre
 et se referme d'un seul mouvement. `pieces/halo.txt` en est une étude.
 
 La nappe a un réglage qu'aucune autre machine n'a, `grind`, de 0 à 1 et 0
-par défaut : à quel point un accord est saturé comme un seul son. Un
+par défaut ; une ligne que le morceau déclare `like pad` l'a aussi : à quel point un accord est saturé comme un seul son. Un
 `drive` tord chaque note à part, et un accord de notes saturées reste un
 accord propre de ces notes. Saturées ensemble, chaque note tord les
 autres, et l'on entend des sons qu'aucune ne joue, leurs sommes et leurs
@@ -1863,6 +1914,61 @@ comme aux autres, et leur charleston est celui de la boîte habituelle. Le
 `clap`, le charleston `open` et le `crash` sont ceux de la boîte : `box`,
 `deep` et `dry` ont chacune les leurs, et sous tout autre kit ce sont ceux
 de la boîte habituelle.
+
+**Un kit lu dans une banque.** `kit sampled power` prend la batterie à un
+kit de la banque d'instruments échantillonnés : une vraie batterie, chaque
+tambour enregistré à plusieurs forces, si bien qu'un coup doux et un
+accent sont là aussi d'autres enregistrements. Un kit se nomme `standard`,
+`room`, `power`, `electronic`, `jazz`, `brush` ou `orchestra`, ou par son
+numéro parmi les kits d'une banque, de 0 à 127, comme dans
+`kit sampled 25`. Il a les six tambours, le clap, le charleston ouvert et
+la cymbale avec les autres, et un charleston fermé referme l'ouvert. Ses
+tambours passent par où passe la batterie : chacun a son `level`, et tous
+le `drive`, le `crush`, l'écho et la salle de `[sound drums]`, et `pump`
+suit sa grosse caisse.
+
+Comme un instrument échantillonné, un tel kit demande une banque qui le
+contient. Sans elle, ou avec une banque qui n'a pas ce kit, la boîte à
+rythmes joue, `box` à moins qu'un autre kit soit nommé après lui :
+`kit sampled power hard` est la boîte `hard` sans banque. Un morceau
+n'est jamais muet faute de banque, et `play` dit en démarrant lequel des
+deux joue. Un tambour réglé à part peut lui aussi être lu dans une
+banque, la grosse caisse d'un kit sous la caisse claire d'un autre :
+`kit sampled room` dans `[sound snare]`.
+
+```text
+[sound drums]
+kit sampled power hard
+drive 0.4
+
+[sound snare]
+kit sampled room
+```
+
+**Le reste d'un kit, sur une ligne.** Un kit a plus de tambours que les
+six qui ont une grille : ses toms, une cymbale ride, et d'autres. Une
+ligne les joue quand son instrument est le kit,
+`instrument sampled kit room` : chaque note est alors une touche du kit,
+un tambour par touche, et sa durée ne s'entend pas, un tambour étant
+frappé puis laissé sonner. Tous les kits gardent le même tambour sur la
+même touche, comme General MIDI les range. Les toms, du plus grave au
+plus aigu, sont `f2`, `g2`, `a2`, `b2`, `c3` et `d3` ; la cymbale ride
+est `d#3` et sa cloche `f3`, une seconde cymbale `a3`, une splash `g3`.
+Un tambour est frappé aussi fort que le disent le `strike` de la ligne
+et la note : un kit est enregistré pour être frappé fort, si bien que
+`strike 0.8` est un bon départ, un accent (`!`) tombant alors sur ses
+enregistrements les plus durs. Comme pour tout instrument échantillonné,
+`or` nomme ce qui joue sans banque, un tom du moteur :
+
+```text
+[sound lead2]
+instrument sampled kit room or tom-deep
+strike 0.8
+
+[fill]
+bars 1
+lead2: -:12 d3! b2 a2 f2! |
+```
 
 **Un tambour réglé à part.** Chaque tambour a un bloc à lui, au nom de sa
 piste : `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
@@ -1914,7 +2020,9 @@ les séquences et les solistes, qui jouent au travers de la grosse caisse.
 dessous, et `pump 0` dans `[sound bass]` tient une basse immobile pendant
 que la nappe cède. Ce qu'une ligne a déjà envoyé à l'écho revient tel
 quel : ses répétitions ne cèdent pas. Les cordes le prennent toujours
-entier, et une ligne confiée à un instrument n'en prend rien.
+entier, et l'une des cinq lignes confiée à un instrument n'en prend
+rien. Une [ligne propre au morceau](#des-lignes-propres-au-morceau)
+prend la part que dit son bloc, qui que ce soit qui la joue.
 
 Chaque machine a ainsi un `level`, et ensemble ils forment le mixage du
 morceau : l'équilibre entre les cordes, la séquence, la basse, le soliste et
@@ -2041,6 +2149,10 @@ synthétiseur de la ligne. Un morceau n'est pas dans un accordage là où il y
 a une banque et dans un autre là où il n'y en a pas. Une ligne à qui l'on
 donne l'un des instruments du moteur suit l'accordage du morceau.
 
+L'égaliseur est aussi celui du bloc : `eq` et `eq_gain` montent ou creusent
+une cloche dans ce que sonne l'instrument, comme dans un synthétiseur. Une
+voix enregistrée qui est terne s'ouvre ainsi.
+
 Le reste appartient au synthétiseur et ne fait rien à un instrument : le
 filtre, l'onde, la voyelle, l'oscillateur lent, la saturation, `crush`,
 `downsample` et le chorus.
@@ -2087,7 +2199,11 @@ lignes.
   jouerait là où il n'y a pas de banque. La ligne nomme un instrument du
   moteur, ou un instrument échantillonné et ce qui le remplace, comme dans
   `instrument sampled piano or piano`. C'est sur la nappe et sur les cordes
-  qu'un synthétiseur joue des accords.
+  qu'un synthétiseur joue des accords, et sur une
+  [ligne propre au morceau](#des-lignes-propres-au-morceau), qui a
+  quelques notes à elle : un instrument échantillonné sur une telle ligne
+  n'a pas besoin de `or`, et ses accords retombent sur le synthétiseur de
+  la ligne là où il n'y a pas de banque.
 
 ### Les cordes sur un instrument
 
@@ -2114,6 +2230,7 @@ level 0.6
   machine à cordes : un niveau que le morceau donne déjà à ses cordes, ou
   déplace par une courbe, veut toujours dire ce qu'il voulait dire. Donnez
   un `strike` au bloc et laissez son niveau comme il était.
+- `eq` et `eq_gain` sont leur égaliseur, quoi qui les joue.
 - `tone`, `vowel`, le phaser et la part d'écho sont ceux de la machine à
   cordes, et ne font rien à un instrument.
 - Sans banque, les accords reviennent à l'instrument nommé après `or`, et
@@ -2325,6 +2442,11 @@ Son fichier se donne de la même façon : `--recording lala=FICHIER.wav`
 à `play` et à `render`, un WAV en PCM 16 bits. `spoken off` retire la
 voix à une seconde ligne, qui a celle de sa première sauf indication
 contraire.
+
+[Une ligne que le morceau déclare](#des-lignes-propres-au-morceau) nomme
+sa voix dans son propre bloc, `[line choir]`, et sa courbe par son
+propre nom, `choir.vocoder: 1 > 1`. Déclarée `like pad`, ce sont des
+accords que dit la voix.
 
 **Un morceau se joue quand même sans lui.** Une ligne dont la voix n'a
 pas été donnée sonne comme elle est écrite, quoi que dise son `vocoder`,
@@ -2632,6 +2754,7 @@ donne cette valeur à toutes les boucles.
 | `grid 4` | à côté de sections écrites seulement : les pas qu'une note attend avant de commencer, de 1 à 64. `4` pose chaque note sur un temps, `2` sur un demi-temps | aucune : la boucle est libre |
 | `instrument flute` | ce sur quoi la partie est jouée : l'un des quinze instruments ci-dessous, ou `sampled` et le nom d'un instrument enregistré | `pad` |
 | `squeeze -30 3` | un compresseur sur la partie entière : ce qui passe le premier nombre, un niveau en décibels de -60 à 0, en ressort autant de fois moins au-dessus que le dit le second, de 1 à 20. Il égalise les notes d'un instrument enregistré, ou deux boucles dont l'une joue plus bas que l'autre. Un troisième nombre rend à la partie autant de décibels, de 0 à 24, une fois égalisée. L'exemple `check` dit où chaque partie se situe dans ces décibels | aucun : la partie est laissée comme elle est jouée |
+| `touch 0.3` | l'inégalité de la frappe : chaque note est plus douce ou plus ferme que le niveau de la partie, d'au plus cette part, au hasard, de 0 à 0,9. Sur un instrument enregistré une note plus douce est aussi plus sombre, comme sous une main | 0 : toutes les notes sont frappées de même |
 
 **Les instruments.** Une partie joue un instrument, nommé par sa ligne
 `instrument`. Les six premiers sont fabriqués par le moteur pour la partie ;
@@ -3626,12 +3749,12 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
 **Son**
 
 - Les machines sont deux séquences, deux solistes, une basse, une nappe
-  et une machine à cordes. Un morceau déclare jusqu'à huit lignes à côté
-  d'elles, chacune un synthétiseur fait comme une séquence, une basse ou
-  un soliste : aucune comme la nappe ou les cordes, et ce qui manque à
-  une telle ligne est dit
-  [là où elle se déclare](#des-lignes-propres-au-morceau). La nappe ne
-  peut pas jouer un motif, et aucune de ses notes ne glisse.
+  et une machine à cordes. Un morceau déclare jusqu'à douze lignes à côté
+  d'elles, chacune un synthétiseur fait comme une séquence, une basse,
+  un soliste ou la nappe : aucune n'est une machine à cordes, sauf à
+  être jouée par un instrument, et ce qui manque à une telle ligne est
+  dit [là où elle se déclare](#des-lignes-propres-au-morceau). La nappe
+  ne peut pas jouer un motif, et aucune de ses notes ne glisse.
 - Il y a une seule réverbération, que les machines se partagent : une
   machine dit combien d'elle-même y va, pas combien de temps elle dure.
   Un synthétiseur peut envoyer sa part dans une salle immobile,
@@ -3701,11 +3824,11 @@ ici pour ne pas les oublier et pour qu'on ne cherche pas ce qui n'existe pas.
   d'une note. Une note l'emmène en s'ouvrant et en se refermant, avec
   `travel`, mais la force de sa frappe ne le déplace pas.
 - La saturation est celle de chaque note, et les cordes n'en ont pas.
-  Seule la nappe sature un accord comme un seul son, par `grind`, qui a
-  une seule courbe et un seul haut-parleur, ceux du moteur : rien ne
-  choisit comment il mord ni à quel point il est sourd. Une partie que le
-  moteur compose sur le synthétiseur de la nappe n'en a pas. La
-  saturation n'a pas de coupe plus plate que `soft` après le filtre :
+  Seules la nappe et une ligne `like pad` saturent un accord comme un
+  seul son, par `grind`, qui a une seule courbe et un seul
+  haut-parleur, ceux du moteur : rien ne choisit comment il mord ni à
+  quel point il est sourd. Une partie que le moteur compose sur le
+  synthétiseur de la nappe n'en a pas. La saturation n'a pas de coupe plus plate que `soft` après le filtre :
   poussé au bout, `soft` est déjà presque plat.
 - L'onde `fm` a un son qui en tord un autre, et une lame. La lame est
   celle du moteur : son rapport, de combien elle est tordue et à quelle

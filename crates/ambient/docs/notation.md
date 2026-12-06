@@ -75,7 +75,9 @@ returns to after its last section.
 
 `--example render` with the same `--piece FILE` writes a WAV file instead,
 and takes `--from TIME`, `--solo` and `--mute` as well: a passage, or one
-sound of a piece, in a file of its own. In code, `Piece::parse(text)` reads
+sound of a piece, in a file of its own. `--stems FOLDER` writes every
+sound of the piece at once, each to a file of its own in that folder, made
+so that the files laid one over the other are the piece. In code, `Piece::parse(text)` reads
 a piece, `AmbientEngine::with_piece` plays it, and `replace_piece` swaps
 another in while it plays; `start_from`, `go_to`, `stay` and `set_heard`
 are what the lines above call.
@@ -138,6 +140,7 @@ A piece is read line by line. Each line is one of:
 | `rise 0` | How many seconds the piece takes to rise from silence as it starts, from 0 to 30; 4 is the default. Music that drifts in wants the default. A piece whose first note is struck, a piano alone or a drum, wants `rise 0`: it then starts at once, and its first note is as loud as the next. It is only the start of the piece: a section asked for by name already comes in at once |
 | `shimmer 0.5` | How much of the reverberation's tail climbs an octave and goes round again, from 0 to 1; 0, the default, is none. A tail then brightens as it dies instead of darkening: the glow over a slow chord. What is under 250 Hz does not climb. It is for the whole piece, and best under few, slow notes: over a busy passage it is a haze |
 | `walls 1` | How much of the room's first echoes is heard, those of the walls nearest the sound, from 0 to 2; 0, the default, is none. The reverberation answers a sound a tenth of a second after it, with nothing before: a long tail behind an instrument that stands nowhere. The walls answer in between, and the instrument is then heard standing in the room, a few steps back. Every sound has them by its share of the `reverb`. It is for the whole piece |
+| `room even` | Which room the reverberation is: `deep`, the default, or `even`. The usual room gives a held note back by what its pitch finds there, from 6 to 24 dB louder than it was sent, semitone by semitone: one long note of a pad can stand far out of a piece for as long as it lasts, and which note it is changes with the seed. The even room gives every held note back alike, within 3 dB, with a tail as long and, on the whole, as loud. Its tail is not made the same way and starts at once instead of a tenth of a second late: it is another room, to choose by ear. It is for the whole piece |
 | `dip 0` | How much the piece keeps of the dip the engine cuts in the low middle of the mix, about 5 dB around 450 Hz: from 0, none, to 1, all of it. Sustained synthesisers pile up there, and the dip is what lets the bass sound deep under them; left unsaid, a piece has all of it, and a piece with a band none, its recorded piano living there. Recorded instruments, cellos, a string section, have their body there too: a piece written for them may ask for less |
 | `key a minor` | The key, for a piece with generated parts or a band: see [Generated pieces](#generated-pieces) |
 | `album file.txt` | The file this piece shares its motifs and its sounds with, beside it: see [An album](#an-album) |
@@ -554,34 +557,67 @@ Three synthesisers, none of them one of the five, each in its place.
 - **Its name** is one word of letters without accents, digits and
   dashes, 24 at most, that does not start with a digit and is not
   already a track, a machine or a sound of the engine's. A piece
-  declares up to eight.
+  declares up to eight, and a section may write them all beside the
+  thirteen tracks of the cast.
 - **`like`** says which synthesiser the line is made as: `sequence`,
-  `bass` or `lead`, a lead if it is not said. It comes first in the
-  block. The line starts from the usual settings of that machine, not
-  from what the piece makes of it in a `[sound …]` block, has its
-  length of note, and is as loud as it is with the same notes.
+  `bass`, `lead` or `pad`, a lead if it is not said. It comes first in
+  the block. The line starts from the usual settings of that machine,
+  not from what the piece makes of it in a `[sound …]` block, has its
+  length of note, and is as loud as it is with the same notes. A line
+  `like pad` is a second pad: its chords swell in and die slowly, it
+  gives way under the kick unless told, and it has the pad's `grind`,
+  which drives its chord as one sound. It stands in one place, the one
+  its `pan` says, where the pad spreads its notes over the two sides.
+  For a second string machine, give a line `instrument ensemble`.
 - **The rest of the block** is what a synthesiser's
   [`[sound …]` block](#sounds) takes: the filter, the wave, the
   envelopes, the slow oscillator, `drive`, `crush`, `downsample`, the
   chorus, a `cloud`, `level`, `echo`, `reverb`, `still`. Its `pan` is
   the middle, `0`, unless the block says where it stands. An
   `instrument` gives the line to an instrument, as it does
-  [one of the five](#an-instrument-in-place-of-a-synthesiser): it then
-  stands where the instrument puts it, out of the echo.
+  [one of the five](#an-instrument-in-place-of-a-synthesiser): it is
+  then out of the echo, and stands where the instrument puts it unless
+  the block says a `pan`, which moves it to one side: what its two
+  sides share goes there, and what sets them apart narrows on the way.
+  Two lines on one instrument, one each side, are a part played twice,
+  as a rhythm guitar is.
+- **Its place in the mix** is set as a machine's is: `eq` and `eq_gain`
+  are its equaliser, and `pump` is the share it takes of what the
+  `pump` of `[sound drums]` asks. A line `like bass` takes all of it
+  unless told, as the bass and the pad do, and the two others none. Both hold
+  when an instrument plays the line. A `delay` gives it an echo of its
+  own time, counted in steps as a machine's is, heard with the other
+  echoes and shut with them.
 - **A curve** moves any of them, written with the line's name:
   `hook.cutoff: 400 > 1600`. And the line is heard alone or left out by
   that name: `solo hook`.
 - **It has a few notes to itself**, where a machine has one. A note
   rings on through its release under the next, and the line may write
   a [chord](#chords-on-a-line) of up to four notes; a fifth takes the
-  place of the first.
+  place of the first. A line `like pad` has eight, so that a chord of
+  six keeps a note each while the chord before dies away.
+- **A slide**, `~`, carries the note before to the next, in the seconds
+  its `glide` says: the one note travels, as a machine's does, and the
+  others the line has ringing stay as they are. A line `like lead`
+  glides unless told; the two others strike the note until given a
+  `glide`.
+- **For headphones** a line on a synthesiser of its own has a place
+  around the listener, as a machine has: where its `pan` puts it, the
+  middle straight ahead and `1` level with the right ear, and a curve
+  on its `pan` carries it round. It is as loud there as between the two
+  sides. A line `like pad` is heard from that one place too, where the
+  pad is wide, and a line's cloud stays between the two sides. A line
+  given an instrument is not placed, as
+  [one of the five](#an-instrument-in-place-of-a-synthesiser) is not.
+- **A recorded voice**, named by `spoken recording`, is one the line is
+  [heard through](#a-line-through-a-recorded-voice) as one of the five
+  is, by as much as its `vocoder` says, with its `bands`, its `follow`
+  and its `consonants`. A line `like pad` then says its chords, which
+  no machine can. A line given an instrument is not heard through one.
 
-What such a line does not have yet: a slide, `~`, is played as a plain
-note; it has no `pump`, no `delay`, no `eq` and no recorded voice to be
-heard through, which are the five machines'; a `turn` is not told the steps,
-and its slow oscillator keeps to its `rate`; `late`, `loose` and `uneven`
-cannot name it; and for headphones it stands between the two sides, as
-for loudspeakers, and not around the listener.
+What such a line does not have yet: a `turn` is not told the steps, and
+its slow oscillator keeps to its `rate`; and `late`, `loose` and
+`uneven` cannot name it.
 
 ### Chords: `strings`
 
@@ -1087,9 +1123,9 @@ far from home: write such a passage out.
 ### An album
 
 Pieces that belong together, the parts of an album, share their motifs and
-their sounds through a file. The file holds `[motif …]`, `[sound …]` and
-`[backing …]` blocks and nothing else: it has no sections, and is not a
-piece.
+their sounds through a file. The file holds `[motif …]`, `[sound …]`,
+`[line …]` and `[backing …]` blocks and nothing else: it has no sections,
+and is not a piece.
 
 ```text
 # album.txt
@@ -1125,6 +1161,13 @@ there. The piece then plays its motifs like its own, and may retouch a
 sound for itself: what its own `[sound …]` block does not mention stays as
 the album set it. A motif cannot be written in both. A piece names one
 album, and an album names none.
+
+[A line the album declares](#lines-of-the-pieces-own) is each of its
+pieces', which a backing of the album may write as a piece does. It
+counts among the twelve a piece has, whether the piece writes it or not.
+A piece retouches it in a `[line …]` block of the same name: what the
+block does not mention stays as the album set it, and it cannot say
+`like` again, the album having said what the line is.
 
 A motif of the album is in no key: each piece plays it in its own. The
 same theme, moved up a third in a piece in the relative major, is its major
@@ -1727,7 +1770,7 @@ on the pad turns for all its notes together, so a chord opens and closes
 as one. `pieces/halo.txt` is a study of it.
 
 The pad has one setting that no other machine has, `grind`, from 0 to 1
-and 0 by default: how hard a chord is driven as one sound. A `drive`
+and 0 by default; a line the piece declares `like pad` has it too: how hard a chord is driven as one sound. A `drive`
 bends each note by itself, and a chord of driven notes is still a clean
 chord of them. Driven together, each note bends the others, and tones
 are heard that none of them plays, their sums and their differences:
@@ -1766,6 +1809,58 @@ does to them as to the others, and their hat is the usual box's. The
 `clap`, the `open` hat and the `crash` are the box's: `box`, `deep` and
 `dry` each have their own, and under any other kit they are the usual
 box's.
+
+**A kit read from a bank.** `kit sampled power` takes the drums from a
+kit of the bank of sampled instruments: a real kit, each drum recorded at
+several strengths, so that a soft hit and an accent are other recordings
+here too. A kit is named `standard`, `room`, `power`, `electronic`,
+`jazz`, `brush` or `orchestra`, or by its number among a bank's kits,
+from 0 to 127, as in `kit sampled 25`. It has all six drums, the clap,
+the open hat and the cymbal with the rest, and a closed hat closes its
+open one. Its drums go through what the drums go through: each has its
+`level`, and all of them the `drive`, the `crush`, the echo and the room
+of `[sound drums]`, and `pump` follows its kick.
+
+As a sampled instrument does, such a kit needs a bank that holds it.
+Without one, or with a bank that lacks that kit, the rhythm box plays,
+`box` unless another kit is named after it: `kit sampled power hard` is
+the `hard` box without a bank. A piece is never silent for want of one,
+and `play` says as it starts which of the two plays. A drum set apart
+may be read from a bank as well, a kick of one kit under the snare of
+another: `kit sampled room` in `[sound snare]`.
+
+```text
+[sound drums]
+kit sampled power hard
+drive 0.4
+
+[sound snare]
+kit sampled room
+```
+
+**The rest of a kit, on a line.** A kit has more drums than the six that
+have a grid: its toms, a ride cymbal, and others. A line plays them when
+its instrument is the kit, `instrument sampled kit room`: each note is
+then one of the kit's keys, a drum a key, and its length is not heard,
+a drum being struck and left to ring. Every kit keeps the same drum on
+the same key, as General MIDI lays them out. The toms, from the lowest
+to the highest, are `f2`, `g2`, `a2`, `b2`, `c3` and `d3`; the ride
+cymbal is `d#3` and its bell `f3`, a second cymbal `a3`, a splash `g3`.
+A drum is struck as hard as the line's `strike` and the note say: a kit
+is recorded to be struck hard, so `strike 0.8` is a fair start, an
+accent (`!`) then landing on its hardest recordings. As with any
+sampled instrument, `or` names what plays without a bank, a tom of the
+engine's own:
+
+```text
+[sound lead2]
+instrument sampled kit room or tom-deep
+strike 0.8
+
+[fill]
+bars 1
+lead2: -:12 d3! b2 a2 f2! |
+```
 
 **A drum set apart.** Each drum has a block of its own, by the name of
 its track: `[sound kick]`, `[sound snare]`, `[sound hat]`, `[sound clap]`,
@@ -1814,8 +1909,10 @@ sequences and the leads, which play through the kick. `pump 1` in
 `[sound sequence]` makes a riff breathe with the bass under it, and
 `pump 0` in `[sound bass]` holds a bass still while the pad gives way.
 What a line has already sent to the echo comes back as it was: its
-repeats do not give way. The strings always take all of it, and a line
-given an instrument takes none.
+repeats do not give way. The strings always take all of it, and one of
+the five lines given an instrument takes none. A
+[line of the piece's own](#lines-of-the-pieces-own) takes the share its
+block says, whoever plays it.
 
 Every machine thus has a `level`, and together they are the mix of the piece:
 the balance between the strings, the sequence, the bass, the lead and the
@@ -1932,6 +2029,10 @@ the line's synthesiser. A piece is not in one tuning where there is a bank
 and in another where there is none. A line given one of the engine's own
 instruments follows the piece's tuning.
 
+The equaliser is the block's too: `eq` and `eq_gain` raise or dig a bell
+in what the instrument sounds, as they do in a synthesiser. A recorded
+voice that is dull is opened this way.
+
 The rest belongs to the synthesiser and does nothing to an instrument: the
 filter, the wave, the vowel, the slow oscillator, drive, `crush`,
 `downsample` and chorus. The
@@ -1976,7 +2077,10 @@ Two hands of a piano, each on a line: four voices in two lines.
   where there is no bank. The line names one of the engine's own
   instruments, or a sampled one and what stands in for it, as in
   `instrument sampled piano or piano`. The pad and the strings are where a
-  synthesiser plays chords.
+  synthesiser plays chords, and so is a
+  [line of the piece's own](#lines-of-the-pieces-own), which has a few
+  notes to itself: a sampled instrument on such a line needs no `or`,
+  and its chords fall on the line's synthesiser where there is no bank.
 
 ### The strings on an instrument
 
@@ -2000,6 +2104,7 @@ level 0.6
   stood: a level the piece already gives its strings, or moves by a curve,
   still means what it meant. Give the block a `strike` and leave its level
   as it was.
+- `eq` and `eq_gain` are their equaliser, whatever plays them.
 - `tone`, `vowel`, the phaser and the share of the echo are the string
   machine's, and do nothing to an instrument.
 - Without a bank the chords fall on the instrument named after `or`, and
@@ -2198,6 +2303,11 @@ lead.vocoder: 1 > 1
 Its file is given in the same way: `--recording lala=FILE.wav` on `play`
 and on `render`, a WAV of 16-bit PCM. `spoken off` takes the voice away
 from a second line, which has its first's unless told.
+
+[A line the piece declares](#lines-of-the-pieces-own) names its voice
+in its own block, `[line choir]`, and its curve by its own name,
+`choir.vocoder: 1 > 1`. Declared `like pad`, it is chords that the
+voice says.
 
 **A piece still plays without it.** A line whose voice was not given
 sounds as it is written, whatever its `vocoder` says, and the `play`
@@ -2495,6 +2605,7 @@ given, the smaller first; one number alone means every loop gets that value.
 | `grid 4` | beside written sections only: the steps a note waits for before it starts, 1 to 64. `4` puts every note on a beat, `2` on a half beat | none: the loop is free |
 | `instrument flute` | what the part is played on: one of the fifteen instruments below, or `sampled` and the name of a recorded one | `pad` |
 | `squeeze -30 3` | a compressor on the part as a whole: what passes the first number, a level in decibels from -60 to 0, comes out as many times less above it as the second says, from 1 to 20. It evens the notes of a recorded instrument, or two loops of which one plays lower than the other. A third number gives the part back that many decibels, 0 to 24, once evened. The `check` example says where each part stands in those decibels | none: the part is left as played |
+| `touch 0.3` | how unevenly the notes are struck: each is softer or firmer than the part's level by up to that share of it, by chance, from 0 to 0.9. On a recorded instrument a softer note is also a darker one, as it is under a hand | 0: every note is struck alike |
 
 **Instruments.** A part plays one instrument, named on its `instrument`
 line. The first six are made by the engine for the part; the others are
@@ -3433,11 +3544,11 @@ are not forgotten and so that a writer does not look for what is not there.
 **Sound**
 
 - The machines are two sequences, two leads, one bass, one pad and one
-  string machine. A piece declares up to eight lines beside them, each
-  a synthesiser like a sequence, a bass or a lead: none like the pad or
-  the strings, and what such a line lacks is said
-  [where it is declared](#lines-of-the-pieces-own). The pad cannot play
-  a motif, and no note of it slides.
+  string machine. A piece declares up to twelve lines beside them, each
+  a synthesiser like a sequence, a bass, a lead or the pad: none is a
+  string machine unless an instrument plays it, and what such a line
+  lacks is said [where it is declared](#lines-of-the-pieces-own). The
+  pad cannot play a motif, and no note of it slides.
 - There is one reverberation, which the machines share: a machine says
   how much of itself goes into it, not how long it lasts. A synthesiser
   may send its share to a room that holds still, `still`; the strings,
@@ -3501,11 +3612,11 @@ are not forgotten and so that a writer does not look for what is not there.
   one for all the oscillators of a note. A note carries it as it opens
   and closes, with `travel`, but how hard the note is struck does not
   move it.
-- The drive is each note's own, and the strings have none. Only the pad
-  drives a chord as one sound, with `grind`, and that has one curve and
-  one loudspeaker, the engine's: nothing chooses how it bites or how
-  dull it is. A part the engine composes on the pad's synthesiser has
-  none. The drive has no cut flatter than `soft` after the filter:
+- The drive is each note's own, and the strings have none. Only the pad,
+  and a line `like pad`, drive a chord as one sound, with `grind`, and
+  that has one curve and one loudspeaker, the engine's: nothing chooses
+  how it bites or how dull it is. A part the engine composes on the
+  pad's synthesiser has none. The drive has no cut flatter than `soft` after the filter:
   driven all the way, `soft` is all but flat already.
 - The `fm` wave has one tone bending one other, and a tine. The tine is
   the engine's: its ratio, how far it is bent and how fast it dies

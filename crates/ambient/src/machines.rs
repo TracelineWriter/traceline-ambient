@@ -23,17 +23,19 @@ use crate::groove::Drum;
 use crate::heard::{self, Heard};
 use crate::modal::HandDrum;
 use crate::piece::{
-    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Pass, Patch, Played, Singer, Sounds, Table, Vowel,
-    Wave, WindProfile,
+    Bite, DrumKit, Event, Layer, Lfo, LfoShape, Like, Pass, Patch, Played, Singer, Sounds, Table,
+    Vowel, Wave, WindProfile,
 };
 use crate::piece::{PAN_LEAD, PAN_LEAD2, PAN_SEQUENCE, PAN_SEQUENCE2};
 use crate::rng::Rng;
+use crate::sample::Sample;
 use crate::soundfont::SoundBank;
 use crate::spatial::{Orbit, Pair};
 use crate::tuning::Tuning;
 use crate::vocoder::Vocoder;
 use crate::wavetable::{waves, Waves};
 use std::f32::consts::{PI, TAU};
+use std::sync::Arc;
 
 // Levels, set by measurement rather than by ear.
 const PAD_LEVEL: f32 = 0.5;
@@ -97,8 +99,22 @@ fn bearing(index: usize, pan: f32) -> f64 {
     if pan == usual {
         own
     } else {
-        PAN_DEGREES * f64::from(pan.clamp(-1.0, 1.0))
+        pan_degrees(pan)
     }
+}
+
+/// Where a line that stands at `pan` is around the listener, in degrees
+/// to the right of straight ahead.
+fn pan_degrees(pan: f32) -> f64 {
+    PAN_DEGREES * f64::from(pan.clamp(-1.0, 1.0))
+}
+
+/// Where a line the piece declares for itself is heard from on
+/// headphones, as a turn of an [`Orbit`]: where its `pan` puts it, as
+/// one of the five that is moved. The machines do not play it, so
+/// whoever does places it.
+pub(crate) fn seat(pan: f32) -> f64 {
+    (pan_degrees(pan) / 360.0).rem_euclid(1.0)
 }
 
 const SEQUENCE_LEVEL: f32 = 0.42;
@@ -113,7 +129,7 @@ const ECHO_LEVEL: f32 = 0.5;
 const HEARD_SECONDS: f32 = 0.03;
 
 /// How much of each reaches the reverberation.
-const PAD_SEND: f32 = 0.3;
+pub(crate) const PAD_SEND: f32 = 0.3;
 pub(crate) const NOTES_SEND: f32 = 0.22;
 const WIND_SEND: f32 = 0.3;
 
@@ -514,10 +530,18 @@ impl Phaser {
     }
 }
 
+/// How long an echo a sound has to itself is run once the sound no longer
+/// asks for it, in seconds: its repeats fall to a fifth in a second or
+/// so, and nothing is left of them long before this. It is fed nothing
+/// meanwhile, so that what is on its tape dies away where
+/// it was played: left as it was, it gave that back when the sound next
+/// asked for its own time.
+pub(crate) const ECHO_RINGS_SECONDS: f32 = 18.0;
+
 /// A tape echo: each repeat a little duller than the last, bouncing from
 /// one side to the other. Changing its time bends the pitch of what is
 /// already on the tape, as on the machine.
-struct Echo {
+pub(crate) struct Echo {
     lines: [Box<[f32]>; 2],
     write: usize,
     delay: f32,
@@ -527,7 +551,7 @@ struct Echo {
 }
 
 impl Echo {
-    fn new(sample_rate: f32) -> Self {
+    pub(crate) fn new(sample_rate: f32) -> Self {
         let size = (1.5 * sample_rate) as usize + 4;
         Self {
             lines: [0, 1].map(|_| vec![0.0; size].into_boxed_slice()),
@@ -539,13 +563,13 @@ impl Echo {
         }
     }
 
-    fn set_frames(&mut self, frames: f32) {
+    pub(crate) fn set_frames(&mut self, frames: f32) {
         self.goal = frames.clamp(16.0, self.lines[0].len() as f32 - 4.0);
     }
 
     // Left and right run the same chain on parallel arrays.
     #[allow(clippy::needless_range_loop, clippy::manual_memcpy)]
-    fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+    pub(crate) fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
         self.delay += (self.goal - self.delay) * 0.000_05;
         let size = self.lines[0].len();
         let whole = self.delay as usize;
@@ -634,6 +658,27 @@ const GRIND_PUSH: f32 = 11.0;
 const GRIND_OUT: f32 = 2.0;
 const GRIND_EVEN: f32 = 0.6;
 const GRIND_CONE: f32 = 3500.0;
+
+/// How far the loudspeaker of a driven chord follows it in one frame.
+fn cone_follow(rate: f32) -> f32 {
+    1.0 - (-TAU * GRIND_CONE / rate).exp()
+}
+
+/// One side of a chord driven as one sound, `loud` being how loud its
+/// loudest note is: pushed into the curve as if it were at its full
+/// level and given its level back after, so that a chord that dies away
+/// keeps its colour as it goes and does not come back up, as one pushed
+/// harder into the curve would. Then dulled as a loudspeaker dulls an
+/// amplifier, which `cone` remembers.
+fn ground(side: f32, loud: f32, grind: f32, cone: &mut f32, follow: f32) -> f32 {
+    let push = GRIND_IN * (1.0 + GRIND_PUSH * grind) / loud;
+    let even = loud * GRIND_OUT / (1.0 + GRIND_EVEN * grind);
+    let driven = even * (push * side).tanh();
+    *cone += (driven - *cone) * follow;
+    // The dullness comes in with the drive: a little of it leaves the
+    // chord its top.
+    driven + (*cone - driven) * grind.min(1.0)
+}
 /// The same two for a drive that cuts peaks flat before the filter, and
 /// for one that turns them back: each is pushed as far as it takes to
 /// be what it is, and turned down to stand where the soft one does. Set
@@ -2912,13 +2957,13 @@ const EQS: usize = SYNTHS + 1;
 
 /// How wide the bell of an equaliser is, as the sharpness of its filter:
 /// about an octave and a half.
-const EQ_WIDTH: f32 = 1.0;
+pub(crate) const EQ_WIDTH: f32 = 1.0;
 
 /// A line through its equaliser: the bell around the filter's frequency
 /// raised or lowered. `depth` is the share taken out at its middle, and
 /// less than nothing adds; at nothing the line is not touched, nor the
 /// filter run.
-fn equalised(filter: &mut Filter, line: f32, depth: f32) -> f32 {
+pub(crate) fn equalised(filter: &mut Filter, line: f32, depth: f32) -> f32 {
     if depth == 0.0 {
         line
     } else {
@@ -3031,7 +3076,7 @@ impl Mix {
             drums_reverb: sounds.drums_reverb,
             drums_drive: sounds.drums_drive,
             drums_pump: sounds.drums_pump,
-            pad_grind: sounds.pad_grind,
+            pad_grind: sounds.pad.grind,
             sequence2: sounds.sequence2.level,
             lead2: sounds.lead2.level,
             pad: sounds.pad.level,
@@ -3352,6 +3397,11 @@ const PART_SYNTH_LEVEL: [f32; 3] = [0.23, 0.25, 0.17];
 const PART_PAD_LEVEL: f32 = 0.11;
 const PART_PAD_NOTES: usize = 8;
 
+/// How loud one note is of a line a piece declares like the pad. Set by
+/// measurement, so that such a line is as loud as the pad with the same
+/// chord.
+const LINE_PAD_LEVEL: f32 = 0.115;
+
 /// One of the three synthesisers, for a generated part: the same machine
 /// and the same patch as the written piece's, with a few notes to itself.
 pub(crate) struct PartSynth {
@@ -3365,7 +3415,27 @@ pub(crate) struct PartSynth {
     /// read fewer times a second.
     worn: Worn,
     wear: (f32, f32),
+    /// How hard its chord is driven as one sound, for a line made as
+    /// the pad is, with the loudspeaker after it and how far that
+    /// follows in one frame. Nothing else has a `grind` to give it.
+    grind: f32,
+    cone: f32,
+    cone_follow: f32,
+    /// The recorded voice it is heard through, for a line the piece
+    /// declares for itself that was given one: see [`Spoken`].
+    spoken: Option<Spoken>,
     sample_rate: f32,
+}
+
+/// The recorded voice a line of the piece's own is heard through, as
+/// one of the five is through its own in the machines: the vocoder,
+/// how much of it there is, how much its sound asks for, and how fast
+/// the one goes to the other, which is how fast the machines' mix does.
+struct Spoken {
+    voice: Box<Vocoder>,
+    amount: f32,
+    asked: f32,
+    glide: f32,
 }
 
 impl PartSynth {
@@ -3390,6 +3460,10 @@ impl PartSynth {
             copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
             worn: Worn::default(),
             wear: (patch.crush, patch.downsample),
+            grind: patch.grind,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -3398,19 +3472,38 @@ impl PartSynth {
     /// like, set as its own block sets it, with a few notes to itself.
     /// It is as loud as that machine is before its level in the mix,
     /// which whoever plays the line gives it, as it gives it its place.
-    pub(crate) fn line(patch: Patch, like: Layer, sample_rate: f64) -> Self {
+    pub(crate) fn line(patch: Patch, like: Like, sample_rate: f64) -> Self {
         let rate = sample_rate as f32;
         let level = match like {
-            Layer::Sequence | Layer::Sequence2 => SEQUENCE_LEVEL,
+            Like::Sequence => SEQUENCE_LEVEL,
             // The bass is whole on each side, where a line that is
             // placed shares [`PANNED_POWER`] between the two: a line
             // like it, left in the middle, is as loud as it is.
-            Layer::Bass => BASS_LEVEL * (2.0 / PANNED_POWER).sqrt(),
-            Layer::Lead | Layer::Lead2 | Layer::Named(_) => LEAD_LEVEL,
+            Like::Bass => BASS_LEVEL * (2.0 / PANNED_POWER).sqrt(),
+            Like::Lead => LEAD_LEVEL,
+            // So is the pad, whose notes are spread over the two sides.
+            Like::Pad => LINE_PAD_LEVEL * (2.0 / PANNED_POWER).sqrt(),
+        };
+        // A line like the pad has the notes a part's pad has: they are
+        // slow to die, and the next chord comes before the last is gone.
+        let notes = if like == Like::Pad {
+            PART_PAD_NOTES
+        } else {
+            PART_SYNTH_NOTES
         };
         Self {
-            notes: (0..PART_SYNTH_NOTES)
-                .map(|_| Mono::new(patch, rate))
+            notes: (0..notes)
+                .map(|index| {
+                    let mut note = Mono::new(patch, rate);
+                    if like == Like::Pad {
+                        // No two start at the same place in their
+                        // cycle: the same note on two of them is two
+                        // notes, not one louder.
+                        note.saw.phase = (0.137 * index as f32).fract();
+                        note.second.phase = (0.37 + 0.211 * index as f32).fract();
+                    }
+                    note
+                })
                 .collect(),
             next: 0,
             level,
@@ -3418,6 +3511,10 @@ impl PartSynth {
             copies: (patch.chorus, patch.chorus_rate, patch.chorus_depth),
             worn: Worn::default(),
             wear: (patch.crush, patch.downsample),
+            grind: patch.grind,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -3430,6 +3527,31 @@ impl PartSynth {
         }
         self.copies = (patch.chorus, patch.chorus_rate, patch.chorus_depth);
         self.wear = (patch.crush, patch.downsample);
+        self.grind = patch.grind;
+        if let Some(spoken) = &mut self.spoken {
+            spoken.voice.set(&patch);
+            spoken.asked = patch.vocoder;
+        }
+    }
+
+    /// Gives the line the recorded voice its sound names, `take`, to be
+    /// heard through as much as `patch` asks. Done once, before anything
+    /// plays: this is where a recording is measured.
+    pub(crate) fn spoken_by(&mut self, take: Arc<Vec<Sample>>, patch: &Patch) {
+        self.spoken = Some(Spoken {
+            voice: Box::new(Vocoder::new(take, patch, f64::from(self.sample_rate))),
+            amount: patch.vocoder,
+            asked: patch.vocoder,
+            glide: smoothing(MIX_GLIDE_SECONDS, self.sample_rate),
+        });
+    }
+
+    /// Puts its recorded voice where a pass of a section that started
+    /// `seconds` ago has it: the voice starts again with the section.
+    pub(crate) fn start_voice(&mut self, seconds: f64) {
+        if let Some(spoken) = &mut self.spoken {
+            spoken.voice.start(seconds);
+        }
     }
 
     /// The pad, for a generated part: the patch the piece gives it, and
@@ -3456,6 +3578,12 @@ impl PartSynth {
             ),
             worn: Worn::default(),
             wear: (sounds.pad.crush, sounds.pad.downsample),
+            // A part the engine composes on the pad's synthesiser has
+            // none.
+            grind: 0.0,
+            cone: 0.0,
+            cone_follow: cone_follow(rate),
+            spoken: None,
             sample_rate: rate,
         }
     }
@@ -3492,12 +3620,36 @@ impl PartSynth {
         }
     }
 
+    /// Slides into a note from the one before: on the synthesiser that
+    /// played last, whose pitch travels there if it still sounds, as a
+    /// machine's does. The others ring on as they were.
+    pub(crate) fn slide(&mut self, note: i32, velocity: f32, seconds: f64) {
+        let last = (self.next + self.notes.len() - 1) % self.notes.len();
+        self.notes[last].play(note, velocity, seconds, 0.0, true);
+    }
+
     /// One frame, for each side. `tone`, around `1`, opens or closes
     /// the filters.
     pub(crate) fn tick(&mut self, tone: f32) -> (f32, f32) {
         let mut sum = 0.0;
         for note in &mut self.notes {
             sum += note.tick(tone);
+        }
+        // Through its recorded voice first, if it has one, as a line of
+        // the five is: the voice is part of what the sound is.
+        if let Some(spoken) = &mut self.spoken {
+            spoken.amount += (spoken.asked - spoken.amount) * spoken.glide;
+            sum = spoken.voice.tick(sum, spoken.amount);
+        }
+        // A chord driven as one sound, as the pad's is.
+        if self.grind > 1e-4 {
+            let loud = self
+                .notes
+                .iter()
+                .fold(0.0f32, |loud, note| loud.max(note.level));
+            if loud > 1e-4 {
+                sum = ground(sum, loud, self.grind, &mut self.cone, self.cone_follow);
+            }
         }
         // Worn before its level and its chorus, as the written line is.
         let (crush, downsample) = self.wear;
@@ -3595,6 +3747,9 @@ const WIND_TURN_SECONDS: (f64, f64) = (57.0, -73.0);
 /// out 2 dB up and the hat 3 dB down. Worked out from those levels and
 /// from what each ear hears at each place.
 const SEQUENCE_PLACED: f32 = 0.8;
+/// And a line the piece declares for itself, which shares its power
+/// between the two sides as a moved line does: see [`panned`].
+pub(crate) const LINE_PLACED: f32 = SEQUENCE_PLACED;
 const LEAD_PLACED: f32 = 0.8;
 const AHEAD: f32 = 1.3;
 const SNARE_PLACED: f32 = 1.2;
@@ -3726,6 +3881,9 @@ pub(crate) struct Machines {
     /// time each asks for in steps, and how long a step is in seconds.
     own: [Echo; SYNTHS],
     delays: [f32; SYNTHS],
+    /// For each of those echoes, how many frames it is still run once
+    /// its synthesiser no longer asks for it: see [`ECHO_RINGS_SECONDS`].
+    rings: [u32; SYNTHS],
     step_seconds: f32,
     /// How many steps have gone by in this pass of the section, and how
     /// much of a step a frame is: what puts a slow oscillator counted in
@@ -3747,6 +3905,9 @@ pub(crate) struct Machines {
     kit: Kit,
     kits: [DrumKit; Drum::COUNT],
     pump: Pump,
+    /// How far the kick has what gives way under it ducked in the frame
+    /// just made, for the sounds that give way outside the machines.
+    duck: f32,
     /// The loudspeaker after a chord driven as one sound: where each
     /// side has got to, and how fast it follows.
     cone: [f32; 2],
@@ -3770,6 +3931,15 @@ pub(crate) struct Machines {
     /// What a sound that is not one of the machines feeds the echo, for
     /// the next frame: a line the piece declares for itself.
     fed: Option<(f32, f32)>,
+    /// And what such a line's echo of its own time gives back, kept
+    /// where the line is played: heard with the machines' echoes.
+    repeats: Option<(f32, f32)>,
+    /// The drums that are played outside, from a recorded kit read in
+    /// a bank: the box does not sound them, and each comes in with
+    /// every frame, to be mixed, driven and worn as a drum is.
+    outside: [bool; Drum::COUNT],
+    recorded: Option<[(f32, f32); Drum::COUNT]>,
+    worn_outside: [[Worn; 2]; Drum::COUNT],
     mix: Mix,
     mix_goal: Mix,
     mix_glide: f32,
@@ -3783,6 +3953,9 @@ pub(crate) struct Machines {
     pans: [f32; SYNTHS],
     /// What makes their stereo mix wider, when it is for loudspeakers.
     widen: Widen,
+    /// For one track of a piece rendered in tracks: how much the whole
+    /// piece is widened at this frame, which it is widened by too.
+    pub(crate) widen_led: Option<f32>,
     /// Which machines are heard, and how much of the wind is let through
     /// as that changes: the others' levels glide with the mix.
     heard: Heard,
@@ -3820,6 +3993,7 @@ impl Machines {
             worn_more: [Worn::default(); 3],
             own: std::array::from_fn(|_| Echo::new(rate)),
             delays: delays(sounds),
+            rings: [0; SYNTHS],
             step_seconds: 0.125,
             into: 0.0,
             step_turn: 1.0 / (0.125 * sample_rate),
@@ -3836,8 +4010,9 @@ impl Machines {
             kit: Kit::new(sample_rate),
             kits: kits(sounds),
             pump: Pump::new(rate),
+            duck: 0.0,
             cone: [0.0; 2],
-            cone_follow: 1.0 - (-TAU * GRIND_CONE / rate).exp(),
+            cone_follow: cone_follow(rate),
             hand: HandDrum::new(rate),
             echo: Echo::new(rate),
             wind: [Noise::new(&mut rng), Noise::new(&mut rng)],
@@ -3859,6 +4034,10 @@ impl Machines {
             wind_gain: 0.0,
             echoes: 1.0,
             fed: None,
+            repeats: None,
+            outside: [false; Drum::COUNT],
+            recorded: None,
+            worn_outside: [[Worn::default(); 2]; Drum::COUNT],
             mix: Mix::of(sounds),
             mix_goal: Mix::of(sounds),
             mix_glide: smoothing(MIX_GLIDE_SECONDS, rate),
@@ -3870,6 +4049,7 @@ impl Machines {
             stage: None,
             pans: pans(sounds),
             widen: Widen::new(STEREO_BREADTH.0, STEREO_BREADTH.1, rate),
+            widen_led: None,
             heard: Heard::ALL,
             wind_heard: 1.0,
         }
@@ -3907,8 +4087,23 @@ impl Machines {
 
     /// Chooses which machines are heard; see [`Heard`]. The others play
     /// on unheard, so that one let back in is where it would have been.
+    /// How much the machines' sum is widened at this frame.
+    pub(crate) fn widened(&self) -> f32 {
+        self.widen.more()
+    }
+
     pub(crate) fn set_heard(&mut self, heard: Heard) {
         self.heard = heard;
+    }
+
+    /// As `set_heard`, with nothing left of what is left out: for
+    /// machines that start with it out, where `set_heard` fades it.
+    pub(crate) fn hear_at_once(&mut self, heard: Heard) {
+        self.heard = heard;
+        if !heard.is_all() {
+            self.mix = self.mix.only(heard);
+        }
+        self.wind_heard = if heard.has(heard::WIND) { 1.0 } else { 0.0 };
     }
 
     /// Places the machines around the listener, for headphones. Without
@@ -4033,11 +4228,44 @@ impl Machines {
         }
     }
 
+    /// How far down the kick brings a sound that takes all of the pump,
+    /// in the frame just made: `0` is not at all. A line played outside
+    /// the machines gives way by its own share of it.
+    pub(crate) fn duck(&self) -> f32 {
+        self.duck
+    }
+
     /// Feeds the echo what a sound outside the machines sends it, on
     /// each side: heard from the next frame on, with the echoes of the
     /// machines and through the same tape.
+    /// Says which drums are played outside, from a recorded kit: the
+    /// machines no longer sound them, and still follow their kick.
+    pub(crate) fn drums_outside(&mut self, outside: [bool; Drum::COUNT]) {
+        self.outside = outside;
+    }
+
+    /// Hands over this frame of each drum played outside, as its kit
+    /// gives it: the machines put it at its level and through what the
+    /// drums go through.
+    pub(crate) fn feed_drums(&mut self, frames: [(f32, f32); Drum::COUNT]) {
+        self.recorded = Some(frames);
+    }
+
     pub(crate) fn feed_echo(&mut self, left: f32, right: f32) {
         self.fed = Some((left, right));
+    }
+
+    /// Takes the repeats of an echo kept outside the machines, one a
+    /// line has in its own time: heard from the next frame on with the
+    /// machines' echoes, at their level and shut with them.
+    pub(crate) fn feed_repeats(&mut self, left: f32, right: f32) {
+        self.repeats = Some((left, right));
+    }
+
+    /// How many frames an echo of so many steps is late by, at the
+    /// tempo the machines are played at.
+    pub(crate) fn echo_frames(&self, steps: f32) -> f32 {
+        steps * self.step_frames()
     }
 
     /// Says how much of the echoes comes back, from `0` to `1`. What is
@@ -4172,7 +4400,7 @@ impl Machines {
                 drum,
                 velocity,
                 late,
-            } => {
+            } if !self.outside[drum.place()] => {
                 let place = drum.place();
                 match self.kits[place] {
                     // The recorded kit mixes its drums itself: a drum's
@@ -4196,6 +4424,8 @@ impl Machines {
                     },
                 }
             }
+            // A drum played outside is struck there.
+            Event::Drum { .. } => {}
             Event::Wind { level } => self.set_wind(level),
             Event::Echo { seconds } => self.echo.set_frames(seconds as f32 * self.sample_rate),
             // No machine has a pedal: the engine hands it to an instrument.
@@ -4326,6 +4556,7 @@ impl Machines {
         // sound says: all of it for the bass and the pad unless told,
         // none for the lines. See [`SYNTHS`] for their order.
         let duck = PUMP_DEPTH * mix.drums_pump * self.pump.tick();
+        self.duck = duck;
         let give = 1.0 - duck;
         let gives = |synth: usize| 1.0 - duck * mix.pump[synth];
         let pad_level = give * PAD_LEVEL * mix.strings;
@@ -4345,29 +4576,18 @@ impl Machines {
             // dulls an amplifier. A pad that is not asked for it is
             // left as it is.
             let poly = if mix.pad_grind > 1e-4 {
-                // How loud the chord is, as its loudest note is: it is
-                // driven as if it were at its full level, and given its
-                // level back after, so that a chord that dies away keeps
-                // its colour as it goes and does not come back up, as
-                // one pushed harder into the curve would.
+                // By how loud the chord is, as its loudest note is.
                 let loud = self
                     .poly
                     .notes
                     .iter()
                     .fold(0.0f32, |loud, note| loud.max(note.level));
                 if loud > 1e-4 {
-                    let push = GRIND_IN * (1.0 + GRIND_PUSH * mix.pad_grind) / loud;
-                    let even = loud * GRIND_OUT / (1.0 + GRIND_EVEN * mix.pad_grind);
-                    let driven = [poly.0, poly.1].map(|side| even * (push * side).tanh());
-                    for (cone, side) in self.cone.iter_mut().zip(driven) {
-                        *cone += (side - *cone) * self.cone_follow;
-                    }
-                    // The dullness comes in with the drive: a little of
-                    // it leaves the chord its top.
-                    let dull = mix.pad_grind.min(1.0);
+                    let follow = self.cone_follow;
+                    let [left, right] = &mut self.cone;
                     (
-                        driven[0] + (self.cone[0] - driven[0]) * dull,
-                        driven[1] + (self.cone[1] - driven[1]) * dull,
+                        ground(poly.0, loud, mix.pad_grind, left, follow),
+                        ground(poly.1, loud, mix.pad_grind, right, follow),
                     )
                 } else {
                     poly
@@ -4502,6 +4722,42 @@ impl Machines {
             drums_level * (kick + 0.8 * snare + 1.2 * hat) + kit.0,
             drums_level * (kick + snare + 0.8 * hat) + kit.1,
         );
+        // The drums played outside, from a kit read in a bank: each is
+        // driven and worn on its own and then put at its level, as a
+        // drum of the box is. They come on both sides, as their kit
+        // places them. With none, the drums are what they were, to the
+        // bit.
+        let outside = self.recorded.take().map(|frames| {
+            let driven = self.effects && mix.drums_drive > 1e-4;
+            let push = 1.0 + DRIVE_PUSH * mix.drums_drive;
+            let even = 1.0 + DRIVE_EVEN * mix.drums_drive;
+            let mut sum = (0.0f32, 0.0f32);
+            for ((frame, level), worn) in frames.iter().zip(mix.drum).zip(&mut self.worn_outside) {
+                let side = |sound: f32, worn: &mut Worn| {
+                    let sound = if driven {
+                        (push * sound).tanh() / even
+                    } else {
+                        sound
+                    };
+                    level
+                        * worn.tick(
+                            sound,
+                            mix.drums_crush,
+                            mix.drums_downsample,
+                            WORN_DRUM,
+                            rate,
+                        )
+                };
+                let [left, right] = worn;
+                sum.0 += side(frame.0, left);
+                sum.1 += side(frame.1, right);
+            }
+            (drums_level * sum.0, drums_level * sum.1)
+        });
+        let drums = match outside {
+            Some(outside) => (drums.0 + outside.0, drums.1 + outside.1),
+            None => drums,
+        };
         // The clap, the open hat and the cymbal, once a piece has played
         // one: driven and worn as the others are, the clap across from
         // the snare, the open hat where the closed one is, the cymbal on
@@ -4556,6 +4812,7 @@ impl Machines {
             let far: [f32; 5] = std::array::from_fn(|index| mix.sides[index].1);
             let (mut fed, mut sent, mut wet) = ((0.0, 0.0), (0.0, 0.0), (0.0f32, 0.0f32));
             let mut apart = (0.0f32, 0.0f32);
+            let echo_rings = (ECHO_RINGS_SECONDS * self.sample_rate) as u32;
             for index in 0..5 {
                 let into = (
                     near[index] * dry[index] * mix.echo[index],
@@ -4567,9 +4824,18 @@ impl Machines {
                     let repeats = self.own[index].tick(into.1, into.0);
                     apart.0 += repeats.0;
                     apart.1 += repeats.1;
+                    self.rings[index] = echo_rings;
                 } else {
                     fed.0 += into.0;
                     fed.1 += into.1;
+                    if self.rings[index] > 0 {
+                        // No longer asked for: fed nothing, it gives
+                        // back what is left on its tape.
+                        self.rings[index] -= 1;
+                        let repeats = self.own[index].tick(0.0, 0.0);
+                        apart.0 += repeats.0;
+                        apart.1 += repeats.1;
+                    }
                 }
                 if mix.still[index] > 0.0 {
                     // Its share of the room, divided between the two.
@@ -4603,9 +4869,16 @@ impl Machines {
                 let repeats = self.own[5].tick(into.1, into.0);
                 apart.0 += repeats.0;
                 apart.1 += repeats.1;
+                self.rings[5] = echo_rings;
             } else {
                 fed.0 += into.0;
                 fed.1 += into.1;
+                if self.rings[5] > 0 {
+                    self.rings[5] -= 1;
+                    let repeats = self.own[5].tick(0.0, 0.0);
+                    apart.0 += repeats.0;
+                    apart.1 += repeats.1;
+                }
             }
             // The strings and the drums go to both, as much as theirs say.
             fed.0 += strings.0 * mix.strings_echo + drums.0 * mix.drums_echo;
@@ -4651,6 +4924,10 @@ impl Machines {
             None => fed,
         };
         let echo = self.echo.tick(fed.1, fed.0);
+        let echo = match self.repeats.take() {
+            Some(outside) => (echo.0 + outside.0, echo.1 + outside.1),
+            None => echo,
+        };
         let echo = if self.effects {
             (
                 ECHO_LEVEL * (echo.0 + apart.0),
@@ -4700,10 +4977,14 @@ impl Machines {
         let direct = match &mut self.stage {
             // For loudspeakers: the plain mix, widened if it is narrower
             // than records of this music are.
-            None => self.widen.tick(
-                pad.0 + notes.0 + echo.0 + bass + drums.0 + wind[0],
-                pad.1 + notes.1 + echo.1 + bass + drums.1 + wind[1],
-            ),
+            None => {
+                let left = pad.0 + notes.0 + echo.0 + bass + drums.0 + wind[0];
+                let right = pad.1 + notes.1 + echo.1 + bass + drums.1 + wind[1];
+                match self.widen_led {
+                    None => self.widen.tick(left, right),
+                    Some(more) => self.widen.led(left, right, more),
+                }
+            }
             Some(stage) => {
                 // Each from its own place; what each ear hears is the sum.
                 let heard = [
@@ -4718,7 +4999,11 @@ impl Machines {
                     stage.echo[1].tick(ECHO_PLACED * echo.1),
                     stage.wind[0].tick(WIND_PLACED * wind[0]),
                     stage.wind[1].tick(WIND_PLACED * wind[1]),
-                    stage.kit.tick(kit.0, kit.1),
+                    // The drums played outside stand where a kit does.
+                    match outside {
+                        Some(outside) => stage.kit.tick(kit.0 + outside.0, kit.1 + outside.1),
+                        None => stage.kit.tick(kit.0, kit.1),
+                    },
                 ];
                 let (mut left, mut right) = (0.0f32, 0.0f32);
                 for (l, r) in heard {
@@ -4985,10 +5270,8 @@ mod tests {
         // of the two, an octave under the lower, which only two notes
         // bent by one curve make.
         let played = |grind: f32, notes: &[i32]| -> Vec<f32> {
-            let mut sounds = Sounds {
-                pad_grind: grind,
-                ..Sounds::default()
-            };
+            let mut sounds = Sounds::default();
+            sounds.pad.grind = grind;
             sounds.pad.wave = Wave::Sine;
             sounds.pad.voices = 1.0;
             sounds.pad.detune = 0.0;
@@ -5152,6 +5435,53 @@ mod tests {
             under > 0.45 * before && under < 0.8 * before,
             "{before} {under}"
         );
+    }
+
+    #[test]
+    fn a_drum_played_outside_is_not_sounded_and_what_it_hands_over_is_mixed() {
+        let kick = Event::Drum {
+            drum: Drum::Kick,
+            velocity: 0.6,
+            late: 0.0,
+        };
+        let mut outside = [false; Drum::COUNT];
+        outside[Drum::Kick.place()] = true;
+        // Struck, a drum played outside makes no more sound here than
+        // no stroke at all, where the box's own is heard.
+        let struck = |outside: Option<[bool; Drum::COUNT]>, played: bool| {
+            let mut machines = Machines::new(Rng::new(1), RATE, &Sounds::default());
+            if let Some(outside) = outside {
+                machines.drums_outside(outside);
+            }
+            if played {
+                machines.play(&kick);
+            }
+            loudest(&mut machines, 0.5)
+        };
+        assert_eq!(struck(Some(outside), true), struck(None, false));
+        assert!(struck(None, true) > 10.0 * struck(None, false).max(1e-4));
+        // What it hands over is heard, at the drum's level beside the
+        // others.
+        let handed = |level: f32| {
+            let mut sounds = Sounds::default();
+            sounds.drum_levels[Drum::Kick.place()] = level;
+            let mut machines = Machines::new(Rng::new(1), RATE, &sounds);
+            machines.drums_outside(outside);
+            let mut peak = 0.0f32;
+            for frame in 0..(0.2 * RATE) as usize {
+                if frame % 32 == 0 {
+                    machines.control(32.0 / RATE, 0.5);
+                }
+                let mut frames = [(0.0, 0.0); Drum::COUNT];
+                frames[Drum::Kick.place()] = (0.1, 0.1);
+                machines.feed_drums(frames);
+                peak = peak.max(machines.tick().direct.0.abs());
+            }
+            peak
+        };
+        let (full, half) = (handed(1.0), handed(0.5));
+        assert!(full > 0.01, "{full}");
+        assert!((half / full - 0.5).abs() < 0.05, "{half} against {full}");
     }
 
     #[test]

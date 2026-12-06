@@ -14,6 +14,11 @@ tempo 72
 key a minor
 # Fifths and fourths at rest under the long notes, as in Cloister.
 tuning pythagorean
+# The even room: one long note of `body` no longer stands out of the
+# piece by what its pitch finds in the reverberation. It gives a
+# little less back on the whole, which the level makes up.
+room even
+level 1.1
 # The small rhythm is played by hands: the snare and the bass behind the
 # beat, every written note a little loose and the hat the most.
 late snare 0.14

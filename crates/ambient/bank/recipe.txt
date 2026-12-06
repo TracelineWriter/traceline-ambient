@@ -19,6 +19,11 @@
 #                  most of the weight of a detailed instrument
 #   keys LOW HIGH  the notes kept, as in a0 c7
 #
+# A bank keeps its drum kits apart from its instruments, a whole kit
+# under one number and a drum on each key. One is taken whole:
+#   take kit NAME  by its name, as in « take kit power », or by its number
+#                  among the kits, from 0 to 127
+#
 # A bank says how a recording is played as much as it holds it. A take may
 # say otherwise, and so make another instrument of the same recordings,
 # which then weigh nothing more:
@@ -105,6 +110,38 @@ take trombone
 take tuba
 take timpani
 take tremolo-strings
+
+# A voice recorded alone, sung on a short syllable: the soprano of
+# pieces/daemon-eleison.txt until a classical one is found, which no
+# general bank holds. Chosen by ear on 2026-12-03, against the voices on
+# « ooh » and two synthesisers through a mouth; the bank that still makes
+# the two recorded ones is sketches/voices.txt beside this file. It has
+# no name: a piece asks for it by its number.
+take 85
+
+# Two driven guitars, recorded already driven, one note at a time: one
+# through a distortion, its notes held, and one muted by the palm, its
+# notes short. For the wall and the low string of
+# pieces/daemon-eleison.txt: the first laid over the synthesiser's wall,
+# the second in place of the low string. Chosen by ear on 2026-12-03 in
+# two rounds, pieces/sketches/daemon-guitar-*.txt; the bank that still
+# makes them and an overdrive is sketches/guitars.txt beside this file.
+# They have no name: a piece asks for each by its number.
+take 30
+take 28
+
+# A third, driven less, an overdrive: beside the distortion on each
+# side of the wall of that piece, since its guitar is set to the sides.
+# Chosen by ear on 2026-12-03, pieces/sketches/daemon-wide-*.txt.
+take 29
+
+# A kit heard with the room it was recorded in, for the drums of
+# pieces/sketches/foundry.txt: « kit sampled room » there. Chosen by ear
+# on 2026-12-04 on that piece's riff, in two rounds: against the rhythm
+# box and the kits named « power » and « electronic »,
+# pieces/sketches/foundry-kit-*.txt, then against « power », found a
+# little overdone, with the two as loud.
+take kit room
 
 # The string section made to speak on a short note: its notes start where
 # the recording has risen to half its level, rise in a fiftieth of a

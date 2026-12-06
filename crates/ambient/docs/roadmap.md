@@ -1555,7 +1555,250 @@ not tried, and no ear asked for it.
   the riff and the choir's passages went into it, where each went is
   not the author's choice yet, and its levels are a measure's. The
   author means the refrain for a classical soprano and the wall for a
-  real driven guitar: both are synthesisers here.
+  real driven guitar: the wall is a synthesiser here.
+- **A recorded voice for the soprano of « Daemon Eleison ».** No
+  general bank holds a classical soprano. Three sketches on
+  2026-12-03, `pieces/sketches/daemon-soprano-*.txt`, each the two
+  themes and the refrain: the general bank's voice recorded alone, its
+  voices on « ooh », and the synthesiser made one singer. **Heard by
+  the author that day**, against the piece's three sawtooths through a
+  mouth, the voices matched by measure within a decibel: the voice
+  alone. It is in our bank, asked for by its number, 85, and is the
+  piece's voice; without the bank the sawtooths still sing. Measured
+  there, the voice alone: within half a decibel of the old one in the
+  themes and the verse, a decibel to a decibel and a half above it in
+  the two refrains, which is the level the sketch was heard at.
+  **Heard by the author that day**, the piece through: it holds. Left: a
+  classical soprano is still to be found, as a recording with a licence
+  that lets it into the bank.
+- **Recorded guitars for the wall and the low string of « Daemon
+  Eleison ».** Two rounds of sketches on 2026-12-03,
+  `pieces/sketches/daemon-guitar-*.txt`, each the first refrain and the
+  riff, on the driven guitars of the general bank, which are recorded
+  already driven, one note at a time. **Heard by the author that day**:
+  of the first three, against the piece, the guitar through a
+  distortion laid over the synthesiser's wall and the guitar muted by
+  the palm on the low string were the best; of the second three, which
+  put those two together, the plain one, `daemon-guitar-both.txt`,
+  against one with an overdrive and one with the guitar ahead of the
+  wall. It is in the piece, and our bank takes the two guitars, 30 and
+  28. Measured, with the bank: the wall and its guitar together, and
+  the low string, are within a decibel of what the synthesisers were,
+  in the two refrains and the riff. Without a bank the guitar on the
+  wall is two sawtooths through a fuzz, and the piece is not what it
+  was: its wall is half a decibel to a decibel louder and its low
+  string four and a half decibels quieter, the level of a line being
+  its recorded instrument's and its synthesiser's at once. **Heard by
+  the author that day**, the piece through with the guitars: it holds.
+  Not heard: the piece without a bank. For it, a chord on a line of the piece's own no
+  longer needs a stand-in named: such a line holds a few notes on its
+  synthesiser, and a sampled instrument falls back on it, chord and
+  all. Left: a recorded instrument on a line cannot be placed left or
+  right, its `pan` is not read, so a rhythm guitar cannot be doubled on
+  the two sides; and the author's question, whether recorded guitars
+  could refine the engine's wall: these cannot, a chord of them being
+  three driven notes and not strings driven together.
+- **An instrument on a line of the piece's own is set to one side.**
+  Built on 2026-12-03, for the guitar on the wall of « Daemon Eleison »,
+  which stood in the middle whatever its block said. The `pan` of such
+  a line now moves the instrument that plays it: what its two sides
+  share goes to that side at equal power, and what sets them apart
+  narrows on the way. At 0, or left unsaid, nothing is touched: every
+  piece renders as it did, checked to the bit on « Daemon Eleison ». A
+  section also has a place for every line a piece declares, eight
+  beside the thirteen of the cast, where a fourteenth track was
+  refused. Measured on the guitar alone at a `pan` of 0.8, the room
+  included: the far side is 9 to 11 dB under the near one. Three
+  sketches, `pieces/sketches/daemon-wide-*.txt`, each the first refrain
+  and the riff: the guitar played twice, one each side, the right one
+  with its chord turned over; two guitars, a distortion and an
+  overdrive; and three, the middle kept. The guitars together are as
+  loud as the one, by measure. **Heard by the author that day**: the
+  choice was hard; the two guitars drew the most, but for a dark one
+  to the left and a bright one to the right. Measured on it, the
+  guitars alone: the left has 2.7 dB more under 250 Hz, the right
+  1.2 dB more between 1 and 4 kHz. A fourth sketch,
+  `daemon-wide-quad.txt`, gives each side both guitars, each playing
+  the chord as written on one side and turned over on the other: the
+  sides then weigh the same within a decibel. Heard against the two
+  guitars, and taken: it is in the piece, and our bank takes the
+  overdrive, 29. Its guitars are 1.5 dB over the piece's one guitar in
+  the refrain and 0.7 dB under it in the riff, which one level could
+  not bring closer. Not heard: the whole piece with it. **Said by the
+  author as it went in: the sound is still a little mushy at times**,
+  and is to be worked on; where and when was not said. Left: an
+  instrument on one of the five machines' lines is not moved, a `pan`
+  there meaning the machine's; and for headphones a moved line stands
+  between the two sides, as for loudspeakers.
+- **A clearer refrain and riff for « Daemon Eleison ».** The author
+  had said the sound was still a little mushy at times, without saying
+  where. Measured in the first refrain, as a guess at it: the limiter
+  is not what does it, holding back 0.3 dB at most; what is above
+  2 kHz is 8 to 16 dB under what is below 1 kHz, and is the drums'
+  alone; five things sound between 60 and 250 Hz; and the bass alone
+  falls only 2 dB between two notes of its gallop. Three sketches on
+  2026-12-04, `pieces/sketches/daemon-clear-*.txt`, each the first
+  refrain and the riff, as loud as the piece within 0.1 dB: a tighter
+  bottom, the bass and the low string let go sooner, the bass with
+  less of its pure tone, the wall and the guitars drier; more at the
+  top, the guitars turned up over a wall opened and turned down, 3 dB
+  more between 2 and 4 kHz; and both. **Heard by the author that
+  day**, the four in one file: both, which is in the piece. The
+  piece's `level` goes from 0.75 to 0.81 so that the refrains and the
+  riff are as loud as they were; measured on the whole piece, what
+  has neither wall nor gallop is 0.7 dB louder for it, and the verse
+  0.2 dB. Not heard: the whole piece with it, the last refrain among
+  it. Not touched: the voice and the choir, dull above 2 kHz, and the
+  engine's own dip around 450 Hz. `check` still marks the last
+  refrain, 6.9 dB above the piece.
+- **An instrument on one of the five lines, or on the strings, has
+  its equaliser.** Built on 2026-12-04, for the voice and the choir of
+  « Daemon Eleison », which the clearer sound left as they were.
+  Measured first: on a recorded voice or choir `eq` and `eq_gain` did
+  nothing, and a harder `strike` made the voice louder and no
+  brighter, and left the choir as it was. The bell a line of the
+  piece's own already had under an instrument is now every line's and
+  the strings'. At an `eq_gain` of 0, or left unsaid, nothing is
+  touched: checked to the bit on « Daemon Eleison », « Lantern »,
+  « Chapel » and the sketches `eq.txt` and `cast-mix.txt`. Measured
+  beside eighteen long notes of real sopranos, sung loud: of the
+  whole, the piece's recorded voice has 7 dB less than they between 1
+  and 4 kHz; the choir lacks nothing between 2 and 4 kHz and falls
+  away above. Three sketches, `pieces/sketches/daemon-bright-*.txt`,
+  each the first refrain and the riff: the voice opened by 7 dB
+  around 2500 Hz; the choir by 5 dB around 3500 Hz, which no measure
+  asks for; and both. Each is turned down to be as loud as it was,
+  and the whole is as loud as the piece within 0.1 dB. Measured on
+  the voice alone: 2.7 dB more between 1 and 2 kHz and 5.4 dB more
+  between 2 and 4 kHz; in the whole refrain that is 0.6 dB more
+  between 1 and 2 kHz. **Heard by the author that day**, the four in
+  one file: both, which is in the piece. There the voice and the
+  choir are turned down in every section by what the excerpt asked;
+  measured section by section, the voice is within 0.5 dB of what it
+  was where it sings, the choir within 0.2 dB, and the whole within
+  0.2 dB. Not heard: the whole piece with it.
+- **Something new where « Daemon Eleison » says again what it said.**
+  Said by the author on 2026-12-04, the piece heard through: the whole
+  is a little monotonous over its length, and wants enriching and
+  melodic variations. Read in the piece: its two themes are heard four
+  times note for note, on the piano, the voice twice and the choir,
+  and its refrain twice. Three sketches,
+  `pieces/sketches/daemon-vary-*.txt`, each another kind of answer:
+  the verse on the themes varied; the last refrain with its second half
+  lifted to the C sharp above, ending on the dominant held high; and
+  the melodies left alone over a line added under the voice, a cello
+  in the verse and horns in the last refrain. Measured: the varied
+  voice is 1.6 dB louder in the verse and 1 dB in the last refrain,
+  singing higher; the cello stands at the piano's level and the horns
+  3 dB under the choir. **Heard by the author that day**, the varied
+  verse alone: it sounds strange or false in places. Read against the
+  chords: it held a ninth over C sharp minor, a seventh against the A,
+  and a fourth and a third over the dominant's held fourth; `check`
+  marks none of this, hearing the bass against the chords and not the
+  melody. Written again on the notes of the chords, and no higher
+  than the refrain goes: **heard, and still false**, at three places
+  the author named, where the voice leaps a fourth or holds the note
+  it leapt to. Measured on the voice alone, dry: every note from E4
+  to C sharp 6 is in tune within 15 cents; in the verse a note leapt
+  to starts 25 to 45 cents under; and with its room a note left rings
+  on as loud as the next for a second. That this is what was heard is
+  a guess. Written a third time, by step as the themes go and leaping
+  no further than a third: **heard, and it sounds right**, but a
+  little muddled at its start, said on 2026-12-05. Read there: four
+  notes all different in its first bar, and an E and a D sharp one
+  after the other, which ring together in the voice's long room.
+  Written a fourth time: it starts as the theme does, turns over the
+  top where the theme turned under, and its first theme has no half
+  step left: **heard, its notes are right, its rhythm does not
+  sit**. Read there: the rhythm is the theme's note for note, but
+  the E was sung at the end of the first bar and again on the next,
+  one note held over the bar line in that room. The first bar now
+  ends on its C sharp said again, and the E comes on the beat: a
+  guess, which the author set aside, the impression having come from
+  the sketch itself, which played the themes bare and then the verse
+  over its drums and bass. **Heard against the verse as it is, over
+  the same drums and bass: a rush is left in the notes that end its
+  phrases.** Read there: where the themes end a phrase on a note
+  said twice, the variation moves through three or four. The piece
+  keeps its verse; each rewriting has brought the variation nearer
+  the theme, and what the bank's voice sings cleanly leaves little
+  room for one. The two other sketches were written again from the
+  piece with its richer wall, the cello on notes of the chords only,
+  for a hearing of each against the piece over the same
+  accompaniment. **Heard by the author that day, and taken: the
+  cello under the verse and the last refrain lifted**, which are in
+  the piece; the horns were not taken. Measured on the whole piece:
+  the verse is 0.5 dB louder for the cello, the last refrain 0.2 dB,
+  and the amen 1 dB, the voice's last note now held high and ringing
+  into it; the five sections before the verse are identical to the
+  bit. Not heard: the whole piece with them. The two
+  other sketches were played by the author, who has not said what of
+  them.
+- **A richer wall of guitars for « Daemon Eleison ».** Said by the
+  author on 2026-12-05: what makes the piece monotonous may be the
+  wall above all, its riff being poor. Read in the refrain: the
+  synthesiser and the four guitars strike one chord, root, fifth and
+  octave, the same five times in every one of its eight bars. Three
+  sketches of the first refrain, `pieces/sketches/daemon-wall-*.txt`:
+  the strokes varied from bar to bar, two pushed off the beat, a chord
+  held under the voice's rest, a stop under its last note; a figure
+  in eighths through the notes of each chord on two of the four
+  guitars, one each side, the right one starting where the left is
+  halfway; and both. Read by hand: every note of the figure is of the
+  chord under it. Measured: the whole is as loud as the piece within
+  0.1 dB, the four guitars together within 0.4 dB, the two of the
+  figure turned up to stand where their chords stood. **Heard by the
+  author that day**, the four in one file: both, which is in the
+  piece. The last refrain has it too, its wider wall on the same
+  strokes; measured, every section is as loud as it was within
+  0.1 dB. Not heard: the last refrain with it, nor the whole piece.
+  The riff after the refrain is not touched.
+- **Strokes that move in pitch on the guitars of « Daemon Eleison ».**
+  Said by the author on 2026-12-05: the rhythm section, dark as it
+  should be, adds to the monotony, driven guitars playing long, long,
+  short, short, short on the same note; its notes could vary. Read
+  in the refrain: the richer wall changed when four of its eight
+  bars are struck, and every stroke of a bar is still one chord in
+  one place. Three sketches of the first refrain,
+  `pieces/sketches/daemon-chug-*.txt`: the strokes of each bar
+  climbing through the chord, the long ones low and the short ones a
+  fifth and an octave up; bars that climb and bars that come down;
+  and that with a chord leading to the next bar's twice, on D before
+  the C sharp and on B before the E, the bass and the low string
+  going there too. Read by hand against the voice and the choir: the
+  first two add no note to the chords; the leading chords are placed
+  only where the voice rests or sits on them and the choir is silent.
+  Measured: each is as loud as the piece within 0.1 dB, the guitars
+  within 0.4 dB. **Heard by the author that day**, the four in one
+  file: the third, with a wish, to keep the square figure in places,
+  for contrast and for bluntness. A fourth sketch,
+  `daemon-chug-brut.txt`, is the third with bars 1, 3 and 7 struck as
+  the piece struck them, where a phrase starts, and bars 2, 5 and 6
+  moving. **Heard against the third, and taken**: it is in the
+  piece, in both refrains, the last one's wider wall moving the same
+  way. Measured: the first refrain is as loud as the sketch heard,
+  and every section within 0.2 dB of what it was. Not heard: the
+  last refrain with it, nor the whole piece.
+- **A longer « Daemon Eleison ».** Said by the author on 2026-12-05,
+  the piece heard through, 2:49 long: it is perhaps short for its
+  kind, and a longer one needs other ways to vary. Two sketches,
+  `pieces/sketches/daemon-form-*.txt`, each adding eight bars, 22
+  seconds, and each played between what would come before and after
+  it. `second`: the refrain a second time, after the verse, its first
+  four bars stripped to the voice, the choir, a bass struck with a
+  kick in half time and the cello rising by half steps, the wall and
+  the kit coming in on the fifth. `lift`: the last refrain twice, the
+  second time a tone higher, in D sharp minor, with no chord to
+  prepare it; the voice sings the refrain as the first has it, then
+  lifted, and the ending moves with it, onto D sharp major. Read by
+  hand: every note of the cello is of the chord under it. Measured:
+  in `second` the verse, the stripped half and the full half stand
+  at -23.3, -19.9 and -18.0 dB; in `lift` the voice reaches the D
+  sharp above, a tone over its highest note in the piece, every held
+  note of it within 11 cents, and the voice is 2 dB louder the second
+  time. **Heard by the author on 2026-12-06, and both taken**: the
+  piece has them, and is 3:33 long. Not heard: the whole piece with
+  them.
 - **A piece says how long it takes to rise from silence.** Asked by
   the author on 2026-12-03, hearing « Daemon Eleison » through: its
   piano alone came in under the four seconds every piece takes to rise
@@ -1849,6 +2092,52 @@ What is left, by what the sketches ran into:
   it rose from silence over four seconds, as every piece does that
   says nothing, which swallowed the riff's first bars. It now says
   `rise 0`; measured, its first stroke is whole. Not heard yet.
+  **Heard by the author** after that: the theme's sound is shrill and
+  annoying, and not as worked as a finished record's. Measured under
+  the theme, it stood 5 to 6 dB over everything else from 1 to 3 kHz
+  and had nothing under 500 Hz. Three sounds were proposed, as loud to
+  0.2 dB: its top taken off, a swaying square, and two layers.
+  **The author chose the third by ear** (`foundry-lead-stacked.txt`):
+  the saws under a filter an octave lower, with no resonance and half
+  the drive, and the same notes an octave under them on a square, a
+  line of the piece's own. It is level with the rest from 2 to 3 kHz
+  and has a body from 250 to 500 Hz.
+  The riff then: a bass and a sequence an octave over it, measured as
+  nearly all under 120 Hz, each band from 250 Hz to 4 kHz 18 to 23 dB
+  under the whole, and the sides 10.6 dB under the middle from 250 Hz
+  to 2 kHz. Three ways of giving it more layers were proposed: the
+  sequence said twice more far to each side, a driven square near
+  900 Hz, and a pluck an octave over. **The author chose the first by
+  ear** (`foundry-riff-wide.txt`), **and heard its two sides as too
+  loud.** They could not give way under the kick: a line of the
+  piece's own had no `pump`, and now has one. In the piece the two
+  take all of it and are 3 dB lower: measured, the
+  sides are 7.4 dB under the middle and the whole 0.3 dB louder than
+  it was. **Heard by the author**, the riff three ways: that balance
+  is kept.
+  The stops again, where the pad plays: measured in « open », their
+  second half was 11 to 12 dB under the bar's first beat for the
+  first stop of a bar and 7 to 8 dB for the second. A rest written in
+  the pad's line changes nothing, the pad taking more than a second
+  to die away; without the pad at all they are 18 dB under. Its
+  level is turned down in each stop by a curve, which brings the
+  first to 18 dB and leaves the second at 9: the hat strikes twice
+  there, to bring the next bar in. **Heard by the author**, « open »
+  three ways: the pad turned down and the hat's last stroke left out
+  of a bar that stops is kept, both stops then 18 to 19 dB under, in
+  « open », « back » and « out ». Under the theme nothing is changed.
+  The four bars before the theme, « hold »: measured, they rose by
+  4 dB, all of it from the drums coming back, and from 500 Hz to
+  2 kHz nothing moved until the theme, 8 dB over them there. Three
+  were proposed: the pad's chord rising an octave with a noise that
+  climbs, the bottom of the whole piece drained away up to 900 Hz,
+  and a last beat with the bass and the pad stopped. **Heard by the
+  author on 2026-12-04: the second fails, « it sounds like a fault in
+  the sound »**: its last bar is 11 dB under what it was, and nothing
+  rises to say the loss is meant. **The author chose the first by
+  ear** (`foundry-build-climb.txt`), which adds 8 dB from 2 to 8 kHz
+  in the last bar; nothing was said of the third. Heard from the
+  build on, without the section before it.
   Not said: whether the piece through holds with its new theme and
   its new return.
 - **A hat of its own.** The hat of `brut-cymbal.txt` was `cymbal`
@@ -1905,10 +2194,8 @@ Wanted, by what each would open:
 - **Stems**: every sound of a piece in a file of its own, rendered
   together so that the files add up to the piece. It is what whoever
   mixes it elsewhere asks for, and a label that wants the piece without
-  its melody, and a game that brings a layer in and out. A first step
-  exists: `render --solo NAME` writes one sound alone. But that is one
-  render for each sound, and each goes through the engine's limiter and
-  the widening alone, so the files do not add up to the piece.
+  its melody, and a game that brings a layer in and out. Built on
+  2026-12-04, see below.
 - **MIDI out**: the notes of a piece as a MIDI file, track by track, with
   its tempo and its sections, so that a line written here can be played
   on any instrument elsewhere. What is generated is written as it fell
@@ -1925,11 +2212,32 @@ Wanted, by what each would open:
   renderer alone knows where a part gives way to the next.
 - Other formats of sampled instruments are in the entry on the bank.
 
-Open questions: what makes a stem, each machine or a few groups (the
-drums, the bass, what carries the harmony, what sings); and what a stem
-carries of the echo and of the reverberation, which the machines share:
-its own part of them, as a sound heard alone has now, or none, with the
-room in a file of its own.
+**Stems, built on 2026-12-04.** `render --stems FOLDER` writes the piece
+and, in the folder, one file for each sound that `solo` lists, each with
+its own share of the echo and of the reverberation. `Tracks`, in
+`engine`, runs one engine for the whole and one for each sound, frame by
+frame; each of the others takes from the first what it decided of the
+whole sound: how far the reverberation's return is turned down, how much
+the machines and the band are widened, what the band's tape made of what
+was on it, and what the limiter and the stage after it made of each
+side. The hiss and the crackle of the band's record go on the track of
+its first player. A track starts with the other sounds already out,
+where `set_heard` fades them.
+
+Measured, not heard: there is nothing here for an ear to settle, the
+piece itself is rendered to the bit as before. Over a minute and a half
+with the bank, the tracks added up are the piece to 132 dB under it for
+Lantern, 138 for Chapel and 137 for Attic, which is what adding 32-bit
+numbers loses. The same sounds rendered one by one with `--solo` were
+13.5, 22.9 and 31.3 dB under it. A test holds it for a written piece
+with drums past the limiter, for the lofi band and for what the engine
+composes by itself.
+
+Left open: groups in place of single sounds (the drums, the bass, what
+carries the harmony, what sings), which whoever mixes can make by adding
+files; and tracks without their echo and reverberation, with the room in
+a file of its own. `--stems` is for one piece: not for a playlist, and
+not with `--finish`, which is done to the whole.
 
 ## A desk the piece sets
 
@@ -2061,6 +2369,21 @@ the highest it reached, what it is while it sounds, and the most its
 -14.4 dB and the flute at -25.2 dB at their loudest, as measured by
 hand before.
 
+Built on 2026-12-03, of how a part is played: `touch`, by which each
+note of a generated part is struck softer or firmer than the last, by
+chance, where every note was struck alike. Measured first on Chapel:
+the phrases of its harp came back within 1 dB of each other and those
+of its flute within 2 dB, though never as the same notes. The chance is
+drawn apart from every other of the piece, so that the notes fall where
+they fell, and a piece without the setting renders the same to the bit.
+With `touch 0.5` on the harp and the flute, the two alone differ from
+what they were by -2 to +3 dB from one quarter of a second to another,
+their `squeeze` taking back part of it. The author played a passage of
+Chapel on 2026-12-03, as it was and then with that touch, at the same
+loudness, and chose the touch. Not heard: Chapel without a bank, and
+any other piece. Left: the written lines, whose strengths are written,
+and the band.
+
 Decided on 2026-12-03, of what was to be decided before any of it: the
 fixed cast stays the engine's, and a piece declares lines of its own
 beside it, each under a name it chooses. The author chose that over
@@ -2091,11 +2414,261 @@ under them. Heard by the author on 2026-12-03, in one file of fifty
 seconds: it holds. Nothing was said of one line against another, nor
 of where each stands; and nothing was heard on headphones.
 
-Left, of such a line: a slide is a plain note; it has no `pump`, no
-echo of its own time, no equaliser and no recorded voice; a `turn` is not told the
-steps; `late`, `loose` and `uneven` cannot name it; for headphones it
-stands between the two sides and not around the listener; none is like
-the pad or the strings; an album cannot hold one for its pieces; and
+Built on 2026-12-03 after it, what such a line lacked of the mix: its
+equaliser, `eq` and `eq_gain`, and its share of the drums' `pump`. Both
+are of the machines' mix, which a line of the piece's own does not go
+through: it keeps a bell on each side of its own, and asks the machines
+how far the kick has the mix ducked in the frame they just made. A line
+`like bass` takes all of the pump unless told, as the bass does, and
+the two others none; and both hold when an instrument plays the line,
+where one of the five given an instrument still takes neither.
+
+Measured: a bell of -9 dB at 220 Hz takes 7.5 to 10 dB from a held
+sawtooth there and less than 1 dB three octaves above, as a machine's
+does; under a kick on each beat a line like the bass falls as far as
+the bass, to 15 per cent, and one told `pump 0` does not move. A
+sketch, `cast-mix`, plays four bars of `cast` twice, as they were and
+then with the bass and the chords giving way under the kick and the
+chords dug by 8 dB around 600 Hz: there the bass measures 5 dB lower
+just after a kick, the chords 8 dB lower between 450 and 800 Hz, and
+the melody and the arpeggio where they were.
+
+Heard by the author on 2026-12-03, the two one after the other, twice.
+With the five lines and the drums: not sure of having heard a
+difference. With the bass, the chords and the drums alone: the
+difference is heard. Nothing was said of whether it is better, nor of
+the pump apart from the equaliser.
+
+Built on 2026-12-03 after that, its slide and its echo of its own
+time. A note marked `~` goes to the synthesiser that played the note
+before, of the four the line has, and travels there in the seconds of
+its `glide`; the others ring as they were. A `delay` gives the line an
+echo to itself, kept where the line is played and timed in steps by the
+machines' tempo; its repeats go back to the machines, a frame late, to
+be heard at the level of their echoes and shut with them. An echo no
+longer asked for, where a curve gave it for one section, is run on with
+nothing fed to it until what is on its tape has died away: left as it
+was, it gave that back when the line next asked for its own time. A
+machine's own echo was left so too, and is run on in the same way
+since the same day; no piece took it away from a machine with a curve,
+and every piece renders as it did. Measured on the lead and on a line
+of the piece's own, a note a beat before the end of a bar whose curve
+gives the echo: its repeats go on into the empty bar after it, and
+when the first bar comes round there is a fourteenth of them left on
+the lead, where a stopped echo was silent in the empty bar and gave
+its tape back there. Not heard.
+
+Measured: thirty thousandths of a second into a note slid an octave up,
+a line like the lead is as far on its way as the lead is, and told
+`glide 0` it is on the note at once; the first repeat of a `delay 3`
+falls three steps after the note and that of a `delay 6` six, as late
+and as loud as the lead's own, to a fifth. Measured too, what was owed
+since the lines were built: a sketch of five such lines told `repeat
+no` dies away to silence after its last section, and one started
+thirty seconds in is, past the second every excerpt rises over, what
+the whole render is there, as a piece with none is. A sketch,
+`cast-slide`, plays the melody of `cast` over its bass and its drums
+twice, struck on the shared echo and then slid on an echo two steps
+late: there the melody's echo follows it best 0.45 s behind, three
+steps, the first time and 0.30 s behind the second.
+
+Heard by the author on 2026-12-03, the two one after the other, twice:
+it holds. Nothing was said of the slide apart from the echo, nor of
+one version against the other. The piece that ends and the one started
+far in were measured and not heard.
+
+Built on 2026-12-03 after that, a line like the pad: `like pad` gives
+a line the pad's usual settings, a chord that swells in and dies
+slowly, eight notes to itself where the others have four, and all of
+the pump unless told. It is the synthesiser a generated part already
+had for a pad, set by the line's own block. The strings were left out:
+their sound is not set as a synthesiser's is, and `instrument
+ensemble` already gives a line a string machine.
+
+Measured: with the same chords such a line is as loud as the pad, to
+a hundredth; and a note of it after a silence is a fifth as loud in
+its first tenth of a second as half a second later, where one like the
+sequence is nine tenths. A sketch, `cast-pad`, plays four bars of
+chords over the bass and the drums of `cast`, on the pad and then on
+such a line: there, with the room, the line is 1 dB under the pad, and
+what its two sides do not share is 9 dB under what they share, where
+the pad's is 4 dB under: it is narrower, as said.
+
+Heard by the author on 2026-12-03, the two one after the other, twice:
+it holds. Nothing was said of the line being narrower than the pad, nor
+of one against the other.
+
+Built on 2026-12-04 after that, its place for headphones: a line on a
+synthesiser of its own is heard from around the listener, where its
+`pan` puts it, as one of the five that is moved is, and a curve on its
+`pan` carries it round. What it feeds the echo and the rooms is taken
+before it is placed, as a machine's is, and its repeats were already
+heard from where the machines' echoes are. For loudspeakers nothing is
+changed.
+
+Measured: placed, such a line is 0.3 to 0.4 dB under what it is between
+the two sides, at the middle, half way to the right and all to the
+left; each ear hears it within 0.2 dB of the sequence moved to the same
+place; and all to the right the right ear has it 6.6 dB above the left.
+A sketch, `cast-head`, plays four bars of two arpeggios, a melody and a
+bass on such lines, each in its place, then the same with one arpeggio
+carried from the left ear to the right: for headphones the whole is as
+loud as it was, to 0.1 dB on each ear. For loudspeakers every piece
+and sketch, two minutes of each, and the two styles are the same to the
+bit before and after. For headphones so are all those with no such
+line; the sketches that have one, of `cast`, of Foundry and the wide
+guitars of « Daemon Eleison », are changed, as meant. « Daemon Eleison »
+itself, whose guitars are a bank's, is the same to the bit with the
+bank; with a bank that lacks them, their stand-ins are synthesisers of
+the lines' own, and are now placed.
+
+Heard by the author on 2026-12-04, on headphones, the sketch with the
+lines between the two sides and then around the listener, twice: it
+holds. Nothing was said of one against the other, nor of the arpeggio
+carried round.
+
+Built on 2026-12-04 after that, its recorded voice: a line on a
+synthesiser of its own names one with `spoken recording` and is heard
+through it by as much as its `vocoder` says, as one of the five is. The
+voice comes first in its synthesiser, before what wears it, and starts
+again with each section. A line `like pad` then says its chords, where
+a machine through a voice has one note at a time. A line given an
+instrument is not heard through one.
+
+Measured: through the test's voice a line `like lead` is 2.5 dB under
+what it is as written, where the lead is 3.0 dB under; between two
+syllables it is 48 dB under what it is on one; and without the file, or
+with a `vocoder` of 0, it is as written to the sample. A sketch,
+`cast-voice`, plays two bars of chords on a line `like pad` over a bass
+and drums, as written and then through the voice of `vocoder-voice`:
+alone, the line is 2.3 to 2.7 dB under what it was, and its syllables
+stand 15 to 20 dB above the silences between them; with the bass and
+the drums the two bars are as loud, to 0.4 dB. Every other piece and
+sketch, two minutes of each for loudspeakers, and the two styles, are
+the same to the bit before and after.
+
+Heard by the author on 2026-12-04, the two one after the other, twice:
+it is all right. Nothing was said of the chords against a single note
+through a voice, nor of how loud the one is against the other.
+
+Built on 2026-12-04, of an album: it may declare lines for its pieces,
+in `[line …]` blocks beside its motifs, its sounds and its backings. A
+backing of the album writes such a line as a piece does, and a piece
+retouches one in a block of the same name, where it cannot say `like`
+again. A line the album declares is among the twelve of each of its
+pieces, written or not.
+
+Measured, and nothing to hear that was not heard: a sketch in three
+files, `cast-album` and the two parts `cast-shared-1` and
+`cast-shared-2`, the second retouching two of the album's lines. Each
+part, a minute of it for loudspeakers and for headphones, is the same
+to the bit as the same piece written out whole in one file; and a line
+that is declared and never written changes nothing, to the bit. The
+fifty-seven pieces and sketches that name an album, a minute of each,
+are the same to the bit before and after.
+
+Built on 2026-12-04 beside that, for a piece of dark and hard
+synthesiser music that wants many layers: a line like the pad has the
+pad's `grind`, its chord driven as one sound, by the same curve and
+the same loudspeaker; and a piece declares twelve lines where it
+declared eight. Measured: every tracked piece renders as it did, to the bit,
+for loudspeakers and for headphones.
+
+Foundry had ten of them then. Beside the three it had, chosen by ear on a
+copy of the piece that had neither the riff said to each side nor its
+stops emptied: the four lines of « layers-both » and the two pads of
+« pads-both », each of three sketches the author chose among on
+2026-12-02, heard in the piece and kept on 2026-12-03; and a recorded
+guitar muted by the palm on the riff, `chug`, chosen on 2026-12-03
+among three, `pieces/sketches/foundry-guitar-chug.txt`, `-wall`
+and `-both`, the other two heard as sounding good but too messy.
+With the guitar « open » was heard as messy, then three ways at one
+level: the pad driven as one sound leaves « open » and stays in the
+last four bars of « back », where there is no guitar. Joined on
+2026-12-04 with the piece as it had become meanwhile, at the author's
+word: the two lines far to each side are named `call` and
+`answer`, the riff's doubles keeping `left` and `right`; the
+two pads are turned down in the riff's stops as the pad is, and the
+pure tone and the small square rest there. Measured in « open »: the
+stops are 16 to 17 dB under the three bars before them, as they were
+without the new lines, and « riff » and « open » together are 0.6 dB
+louder than they were.
+`check` marks nothing in it but a click at its very start on every
+line, which was there before. Heard by the author on 2026-12-04,
+« riff » and « open », then « back » and « out », each after the same
+bars of the piece without what is joined, at one level: it holds. Not
+heard: the joined piece whole, its « hold » and its theme, nor any of
+it for headphones.
+
+The drums of a written piece may now be read from a bank: `kit sampled
+power` in `[sound drums]`, or in one drum's block, takes them from a
+kit of a bank's percussion, each drum a recording at several strengths.
+Each drum has a player of its own, so that it keeps its level beside
+the others and is driven and worn alone, as a drum of the rhythm box
+is; the pump follows its kick, and a closed hat closes its open one.
+Without a bank that holds the kit the rhythm box plays, the usual one
+or the one named after the kit. Measured on four kits of a general
+bank, nothing driven: their strokes peak where the box's do, and they
+are within two decibels of one another. A piece that names no such kit
+renders as it did, to the bit.
+
+Proposed with it, three sketches of Foundry's riff and its « open » on
+a recorded kit, `pieces/sketches/foundry-kit-*.txt`: « power »,
+« room » and « electronic », nothing else changed. Measured as Foundry
+drives its drums: alone, « power » is as loud as the box, « electronic »
+2.5 dB under it and « room » 4 dB under. Heard on 2026-12-04, the three
+after the box in one file: « power » first, then a doubt, that it is a
+little overdone, between it and « room ». The first file had made
+every version as loud by raising the whole mix, which left the drums
+of « room » 4 dB lower in theirs. Heard again with the drums as loud:
+« power », « room » with its drums at `level 2`, and the kick of the
+one under the snare and the cymbals of the other. « room » is kept.
+Foundry's drums are `kit sampled room` at `level 2`, the box standing
+in without a bank, and our bank takes that kit, 6.5 MB of it. Measured
+on our bank alone: the passage is the one heard, to the bit. Not
+heard: the whole piece on the kit, nor on headphones. Left: `level 2`
+is as far as the level of the drums goes.
+
+A line may now play the rest of a kit: `instrument sampled kit room`
+makes each of its notes one of the kit's keys, a drum a key, struck
+and left to ring whatever the note's length. Measured on a general
+bank's toms: struck hard, `strike 0.8`, they are as loud within a
+decibel as the engine's deep tom on the same line. Proposed with it,
+two sketches of Foundry's « hold » and its theme with the toms of the
+kit « room » in place of the synthesiser's,
+`pieces/sketches/foundry-toms-*.txt`: one from the high tom down, one
+from the middle down. Heard on 2026-12-04 after the synthesiser's toms:
+the first is kept, and Foundry's toms are the kit's, from the high one
+down, wherever it had a fill. Not heard: the whole piece with them.
+
+Proposed on 2026-12-04, three sketches of Foundry's riff and its
+« open » with the guitar placed, where it stood in the middle with
+the bass, the kick and the sequence:
+`pieces/sketches/foundry-guitar-placed.txt`, one guitar to the
+left, across from the small square; `-sides`, two guitars, the
+muted one to the left and another recording, the overdrive, to the
+right; `-octave`, the muted guitar twice, as written to the left
+and an octave over to the right. The same recording on both sides at
+once is one guitar in the middle, so none does that. Measured with
+the bank: the two guitars of a sketch hold together the power the one
+had, and the four passages are as loud to 0.05 dB. A second guitar a
+few thousandths of a second late was not made: `late` cannot name a
+line the piece declares. Heard by the author on 2026-12-04, the three
+after the guitar in the middle, in one file: the two guitars to the
+sides are kept, and Foundry has them, `chug` and `chug2`: with the
+noise of its build that makes twelve lines, as many as a piece may
+declare. Measured there by `check`: the two hold the same power, and the
+overdrive, brighter, stands 2.8 dB over the muted guitar on the
+measure of loudness, as it did when heard. Not heard: the whole piece
+with them, nor for headphones.
+
+Left, of such a line: a `turn` is not told the
+steps; `late`, `loose` and `uneven` cannot name it; for headphones one
+on an instrument is not placed, as no instrument of a line is, and the
+cloud of one stays between the two sides; one like the
+pad stands in one place, where the pad spreads its notes over the two
+sides, and none is like the strings with their `tone` and their
+`phaser`; and
 where `check` names the track of a note it calls it « line », and does
 not look for a held note of it that falls and comes back. Of the desk:
 more than one room.
@@ -2134,8 +2707,13 @@ twenty-five minutes.
 Heard: `four-hours` has a far plane, four slow loops handed to the pad
 of the written pieces, deep in the room with a cloud beside it. The
 author found it good on 2026-12-03, from two passages rendered without
-it and with it. That is the pad alone: the changes of tonic and the
-length of the piece have not been judged.
+it and with it. The drone held from one end of the piece to the other
+and became too present over its length: the entry into `hollow` was
+rendered with it and without, and the author found it better without on
+2026-12-03. One season in each chapter is now without the drone, `wood`,
+`street`, `hollow` and `far`, eighty minutes of the four hours; of the
+four only `hollow` was heard. The changes of tonic and the length of the
+piece have not been judged.
 
 Measured, not heard: tests hold that the loops and the drone reach the
 new key, that a key which is the piece's own changes nothing, and that
@@ -2705,9 +3283,83 @@ author on 2026-12-02: one piece with a kick on every beat, at `level 1.25` with
 `clip 3`, finished at -9.5 LUFS with `--clip 3`. From how many decibels
 a flattened kick sounds crushed has not been heard: the « 3 or 4 » of
 the notation is an estimate.
-The engine's own flattening is done on the samples, with no finer curve:
-what it adds above half the sample rate folds back, which the soft stage
-of a piece without `clip` does too.
+
+Measured on 2026-12-03, on Foundry, how loud a master this chain gives:
+asked for -10 LUFS with the limiter alone it comes out at -10.8, the
+limiter down by 4.6 dB; with `--clip 3` at -9.3 for -9, with `--clip 5`
+at -8.2 for -8, and with `--clip 6` at -7.3 for -7, the limiter down by
+1.3 dB. Two things it does not do: it stops a few tenths short of the
+loudness asked, having one try at the gain that makes up for what it
+took, and with `--clip 5` and more its highest peak stands 0.1 to
+0.2 dB over the ceiling. Tried the same day and not kept, both ahead of
+the compressor: the low end made one under 120 Hz, and three bands each
+held where a stroke stands out. Foundry's low end is in the middle
+already, what its sides do not share standing 26 dB and more under what
+they share below 120 Hz, and either stage asked more of the limiter
+than the chain without it, 4.4 to 5 dB against 3.1 at -8 LUFS with
+`--clip 3`: a piece leaves the engine with its peaks already flattened,
+and a filter after that turns them in time and stands them up again.
+What shapes the tone of a master belongs before the engine's last
+stage, not after it. Measured on the same piece: 40% of its energy is
+between 40 and 50 Hz, where its bass, the line under it and its kick
+have the same note, and 6% is the bass's `sub` at 20 Hz. Heard on
+2026-12-03, the same 35 seconds of the three masters brought to one
+level: the author thinks the loudest, at -7.3, holds beside the one at
+-10.8. Not heard: the low end, and the two stages that were not kept.
+Built the same day, for the two things the chain did not do: a render
+is heard through it up to four times before it is written, again while
+a try falls a quarter of a decibel or more from the loudness asked, and
+a peak found over the ceiling lowers what the next try lets peaks
+reach. Measured on Foundry: -8.0 for -8 with `--clip 5` and -7.1 for -7
+with `--clip 6`, the highest peak at -1.0 in both, the limiter down by
+1.3 and 1.9 dB; with the limiter alone, -10.2 for -10 and the limiter
+down by 5.9 dB where it was 4.6, which is what the last half decibel
+costs without flattening. A master that asks little is tried once, as
+before: Shore and Lantern at -14 come out identical to the bit, Chapel
+one thousandth of a decibel louder. Heard on 2026-12-03, the master at
+-7.1 whole, then the theme three times at one level, as the engine
+gives it, at -8.0 and at -7.1: the melody is on the edge of
+saturating, and in the masters only. Measured beside it, what a master
+adds to the theme that is not a change of level stands 31 dB under the
+sound at -10.2 with the limiter alone, 22 dB under at -8.0 and 19 dB
+under at -7.1: the flattening works on the whole mix, and what rides
+on a stroke is flattened with it. The author also heard, perhaps, too
+much air at the start: the pad named « air » is 17 dB under the whole
+where it plays, and what was meant is not known yet.
+The author then said what the saturation is like: as if the bass
+line's vibration merged into the high end. Measured on the theme, what
+a master adds above 1 kHz against what sounds there: 28 dB under at
+-10.2, 23 dB under at -9.3 with `--clip 3`, 17 dB under at -8.0 and
+14 dB under at -7.1. Tried and of little use: the bass without its
+`sub`, and the line under it at half its level as well, bring the last
+figure to 15 dB. Tried by calculation and worse: the low end and the
+rest flattened apart, each with its share of the ceiling. The author
+also had the impression that a master brings the air up: measured, no
+band above 4 kHz rises against the middle, and the high end between
+two strokes comes up by half a decibel. Heard the same day, the theme
+at one level as the engine gives it, at -9.3 and at -8.0: the author
+hears the master at -9.3 as clean. That is how loud this chain takes
+Foundry: louder asks for the level to be won before the mix, sound by
+sound, and not from the whole.
+The author then heard where the vibration is: in the cymbals, very
+loud. Measured on the theme, the drums hold two thirds of what the mix
+has above 5 kHz, their level being set as one for the kick's sake.
+Heard the same day, the theme at -8.0 as it is and with the hat, the
+open hat and the cymbal at a `level` of 0.6: with them lower the
+vibration is gone. The measure of what a master adds above 1 kHz does
+not tell the two apart, 17 dB under the sound in both, so it does not
+say what the ear hears there. Tried by calculation and of little use:
+the drums' peaks held on their own before the mix, by up to 8 dB.
+Tried under the same master and no different by that measure: the bass
+and the drums 2 dB lower. Heard after that, the theme with its cymbals
+lower at -8.0 and at -7.0, at one level: at -7.0 the vibration comes
+back. With its cymbals lower, -8 is how loud this chain takes Foundry
+clean, where it was -9.3. All of that was heard before Foundry had
+its `clip 3`, which is of the same day: what a master of the piece as
+it now is gives has not been measured nor heard. Not heard: Foundry
+whole with its cymbals lower. The engine's own flattening is done on the
+samples, with no finer curve: what it adds above half the sample rate
+folds back, which the soft stage of a piece without `clip` does too.
 
 What is left:
 
@@ -2745,6 +3397,43 @@ What is left:
   from three seeds differ by two to five decibels over their loudest five
   seconds; Chapel reaches -13.5 with one of them. The rule shares a
   part's level among its loops, it does not bound a piece.
+  Measured again on 2026-12-03, over six seeds, with the bank: the
+  loudest five seconds stand 2.1 to 5.7 dB over the usual in nine of
+  the eleven pieces with loops and in the two styles, Chapel at 4.5.
+  Solstice's finale is marked at 6.2 dB and is no surge: its loud
+  stretch falls between 1:31 and 1:52 for every seed, as written. Shore
+  is marked at 6.6 dB for one seed in six, the others at 2.9 to 3.6.
+  Its cause was traced, part by part and stage by stage: one loop of
+  `body`, alone, at the part's level, holds a B of 246 Hz for 5.6
+  seconds far to the left, and the reverberation returns it 17 dB
+  louder than the note, where it returns the A beside it 6 dB louder
+  and partly against it. The two notes, sent alike, come out 13 dB
+  apart. No loops meet there, and the part is even before the
+  reverberation: a `squeeze` on it does nothing. The seed says which
+  loop gets which note, which is why it is a matter of the seed.
+  Tried and dropped on 2026-12-04: the ceiling on the return lowered
+  from 14.5 to 8.5 dB. Shore's note then stands 2.9 dB over, but all
+  thirty shipped pieces move, the four Blazing Rides by 2.4 to 2.8 dB
+  as a whole and up to 4.5 dB over five seconds, and the loudest
+  stretch of Daemon Eleison and of Mirage stands further out than
+  before. The ceiling follows the whole return and cannot turn one
+  ringing note down without the rest. The author kept it as it is.
+  Built on 2026-12-05: `room even`, a second room a piece may ask for.
+  The usual room gives a held note back 6 to 24 dB louder than it was
+  sent, semitone by semitone from C2 to B5, and letting all of its
+  lines breathe changes nothing to that. The even room loses next to
+  nothing in its lines and is heard through its matrix, so that what
+  goes in at a pitch comes out at that pitch: 10.9 to 15.1 dB in the
+  low two octaves, 13.0 to 15.2 in the next two, with a tail of six
+  seconds as before. Shore with it stands 1.8 to 2.7 dB over its usual
+  for six seeds, where it stood 2.1 to 5.2, and about a decibel lower
+  as a whole. A piece that does not ask is the same to the bit. Heard
+  by the author on Shore's surge, seed 6, one room after the other, and
+  kept as a setting. Shore asks for it, with a `level` of 1.1 that puts
+  it back where it stood, -23.3 dB over six seeds as before: the
+  author's choice after hearing that passage. No other piece asks, and
+  the room's tail, made another way, was heard on that passage only:
+  not yet on a piece with drums or a piano to the fore.
 - The rule changed the sound of every piece with loops, the default
   ambient style among them, by about a decibel at its loudest and half a
   decibel on average. Measured, not yet heard.

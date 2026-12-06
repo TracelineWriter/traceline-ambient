@@ -21,13 +21,14 @@ use crate::instrument::Outboard;
 use crate::machines::{PartSynth, StringMachine};
 use crate::modal::Modal;
 use crate::piano::Piano;
-use crate::piece::{Layer, Patch, Sounds, Vowel};
-use crate::sample::{Hit, Sampler};
+use crate::piece::{Like, Patch, Sounds, Vowel};
+use crate::sample::{Hit, Sample, Sampler};
 use crate::score::LoopVoiceSpec;
 use crate::soundfont::SoundBank;
 use crate::spatial::Orbit;
 use crate::tuning::Tuning;
 use std::f32::consts::TAU;
+use std::sync::Arc;
 
 /// Where the brightness of a part pivots: what lies above this frequency
 /// is turned up or down, what lies below is left alone.
@@ -173,7 +174,7 @@ impl PartPlayer {
     /// instrument: a synthesiser of its own, the one it says it is like,
     /// set as its block sets it. Whoever plays the line gives it its
     /// level and its place between the two sides.
-    pub(crate) fn own(patch: &Patch, like: Layer, sample_rate: f64) -> Self {
+    pub(crate) fn own(patch: &Patch, like: Like, sample_rate: f64) -> Self {
         Self {
             sound: Sound::Synth(Box::new(PartSynth::line(*patch, like, sample_rate))),
             tilt: [0, 1].map(|_| Filter::new(TILT_HERTZ, 0.7, sample_rate as f32)),
@@ -194,12 +195,31 @@ impl PartPlayer {
         }
     }
 
+    /// Gives a line's own synthesiser the recorded voice it is heard
+    /// through. It says nothing to a player of anything else.
+    pub(crate) fn spoken_by(&mut self, take: Arc<Vec<Sample>>, patch: &Patch) {
+        if let Sound::Synth(synth) = &mut self.sound {
+            synth.spoken_by(take, patch);
+        }
+    }
+
+    /// Starts that voice again, `seconds` into a pass of a section.
+    pub(crate) fn start_voice(&mut self, seconds: f64) {
+        if let Sound::Synth(synth) = &mut self.sound {
+            synth.start_voice(seconds);
+        }
+    }
+
     /// Starts a note of a line on its own synthesiser, as strong as it
     /// is written: the line's level is not spent on how hard it is
     /// played, as an instrument's is.
-    pub(crate) fn play_written(&mut self, note: i32, velocity: f32, hold: f64) {
+    pub(crate) fn play_written(&mut self, note: i32, velocity: f32, hold: f64, slide: bool) {
         if let Sound::Synth(synth) = &mut self.sound {
-            synth.play(note, velocity, hold);
+            if slide {
+                synth.slide(note, velocity, hold);
+            } else {
+                synth.play(note, velocity, hold);
+            }
         }
     }
 

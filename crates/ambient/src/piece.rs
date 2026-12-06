@@ -630,6 +630,12 @@ pub struct Patch {
     /// drums' `pump` asks: `1`, all of it, as the bass and the pad do
     /// unless told; `0`, and it plays through, as the lines do.
     pub pump: f32,
+    /// How hard a chord is driven as one sound, its notes together,
+    /// from `0`, not at all, to `1`: the notes then grind against one
+    /// another, as the strings of a guitar do in an amplifier, which no
+    /// drive of each note by itself does. Only the pad, and a line made
+    /// as the pad is, have a chord to drive; the rest keep it at `0`.
+    pub grind: f32,
     /// How far apart its two oscillators are tuned, in cents. Two
     /// sawtooths a few cents apart beat slowly against each other, which
     /// is what gives a synthesiser its body; `0` is one oscillator alone.
@@ -874,7 +880,7 @@ impl Layer {
     ];
 
     /// The most lines a piece may declare for itself, beside the five.
-    pub(crate) const NAMED: usize = 8;
+    pub(crate) const NAMED: usize = 12;
 
     /// How many lines there are at most: the five and a piece's own.
     pub(crate) const MOST: usize = Self::ALL.len() + Self::NAMED;
@@ -895,6 +901,10 @@ impl Layer {
         Self::Named(5),
         Self::Named(6),
         Self::Named(7),
+        Self::Named(8),
+        Self::Named(9),
+        Self::Named(10),
+        Self::Named(11),
     ];
 
     /// The place of the line in a list of [`Layer::MOST`].
@@ -936,12 +946,24 @@ impl Layer {
     }
 }
 
-/// A line a piece declares for itself: the name it goes by, which of the
-/// three synthesisers it is made as, and how it is set.
+/// Which synthesiser a line is made as: what one of the five is, and
+/// what a line of the piece's own says it is like.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Like {
+    Sequence,
+    Bass,
+    Lead,
+    /// The pad, which only a line of the piece's own can be like: a
+    /// chord that swells in, with more notes to itself.
+    Pad,
+}
+
+/// A line a piece declares for itself: the name it goes by, which
+/// synthesiser it is made as, and how it is set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Named {
     pub(crate) name: Label,
-    pub(crate) like: Layer,
+    pub(crate) like: Like,
     pub(crate) patch: Patch,
 }
 
@@ -996,11 +1018,6 @@ pub struct Sounds {
     /// How far the bass and the pads give way under each kick, from `0`
     /// to `1`.
     pub drums_pump: f32,
-    /// How hard a chord of the pad is driven as one sound, its notes
-    /// together, from `0`, not at all, to `1`: the notes then grind
-    /// against one another, as the strings of a guitar do in an
-    /// amplifier, which no drive of each note by itself does.
-    pub pad_grind: f32,
     pub drums_level: f32,
     /// What plays the drum grids.
     pub drums_kit: DrumKit,
@@ -1011,6 +1028,13 @@ pub struct Sounds {
     /// The kit each drum is taken from, where a piece takes one from
     /// another kit than the drums': `None` is the drums' own.
     pub drum_kits: [Option<DrumKit>; Drum::COUNT],
+    /// The recorded kit the drums are played from where a bank holds
+    /// it, by its number among a bank's kits: `None` is none, and the
+    /// kit above plays. With one and no bank, the kit above stands in.
+    pub drums_sampled: Option<u8>,
+    /// The same for each drum that is given a kit of its own, beside
+    /// its place in `drum_kits`.
+    pub drum_sampled: [Option<u8>; Drum::COUNT],
 }
 
 /// What plays the drum grids of a written piece.
@@ -1035,6 +1059,21 @@ pub enum DrumKit {
     /// The same strokes, big: a kick that holds, and a snare whose noise
     /// is held up and then shut, as a room that a gate closes.
     Gated,
+}
+
+impl DrumKit {
+    /// Its name, as a piece writes it.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Box => "box",
+            Self::Recorded => "recorded",
+            Self::Hand => "hand",
+            Self::Deep => "deep",
+            Self::Dry => "dry",
+            Self::Hard => "hard",
+            Self::Gated => "gated",
+        }
+    }
 }
 
 /// One of the machines a piece can set.
@@ -1300,6 +1339,17 @@ impl Sounds {
         }
     }
 
+    /// The recorded kit a drum is played from where a bank holds it:
+    /// its own where the piece gives the drum a kit, the drums'
+    /// otherwise. `None` is none: [`Sounds::kit_of`] plays.
+    pub(crate) fn sampled_kit_of(&self, drum: Drum) -> Option<u8> {
+        let place = drum.place();
+        match self.drum_kits[place] {
+            Some(_) => self.drum_sampled[place],
+            None => self.drums_sampled,
+        }
+    }
+
     /// Whether a line is given a recording from outside to play.
     pub(crate) fn recorded(&self, layer: Layer) -> bool {
         matches!(
@@ -1338,15 +1388,17 @@ impl Sounds {
         })
     }
 
-    /// Which of the three synthesisers a line is made as: itself for
-    /// one of the five, and for a line of the piece's own the one it
-    /// says it is like.
-    pub(crate) fn like(&self, layer: Layer) -> Layer {
+    /// Which synthesiser a line is made as: its own for one of the
+    /// five, and for a line of the piece's own the one it says it is
+    /// like.
+    pub(crate) fn like(&self, layer: Layer) -> Like {
         match layer {
+            Layer::Sequence | Layer::Sequence2 => Like::Sequence,
+            Layer::Bass => Like::Bass,
+            Layer::Lead | Layer::Lead2 => Like::Lead,
             Layer::Named(place) => {
-                self.named[usize::from(place)].map_or(Layer::Lead, |line| line.like)
+                self.named[usize::from(place)].map_or(Like::Lead, |line| line.like)
             }
-            fixed => fixed,
         }
     }
 
@@ -1417,9 +1469,17 @@ impl Sounds {
         if setting == Setting::Pan && matches!(machine, Machine::Bass | Machine::Pad) {
             return None;
         }
-        // And only the pad has a chord to drive as one sound.
+        // And only the pad has a chord to drive as one sound, with a
+        // line the piece makes as the pad is.
         if setting == Setting::Grind {
-            return (machine == Machine::Pad).then_some(&mut self.pad_grind);
+            return match machine {
+                Machine::Pad => Some(&mut self.pad.grind),
+                Machine::Named(place) => {
+                    let line = self.named.get_mut(place)?.as_mut()?;
+                    (line.like == Like::Pad).then_some(&mut line.patch.grind)
+                }
+                _ => None,
+            };
         }
         let patch = match machine {
             Machine::Sequence => &mut self.sequence,
@@ -1427,25 +1487,7 @@ impl Sounds {
             Machine::Lead => &mut self.lead,
             Machine::Sequence2 => &mut self.sequence2,
             Machine::Lead2 => &mut self.lead2,
-            Machine::Named(place) => {
-                // What only the five machines have: a voice to speak
-                // through, a kick to give way under, an echo of its own,
-                // and an equaliser, which is of the machines' mix.
-                if matches!(
-                    setting,
-                    Setting::Vocoder
-                        | Setting::Bands
-                        | Setting::Follow
-                        | Setting::Consonants
-                        | Setting::Pump
-                        | Setting::Delay
-                        | Setting::Eq
-                        | Setting::EqGain
-                ) {
-                    return None;
-                }
-                &mut self.named.get_mut(place)?.as_mut()?.patch
-            }
+            Machine::Named(place) => &mut self.named.get_mut(place)?.as_mut()?.patch,
             Machine::Pad => &mut self.pad,
             Machine::Strings => {
                 return match setting {
@@ -1623,6 +1665,7 @@ impl Default for Sounds {
             decay: 0.3,
             sustain: 1.0,
             pump: 0.0,
+            grind: 0.0,
             bend: 0.0,
             detune: 0.0,
             voices: 2.0,
@@ -1699,6 +1742,7 @@ impl Default for Sounds {
             decay: 0.3,
             sustain: 1.0,
             pump: 0.0,
+            grind: 0.0,
             bend: 0.0,
             // The lead is the voice of a piece: it is given a body.
             detune: 8.0,
@@ -1789,6 +1833,7 @@ impl Default for Sounds {
                 decay: 0.3,
                 sustain: 1.0,
                 pump: 1.0,
+                grind: 0.0,
                 bend: 0.0,
                 detune: 0.0,
                 voices: 2.0,
@@ -1867,6 +1912,7 @@ impl Default for Sounds {
                 decay: 0.3,
                 sustain: 1.0,
                 pump: 1.0,
+                grind: 0.0,
                 bend: 0.0,
                 detune: 14.0,
                 voices: 3.0,
@@ -1939,10 +1985,11 @@ impl Default for Sounds {
             drums_crush: 0.0,
             drums_downsample: 0.0,
             drums_pump: 0.0,
-            pad_grind: 0.0,
             drums_kit: DrumKit::Box,
             drum_levels: [1.0; Drum::COUNT],
             drum_kits: [None; Drum::COUNT],
+            drums_sampled: None,
+            drum_sampled: [None; Drum::COUNT],
         }
     }
 }
@@ -2175,10 +2222,10 @@ pub(crate) struct Slot {
 }
 
 /// The most tracks a section may hold, the arpeggiator not counted: the
-/// strings, the pad, the five lines of single notes and the six drums.
-/// A playhead keeps a place for each, and a track without one would not
-/// be played.
-pub(crate) const LINES: usize = 13;
+/// strings, the pad, the five lines of single notes, the six drums, and
+/// the lines a piece declares for itself. A playhead keeps a place for
+/// each, and a track without one would not be played.
+pub(crate) const LINES: usize = 13 + Layer::NAMED;
 
 /// Where the harmony of what the engine makes up sits: a tonic, and a
 /// scale it is held in. With no scale the tonic alone is held, and the
@@ -2763,6 +2810,9 @@ pub struct Piece {
     /// How much of the room's first echoes is heard, those of the walls
     /// nearest the sound, from `0`, none, to `2`.
     pub(crate) walls: f32,
+    /// Whether the piece asks for the even room, which gives back every
+    /// held note alike, in place of the usual one.
+    pub(crate) even_room: bool,
     /// How much of the dip the engine cuts in the low middle of the mix
     /// the piece keeps, from `0`, none, to `1`, all of it; `None` where
     /// it says nothing, and the engine then decides by what plays.
@@ -2935,7 +2985,7 @@ impl Piece {
                 line: name,
                 seconds: seconds
                     * held(
-                        line,
+                        self.sounds.like(line),
                         self.sounds.patch(line).length,
                         self.sounds.recorded(line),
                     ),
@@ -3427,6 +3477,30 @@ impl Piece {
                         .map_or_else(|| "the string machine".to_string(), Instrument::name);
                 ("strings", played.instrument.name(), playing)
             }))
+            // And the drums, then each drum given a kit of its own,
+            // where a kit read from a bank is asked for.
+            .chain(
+                std::iter::once(("drums", self.sounds.drums_kit, self.sounds.drums_sampled))
+                    .chain(Drum::NAMED.into_iter().filter_map(|(track, drum)| {
+                        let place = drum.place();
+                        let kit = self.sounds.drum_kits[place]?;
+                        Some((track, kit, self.sounds.drum_sampled[place]))
+                    }))
+                    .filter_map(|(name, stand_in, sampled)| {
+                        let sampled = sampled?;
+                        let asked = format!("sampled {}", crate::soundfont::kit_name(sampled));
+                        let playing = if crate::soundfont::kit_played(
+                            sampled,
+                            bank,
+                            f64::from(sample_rate),
+                        ) {
+                            asked.clone()
+                        } else {
+                            stand_in.name().to_string()
+                        };
+                        Some((name, asked, playing))
+                    }),
+            )
             .collect()
     }
 
@@ -3470,12 +3544,13 @@ impl Piece {
     /// the name the piece calls it by. Whoever plays the piece gives each
     /// its file, as it does a recording a line plays; a line whose voice
     /// is not given sounds as it is written.
-    pub fn voices(&self) -> Vec<(&'static str, String)> {
-        Layer::ALL
+    pub fn voices(&self) -> Vec<(&str, String)> {
+        Layer::EVERY
             .into_iter()
+            .filter(|layer| self.sounds.has(*layer))
             .filter_map(|layer| {
                 let label = self.sounds.patch(layer).spoken?;
-                Some((layer.name(), label.as_str().to_string()))
+                Some((self.sounds.name(layer), label.as_str().to_string()))
             })
             .collect()
     }
@@ -3568,7 +3643,7 @@ const JOINED: f64 = 1.02;
 /// unless the line says less, and nothing over. What a joined note has
 /// over its length would be the start of what follows in the recording,
 /// heard under the next note.
-fn held(layer: Layer, said: f32, recorded: bool) -> f64 {
+fn held(like: Like, said: f32, recorded: bool) -> f64 {
     if recorded {
         return if said > 0.0 {
             f64::from(said.min(1.0))
@@ -3581,10 +3656,10 @@ fn held(layer: Layer, said: f32, recorded: bool) -> f64 {
     } else if said > 0.0 {
         f64::from(said)
     } else {
-        match layer {
-            Layer::Sequence | Layer::Sequence2 => 0.75,
-            Layer::Bass => 0.9,
-            Layer::Lead | Layer::Lead2 | Layer::Named(_) => JOINED,
+        match like {
+            Like::Sequence => 0.75,
+            Like::Bass => 0.9,
+            Like::Lead | Like::Pad => JOINED,
         }
     }
 }
@@ -4003,7 +4078,7 @@ impl Playhead {
                 let note = ladder(&chord[..count], rank) + 12 * arp.octave;
                 if (12..=120).contains(&note) {
                     let share = held(
-                        Layer::Sequence,
+                        Like::Sequence,
                         said(Layer::Sequence),
                         piece.sounds.recorded(Layer::Sequence),
                     );
@@ -4625,14 +4700,21 @@ mod tests {
 
     #[test]
     fn every_track_a_section_can_hold_is_played() {
-        // All thirteen at once, the drums written last: with a place
-        // for eight only, the two leads' second and the snare went
-        // unplayed without a word.
-        let piece = Piece::parse(
-            "tempo 120\n[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
+        // All thirteen of the cast at once, the drums written last, and
+        // every line a piece may declare: with a place for eight only,
+        // the two leads' second and the snare went unplayed without a
+        // word.
+        let own: String = (0..Layer::NAMED)
+            .map(|n| format!("[line own{n}]\n"))
+            .collect();
+        let lines: String = (0..Layer::NAMED)
+            .map(|n| format!("\nown{n}: a2:16"))
+            .collect();
+        let piece = Piece::parse(&format!(
+            "tempo 120\n{own}[a]\nbars 1\nstrings: [a2 e3 a3]:16\npad: [a3 c4 e4]:16\n\
              sequence: a3:16\nsequence2: e3:16\nbass: a1:16\nlead: a4:16\nlead2: e4:16\n\
-             kick: x\nhat: x\nsnare: x\nclap: x\nopen: x\ncrash: x",
-        )
+             kick: x\nhat: x\nsnare: x\nclap: x\nopen: x\ncrash: x{lines}",
+        ))
         .unwrap();
         assert_eq!(piece.sections[0].tracks.len(), LINES);
         let heard = play(&piece, 1);
@@ -4649,7 +4731,10 @@ mod tests {
             }
         }
         assert_eq!((chords, stacks), (1, 1));
-        assert_eq!(layers.len(), 5, "{layers:?}");
+        assert_eq!(layers.len(), 5 + Layer::NAMED, "{layers:?}");
+        for n in 0..Layer::NAMED {
+            assert!(layers.contains(&Layer::Named(n as u8)), "own{n}");
+        }
         for layer in [
             Layer::Sequence,
             Layer::Sequence2,

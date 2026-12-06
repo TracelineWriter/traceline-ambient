@@ -1,0 +1,33 @@
+# A sketch of a bank, to judge by ear: the two recorded voices of a
+# general bank that sing one line, for the soprano of
+# pieces/daemon-eleison.txt, whose voice is a synthesiser so far. The
+# pieces that play them are pieces/sketches/daemon-soprano-vox.txt and
+# daemon-soprano-oohs.txt.
+#
+#   85   a voice alone, sung on a short syllable
+#   53   voices on « ooh », fewer and nearer than the choir's
+#
+# Neither is a classical soprano: a general bank holds none.
+#
+# Chosen by ear on 2026-12-03: the first, which recipe.txt beside this
+# folder takes since. The two are kept here to be heard again.
+#
+# It is laid over our bank, which lacks the second. To build it, the general
+# bank once fetched by ../fetch.sh:
+#   cargo run -p traceline-ambient --release --features soundfont \
+#       --example bank -- crates/ambient/bank/sketches/voices.txt \
+#       --out target/ambient/sketches/voices.sf2
+
+name Traceline Ambient, voices to choose from
+
+[source general]
+file MuseScore_General.sf2
+url https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2
+size 215614036
+sha256 ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3
+licence MIT
+credit MuseScore_General.sf2, adaptation by S. Christian Collins, Copyright (c) 2018-19
+credit FluidR3 (original version) by Frank Wen, Copyright (c) 2000-02
+credit Mono conversion (FluidR3Mono) by Michael Cowgill, Copyright (c) 2014-17
+take 85
+take 53
