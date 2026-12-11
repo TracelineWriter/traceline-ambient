@@ -31,4 +31,11 @@ for document in NOTICE crates/ambient/assets/lofi/README.md crates/ambient/asset
     cat "$document"
     printf '\n\n'
 done > "$output/SampleCredits.txt"
+# Keep the paths authored in each playlist, without shipping other playlists
+# or the sketches directory.
+rm -rf -- "$output/pieces" "$output/playlists"
+mkdir -p "$output/pieces" "$output/playlists"
+shopt -s nullglob
+cp crates/ambient/pieces/*.{txt,tlambient} "$output/pieces/"
+cp crates/ambient/playlists/{nebula,solstice,blazing-rides}.txt "$output/playlists/"
 xcodegen generate --spec "$app/project.yml"

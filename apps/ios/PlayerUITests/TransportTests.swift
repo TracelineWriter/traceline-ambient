@@ -80,7 +80,7 @@ final class TransportTests: XCTestCase {
         XCTAssertTrue(atticRow.isHittable)
         XCTAssertGreaterThan(atticRow.frame.minY, app.navigationBars.firstMatch.frame.maxY)
         atticRow.tap()
-        XCTAssertEqual(app.staticTexts["selected-score"].label, "Attic")
+        XCTAssertEqual(app.staticTexts["selected-score"].label, "Piece: Attic")
         let switched = try requireDrain(after: restarted.drain, action: "Switching from Foundry to Attic")
         waitUntil("Attic starts after the fade") { self.app.staticTexts["playback-state"].label == "Playing" }
         assertScreen(score: "Attic", state: "Playing")
@@ -113,32 +113,189 @@ final class TransportTests: XCTestCase {
         app.terminate()
     }
 
-    func testBundledAlbumPartPlays() throws {
-        // A released album part must play from one tap with its shared notation from the bundle.
+    func testSoloMultipartScoreReadsBundledSharedNotation() throws {
+        // A solo Blazing Rides score needs the shared notation beside it.
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments += ["--observe-mixer"]
         app.launch()
 
         let title = "Blazing Rides I: the oath"
+        app.buttons["work-blazing-rides"].tap()
+        assertScreen(score: "Blazing Rides", state: "Stopped", seconds: 0)
         app.buttons["score-blazing-rides-1"].tap()
         assertScreen(score: title, state: "Playing")
-        keep("Album part playing after one tap")
-        waitUntil("The album part advances") { self.seconds > 0 }
+        waitUntil("The solo score advances after one tap") { self.seconds > 0 }
         _ = try requireSignal(after: 0)
+        keep("Solo Blazing Rides part playing")
+    }
+
+    func testGroupedAlbumsAndPieceExposeTheirSoloParts() throws {
+        // TRA-56: the catalog, not the presence of a playlist, decides the release type.
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments += ["--observe-mixer"]
+        app.launch()
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'score-' OR identifier BEGINSWITH 'work-'"))
+        XCTAssertEqual(rows.count, 19)
+        XCTAssertTrue(app.staticTexts["Albums"].exists)
+        XCTAssertTrue(app.staticTexts["Pieces"].exists)
+        XCTAssertTrue(app.buttons["score-nebula-run"].exists)
+        XCTAssertFalse(app.buttons["score-nebula-album"].exists)
+        XCTAssertFalse(app.buttons["score-nebula-1"].exists)
+        keep("Grouped library on launch")
+
+        for (id, title, count) in [("nebula", "Nebula", 8), ("solstice", "Solstice", 3), ("blazing-rides", "Blazing Rides", 4)] {
+            let section = id == "blazing-rides" ? "pieces" : "albums"
+            let row = app.descendants(matching: .any)["library-\(section)"].buttons["work-\(id)"]
+            XCTAssertEqual(row.label, "\(title), \(count) parts")
+            row.tap()
+            let album = id != "blazing-rides"
+            assertScreen(score: title, state: "Stopped", seconds: 0, album: album)
+            let parts = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "score-\(id)-"))
+            XCTAssertEqual(parts.allElementsBoundByIndex.map(\.identifier), (1...count).map { "score-\(id)-\($0)" })
+            for i in 1...count { XCTAssertTrue(parts["score-\(id)-\(i)"].label.hasPrefix("Part \(i): ")) }
+            keep("\(title) ordered detail")
+            if id == "nebula" {
+                assertStable(seconds: 0, audible: 0)
+                app.buttons["play"].tap()
+                waitUntil("Nebula is playing with album and part metadata") {
+                    self.metadata == "Nebula|Nebula|0|8" && (self.mixer?.audible ?? 0) > 0
+                }
+                XCTAssertEqual(app.staticTexts["current-part"].label, "Part 1 of 8: Nebula")
+                keep("Nebula playing as an album")
+                backToLibrary()
+                assertScreen(score: title, state: "Playing", album: true)
+                app.buttons["work-nebula"].tap()
+                assertScreen(score: title, state: "Playing", album: true)
+                waitUntil("Reopening the current album keeps its clock advancing") { self.seconds >= 6 }
+                let beforeSwitch = try XCTUnwrap(mixer)
+                parts["score-nebula-1"].tap()
+                XCTAssertEqual(app.staticTexts["selected-score"].label, "Piece: Nebula")
+                let switched = try requireDrain(after: beforeSwitch.drain, action: "Album to solo")
+                waitUntil("One tap plays the first Nebula alone without album or queue metadata") {
+                    self.metadata == "Nebula|—|—|—"
+                        && self.app.staticTexts["playback-state"].label == "Playing"
+                }
+                XCTAssertTrue((0...2).contains(seconds), "The solo starts near zero, not at the album's elapsed time")
+                assertScreen(score: "Nebula", state: "Playing")
+                waitUntil("The first Nebula's solo clock advances") { self.seconds >= 1 }
+                XCTAssertFalse(app.staticTexts["current-part"].exists)
+                _ = try requireSignal(after: switched.audible)
+                keep("First Nebula score plays after one tap")
+                app.buttons["stop"].tap()
+            }
+            backToLibrary()
+        }
+    }
+
+    func testAuthoredWorkPresentsItsHandoffAndFiniteEnding() throws {
+        // TRA-56: run the shortest complete bundled work without compressing
+        // its authored time. The mixer must present quiet output before reset.
+        executionTimeAllowance = 600
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments += ["--observe-mixer"]
+        app.launch()
+        app.buttons["work-blazing-rides"].tap()
+        assertScreen(score: "Blazing Rides", state: "Stopped", seconds: 0)
+        app.buttons["play"].tap()
+        waitUntil("The oath is the first part but not an album") {
+            self.metadata == "Blazing Rides I: the oath|—|0|4"
+        }
+        let opening = try requireSignal(after: 0)
+        let part = app.staticTexts["current-part"]
+        waitUntil("The riders arrive in the real crossfade", timeout: 150) {
+            part.label == "Part 2 of 4: Blazing Rides II: the riders"
+        }
+        XCTAssertEqual(metadata, "Blazing Rides II: the riders|—|1|4")
+        let metadataElapsed = try XCTUnwrap(Double(debugReading("now-playing-elapsed")))
+        XCTAssertGreaterThanOrEqual(metadataElapsed, 0)
+        XCTAssertLessThan(metadataElapsed, 3)
+        XCTAssertGreaterThan(seconds, 90)
+        keep("The riders arrive during the authored handoff")
+        app.buttons["pause"].tap()
+        assertScreen(score: "Blazing Rides", state: "Paused")
+        let paused = seconds
+        let fading = try requireDrain(after: opening.drain, action: "Pause during crossfade")
+        assertStable(seconds: paused, audible: fading.audible)
+        app.buttons["play"].tap()
+        _ = try requireSignal(after: fading.audible)
+        waitUntil("The ascent is the final part", timeout: 260) {
+            part.label == "Part 4 of 4: Blazing Rides IV: the ascent"
+        }
+        let finale = try XCTUnwrap(mixer)
+        waitUntil("The authored ending drains and resets", timeout: 240) {
+            self.app.staticTexts["playback-state"].label == "Stopped"
+        }
+        let drainAtStop = try XCTUnwrap(Int(debugReading("stopped-at-drain")))
+        XCTAssertEqual(drainAtStop, finale.drain + 1, "Mixer quiet must precede Stopped")
+        let ended = try requireDrain(after: finale.drain, action: "Natural ending")
+        assertScreen(score: "Blazing Rides", state: "Stopped", seconds: 0)
+        XCTAssertEqual(metadata, "None")
+        assertStable(seconds: 0, audible: ended.audible)
+        keep("Whole work ends stopped at zero")
+        app.buttons["play"].tap()
+        waitUntil("Play after the ending restarts the oath") {
+            self.metadata == "Blazing Rides I: the oath|—|0|4"
+        }
+        XCTAssertEqual(part.label, "Part 1 of 4: Blazing Rides I: the oath")
+        _ = try requireSignal(after: ended.audible)
+        app.buttons["stop"].tap()
+        assertScreen(score: "Blazing Rides", state: "Stopped", seconds: 0)
+    }
+
+    func testStopDuringAuthoredCrossfadeResetsWholeWork() throws {
+        // TRA-56: Stop during overlap discards both engines and restarts the work.
+        executionTimeAllowance = 240
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments += ["--observe-mixer"]
+        app.launch()
+        app.buttons["work-blazing-rides"].tap()
+        app.buttons["play"].tap()
+        let opening = try requireSignal(after: 0)
+        waitUntil("The riders begin the authored overlap", timeout: 150) {
+            self.app.staticTexts["current-part"].label == "Part 2 of 4: Blazing Rides II: the riders"
+        }
+        app.buttons["stop"].tap()
+        assertScreen(score: "Blazing Rides", state: "Stopped", seconds: 0)
+        let fields = debugReading("stop-position").split(separator: "|")
+        XCTAssertEqual(fields.count, 2)
+        XCTAssertEqual(fields[0], "1")
+        let stopPartSeconds = try XCTUnwrap(Double(fields[1]))
+        XCTAssertGreaterThanOrEqual(stopPartSeconds, 0)
+        XCTAssertLessThan(stopPartSeconds, 12, "Stop was inside the authored overlap")
+        let stopped = try requireDrain(after: opening.drain, action: "Stop during crossfade")
+        assertStable(seconds: 0, audible: stopped.audible)
+        app.buttons["play"].tap()
+        waitUntil("The oath restarts instead of resuming the riders") {
+            self.metadata == "Blazing Rides I: the oath|—|0|4"
+        }
+        _ = try requireSignal(after: stopped.audible)
+    }
+
+    private func debugReading(_ id: String) -> String {
+        app.descendants(matching: .any)[id].firstMatch.value as? String ?? ""
+    }
+
+    private var metadata: String { debugReading("now-playing") }
+
+    private func backToLibrary() {
+        app.navigationBars.buttons.firstMatch.tap()
     }
 
     private func assertScreen(score: String, state: String, seconds expected: Int? = nil,
-                              file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(app.staticTexts["selected-score"].label, score, file: file, line: line)
+                              album: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(app.staticTexts["selected-score"].label, "\(album ? "Album" : "Piece"): \(score)", file: file, line: line)
         XCTAssertEqual(app.staticTexts["playback-state"].label, state, file: file, line: line)
         if let expected { XCTAssertEqual(seconds, expected, file: file, line: line) }
         print("Transport: \(score), \(state), \(seconds)s")
     }
 
-    private func waitUntil(_ description: String, _ predicate: @escaping () -> Bool) {
+    private func waitUntil(_ description: String, timeout: TimeInterval = 8, _ predicate: @escaping () -> Bool) {
         let check = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in predicate() }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [check], timeout: 8), .completed, description)
+        XCTAssertEqual(XCTWaiter.wait(for: [check], timeout: timeout), .completed, description)
     }
 
     private func assertStable(seconds expected: Int, audible: Int) {

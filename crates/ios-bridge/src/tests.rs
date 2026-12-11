@@ -9,7 +9,7 @@ const RATE: u32 = 48_000;
 const SEED: u64 = 17;
 
 fn scores_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces")
+    super::playlist_tests::authored().join("pieces")
 }
 
 fn c_path(path: &Path) -> CString {
@@ -101,7 +101,15 @@ fn bundled_scores_match_direct_rust_in_both_channels() {
         .collect();
     scores.retain(|path| !companions.contains(path));
     scores.sort();
+    if std::env::var_os("AMBIENT_IOS_BUNDLE").is_some() {
+        let root = super::playlist_tests::authored();
+        super::playlist_tests::check_score_inventory(&root);
+    }
     assert!(!scores.is_empty());
+    println!(
+        "{} standalone scores, excluding shared notation",
+        scores.len()
+    );
 
     let counts = [1, 64, 511, 256, 257, 2048, 41_999];
     let total: usize = counts.iter().sum();

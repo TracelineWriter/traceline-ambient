@@ -98,6 +98,7 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
     atomic_uint _rate;
     atomic_uint _channels;
     atomic_uint _audibleBlocks;
+    atomic_uint _blockFrames;
     atomic_uint _requestedDrain;
     atomic_uint _presentedDrain;
     atomic_uint_fast64_t _sourceQuietHost;
@@ -109,6 +110,7 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
         atomic_init(&_rate, 0);
         atomic_init(&_channels, 0);
         atomic_init(&_audibleBlocks, 0);
+        atomic_init(&_blockFrames, 0);
         atomic_init(&_requestedDrain, 0);
         atomic_init(&_presentedDrain, 0);
         atomic_init(&_sourceQuietHost, 0);
@@ -140,6 +142,7 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
         NSUInteger stride = buffer.stride;
         atomic_store_explicit(&self->_rate, (uint32_t)format.sampleRate, memory_order_relaxed);
         atomic_store_explicit(&self->_channels, channels, memory_order_relaxed);
+        atomic_store_explicit(&self->_blockFrames, frames, memory_order_relaxed);
         bool audible = false;
         bool quietTail = true;
         // A tap can deliver a large buffer that straddles the fade. Inspect
@@ -174,6 +177,8 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
     return (TAMixerReading){
         .audibleBlocks = audible,
         .presentedDrain = presented,
+        .requestedDrain = atomic_load_explicit(&_requestedDrain, memory_order_relaxed),
+        .blockFrames = atomic_load_explicit(&_blockFrames, memory_order_relaxed),
         .rate = atomic_load_explicit(&_rate, memory_order_relaxed),
         .channels = atomic_load_explicit(&_channels, memory_order_relaxed),
     };

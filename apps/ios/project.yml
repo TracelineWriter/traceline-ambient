@@ -14,9 +14,11 @@ targets:
     platform: iOS
     sources:
       - path: Player
-      - path: ../../crates/ambient/pieces
-        includes: ['*.txt', '*.tlambient']
-        excludes: ['sketches']
+      - path: Generated/pieces
+        type: folder
+        buildPhase: resources
+      - path: Generated/playlists
+        type: folder
         buildPhase: resources
       - path: ../../crates/ambient/assets/lofi/LICENSE-jRhodes.txt
         buildPhase: resources
