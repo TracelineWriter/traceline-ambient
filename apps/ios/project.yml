@@ -37,6 +37,7 @@ targets:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: Traceline Player
+        CFBundleShortVersionString: '0.1.0'
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
   PlayerUITests:

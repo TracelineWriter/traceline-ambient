@@ -18,6 +18,11 @@ Last gone through on 2026-11-28, against the commits of that day.
 - **A player** that plays a piece or a playlist, reloads a file as it is
   saved, and places the sound for headphones or loudspeakers by itself.
 - **A renderer** that writes a piece or a whole playlist to a file.
+- **A versioned general SoundFont package** can be built from its pinned
+  recipe, with complete upstream notices in both files. See the
+  [distribution guide](../bank/README.md). Publication, anonymous asset
+  verification and the client download are separate steps. The package
+  does not add a new sound choice judged by ear.
 - **Four wind colours** for sectioned pieces: the original `classic`,
   `breeze`, `gusts` and `whistle`, chosen by `wind-profile` in the header.
   Three matched sketches propose the new colours. Tide uses `gusts`
@@ -2861,13 +2866,20 @@ What exists:
   trombone, the tuba, the timpani and the tremolo strings. The short
   strings made of the string section were chosen by ear the same day,
   among three of their kind and not against the engine's own. The bank
-  is 132 MB with them, from 130.
+  was 132 MB with them, from 130.
 - **A second bank laid over the first.** The piano kept in our bank is the
   general bank's. The engine takes any number of banks, each laid over
   those before it: an instrument is played from the last that holds it.
   A detailed instrument therefore lives in a bank of its own,
   `bank/detailed.txt`, that a listener may or may not have, and no piece
   is written differently for it.
+
+- **A general bank prepared for optional download.** The versioned
+  package contains the full upstream MIT notice and acknowledgements in
+  the SF2 and its companion file. The detailed piano remains a separate
+  local build. The [distribution guide](../bank/README.md) records the
+  descriptor and verification steps; it does not mark the package as
+  published or install it in a player.
 
 What is left:
 
@@ -2896,13 +2908,11 @@ What is left:
   where two bring nothing since the engine places sounds itself, a lower
   sample rate for dark instruments, shorter tails, and the range of notes
   the pieces use.
-- **The licence texts.** The notices list each source's licence and
-  credits; the text of a licence that must be reproduced whole, such as
-  MIT's, is not yet carried.
 - A source may disappear from where it is fetched: the recipe should name
   a second place for each, or a copy be kept somewhere of our own.
-- How the bank reaches a listener: shipped with the application, or
-  fetched once on first use.
+- Publish the general package and verify the public download before an
+  optional client download ships. The client should fetch it only when
+  asked and keep the built-in sounds available without it.
 - **A recorded instrument and its stand-in share one level**, and they
   are not as loud as one another. In the finale of Solstice the recorded
   choir, at the level the other parts have, measured 13 dB under the

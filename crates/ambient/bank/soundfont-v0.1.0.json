@@ -1,0 +1,20 @@
+{
+  "version": "0.1.0",
+  "tag": "soundfont-v0.1.0",
+  "recipe": {
+    "path": "crates/ambient/bank/recipe.txt",
+    "sha256": "55623b468745d3c930b483b81dd74ee8d0c5651672eae01a5738df4066205e93"
+  },
+  "soundfont": {
+    "name": "traceline-ambient.sf2",
+    "url": "https://github.com/TracelineWriter/traceline-ambient/releases/download/soundfont-v0.1.0/traceline-ambient.sf2",
+    "bytes": 144473860,
+    "sha256": "97ba5ee85e625cb9c91a0fd34d97e49aa750dab6111823084df63330f9312a84"
+  },
+  "notices": {
+    "name": "traceline-ambient.notices.txt",
+    "url": "https://github.com/TracelineWriter/traceline-ambient/releases/download/soundfont-v0.1.0/traceline-ambient.notices.txt",
+    "bytes": 4278,
+    "sha256": "9e440086847308bc42a2e244c8854fe19b52fbc6dfd96f692a0c6dbc2dd8fb0c"
+  }
+}

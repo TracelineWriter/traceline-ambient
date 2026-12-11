@@ -52,9 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let recipe_path = recipe.ok_or("usage: bank RECIPE [--sources DIR] [--out FILE.sf2]")?;
-    let text = std::fs::read_to_string(&recipe_path)?;
-    let recipe =
-        Recipe::parse(&text).map_err(|error| format!("{}: {error}", recipe_path.display()))?;
+    let recipe = Recipe::read(&recipe_path)?;
 
     println!(
         "« {} », from {} source(s) in {}",

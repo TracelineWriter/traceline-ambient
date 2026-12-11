@@ -95,9 +95,9 @@ talks to the sound card: on Linux it needs the ALSA headers
 cargo test -p traceline-ambient
 ```
 
-**The banks of sampled instruments.** They are built, never stored: the
-recipes under `crates/ambient/bank/` name each source, where it is
-fetched, its size and SHA-256, its licence, and what is taken from it.
+**The banks of sampled instruments.** The binary files are not kept in
+Git. The recipes under `crates/ambient/bank/` name each source, where it
+is fetched, its size and SHA-256, its licence, and what is taken from it.
 `fetch.sh` needs `curl` and `tar`, fetches the sources that are missing
 into `target/ambient/bank-sources/`, and builds the bank. A source already
 there is not fetched again, and the builder refuses a file that is not the
@@ -109,8 +109,13 @@ The general bank, a download of 216 MB for a bank of 145 MB:
 crates/ambient/bank/fetch.sh
 ```
 
-It writes `target/ambient/traceline-ambient.sf2`, with the licences and
-credits that must travel with it in a `.notices.txt` beside it.
+It writes `target/ambient/traceline-ambient.sf2`, with the full upstream
+notice in the bank and in a `.notices.txt` beside it. The general bank
+has a [versioned package descriptor and distribution guide][bank-guide];
+preparing the package does not publish it. The detailed bank is not in
+that package.
+
+[bank-guide]: crates/ambient/bank/README.md
 
 The detailed bank, laid over the first when a piece is played. Its one
 source is 1.3 GB once unpacked, for a bank of 780 MB: build it only when

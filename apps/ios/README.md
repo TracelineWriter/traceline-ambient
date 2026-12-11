@@ -43,7 +43,18 @@ installing it, run:
 ```sh
 xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \
   -scheme TracelineAmbient -destination 'generic/platform=iOS' \
-  -derivedDataPath target/ios-device build CODE_SIGNING_ALLOWED=NO
+  -configuration Release -derivedDataPath target/ios-device \
+  build CODE_SIGNING_ALLOWED=NO
+```
+
+Check that the linked bundle reports the release version, not a generator
+or build-setting default:
+
+```sh
+bundle=target/ios-device/Build/Products/Release-iphoneos/TracelineAmbient.app
+version=$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")
+printf 'iPhone bundle version: %s\n' "$version"
+test "$version" = 0.1.0
 ```
 
 ## Install on a paired iPhone
