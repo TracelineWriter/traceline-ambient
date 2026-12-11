@@ -355,7 +355,7 @@ impl Worker {
                                 match &player {
                                     Some(_) if !swaps => {
                                         deferred = true;
-                                        session.display.error = Some("Saved: the parts, the drone or the key changed, and loops are cast once. Stop, then Play to hear it; still playing the version before.".into());
+                                        session.reload_notice(Some("Saved: the parts, the drone or the key changed, and loops are cast once. Stop, then Play to hear it; still playing the version before.".into()));
                                     }
                                     Some(playing) => {
                                         playing.replace_piece(score.piece.clone());
@@ -364,7 +364,7 @@ impl Worker {
                                     None => { session.reload(score); }
                                 }
                             }
-                            Err(error) => session.display.error = Some(error),
+                            Err(error) => session.reload_notice(Some(error)),
                         }
                     }
                 }
@@ -434,21 +434,35 @@ mod tests {
     static OUTPUT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[cfg(target_os = "macos")]
+    const COMPANION: &str = "format 1\n[sound lead]\ncutoff 1700\n";
+
+    #[cfg(target_os = "macos")]
+    fn finder_score(folder: &Path) -> PathBuf {
+        let path = folder.join("evening.tlscore");
+        std::fs::write(
+            &path,
+            "format 1\ntitle Evening\nalbum shared.txt\n[a]\nbars 2\nstrings: [c3 g3 e4]:32\n",
+        )
+        .unwrap();
+        std::fs::write(folder.join("shared.txt"), COMPANION).unwrap();
+        path
+    }
+
+    #[cfg(target_os = "macos")]
     #[test]
     fn finder_retries_a_scanned_companion_that_changes_during_load() {
         let scratch = crate::marker_tests::Scratch::new();
-        let pieces = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces");
-        let path = scratch.0.join("nebula-7.tlscore");
-        let companion = scratch.0.join("nebula-album.txt");
-        std::fs::copy(pieces.join("nebula-7.txt"), &path).unwrap();
-        std::fs::copy(pieces.join("nebula-album.txt"), &companion).unwrap();
+        let path = finder_score(&scratch.0);
+        let companion = scratch.0.join("shared.txt");
         let (_, initial) =
             SourceScan::open(&path, CompanionScope::BesideScore).load(&path, "Choose a score.");
         let initial = initial.unwrap();
         let scan = SourceScan::watch(&path, &initial);
-        let mut edited = std::fs::read_to_string(&companion).unwrap();
-        edited.push_str("\n# Intended companion revision.\n");
-        std::fs::write(&companion, edited).unwrap();
+        std::fs::write(
+            &companion,
+            format!("{COMPANION}\n# Intended companion revision.\n"),
+        )
+        .unwrap();
 
         let (seen, rejected) = scan.load(&path, "Try again.");
         assert!(seen.is_none());
@@ -466,6 +480,54 @@ mod tests {
         assert_eq!(reloaded.path, initial.path);
         assert_ne!(reloaded.identity, initial.identity);
         assert!(!SourceScan::watch(&path, &reloaded).changed(seen.as_ref()));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn finder_watch_warning_does_not_hide_a_replacement_parser_error() {
+        let scratch = crate::marker_tests::Scratch::new();
+        let folder = scratch.0.join("scores");
+        std::fs::create_dir(&folder).unwrap();
+        let score = finder_score(&folder);
+        let worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
+        let opened = worker
+            .send(Command::Open(score.clone(), CompanionScope::BesideScore))
+            .unwrap();
+        until(&worker, |display| {
+            display.revision >= opened && display.state == State::Ready
+        });
+
+        let moved = scratch.0.join("moved");
+        std::fs::rename(&folder, &moved).unwrap();
+        until(&worker, |display| display.finder_watch_warning.is_some());
+
+        let malformed = scratch.0.join("malformed.tlscore");
+        std::fs::write(
+            &malformed,
+            "format 1\nkey d unknown-mode\n[a]\nbars 2\nstrings: [c3 g3 e4]:32\n",
+        )
+        .unwrap();
+        let rejected = worker
+            .send(Command::Open(malformed, CompanionScope::BesideScore))
+            .unwrap();
+        let display = until(&worker, |display| display.revision >= rejected);
+        assert_eq!(display.path.as_ref(), Some(&score));
+        assert!(
+            display
+                .error
+                .as_deref()
+                .is_some_and(|error| error.starts_with("line 2:"))
+        );
+        assert!(
+            display
+                .finder_watch_warning
+                .as_deref()
+                .is_some_and(|warning| warning.contains("original folder"))
+        );
+
+        std::fs::rename(moved, folder).unwrap();
+        let restored = until(&worker, |display| display.finder_watch_warning.is_none());
+        assert_eq!(restored.error, display.error);
     }
 
     fn replay_ready(display: &Display, revision: u64) -> bool {

@@ -886,6 +886,7 @@ impl Render for PlayerWindow {
         messages.extend(self.close_error.clone());
         messages.extend(self.picker_error.clone());
         messages.extend(self.display.error.clone());
+        messages.extend(self.display.finder_watch_warning.clone());
         if messages.is_empty() {
             messages.push("Tab: focus · Enter: activate · Volume: ← → · Ctrl/Cmd+O: open · Solo, then a sound: alone".into());
         }
