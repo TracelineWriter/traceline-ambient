@@ -1,6 +1,23 @@
 use crate::markers::{CaptureContext, Identity, Ledger, SaveWarning};
 use std::path::{Path, PathBuf};
-use traceline_ambient::{CompanionScope, Heard, Piece, Player, PositionReader};
+use traceline_ambient::{Heard, Piece, Player, PositionReader};
+
+#[derive(Clone, Copy)]
+pub enum CompanionScope {
+    AsNamed,
+    #[cfg(target_os = "macos")]
+    BesideScore,
+}
+
+impl CompanionScope {
+    pub fn is_finder(self) -> bool {
+        match self {
+            Self::AsNamed => false,
+            #[cfg(target_os = "macos")]
+            Self::BesideScore => true,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -199,14 +216,22 @@ impl Score {
                 format!("Could not read score folder: {error}. Choose a readable score.")
             })?;
         let path = parent.join(absolute.file_name().ok_or("Choose a score file.")?);
-        // Keep the parser's line-numbered error ahead of a fingerprint failure.
-        let identity = Identity::read(&path, companions);
-        let piece =
-            Piece::open_scoped(&path, companions).map_err(|error| format!("{error}. {advice}"))?;
-        let identity = identity?;
-        if identity != Identity::read(&path, companions)? {
-            return Err("The score or album changed while loading. Open it again to capture its current version.".into());
-        }
+        let (piece, identity) = match companions {
+            CompanionScope::AsNamed => {
+                // Keep the parser's line-numbered error ahead of a fingerprint failure.
+                let identity = Identity::read(&path);
+                let piece = Piece::open(&path).map_err(|error| format!("{error}. {advice}"))?;
+                let identity = identity?;
+                if identity != Identity::read(&path)? {
+                    return Err("The score or album changed while loading. Open it again to capture its current version.".into());
+                }
+                (piece, identity)
+            }
+            #[cfg(target_os = "macos")]
+            CompanionScope::BesideScore => crate::finder_files::FinderFiles::read(&path)
+                .and_then(crate::finder_files::FinderFiles::parse)
+                .map_err(|error| format!("{error}. {advice}"))?,
+        };
         let mut score = Self::from_piece(
             piece,
             path.file_stem()

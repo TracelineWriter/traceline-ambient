@@ -1,4 +1,6 @@
 mod comment;
+#[cfg(target_os = "macos")]
+mod finder_files;
 #[cfg(test)]
 mod marker_tests;
 mod markers;
@@ -1158,7 +1160,7 @@ fn finder_document(urls: &[String]) -> Result<Command, &'static str> {
             path.extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("tlscore"))
         })
-        .map(|path| Command::Open(path, traceline_ambient::CompanionScope::BesideScore))
+        .map(|path| Command::Open(path, session::CompanionScope::BesideScore))
         .ok_or("Open a .tlscore file from Finder, or use Open for an older score.")
 }
 

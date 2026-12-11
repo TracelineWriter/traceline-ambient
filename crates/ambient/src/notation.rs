@@ -1657,45 +1657,6 @@ fn album_named(text: &str) -> Option<(usize, &str)> {
     None
 }
 
-/// How a file open may resolve a score's `album` line.
-#[derive(Clone, Copy)]
-pub enum CompanionScope {
-    /// Resolve from the score's path, including any relative directories named.
-    AsNamed,
-    /// Accept only a filename whose resolved target is beside the score.
-    BesideScore,
-}
-
-impl CompanionScope {
-    fn resolve(self, path: &Path, name: &str) -> Result<PathBuf, String> {
-        match self {
-            Self::AsNamed => Ok(path.with_file_name(name)),
-            Self::BesideScore => companion_beside(path, name),
-        }
-    }
-}
-
-fn companion_beside(path: &Path, name: &str) -> Result<PathBuf, String> {
-    let beside =
-        || format!("the album « {name} » must be a file beside the score: write its filename only");
-    if !Path::new(name).file_name().is_some_and(|file| file == name) {
-        return Err(beside());
-    }
-    let unreadable = |error| format!("the album « {name} » cannot be read: {error}");
-    let folder = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or(Path::new("."))
-        .canonicalize()
-        .map_err(unreadable)?;
-    // Check the resolved target, not only the name written in the score.
-    let album = folder.join(name).canonicalize().map_err(unreadable)?;
-    if album.parent() != Some(folder.as_path()) {
-        return Err(beside());
-    }
-    Ok(album)
-}
-
 enum Block {
     Top,
     Sound(String),
@@ -3401,27 +3362,35 @@ impl Piece {
     /// Reads a piece from its text; see the `notation` module for how it
     /// is written. The error says which line is wrong and why.
     pub fn parse(text: &str) -> Result<Self, PieceError> {
-        Self::read(text, false, &|name| {
+        Self::parse_with_companion(text, |name| {
             Err(format!(
-                "the score needs the companion notation file « {name} »: choose a self-contained score"
+                "the album « {name} » is a file beside the piece, and this piece was read from its text alone: open the piece from its file"
             ))
         })
+    }
+
+    /// Parses text with a caller-provided companion lookup and diagnostic.
+    pub fn parse_with_companion(
+        text: &str,
+        companion: impl Fn(&str) -> Result<String, String>,
+    ) -> Result<Self, PieceError> {
+        Self::read(text, false, &companion)
+    }
+
+    /// Returns the companion named by the text without opening any file.
+    pub fn companion_name(text: &str) -> Option<&str> {
+        album_named(text).map(|(_, name)| name)
     }
 
     /// Reads a piece from a file. Unlike [`Piece::parse`], it can follow
     /// an `album` line to the file the piece shares its motifs and its
     /// sounds with, which is looked for beside the piece.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, PieceError> {
-        Self::open_scoped(path, CompanionScope::AsNamed)
-    }
-
-    /// Reads a piece while restricting which companion paths it can follow.
-    pub fn open_scoped(path: impl AsRef<Path>, scope: CompanionScope) -> Result<Self, PieceError> {
         let path = path.as_ref();
         let whole = |message: String| PieceError { line: 0, message };
         let text = std::fs::read_to_string(path).map_err(|error| whole(error.to_string()))?;
         Self::read(&text, false, &|name| {
-            let album = scope.resolve(path, name)?;
+            let album = path.with_file_name(name);
             std::fs::read_to_string(&album).map_err(|error| {
                 format!("the album « {} » cannot be read: {error}", album.display())
             })
@@ -3431,18 +3400,11 @@ impl Piece {
     /// The files a piece at `path` is made of: itself, and its album if
     /// it names one. For whoever watches a piece for changes.
     pub fn sources(path: impl AsRef<Path>) -> Vec<PathBuf> {
-        Self::sources_scoped(path, CompanionScope::AsNamed)
-    }
-
-    /// Lists only sources allowed by the same scope used for the open.
-    pub fn sources_scoped(path: impl AsRef<Path>, scope: CompanionScope) -> Vec<PathBuf> {
         let path = path.as_ref();
         let mut files = vec![path.to_path_buf()];
         if let Ok(text) = std::fs::read_to_string(path) {
-            if let Some(album) =
-                album_named(&text).and_then(|(_, name)| scope.resolve(path, name).ok())
-            {
-                files.push(album);
+            if let Some(name) = Self::companion_name(&text) {
+                files.push(path.with_file_name(name));
             }
         }
         files
@@ -8082,7 +8044,7 @@ kick: as floor
         // A text alone has no file beside it to look in.
         let alone = Piece::parse(PIECE).unwrap_err();
         assert!(
-            alone.message.contains("choose a self-contained score"),
+            alone.message.contains("open the piece from its file"),
             "{alone}"
         );
         // From a file, the album is looked for beside the piece.

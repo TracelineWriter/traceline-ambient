@@ -1,5 +1,5 @@
 use crate::markers::{Ledger, Marker, Store};
-use crate::session::{Display, Score, Session, State};
+use crate::session::{CompanionScope, Display, Score, Session, State};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -7,8 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime};
 use traceline_ambient::{
-    AmbientConfig, AmbientEngine, CompanionScope, Heard, Piece, PlaybackError, Player,
-    VolumeControl,
+    AmbientConfig, AmbientEngine, Heard, Piece, PlaybackError, Player, VolumeControl,
 };
 
 pub enum Command {
@@ -45,10 +44,23 @@ impl Command {
     }
 }
 
-/// When the score was last saved: the latest of its own file and of the
-/// album it names, so that a theme changed in the album is heard too.
-fn saved(path: &Path, companions: CompanionScope) -> Option<SystemTime> {
-    Piece::sources_scoped(path, companions)
+#[derive(PartialEq, Eq)]
+enum SourceStamp {
+    Manual(SystemTime),
+    #[cfg(target_os = "macos")]
+    Finder(Result<crate::finder_files::Stamp, String>),
+}
+
+fn saved(path: &Path, companions: CompanionScope) -> Option<SourceStamp> {
+    #[cfg(not(target_os = "macos"))]
+    let _ = companions;
+    #[cfg(target_os = "macos")]
+    if companions.is_finder() {
+        return Some(SourceStamp::Finder(
+            crate::finder_files::FinderFiles::read(path).map(|files| files.stamp()),
+        ));
+    }
+    Piece::sources(path)
         .iter()
         .filter_map(|file| {
             std::fs::metadata(file)
@@ -56,6 +68,7 @@ fn saved(path: &Path, companions: CompanionScope) -> Option<SystemTime> {
                 .ok()
         })
         .max()
+        .map(SourceStamp::Manual)
 }
 
 fn start_at(
@@ -132,7 +145,7 @@ impl Worker {
             let mut last_reading = None;
             // What the open score's files were when last read, and whether a
             // saved version is waiting for the stream to stop.
-            let mut seen: Option<SystemTime> = None;
+            let mut seen = None;
             let mut deferred = false;
             loop {
                 let command = receive.recv_timeout(Duration::from_millis(100)).map(|request: Request| {
@@ -275,7 +288,7 @@ impl Worker {
                     let now = saved(&path, companions);
                     let due = (now.is_some() && now != seen) || (deferred && player.is_none());
                     // An editor may still be writing: a file that cannot be read yet is tried again at the next look.
-                    if due && std::fs::read(&path).is_ok() {
+                    if due && (companions.is_finder() || std::fs::read(&path).is_ok()) {
                         seen = now;
                         deferred = false;
                         match Score::read_saying(&path, companions, "Still using the last version that could be read; save again once it is fixed.") {

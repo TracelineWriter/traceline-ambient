@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
-use traceline_ambient::{AmbientConfig, AmbientEngine, CompanionScope, PlaybackPosition};
+use traceline_ambient::{AmbientConfig, AmbientEngine, PlaybackPosition};
 
 pub(crate) struct Scratch(pub PathBuf);
 impl Scratch {
@@ -65,10 +65,7 @@ fn capture_keeps_the_unrounded_piece_clock_and_reproduction_context() {
     assert_eq!(marker.volume, 35);
     assert_eq!(marker.spatial, "stereo");
     assert_eq!(marker.title, "Nebula VII");
-    assert_eq!(
-        marker.identity,
-        Identity::read(&score.path, score.companions).unwrap()
-    );
+    assert_eq!(marker.identity, Identity::read(&score.path).unwrap());
     assert!(marker.section.is_some());
     // At tempo 80, one sixteenth takes 9,000 frames at 48 kHz; 12,345 is in step 1.
     assert_eq!(marker.step, Some(1));
@@ -128,51 +125,80 @@ fn saved_notes_are_separate_and_write_failure_keeps_the_comment_for_retry() {
     );
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn companion_paths_stay_beside_the_opened_score() {
-    let scope = CompanionScope::BesideScore;
+    use crate::{finder_files::FinderFiles, session::CompanionScope};
+    use std::{
+        os::unix::fs::symlink,
+        time::{Duration, SystemTime},
+    };
+
+    const SCORE: &str =
+        "format 1\ntitle Evening\nalbum shared.txt\n[a]\nbars 2\nstrings: [c3 g3 e4]:32\n";
+    const COMPANION: &str = "format 1\n[sound lead]\ncutoff 1700\n";
     let scratch = Scratch::new();
-    let original = score("nebula-7.txt");
-    let [source, album] = traceline_ambient::Piece::sources(&original.path)
-        .try_into()
-        .expect("Nebula VII and its companion");
     let folder = scratch.0.join("scores");
     fs::create_dir(&folder).unwrap();
-    let path = folder.join("nebula-7.tlscore");
-    let text = fs::read_to_string(source).unwrap();
-    let adjacent = folder.join("nebula-album.txt");
-    let outside = scratch.0.join("nebula-album.txt");
-    fs::copy(&album, &adjacent).unwrap();
-    fs::copy(album, &outside).unwrap();
-    fs::write(&path, &text).unwrap();
+    let path = folder.join("evening.tlscore");
+    let alias = folder.join("shared.txt");
+    let adjacent = folder.join("local.txt");
+    let outside = scratch.0.join("shared.txt");
+    fs::write(&path, SCORE).unwrap();
+    fs::write(&adjacent, COMPANION).unwrap();
+    fs::write(&outside, COMPANION.replace("1700", "2100")).unwrap();
+    symlink("local.txt", &alias).unwrap();
+    let scope = CompanionScope::BesideScore;
+    let original = Score::read_opened(&path, scope).unwrap();
+    assert_eq!(original.title, "Evening");
     assert_eq!(
-        Score::read_opened(&path, scope).unwrap().title,
-        "Nebula VII"
+        original.identity.sources,
+        Identity::read(&path).unwrap().sources
     );
-    assert_eq!(Identity::read(&path, scope).unwrap().sources.len(), 2);
 
-    let check_rejected = || {
-        let error = Score::read_opened(&path, scope)
-            .err()
-            .expect("companion is outside the score’s folder");
-        assert!(error.contains("must be a file beside the score"), "{error}");
-        assert_eq!(Identity::read(&path, scope).unwrap().sources.len(), 1);
-    };
+    // The score's timestamp is newer than either companion version.
+    fs::File::open(&path)
+        .unwrap()
+        .set_modified(SystemTime::now() + Duration::from_secs(60))
+        .unwrap();
+    let original_stamp = FinderFiles::read(&path).unwrap().stamp();
+    fs::write(&adjacent, COMPANION.replace("1700", "1900")).unwrap();
+    let scan = FinderFiles::read(&path).unwrap();
+    let edited_stamp = scan.stamp();
+    assert_ne!(original_stamp, edited_stamp);
+    let edited_identity = Identity::read(&path).unwrap();
+
+    fs::remove_file(&alias).unwrap();
+    symlink(&outside, &alias).unwrap();
+    let (_, held_identity) = scan.parse().unwrap();
+    assert_eq!(held_identity, edited_identity);
+    let rejected = FinderFiles::read(&path).unwrap();
+    assert_ne!(edited_stamp, rejected.stamp());
+    let error = rejected.parse().unwrap_err();
+    assert!(
+        error.starts_with("line 3:") && error.contains("beside the score"),
+        "{error}"
+    );
+
+    fs::remove_file(&alias).unwrap();
+    assert!(
+        std::process::Command::new("/usr/bin/mkfifo")
+            .arg(&alias)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let error = FinderFiles::read(&path).unwrap().parse().unwrap_err();
+    assert!(error.contains("regular file beside the score"), "{error}");
+
     fs::write(
         &path,
-        text.replace("album nebula-album.txt", "album ../nebula-album.txt"),
+        SCORE.replace("album shared.txt", "album ../shared.txt"),
     )
     .unwrap();
-    check_rejected();
-    assert_eq!(Score::read(&path).unwrap().title, "Nebula VII");
-
-    #[cfg(unix)]
-    {
-        fs::write(&path, text).unwrap();
-        fs::remove_file(&adjacent).unwrap();
-        std::os::unix::fs::symlink(&outside, &adjacent).unwrap();
-        check_rejected();
-    }
+    let error = FinderFiles::read(&path).unwrap().parse().unwrap_err();
+    assert!(error.contains("beside the score"), "{error}");
+    assert_eq!(Score::read(&path).unwrap().title, "Evening");
 }
 
 #[test]

@@ -187,7 +187,12 @@ pub unsafe extern "C" fn ta_score_parse(
     };
     let parsed = std::str::from_utf8(bytes)
         .map_err(|_| "Save the score as UTF-8 text.".to_owned())
-        .and_then(|text| Piece::parse(text).map_err(|error| error.to_string()));
+        .and_then(|text| {
+            Piece::parse_with_companion(text, |name| {
+                Err(format!("the score needs the companion notation file « {name} »: choose a self-contained score"))
+            })
+            .map_err(|error| error.to_string())
+        });
     match parsed {
         Ok(piece) => {
             let title = display_text(piece.title());
