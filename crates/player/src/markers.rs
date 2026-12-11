@@ -5,7 +5,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
 };
-use traceline_ambient::{Piece, PlaybackPosition};
+use traceline_ambient::{CompanionScope, Piece, PlaybackPosition};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -15,8 +15,8 @@ pub struct Identity {
 }
 
 impl Identity {
-    pub fn read(path: &Path) -> Result<Self, String> {
-        let sources = Piece::sources(path)
+    pub fn read(path: &Path, companions: CompanionScope) -> Result<Self, String> {
+        let sources = Piece::sources_scoped(path, companions)
             .into_iter()
             .map(|source| {
                 fs::read(&source)

@@ -1,6 +1,6 @@
 use crate::markers::{CaptureContext, Identity, Ledger, SaveWarning};
 use std::path::{Path, PathBuf};
-use traceline_ambient::{Heard, Piece, Player, PositionReader};
+use traceline_ambient::{CompanionScope, Heard, Piece, Player, PositionReader};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -152,6 +152,7 @@ pub struct Score {
     pub listen: Vec<String>,
     pub path: PathBuf,
     pub identity: Identity,
+    pub companions: CompanionScope,
 }
 
 impl Score {
@@ -163,15 +164,25 @@ impl Score {
         }
     }
 
+    #[cfg(test)]
     pub fn read(path: &Path) -> Result<Self, String> {
+        Self::read_opened(path, CompanionScope::AsNamed)
+    }
+
+    pub fn read_opened(path: &Path, companions: CompanionScope) -> Result<Self, String> {
         Self::read_saying(
             path,
+            companions,
             "Choose a readable score and keep its album file beside it.",
         )
     }
 
     /// Reads a score; `advice` follows the parser's own error, since what to do next depends on who asked.
-    pub fn read_saying(path: &Path, advice: &str) -> Result<Self, String> {
+    pub fn read_saying(
+        path: &Path,
+        companions: CompanionScope,
+        advice: &str,
+    ) -> Result<Self, String> {
         let absolute = if path.is_absolute() {
             path.to_path_buf()
         } else {
@@ -189,10 +200,11 @@ impl Score {
             })?;
         let path = parent.join(absolute.file_name().ok_or("Choose a score file.")?);
         // Keep the parser's line-numbered error ahead of a fingerprint failure.
-        let identity = Identity::read(&path);
-        let piece = Piece::open(&path).map_err(|error| format!("{error}. {advice}"))?;
+        let identity = Identity::read(&path, companions);
+        let piece =
+            Piece::open_scoped(&path, companions).map_err(|error| format!("{error}. {advice}"))?;
         let identity = identity?;
-        if identity != Identity::read(&path)? {
+        if identity != Identity::read(&path, companions)? {
             return Err("The score or album changed while loading. Open it again to capture its current version.".into());
         }
         let mut score = Self::from_piece(
@@ -203,6 +215,7 @@ impl Score {
         );
         score.path = path;
         score.identity = identity;
+        score.companions = companions;
         Ok(score)
     }
 
@@ -234,6 +247,7 @@ impl Score {
             sections,
             sounds,
             path: PathBuf::new(),
+            companions: CompanionScope::AsNamed,
             identity: Identity {
                 engine: env!("TRACELINE_ENGINE_ID").into(),
                 sources: Vec::new(),

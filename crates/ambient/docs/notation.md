@@ -1138,8 +1138,9 @@ cutoff 1700
 glide 0.09
 ```
 
-A piece names it with an `album` line, before its first block. The file is
-looked for beside the piece:
+A piece names it with an `album` line, before its first block. For scores
+opened from Finder, write the companion's filename only; the file must
+resolve beside the piece:
 
 ```text
 format 1
@@ -1174,9 +1175,10 @@ version; `pieces/nebula-3.txt` does exactly that with the theme of
 `pieces/nebula-1.txt`, both reading `pieces/nebula-album.txt`.
 
 An error in the album is reported at the piece's `album` line, with the
-line of the album it is on. The player watches the album as well as the
-piece: save either and the change is heard. A piece that names an album is
-read from its file, since the album is found beside it.
+line of the album it is on. The desktop player watches the album as well
+as the piece: save either and the change is heard. The iPhone player can
+follow companion files for bundled scores, but not for scores opened from
+Files or **Open…**. Choose a self-contained score for those opens.
 
 ## Sounds
 

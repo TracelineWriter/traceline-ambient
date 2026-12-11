@@ -122,7 +122,10 @@ final class PlayerModel: ObservableObject {
     }
 
     func openDocument(_ result: Result<[URL], Error>) {
-        guard !openingDocument else { return }
+        guard !openingDocument else {
+            documentError = "Another score is still opening. Try opening this file again when it finishes."
+            return
+        }
         let url: URL
         switch result {
         case .success(let urls):
@@ -146,13 +149,15 @@ final class PlayerModel: ObservableObject {
                 self.documentOpen = nil
                 self.openingDocument = false
             }
+            // Selecting a bundled score cancels the result, not a coordinated read already in progress.
             guard !Task.isCancelled else { return }
             switch result {
             case .success(let local):
                 let score = Score(id: UUID().uuidString, title: local.title, local: local)
                 self.replaceSelection(with: Work(score))
             case .failure(let error):
-                self.documentError = error.localizedDescription
+                self.documentError = [error.localizedDescription, self.documentError]
+                    .compactMap { $0 }.joined(separator: "\n")
             }
         }
     }

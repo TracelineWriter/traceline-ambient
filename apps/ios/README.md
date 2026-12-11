@@ -23,8 +23,10 @@ Open one `.tlscore` from Files, or tap **Open…** in the player to choose
 as a document type. An opened score appears stopped; tap **Play** to start
 it. A cancelled picker or unreadable score leaves playback alone. A file
 that needs shared notation names its companion in the error; choose a
-self-contained score instead. The player reads the granted file in place
-and keeps the parsed score in memory, not in the bundled list or a library.
+self-contained score instead. External scores may be up to 1 MiB
+(1,048,576 bytes). An oversized score shows an error without replacing
+playback. The player reads the granted file in place and keeps the parsed
+score in memory, not in the bundled list or a library.
 
 The toolbar's Sample credits button shows the sources and licences for
 the built-in sounds. The player does not open external playlists or ZIP

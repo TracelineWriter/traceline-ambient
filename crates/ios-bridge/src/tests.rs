@@ -83,7 +83,6 @@ fn same_samples(output: &[Vec<f32>; 2], expected: &[f32]) {
 
 #[test]
 fn document_playback_uses_the_validated_score_without_reopening_its_file() {
-    // TRA-76: open a real score stopped, then Play after Files access ends.
     let mut error = std::ptr::null_mut();
     let score = {
         let text = std::fs::read(scores_dir().join("chapel.txt")).unwrap();
@@ -111,15 +110,17 @@ fn document_playback_uses_the_validated_score_without_reopening_its_file() {
 
 #[test]
 fn document_errors_name_the_parser_line_and_the_missing_companion() {
-    // TRA-76: a single granted URL must not resolve an album beside the score.
-    let chapel = std::fs::read_to_string(scores_dir().join("chapel.txt")).unwrap();
-    let malformed = chapel.replace("key d dorian", "key d unknown-mode");
-    let nebula = std::fs::read_to_string(scores_dir().join("nebula-7.txt")).unwrap();
-    for (text, bad_line, detail) in [
-        (&malformed, "key d unknown-mode", "unknown-mode"),
-        (&nebula, "album nebula-album.txt", "nebula-album.txt"),
+    let malformed =
+        "format 1\ntitle Evening\nkey d unknown-mode\n[a]\nbars 2\nstrings: [c3 g3 e4]:32\n";
+    let with_companion = "format 1\nalbum shared.txt\n[a]\nbars 2\nstrings: [c3 g3 e4]:32\n";
+    for (text, line, details) in [
+        (malformed, 3, &["unknown-mode"][..]),
+        (
+            with_companion,
+            2,
+            &["shared.txt", "choose a self-contained score"][..],
+        ),
     ] {
-        let line = text.lines().position(|line| line == bad_line).unwrap() + 1;
         let mut error = std::ptr::null_mut();
         let score = unsafe { ta_score_parse(text.as_ptr(), text.len(), &mut error) };
         assert!(score.is_null(), "the document should not be ready to play");
@@ -132,7 +133,9 @@ fn document_errors_name_the_parser_line_and_the_missing_companion() {
             diagnostic.starts_with(&format!("line {line}:")),
             "{diagnostic}"
         );
-        assert!(diagnostic.contains(detail), "{diagnostic}");
+        for detail in details {
+            assert!(diagnostic.contains(detail), "{diagnostic}");
+        }
     }
 }
 

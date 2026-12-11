@@ -11,7 +11,7 @@ use gpui::{
     Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use session::{Display, State, elapsed};
-use std::{path::PathBuf, sync::mpsc, time::Duration};
+use std::{sync::mpsc, time::Duration};
 use traceline_ambient::Heard;
 use worker::{Command, Worker};
 
@@ -82,7 +82,7 @@ impl PlayerWindow {
     fn new(
         window: &mut Window,
         cx: &mut Context<Self>,
-        documents: mpsc::Receiver<Result<PathBuf, &'static str>>,
+        documents: mpsc::Receiver<Result<Command, &'static str>>,
     ) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -102,7 +102,7 @@ impl PlayerWindow {
         let opened = std::env::args_os()
             .nth(1)
             .filter(|path| !path.to_string_lossy().starts_with('-'))
-            .and_then(|path| worker.as_ref()?.send(Command::Open(path.into())).ok());
+            .and_then(|path| worker.as_ref()?.send(Command::open(path.into())).ok());
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| {
             weak.update(cx, |view, cx| {
@@ -124,7 +124,9 @@ impl PlayerWindow {
                     if quit::take_request() {
                         view.begin_exit(quit::Target::Application, cx);
                     }
-                    if let Ok(document) = documents.try_recv() {
+                    if let Ok(document) = documents.try_recv()
+                        && !view.exit.application_pending()
+                    {
                         view.open_document(document, cx);
                     }
                     let mut disconnected = false;
@@ -448,7 +450,7 @@ impl PlayerWindow {
         self.exit_check |= matches!(
             &command,
             Command::Flush
-                | Command::Open(_)
+                | Command::Open(..)
                 | Command::Mark { .. }
                 | Command::Note { .. }
                 | Command::RetrySave
@@ -471,14 +473,11 @@ impl PlayerWindow {
         accepted
     }
 
-    fn open_document(&mut self, document: Result<PathBuf, &'static str>, cx: &mut Context<Self>) {
-        if self.exit.application_pending() {
-            return;
-        }
+    fn open_document(&mut self, document: Result<Command, &'static str>, cx: &mut Context<Self>) {
         match document {
-            Ok(path) => {
+            Ok(command) => {
                 self.picker_error = None;
-                self.send(Command::Open(path), cx);
+                self.send(command, cx);
             }
             Err(error) => {
                 self.picker_error = Some(error.into());
@@ -510,7 +509,7 @@ impl PlayerWindow {
                 match result {
                     Ok(Ok(Some(paths))) => {
                         if let [path] = paths.as_slice() {
-                            view.open_document(Ok(path.clone()), cx);
+                            view.open_document(Ok(Command::open(path.clone())), cx);
                         }
                     }
                     Ok(Ok(None)) => {}
@@ -1147,17 +1146,19 @@ impl Render for PlayerWindow {
 }
 
 #[cfg(target_os = "macos")]
-fn finder_document(urls: &[String]) -> Result<PathBuf, &'static str> {
+fn finder_document(urls: &[String]) -> Result<Command, &'static str> {
     let [url] = urls else {
         return Err("Open one score at a time.");
     };
     url::Url::parse(url)
         .ok()
+        .filter(|url| url.scheme() == "file")
         .and_then(|url| url.to_file_path().ok())
         .filter(|path| {
             path.extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("tlscore"))
         })
+        .map(|path| Command::Open(path, traceline_ambient::CompanionScope::BesideScore))
         .ok_or("Open a .tlscore file from Finder, or use Open for an older score.")
 }
 

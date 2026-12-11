@@ -7,11 +7,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime};
 use traceline_ambient::{
-    AmbientConfig, AmbientEngine, Heard, Piece, PlaybackError, Player, VolumeControl,
+    AmbientConfig, AmbientEngine, CompanionScope, Heard, Piece, PlaybackError, Player,
+    VolumeControl,
 };
 
 pub enum Command {
-    Open(PathBuf),
+    Open(PathBuf, CompanionScope),
     Play,
     Resume,
     Stop,
@@ -38,10 +39,16 @@ pub enum Command {
     Quit,
 }
 
+impl Command {
+    pub fn open(path: PathBuf) -> Self {
+        Self::Open(path, CompanionScope::AsNamed)
+    }
+}
+
 /// When the score was last saved: the latest of its own file and of the
 /// album it names, so that a theme changed in the album is heard too.
-fn saved(path: &Path) -> Option<SystemTime> {
-    Piece::sources(path)
+fn saved(path: &Path, companions: CompanionScope) -> Option<SystemTime> {
+    Piece::sources_scoped(path, companions)
         .iter()
         .filter_map(|file| {
             std::fs::metadata(file)
@@ -132,11 +139,11 @@ impl Worker {
                     session.display.revision = request.revision;
                     request.command
                 });
-                let notes_changed = matches!(&command, Ok(Command::Open(_) | Command::Mark { .. } | Command::Note { .. } | Command::RetrySave));
+                let notes_changed = matches!(&command, Ok(Command::Open(..) | Command::Mark { .. } | Command::Note { .. } | Command::RetrySave));
                 match command {
-                    Ok(Command::Open(path)) => {
-                        let stamp = saved(&path);
-                        let result = Score::read(&path);
+                    Ok(Command::Open(path, companions)) => {
+                        let stamp = saved(&path, companions);
+                        let result = Score::read_opened(&path, companions);
                         if result.is_ok() {
                             session.display.state = State::Stopping;
                             let _ = updates.try_send(session.display.clone());
@@ -262,14 +269,16 @@ impl Worker {
                         if let Some(old) = player.take() { old.stop(); }
                     }
                 }
-                if let Some(path) = session.display.path.clone() {
-                    let now = saved(&path);
+                if let Some(score) = &session.score {
+                    let path = score.path.clone();
+                    let companions = score.companions;
+                    let now = saved(&path, companions);
                     let due = (now.is_some() && now != seen) || (deferred && player.is_none());
                     // An editor may still be writing: a file that cannot be read yet is tried again at the next look.
                     if due && std::fs::read(&path).is_ok() {
                         seen = now;
                         deferred = false;
-                        match Score::read_saying(&path, "Still using the last version that could be read; save again once it is fixed.") {
+                        match Score::read_saying(&path, companions, "Still using the last version that could be read; save again once it is fixed.") {
                             Ok(score) => {
                                 // Loops are cast once, when a piece starts: such a change waits for the next Play.
                                 let swaps = session.score.as_ref().is_none_or(|old| !score.piece.is_generated() && score.piece.keeps_loops_of(&old.piece));
@@ -382,7 +391,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         until(&worker, |display| display.state == State::Ready);
         let mut marker = crate::marker_tests::capture(&Score::read(&path).unwrap());
         let id = marker.id;
@@ -539,7 +548,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         until(&worker, |display| display.state == State::Ready);
         let mut marker = crate::marker_tests::capture(&Score::read(&path).unwrap());
         marker.note = "saved before exit".into();
@@ -591,7 +600,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         until(&worker, |display| display.state == State::Ready);
         let marker = crate::marker_tests::capture(&Score::read(&path).unwrap());
         let id = marker.id;
@@ -696,7 +705,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         let clean = until(&worker, |display| display.state == State::Ready);
         let score = Score::read(&path).unwrap();
         let mut marker = crate::marker_tests::capture(&score);
@@ -799,7 +808,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         until(&worker, |display| display.state == State::Ready);
         let score = Score::read(&path).unwrap();
         let mut marker = crate::marker_tests::capture(&score);
@@ -866,7 +875,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         until(&worker, |display| display.state == State::Ready);
         let score = Score::read(&path).unwrap();
         let mut marker = crate::marker_tests::capture(&score);
@@ -913,7 +922,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         let first = until(&worker, |display| display.state == State::Ready);
         let refresh = until(&worker, |display| display.state == State::Ready);
         assert!(Arc::ptr_eq(&first.ledger, &refresh.ledger));
@@ -942,7 +951,7 @@ mod tests {
         let text = std::fs::read_to_string(source).unwrap();
         let path = scratch.0.join("attic.txt");
         std::fs::write(&path, &text).unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         let ready = until(&worker, |display| display.state == State::Ready);
         assert_eq!(ready.title, "Attic");
         let revision = worker.send(Command::Loop(Some(1))).unwrap();
@@ -1001,7 +1010,7 @@ mod tests {
                 store.save(&path, &mut ledger);
             }
             let mut worker = Worker::start_with_store(Store::at(root.clone())).unwrap();
-            worker.send(Command::Open(path.clone())).unwrap();
+            worker.send(Command::open(path.clone())).unwrap();
             until(&worker, |display| display.state == State::Ready);
             if case == "conflicting" {
                 let store = Store::at(root.clone());
@@ -1051,7 +1060,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         until(&worker, |display| display.state == State::Ready);
         worker.send(Command::Volume(0)).unwrap();
         worker.send(Command::Play).unwrap();
@@ -1148,7 +1157,7 @@ mod tests {
             .join("../ambient/pieces/nebula-7.txt")
             .canonicalize()
             .unwrap();
-        worker.send(Command::Open(path.clone())).unwrap();
+        worker.send(Command::open(path.clone())).unwrap();
         until(&worker, |display| display.state == State::Ready);
         worker.send(Command::Play).unwrap();
         let playing = until(&worker, |display| {
@@ -1255,7 +1264,7 @@ mod tests {
         let mut worker = Worker::start_with_store(Store::at(scratch.0.join("notes"))).unwrap();
         let pieces = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces");
         worker
-            .send(Command::Open(pieces.join("nebula-7.txt")))
+            .send(Command::open(pieces.join("nebula-7.txt")))
             .unwrap();
         let ready = until(&worker, |display| display.state == State::Ready);
         assert_eq!(ready.title, "Nebula VII");
@@ -1275,7 +1284,7 @@ mod tests {
         window.refresh_playback(playing.clone());
         assert_eq!(window.volume, 35);
         worker
-            .send(Command::Open(pieces.join("nebula-7.txt/missing.txt")))
+            .send(Command::open(pieces.join("nebula-7.txt/missing.txt")))
             .unwrap();
         let failed = until(&worker, |display| display.error.is_some());
         assert_eq!(failed.title, "Nebula VII");
@@ -1289,7 +1298,7 @@ mod tests {
         assert_eq!(restarted.seconds, 0);
         assert_eq!(restarted.volume, 35);
         worker
-            .send(Command::Open(pieces.join("chapel.txt")))
+            .send(Command::open(pieces.join("chapel.txt")))
             .unwrap();
         let replaced = until(&worker, |display| display.title == "Chapel");
         assert_eq!(replaced.state, State::Ready);

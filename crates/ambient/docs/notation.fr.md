@@ -1206,8 +1206,9 @@ cutoff 1700
 glide 0.09
 ```
 
-Un morceau le nomme par une ligne `album`, avant son premier bloc. Le
-fichier est cherché à côté du morceau :
+Un morceau le nomme par une ligne `album`, avant son premier bloc. Pour
+un morceau ouvert depuis le Finder, indiquez seulement le nom du fichier
+compagnon. Le fichier doit se trouver à côté du morceau :
 
 ```text
 format 1
@@ -1245,10 +1246,11 @@ exactement cela avec le thème de `pieces/nebula-1.txt`, tous deux lisant
 `pieces/nebula-album.txt`.
 
 Une erreur dans l'album est signalée à la ligne `album` du morceau, avec
-la ligne de l'album où elle se trouve. Le lecteur surveille l'album autant
-que le morceau : enregistrez l'un ou l'autre et le changement s'entend. Un
-morceau qui nomme un album se lit depuis son fichier, puisque l'album est
-cherché à côté de lui.
+la ligne de l'album où elle se trouve. Le lecteur de bureau surveille
+l'album autant que le morceau : enregistrez l'un ou l'autre et le
+changement s'entend. Sur iPhone, le lecteur peut lire les compagnons des
+morceaux fournis, mais pas ceux des morceaux ouverts depuis Fichiers ou
+**Open…**. Choisissez un morceau autonome pour ces ouvertures.
 
 ## Les sons
 

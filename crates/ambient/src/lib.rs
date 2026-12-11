@@ -130,7 +130,7 @@ mod wear;
 pub use atmosphere::{Atmosphere, Place};
 pub use engine::{AmbientConfig, AmbientEngine, PartLevel, Spatial, Style, Tracks};
 pub use heard::Heard;
-pub use notation::PieceError;
+pub use notation::{CompanionScope, PieceError};
 pub use piece::{
     AddedNote, Bite, ComesRound, DrumKit, Ending, Held, Lfo, LfoShape, OffChord, Pass, Passage,
     Patch, Piece, Round, Singer, Sounds, Table, Vowel, Wave,
