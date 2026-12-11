@@ -6,7 +6,7 @@ It is not the upstream SoundFont and does not include the separate
 piano made by `detailed.txt`. Neither the input nor the built bank
 belongs in Git.
 
-[`soundfont-v1.0.0.json`](soundfont-v1.0.0.json) pins the first package.
+[`soundfont-v0.1.0.json`](soundfont-v0.1.0.json) pins the first package.
 The recipe SHA-256 identifies the exact revision of the selection; the
 release tag identifies the source commit with the builder and notice.
 The descriptor gives the exact byte count and SHA-256 of both assets.
