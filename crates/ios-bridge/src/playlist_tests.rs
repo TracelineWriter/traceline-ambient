@@ -141,6 +141,8 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
     // The iOS release plan requires the authored passes, 12-second fades,
     // finite end, and the same output as an offline run before transport.
     for (name, count, passes) in WORKS {
+        // Measure the shortest whole work at the app rate. The longer
+        // works also compare every frame, at a lower rate to bound runtime.
         let rate = if name == "blazing-rides" {
             48_000
         } else {
@@ -176,6 +178,7 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
         let mut right = vec![0.0; 4096];
         let mut reference = vec![0.0; 8192];
         let mut position = 0;
+        let budget = Duration::from_secs_f64(256.0 / f64::from(rate));
         let mut worst_overlap = Duration::ZERO;
         let mut over_budget = 0;
         let mut overlap_blocks = 0;
@@ -222,7 +225,7 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
             if in_overlap && count == 256 {
                 overlap_blocks += 1;
                 worst_overlap = worst_overlap.max(elapsed);
-                over_budget += usize::from(elapsed.as_secs_f64() > 256.0 / f64::from(rate));
+                over_budget += usize::from(elapsed > budget);
             }
             offline.render(&mut reference[..count * 2]);
             let stop = position + count as u64;
@@ -282,7 +285,13 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
         assert!(left[..511].iter().chain(&right[..511]).all(|s| *s == 0.0));
         assert_eq!(unsafe { ta_player_frames(player.0) }, end);
         assert!(overlap_blocks > 0);
-        println!("{name}: {end} stereo frames bit-identical at {rate} Hz, seed {SEED}; zero heap operations in render; silent after end; {overlap_blocks} 256-frame overlap blocks, longest {worst_overlap:?}, {over_budget} over the 5.33 ms budget (host, not device)");
+        let boundary = if rate == 48_000 {
+            "app rate"
+        } else {
+            "comparison rate"
+        };
+        let budget_ms = budget.as_secs_f64() * 1_000.0;
+        println!("{name}: {end} stereo frames bit-identical at {rate} Hz ({boundary}), seed {SEED}; zero heap operations in render; silent after end; {overlap_blocks} 256-frame overlap blocks, longest {worst_overlap:?}, {over_budget} over the {budget_ms:.2} ms budget (host, not device)");
     }
 }
 
