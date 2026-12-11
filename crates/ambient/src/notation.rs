@@ -81,6 +81,8 @@ use crate::rng::Rng;
 use crate::score::{Contour, DroneLayer, Figure, Part, Score};
 use crate::tuning::Tuning;
 use crate::variation::{self, Ground, Tone, TAKES};
+use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -534,14 +536,13 @@ fn degree_written(body: &str) -> Option<(i32, i32)> {
 }
 
 /// Adds what one line says to a motif.
-fn motif_line(notes: &mut Vec<MotifNote>, text: &str) -> Read<()> {
-    let mut length: usize = notes.iter().map(|note| note.steps.0).sum();
+fn motif_line(notes: &mut Vec<MotifNote>, length: &mut usize, text: &str) -> Read<()> {
     for token in tokens(text)? {
         if token == "|" {
             if !length.is_multiple_of(BAR * CUT) {
                 return Err(format!(
                     "the bar before this | has {} steps, not {BAR}",
-                    Length(length % (BAR * CUT)).said()
+                    Length(*length % (BAR * CUT)).said()
                 ));
             }
             continue;
@@ -567,7 +568,7 @@ fn motif_line(notes: &mut Vec<MotifNote>, text: &str) -> Read<()> {
             velocity,
             slide,
         });
-        length += steps.0;
+        *length += steps.0;
     }
     Ok(())
 }
@@ -587,14 +588,12 @@ impl Motifs {
     fn changed(
         &self,
         name: &str,
+        written: &[MotifNote],
         changes: &[&str],
         in_degrees: Option<&str>,
         limited: bool,
     ) -> Read<Vec<MotifNote>> {
-        let mut notes: Vec<MotifNote> = self
-            .find(name)
-            .ok_or_else(|| format!("there is no motif called « {name} »"))?
-            .to_vec();
+        let mut notes = written.to_vec();
         let no_key = |why: &str| {
             format!(
                 "« {name} » {why}, and the piece does not say its key: add a line such as « key d minor » at the top, before the motif is used"
@@ -694,12 +693,7 @@ impl Motifs {
                 "slower" => {
                     for note in &mut notes {
                         if limited {
-                            note.steps.0 = note
-                                .steps
-                                .0
-                                .checked_mul(2)
-                                .filter(|steps| *steps <= MOST_BARS * BAR * CUT)
-                                .ok_or(COMPLEX_DOCUMENT)?;
+                            note.steps.0 = note.steps.0.checked_mul(2).ok_or(COMPLEX_DOCUMENT)?;
                         } else {
                             note.steps.0 *= 2;
                         }
@@ -1262,7 +1256,18 @@ impl Draft {
                 } else {
                     None
                 };
-                let notes = motifs.changed(token, &changes, in_degrees, budget.0.is_some())?;
+                let limited = budget.0.is_some();
+                let notes = motifs.changed(token, written_notes, &changes, in_degrees, limited)?;
+                if limited {
+                    // A later transform can shorten a motif before it reaches the track.
+                    let left = (MOST_BARS * BAR * CUT)
+                        .saturating_sub(self.length.saturating_mul(CUT / self.fine));
+                    notes.iter().try_fold(left, |left, note| {
+                        left.checked_sub(note.steps.0).ok_or_else(|| {
+                            format!("« {token} » makes this track longer than {MOST_BARS} bars: shorten the motif or split the section")
+                        })
+                    })?;
+                }
                 // A degree is the same note of both scales only if they
                 // have as many: the fifth of five notes is not a fifth.
                 if let (Some(scale), Some(key)) = (scale, motifs.key) {
@@ -3459,11 +3464,16 @@ impl Piece {
 
     /// Parses externally opened documents with a score expansion budget.
     /// The caller decides which companion text, if any, is available.
-    pub fn parse_document(
+    pub fn parse_document<'a>(
         text: &str,
-        companion: impl Fn(&str) -> Result<String, String>,
+        companion: impl Fn(&str) -> Result<&'a str, String>,
     ) -> Result<Self, PieceError> {
-        Self::read_budgeted(text, false, &companion, ParseBudget(Some(DOCUMENT_ITEMS)))
+        Self::read_budgeted(
+            text,
+            false,
+            |name| companion(name).map(Cow::Borrowed),
+            ParseBudget(Some(DOCUMENT_ITEMS)),
+        )
     }
 
     /// Returns the companion named by the text without opening any file.
@@ -3503,13 +3513,18 @@ impl Piece {
     /// groove must then say everything, since it is where the other
     /// grooves find what they leave out.
     pub(crate) fn read(text: &str, shipped: bool, album: Album) -> Result<Self, PieceError> {
-        Self::read_budgeted(text, shipped, album, ParseBudget(None))
+        Self::read_budgeted(
+            text,
+            shipped,
+            |name| album(name).map(Cow::Owned),
+            ParseBudget(None),
+        )
     }
 
-    fn read_budgeted(
+    fn read_budgeted<'a>(
         text: &str,
         shipped: bool,
-        album: Album,
+        album: impl Fn(&str) -> Result<Cow<'a, str>, String>,
         mut budget: ParseBudget,
     ) -> Result<Self, PieceError> {
         let mut title = String::new();
@@ -3529,6 +3544,7 @@ impl Piece {
         let mut piece_key: Option<(i32, Scale)> = None;
         let mut groove: Option<RulesDraft> = None;
         let mut motifs = Motifs::default();
+        let mut motif_length = 0;
         let mut swing: Option<f64> = None;
         let mut level = 1.0f32;
         let mut clip = 0.0f32;
@@ -3719,6 +3735,7 @@ impl Piece {
                         return Err(fail(format!("there are two motifs called « {motif} »")));
                     }
                     motifs.named.push((motif.to_string(), line, Vec::new()));
+                    motif_length = 0;
                     block = Block::Motif;
                 } else if name == "drone" {
                     block = Block::Drone;
@@ -3795,7 +3812,7 @@ impl Piece {
                     .last_mut()
                     .expect("a motif block has a motif")
                     .2;
-                motif_line(notes, content).map_err(fail)?;
+                motif_line(notes, &mut motif_length, content).map_err(fail)?;
                 continue;
             }
 
@@ -4630,7 +4647,13 @@ impl Piece {
                         .into(),
             });
         }
-        let named = |name: &str| sections.iter().position(|section| section.name == name);
+        let mut section_indexes = BTreeMap::new();
+        for (index, section) in sections.iter().enumerate() {
+            section_indexes
+                .entry(section.name.as_str())
+                .or_insert(index);
+        }
+        let named = |name: &str| section_indexes.get(name).copied();
 
         // The order the sections are played in: the play line if there is
         // one, and otherwise each section once, as written.
@@ -4646,6 +4669,7 @@ impl Piece {
                     message,
                 };
                 let mut order = Vec::new();
+                let mut named_in_play = vec![false; sections.len()];
                 for place in written.split(|c: char| c.is_whitespace() || c == ',') {
                     if place.is_empty() {
                         continue;
@@ -4667,11 +4691,13 @@ impl Piece {
                     };
                     let mut choices = Vec::new();
                     for name in names.split('|') {
-                        choices.push(named(name).ok_or_else(|| {
+                        let index = named(name).ok_or_else(|| {
                             fail(format!(
                                 "play names « {name} », which is not a section of the piece"
                             ))
-                        })?);
+                        })?;
+                        named_in_play[index] = true;
+                        choices.push(index);
                     }
                     budget
                         .charge(|| times.saturating_mul(choices.len() + 1))
@@ -4691,7 +4717,7 @@ impl Piece {
                 // A section written and never played is a slip more often
                 // than a draft.
                 for (index, section) in sections.iter().enumerate() {
-                    if !order.iter().any(|slot| slot.choices.contains(&index)) {
+                    if !named_in_play[index] {
                         return Err(fail(format!(
                             "section « {} » is never played: add it to the play line or remove it",
                             section.name
@@ -4825,7 +4851,6 @@ impl Piece {
 mod tests {
     use super::*;
 
-    // The score-opening review chose a limit for the new routes, not for manual parsing.
     #[test]
     fn document_limits_expanded_play_order_without_changing_manual_parsing() {
         let score = format!(
@@ -4841,7 +4866,6 @@ mod tests {
         );
     }
 
-    // The score-opening review requires the limit to cover expansion, not just written text.
     #[test]
     fn document_budget_counts_section_copies_track_copies_and_varied_takes() {
         let section = "format 1\ntitle Evening\n[a]\nbars 2\nlead: a4:16 g4:16\n[b]\n";
@@ -4851,11 +4875,29 @@ mod tests {
         for (text, limit, line) in [(&*like, 34, 7), (&*borrowed, 41, 8), (varied, 125, 5)] {
             assert!(Piece::parse(text).is_ok());
             let error =
-                Piece::read_budgeted(text, false, &|_| unreachable!(), ParseBudget(Some(limit)))
+                Piece::read_budgeted(text, false, |_| unreachable!(), ParseBudget(Some(limit)))
                     .unwrap_err();
             assert_eq!(error.line, line, "{text}");
             assert_eq!(error.message, COMPLEX_DOCUMENT);
         }
+    }
+
+    #[test]
+    fn document_checks_motif_duration_after_cancelling_transforms() {
+        let score = format!(
+            "format 1\n[motif call]\na4:8\ng4:8 |\n[verse]\nbars 1\nlead: call {}{}\n",
+            "slower ".repeat(14),
+            "faster ".repeat(14),
+        );
+        let piece = Piece::parse_document(&score, |_| unreachable!()).unwrap();
+        let marks = &piece.sections[0].tracks[0].versions[0].marks;
+        assert_eq!(
+            marks
+                .iter()
+                .map(|mark| (mark.at, mark.steps))
+                .collect::<Vec<_>>(),
+            [(0, 8), (8, 8)]
+        );
     }
 
     #[test]
