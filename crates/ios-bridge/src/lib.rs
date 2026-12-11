@@ -3,6 +3,7 @@
 
 use std::{
     cell::UnsafeCell,
+    ffi::{c_char, CStr},
     slice,
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -69,22 +70,21 @@ impl Render {
 }
 
 /// # Safety
-/// `score` must address `length` readable bytes until this call returns.
+/// A non-null `path` must point to a readable NUL-terminated string for this call.
 #[no_mangle]
-pub unsafe extern "C" fn ta_player_create(
-    score: *const u8,
-    length: usize,
+pub unsafe extern "C" fn ta_player_open(
+    path: *const c_char,
     rate: u32,
     seed: u64,
     fade_frames: u32,
 ) -> *mut TAPlayer {
-    if score.is_null() || length > isize::MAX as usize || !(8_000..=384_000).contains(&rate) {
+    if path.is_null() || !(8_000..=384_000).contains(&rate) {
         return std::ptr::null_mut();
     }
-    let Ok(text) = std::str::from_utf8(unsafe { slice::from_raw_parts(score, length) }) else {
+    let Ok(path) = (unsafe { CStr::from_ptr(path) }).to_str() else {
         return std::ptr::null_mut();
     };
-    let Ok(piece) = Piece::parse(text) else {
+    let Ok(piece) = Piece::open(path) else {
         return std::ptr::null_mut();
     };
     let config = AmbientConfig {
@@ -167,7 +167,7 @@ pub unsafe extern "C" fn ta_player_render(
 }
 
 /// # Safety
-/// `player` must be null or a live handle from `ta_player_create`. No calls
+/// `player` must be null or a live handle from `ta_player_open`. No calls
 /// may be in flight or start after entering this function.
 #[no_mangle]
 pub unsafe extern "C" fn ta_player_destroy(player: *mut TAPlayer) {

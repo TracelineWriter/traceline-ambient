@@ -318,7 +318,7 @@ final class PlayerModel: ObservableObject {
         remote.playCommand.isEnabled = state == .paused && !interruptionInProgress
         remote.pauseCommand.isEnabled = state == .playing || resumeAfterInterruption || playAfterDrain
         MPNowPlayingInfoCenter.default().nowPlayingInfo = state == .stopped ? nil : [
-            MPMediaItemPropertyTitle: score.rawValue,
+            MPMediaItemPropertyTitle: score.title,
             MPMediaItemPropertyArtist: "Traceline Ambient",
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
             MPNowPlayingInfoPropertyPlaybackRate: state == .playing ? 1.0 : 0.0,

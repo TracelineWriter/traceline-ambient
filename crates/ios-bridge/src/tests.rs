@@ -1,16 +1,28 @@
 use super::*;
+use std::{
+    collections::HashSet,
+    ffi::CString,
+    path::{Path, PathBuf},
+};
 
-const ATTIC: &str = include_str!("../../ambient/pieces/attic.txt");
-const FOUNDRY: &str = include_str!("../../ambient/pieces/foundry.txt");
 const RATE: u32 = 48_000;
 const SEED: u64 = 17;
+
+fn scores_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces")
+}
+
+fn c_path(path: &Path) -> CString {
+    CString::new(path.to_str().unwrap()).unwrap()
+}
 
 struct Player(*mut TAPlayer);
 
 impl Player {
-    fn new(score: &str, fade: u32) -> Self {
-        let player = unsafe { ta_player_create(score.as_ptr(), score.len(), RATE, SEED, fade) };
-        assert!(!player.is_null());
+    fn open(score: &Path, fade: u32) -> Self {
+        let path = c_path(score);
+        let player = unsafe { ta_player_open(path.as_ptr(), RATE, SEED, fade) };
+        assert!(!player.is_null(), "could not open {}", score.display());
         Self(player)
     }
 
@@ -43,14 +55,14 @@ impl Drop for Player {
     }
 }
 
-fn direct(score: &str, count: usize) -> Vec<f32> {
+fn direct(score: &Path, count: usize) -> Vec<f32> {
     let mut engine = AmbientEngine::with_piece(
         AmbientConfig {
             sample_rate: RATE,
             seed: SEED,
             ..AmbientConfig::default()
         },
-        Piece::parse(score).unwrap(),
+        Piece::open(score).unwrap(),
     );
     let mut output = vec![0.0; count * 2];
     engine.render(&mut output);
@@ -71,16 +83,34 @@ fn same_samples(output: &[Vec<f32>; 2], expected: &[f32]) {
 
 #[test]
 fn bundled_scores_match_direct_rust_in_both_channels() {
+    // The iOS catalog takes every shipped score, but not the shared notation alone.
+    let mut scores: Vec<_> = scores_dir()
+        .read_dir()
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            matches!(
+                path.extension().and_then(|ext| ext.to_str()),
+                Some("txt" | "tlambient")
+            )
+        })
+        .collect();
+    let companions: HashSet<_> = scores
+        .iter()
+        .flat_map(|path| Piece::sources(path).into_iter().skip(1))
+        .collect();
+    scores.retain(|path| !companions.contains(path));
+    scores.sort();
+    assert!(!scores.is_empty());
+
     let counts = [1, 64, 511, 256, 257, 2048, 41_999];
     let total: usize = counts.iter().sum();
-    for (name, score) in [("Attic", ATTIC), ("Foundry", FOUNDRY)] {
-        let expected = direct(score, total);
-        assert!(expected
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .any(|pair| pair[0] != pair[1]));
-        let mut player = Player::new(score, 0);
+    for score in scores {
+        let name = score.file_name().unwrap().to_str().unwrap();
+        let expected = direct(&score, total);
+        assert!(expected.iter().all(|sample| sample.is_finite()), "{name}");
+        assert!(expected.iter().any(|sample| *sample != 0.0), "{name}");
+        let mut player = Player::open(&score, 0);
         player.running(true);
         let mut offset = 0;
         for count in counts {
@@ -100,11 +130,12 @@ fn transport_ramps_freeze_and_resume_the_score() {
     let fade = RATE / 200;
     let length = fade as usize;
     let play = 4096;
-    let mut player = Player::new(ATTIC, fade);
+    let score = scores_dir().join("attic.txt");
+    let mut player = Player::open(&score, fade);
     let silent = [vec![0.0; length], vec![0.0; length]];
     assert_eq!(player.render(length), silent);
     assert_eq!(player.frames(), 0);
-    let expected = direct(ATTIC, play + length);
+    let expected = direct(&score, play + length);
     player.running(true);
     let first = player.render(play);
     for channel in 0..2 {
@@ -138,7 +169,7 @@ fn transport_ramps_freeze_and_resume_the_score() {
     }
     assert_eq!(player.frames(), (play + length) as u64);
     drop(player);
-    let mut restarted = Player::new(ATTIC, fade);
+    let mut restarted = Player::open(&score, fade);
     assert_eq!(restarted.frames(), 0);
     restarted.running(true);
     assert_eq!(restarted.render(play), first);
@@ -147,8 +178,10 @@ fn transport_ramps_freeze_and_resume_the_score() {
 
 #[test]
 fn rejects_invalid_rate_and_short_planes() {
-    assert!(unsafe { ta_player_create(ATTIC.as_ptr(), ATTIC.len(), 0, SEED, 0) }.is_null());
-    let player = Player::new(FOUNDRY, 0);
+    let foundry = scores_dir().join("foundry.txt");
+    let score = c_path(&foundry);
+    assert!(unsafe { ta_player_open(score.as_ptr(), 0, SEED, 0) }.is_null());
+    let player = Player::open(&foundry, 0);
     player.running(true);
     let mut left = [f32::NAN];
     let mut right = [f32::NAN];

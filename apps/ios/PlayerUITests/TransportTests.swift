@@ -91,6 +91,24 @@ final class TransportTests: XCTestCase {
         app.terminate()
     }
 
+    func testBundledAlbumPartPlays() throws {
+        // A released album part must play with its shared notation from the bundle.
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments += ["--observe-mixer"]
+        app.launch()
+
+        let title = "Blazing Rides I: the oath"
+        app.buttons["score-blazing-rides-1"].tap()
+        assertScreen(score: title, state: "Stopped", seconds: 0)
+        keep("Album part selected")
+        app.buttons["play"].tap()
+        assertScreen(score: title, state: "Playing")
+        waitUntil("The album part advances") { self.seconds > 0 }
+        _ = try requireSignal(after: 0)
+        keep("Album part playing")
+    }
+
     private func assertScreen(score: String, state: String, seconds expected: Int? = nil,
                               file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(app.staticTexts["selected-score"].label, score, file: file, line: line)
