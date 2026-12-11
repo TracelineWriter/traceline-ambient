@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/ambient", "crates/player"]
+members = ["crates/ambient", "crates/player", "crates/ios-bridge"]
 default-members = ["crates/ambient"]
 
 [workspace.package]

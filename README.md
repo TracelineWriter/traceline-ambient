@@ -89,6 +89,12 @@ requiring the optional Metal Toolchain component. The app needs Rust
 README for setup, uninstall instructions and validation limits. Building
 the engine alone does not build the window or add its dependencies.
 
+## iPhone player prototype
+
+The [iPhone player](apps/ios/README.md) plays the bundled Attic and Foundry
+scores with SwiftUI transport controls and the same Rust engine. The guide
+covers the arm64 Simulator and unsigned iPhone builds.
+
 ## Listening
 
 Rust 1.91 or later. Everything below is run from the root of this

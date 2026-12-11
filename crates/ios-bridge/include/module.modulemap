@@ -1,0 +1,4 @@
+module TracelineAmbientBridge {
+    header "TracelineAmbient.h"
+    export *
+}

@@ -1,0 +1,71 @@
+# iPhone player prototype
+
+The iOS 17 and later prototype plays the bundled Attic and Foundry scores
+with the same Rust engine as the desktop player. It opens stopped. Pick a
+score, then tap Play; Pause holds the position and Stop clears it. Picking
+another score stops playback without starting the new score. The toolbar's
+Sample credits button shows the sources and licences for the built-in sounds.
+There is no Files import, playlist, network account, or external sound bank.
+
+## Build on an Apple silicon Mac
+
+Install Xcode with an iOS Simulator runtime, the repository's Rust toolchain,
+and XcodeGen. From the repository root:
+
+```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+apps/ios/build.sh
+open apps/ios/TracelineAmbient.xcodeproj
+```
+
+The script makes an XCFramework with separate arm64 iPhone and Simulator
+static libraries, the C header and a Clang module map. It generates the
+project and credit text from tracked sources. Both layers target iOS 17.0.
+Open the `TracelineAmbient` scheme on an iPhone Simulator. The project is
+unsigned and does not change an Apple account. To link device code without
+installing it, run:
+
+```sh
+xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \
+  -scheme TracelineAmbient -destination 'generic/platform=iOS' \
+  -derivedDataPath target/ios-device build CODE_SIGNING_ALLOWED=NO
+```
+
+## Audio boundary
+
+The source node always requests two non-interleaved Float32 planes at 48 kHz.
+The main mixer adapts them to the output route. The Objective-C block enters
+an atomic gate and calls Rust with the caller's planes. Rust uses fixed-size
+scratch space to split the engine's interleaved samples. The callback has
+exclusive access to the active engine. Only command and position snapshots
+cross threads. The control thread closes callback entry and drains the one
+in-flight call before a graph can hand the engine back or destroy it.
+
+Swift owns score loading, engine preparation, `.playback` session activation,
+Now Playing, and remote Play and Pause. It drains a short fade before
+releasing the session on Pause or Stop. An interruption can resume only
+with system permission and only if playback was not cancelled. A removed
+output pauses playback; a media-services reset discards the graph and waits
+for Play. Rust's `playback` and `soundfont` features are not enabled.
+
+## Checks and limits
+
+- `cargo test -p traceline-ambient-ios -- --nocapture` compares both scores
+  with direct Rust output at the same seed and sample rate. It checks both
+  channels across changing block sizes and tests the short transport ramps.
+- To run the transport and credits journey, use Product > Test on an arm64
+  iPhone Simulator, or run:
+
+  ```sh
+  xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \
+    -scheme TracelineAmbient \
+    -destination 'platform=iOS Simulator,id=<simulator-udid>' \
+    -derivedDataPath target/ios-simulator -parallel-testing-enabled NO test
+  ```
+
+- A Simulator run and unsigned device link do not establish device readiness.
+  A signed iPhone run must check offline playback, 30 minutes screen-locked,
+  Lock Screen controls, interruption and route recovery, render timing and
+  missed callbacks, and what the pieces sound like. A 256-frame block at
+  48 kHz has a 5.3 ms render budget, not 5.3 ms of output latency. Measure
+  the thinned download and install sizes only when an export is available.

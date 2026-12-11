@@ -1,0 +1,57 @@
+name: TracelineAmbient
+options:
+  deploymentTarget:
+    iOS: '17.0'
+settings:
+  base:
+    ARCHS: arm64
+    CODE_SIGNING_ALLOWED: 'NO'
+    SWIFT_VERSION: '5.0'
+    CLANG_ENABLE_MODULES: 'YES'
+targets:
+  TracelineAmbient:
+    type: application
+    platform: iOS
+    sources:
+      - path: Player
+      - path: ../../crates/ambient/pieces/attic.txt
+        buildPhase: resources
+      - path: ../../crates/ambient/pieces/foundry.txt
+        buildPhase: resources
+      - path: ../../crates/ambient/assets/lofi/LICENSE-jRhodes.txt
+        buildPhase: resources
+      - path: ../../LICENSE
+        buildPhase: resources
+      - path: Generated/SampleCredits.txt
+        buildPhase: resources
+    dependencies:
+      - framework: Generated/TracelineAmbient.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.traceline.ambient.prototype
+        SWIFT_OBJC_BRIDGING_HEADER: Player/AudioSource.h
+        INFOPLIST_FILE: Generated/Info.plist
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Traceline Ambient
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+  PlayerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [PlayerUITests]
+    dependencies:
+      - target: TracelineAmbient
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: 'YES'
+        PRODUCT_BUNDLE_IDENTIFIER: org.traceline.ambient.prototype.uitests
+schemes:
+  TracelineAmbient:
+    build:
+      targets:
+        TracelineAmbient: all
+    test:
+      targets: [PlayerUITests]
