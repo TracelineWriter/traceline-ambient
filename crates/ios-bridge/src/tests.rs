@@ -71,7 +71,6 @@ fn same_samples(output: &[Vec<f32>; 2], expected: &[f32]) {
 
 #[test]
 fn bundled_scores_match_direct_rust_in_both_channels() {
-    // TRA-45: reuse the existing sound, including the left/right mapping.
     let counts = [1, 64, 511, 256, 257, 2048, 41_999];
     let total: usize = counts.iter().sum();
     for (name, score) in [("Attic", ATTIC), ("Foundry", FOUNDRY)] {
@@ -98,7 +97,6 @@ fn bundled_scores_match_direct_rust_in_both_channels() {
 
 #[test]
 fn transport_ramps_freeze_and_resume_the_score() {
-    // TRA-45: Pause holds position; a fresh run after Stop starts at zero.
     let fade = RATE / 200;
     let length = fade as usize;
     let play = 4096;
@@ -149,7 +147,6 @@ fn transport_ramps_freeze_and_resume_the_score() {
 
 #[test]
 fn rejects_invalid_rate_and_short_planes() {
-    // TRA-45: a source buffer that cannot hold a stereo block is never written.
     assert!(unsafe { ta_player_create(ATTIC.as_ptr(), ATTIC.len(), 0, SEED, 0) }.is_null());
     let player = Player::new(FOUNDRY, 0);
     player.running(true);

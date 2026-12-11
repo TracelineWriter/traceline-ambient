@@ -10,13 +10,25 @@ final class PlayerModel: ObservableObject {
     @Published private(set) var state = State.stopped
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var error: String?
+    #if DEBUG
+    let probe = ProcessInfo.processInfo.arguments.contains("--observe-mixer") ? TAMixerProbe() : nil
+    @Published private(set) var outputReport = "0,0,0,0"
+    #endif
 
     private let session = AVAudioSession.sharedInstance()
     private var run: AudioRun?
     private var sessionActive = false
     private var interruptionInProgress = false
     private var resumeAfterInterruption = false
-    private var drainDeadline: ContinuousClock.Instant?
+    private enum Drain {
+        case rendering(until: ContinuousClock.Instant)
+        case presenting(until: ContinuousClock.Instant)
+    }
+
+    private var drain: Drain?
+    private var playAfterDrain = false
+    private var outputIDs = Set<String>()
+    private var externalOutputIDs = Set<String>()
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var remoteTargets: [(MPRemoteCommand, Any)] = []
@@ -29,6 +41,9 @@ final class PlayerModel: ObservableObject {
             let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
                 model.routeDisconnected()
+            } else if reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue,
+                      model.state == .playing, model.canRecoverOnCurrentOutput {
+                model.rememberOutput()
             }
         }
         watch(.AVAudioEngineConfigurationChange, object: nil) { model, note in
@@ -37,7 +52,7 @@ final class PlayerModel: ObservableObject {
                   model.state == .playing, !model.interruptionInProgress else { return }
             model.run?.setRunning(false)
             model.run?.closeGraph()
-            model.startPlayback()
+            model.startPlayback(automatic: true)
         }
         watch(AVAudioSession.mediaServicesWereLostNotification, object: session) { model, _ in
             model.mediaServicesChanged()
@@ -75,18 +90,43 @@ final class PlayerModel: ObservableObject {
         guard state != .playing else { return }
         interruptionInProgress = false
         resumeAfterInterruption = false
-        startPlayback()
+        if drain != nil {
+            playAfterDrain = true
+            publishNowPlaying()
+        } else {
+            startPlayback()
+        }
     }
 
-    private func startPlayback() {
+    private var canRecoverOnCurrentOutput: Bool {
+        let current = Set(session.currentRoute.outputs.map(\.uid))
+        return !outputIDs.isEmpty && !current.isEmpty && externalOutputIDs.isSubset(of: current)
+    }
+
+    private func rememberOutput() {
+        let outputs = session.currentRoute.outputs
+        outputIDs = Set(outputs.map(\.uid))
+        externalOutputIDs = Set(outputs.filter {
+            $0.portType != .builtInSpeaker && $0.portType != .builtInReceiver
+        }.map(\.uid))
+    }
+
+    private func startPlayback(automatic: Bool = false) {
+        // Activation can itself change the route. An output that disappeared
+        // must not be bypassed by recovery before its notification arrives.
+        guard !automatic || canRecoverOnCurrentOutput else { suspendOutput(); return }
         error = nil
-        drainDeadline = nil
         if state == .stopped { run = nil }
         do {
             if run == nil { run = try AudioRun(score: score) }
             try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
             sessionActive = true
+            guard !automatic || canRecoverOnCurrentOutput else { suspendOutput(); return }
+            rememberOutput()
+            #if DEBUG
+            run?.probe = probe
+            #endif
             run?.setRunning(true)
             try run?.startGraph()
             state = .playing
@@ -102,7 +142,8 @@ final class PlayerModel: ObservableObject {
 
     func pause() {
         resumeAfterInterruption = false
-        guard state == .playing else { return }
+        playAfterDrain = false
+        guard state == .playing else { publishNowPlaying(); return }
         run?.setRunning(false)
         state = .paused
         beginDrain()
@@ -112,8 +153,9 @@ final class PlayerModel: ObservableObject {
 
     func stop() {
         resumeAfterInterruption = false
+        playAfterDrain = false
         error = nil
-        guard state != .stopped else { return }
+        guard state != .stopped else { publishNowPlaying(); return }
         run?.setRunning(false)
         state = .stopped
         elapsed = 0
@@ -122,27 +164,56 @@ final class PlayerModel: ObservableObject {
         publishNowPlaying()
     }
 
+    private var presentationTime: Duration {
+        let graphLatency = run?.graph?.engine.outputNode.presentationLatency ?? 0
+        return .seconds(max(graphLatency, session.outputLatency) + session.ioBufferDuration)
+    }
+
     private func beginDrain() {
-        // If the route stops pulling, there is no audible fade left to wait for.
-        drainDeadline = .now + .milliseconds(300)
+        guard drain == nil else { return }
+        // A running graph that has stopped pulling must not hold transport forever.
+        drain = .rendering(until: .now + presentationTime + .milliseconds(300))
     }
 
     private func tick() {
+        #if DEBUG
+        if let probe {
+            let pcm = probe.reading()
+            let report = "\(pcm.rate),\(pcm.channels),\(pcm.audibleBlocks),\(pcm.quietTails)"
+            if outputReport != report { outputReport = report }
+        }
+        #endif
         if state != .stopped, let run {
             let current = run.elapsed
             if elapsed != current { elapsed = current }
         }
-        if let deadline = drainDeadline,
-           run?.isQuiet != false || run?.graph?.engine.isRunning != true || .now >= deadline {
-            releaseGraph()
-            if state == .stopped { run = nil }
-            else if let run { elapsed = run.elapsed }
-            publishNowPlaying()
+        guard let drain else { return }
+        guard run?.graph?.engine.isRunning == true else { finishDrain(); return }
+        switch drain {
+        case .rendering(let deadline):
+            if run?.isQuiet == true {
+                // Rust has submitted the fade, but the output can still own it.
+                self.drain = .presenting(until: .now + presentationTime)
+            } else if .now >= deadline {
+                finishDrain()
+            }
+        case .presenting(let deadline):
+            if .now >= deadline { finishDrain() }
         }
     }
 
+    private func finishDrain() {
+        let play = playAfterDrain
+        playAfterDrain = false
+        releaseGraph()
+        if state == .stopped { run = nil }
+        else if let run { elapsed = run.elapsed }
+        if play { startPlayback(automatic: true) }
+        else { publishNowPlaying() }
+    }
+
     private func releaseGraph() {
-        drainDeadline = nil
+        drain = nil
         run?.closeGraph()
         if sessionActive {
             do {
@@ -177,7 +248,8 @@ final class PlayerModel: ObservableObject {
             let shouldResume = resumeAfterInterruption && state == .paused &&
                 AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
             resumeAfterInterruption = false
-            if shouldResume { startPlayback() }
+            if shouldResume { startPlayback(automatic: true) }
+            else { publishNowPlaying() }
         @unknown default: break
         }
     }
@@ -195,6 +267,7 @@ final class PlayerModel: ObservableObject {
     }
 
     private func suspendOutput() {
+        playAfterDrain = false
         run?.setRunning(false)
         if state == .playing { state = .paused }
         releaseGraph()
@@ -228,7 +301,7 @@ final class PlayerModel: ObservableObject {
     private func publishNowPlaying() {
         let remote = MPRemoteCommandCenter.shared()
         remote.playCommand.isEnabled = state == .paused && !interruptionInProgress
-        remote.pauseCommand.isEnabled = state == .playing || resumeAfterInterruption
+        remote.pauseCommand.isEnabled = state == .playing || resumeAfterInterruption || playAfterDrain
         MPNowPlayingInfoCenter.default().nowPlayingInfo = state == .stopped ? nil : [
             MPMediaItemPropertyTitle: score.rawValue,
             MPMediaItemPropertyArtist: "Traceline Ambient",

@@ -5,6 +5,9 @@ final class AudioRun {
     static let rate: UInt32 = 48_000
     private let player: OpaquePointer
     private(set) var graph: Graph?
+    #if DEBUG
+    var probe: TAMixerProbe?
+    #endif
 
     init(score: Score) throws {
         let data = try score.data()
@@ -27,8 +30,14 @@ final class AudioRun {
     func setRunning(_ running: Bool) { ta_player_set_running(player, running) }
 
     func startGraph() throws {
-        if graph == nil { graph = try Graph(player: player) }
-        try graph?.engine.start()
+        if graph == nil {
+            let graph = try Graph(player: player)
+            #if DEBUG
+            if let probe { graph.installProbe(probe) }
+            #endif
+            self.graph = graph
+        }
+        if let graph, !graph.engine.isRunning { try graph.engine.start() }
     }
 
     func closeGraph() {
@@ -39,6 +48,14 @@ final class AudioRun {
     final class Graph {
         let engine = AVAudioEngine()
         private let source: TAAudioSource
+        #if DEBUG
+        private var hasProbe = false
+
+        func installProbe(_ probe: TAMixerProbe) {
+            probe.observe(engine.mainMixerNode)
+            hasProbe = true
+        }
+        #endif
 
         init(player: OpaquePointer) throws {
             let output = engine.outputNode.outputFormat(forBus: 0)
@@ -58,6 +75,9 @@ final class AudioRun {
         func close() {
             source.retire()
             engine.stop()
+            #if DEBUG
+            if hasProbe { engine.mainMixerNode.removeTap(onBus: 0) }
+            #endif
             engine.detach(source.node)
         }
     }

@@ -12,17 +12,20 @@ typedef struct TAPlayer TAPlayer;
 TAPlayer *ta_player_create(const uint8_t *score, size_t length,
                            uint32_t rate, uint64_t seed, uint32_t fade_frames);
 
-// One control thread may publish commands and read snapshots during render.
+// Pass a live handle to every control call. One control thread may publish
+// commands and read snapshots during render.
 void ta_player_set_running(TAPlayer *player, bool running);
 uint64_t ta_player_frames(const TAPlayer *player);
 bool ta_player_is_quiet(const TAPlayer *player);
 
-// One callback at a time. Both planes must be writable and disjoint,
-// with space for capacity floats. No writes on invalid arguments.
+// Pass a live handle to one callback at a time. Both planes must be aligned,
+// writable and disjoint, with space for capacity floats. A null handle, null
+// plane, or frame count above capacity returns false without writing.
 bool ta_player_render(TAPlayer *player, float *left, float *right,
                       uint32_t frames, uint32_t capacity);
 
-// Close callback entry and wait for an in-flight call before destroying.
+// Accepts NULL. For a live handle, the caller must exclude all in-flight and
+// future calls before destroy; this function frees the handle immediately.
 void ta_player_destroy(TAPlayer *player);
 
 #endif

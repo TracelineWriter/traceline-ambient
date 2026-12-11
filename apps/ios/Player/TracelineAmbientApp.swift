@@ -25,6 +25,17 @@ struct PlayerView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color(uiColor: .systemGroupedBackground))
+            #if DEBUG
+            .overlay(alignment: .bottomTrailing) {
+                if player.probe != nil {
+                    Color.clear.frame(width: 1, height: 1)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Mixer output")
+                        .accessibilityValue(player.outputReport)
+                        .accessibilityIdentifier("mixer-output")
+                }
+            }
+            #endif
             .navigationTitle("Traceline Ambient")
             .toolbar {
                 Button("Sample credits", systemImage: "info.circle") { showsCredits = true }

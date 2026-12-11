@@ -65,3 +65,68 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
 }
 
 @end
+
+#if DEBUG
+#include <math.h>
+
+@implementation TAMixerProbe {
+    atomic_uint _rate;
+    atomic_uint _channels;
+    atomic_uint _audibleBlocks;
+    atomic_uint _quietTails;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        atomic_init(&_rate, 0);
+        atomic_init(&_channels, 0);
+        atomic_init(&_audibleBlocks, 0);
+        atomic_init(&_quietTails, 0);
+    }
+    return self;
+}
+
+- (void)observeMixer:(AVAudioMixerNode *)mixer {
+    [mixer installTapOnBus:0 bufferSize:512 format:nil
+                     block:^(AVAudioPCMBuffer *buffer, AVAudioTime *time) {
+        float *const *planes = buffer.floatChannelData;
+        uint32_t frames = buffer.frameLength;
+        if (!planes || frames == 0) return;
+        AVAudioFormat *format = buffer.format;
+        uint32_t channels = format.channelCount;
+        NSUInteger stride = buffer.stride;
+        atomic_store_explicit(&self->_rate, (uint32_t)format.sampleRate, memory_order_relaxed);
+        atomic_store_explicit(&self->_channels, channels, memory_order_relaxed);
+        bool audible = false;
+        bool quietTail = true;
+        // A tap can deliver a large buffer that straddles the fade. Inspect
+        // its last 2 ms rather than requiring another entirely quiet buffer.
+        uint32_t tailFrames = MIN(frames, (uint32_t)format.sampleRate / 500);
+        for (uint32_t channel = 0; channel < channels; channel++) {
+            for (uint32_t frame = frames; frame > 0; frame--) {
+                if (fabsf(planes[channel][(frame - 1) * stride]) > 0.000001f) {
+                    audible = true;
+                    if (frame > frames - tailFrames) quietTail = false;
+                    break;
+                }
+            }
+        }
+        if (audible) atomic_fetch_add_explicit(&self->_audibleBlocks, 1, memory_order_release);
+        if (quietTail) atomic_fetch_add_explicit(&self->_quietTails, 1, memory_order_release);
+    }];
+}
+
+- (TAMixerReading)reading {
+    unsigned audible = atomic_load_explicit(&_audibleBlocks, memory_order_acquire);
+    unsigned quiet = atomic_load_explicit(&_quietTails, memory_order_acquire);
+    return (TAMixerReading){
+        .audibleBlocks = audible,
+        .quietTails = quiet,
+        .rate = atomic_load_explicit(&_rate, memory_order_relaxed),
+        .channels = atomic_load_explicit(&_channels, memory_order_relaxed),
+    };
+}
+
+@end
+#endif
