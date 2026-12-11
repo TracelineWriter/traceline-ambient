@@ -48,10 +48,13 @@ final class AudioRun {
     final class Graph {
         let engine = AVAudioEngine()
         private let source: TAAudioSource
+        var presentationLatency: TimeInterval { source.node.outputPresentationLatency }
+
         #if DEBUG
         private var hasProbe = false
 
         func installProbe(_ probe: TAMixerProbe) {
+            source.observeDrains(with: probe)
             probe.observe(engine.mainMixerNode)
             hasProbe = true
         }

@@ -13,7 +13,7 @@ final class TransportTests: XCTestCase {
         let rate: Int
         let channels: Int
         let audible: Int
-        let quiet: Int
+        let drain: Int
     }
 
     private var mixer: Mixer? {
@@ -21,7 +21,7 @@ final class TransportTests: XCTestCase {
         guard element.exists, let raw = element.value as? String else { return nil }
         let fields = raw.split(separator: ",").compactMap { Int($0) }
         guard fields.count == 4 else { return nil }
-        return Mixer(rate: fields[0], channels: fields[1], audible: fields[2], quiet: fields[3])
+        return Mixer(rate: fields[0], channels: fields[1], audible: fields[2], drain: fields[3])
     }
 
     func testBundledPlaybackTransport() throws {
@@ -48,10 +48,8 @@ final class TransportTests: XCTestCase {
         assertScreen(score: "Foundry", state: "Paused")
         let paused = seconds
         XCTAssertGreaterThanOrEqual(paused, 3)
-        waitUntil("Pause leaves a quiet tail at the mixer") { (self.mixer?.quiet ?? 0) > foundry.quiet }
-        let pausedMixer = try XCTUnwrap(mixer)
+        let pausedMixer = try requireDrain(after: foundry.drain, action: "Pause")
         assertStable(seconds: paused, audible: pausedMixer.audible)
-        print("Mixer: Pause produced a quiet PCM tail and held at \(paused)s")
         keep("Foundry paused with elapsed time")
         app.buttons["play"].tap()
         assertScreen(score: "Foundry", state: "Playing")
@@ -61,8 +59,7 @@ final class TransportTests: XCTestCase {
 
         app.buttons["stop"].tap()
         assertScreen(score: "Foundry", state: "Stopped", seconds: 0)
-        waitUntil("Stop leaves a quiet tail at the mixer") { (self.mixer?.quiet ?? 0) > resumed.quiet }
-        let stopped = try XCTUnwrap(mixer)
+        let stopped = try requireDrain(after: resumed.drain, action: "Stop")
         assertStable(seconds: 0, audible: stopped.audible)
         keep("Foundry stopped at zero")
 
@@ -73,8 +70,7 @@ final class TransportTests: XCTestCase {
         let restarted = try requireSignal(after: stopped.audible)
         app.buttons["score-attic"].tap()
         assertScreen(score: "Attic", state: "Stopped", seconds: 0)
-        waitUntil("Switching scores leaves a quiet tail at the mixer") { (self.mixer?.quiet ?? 0) > restarted.quiet }
-        let switched = try XCTUnwrap(mixer)
+        let switched = try requireDrain(after: restarted.drain, action: "Switching scores")
         assertStable(seconds: 0, audible: switched.audible)
         keep("Attic selected during Foundry playback, then stopped")
         app.buttons["play"].tap()
@@ -114,6 +110,13 @@ final class TransportTests: XCTestCase {
         }, object: nil)
         change.isInverted = true
         XCTAssertEqual(XCTWaiter.wait(for: [change], timeout: 1.3), .completed)
+    }
+
+    private func requireDrain(after drain: Int, action: String) throws -> Mixer {
+        waitUntil("\(action) presents quiet PCM after the source fade") { self.mixer?.drain == drain + 1 }
+        let output = try XCTUnwrap(mixer)
+        print("Mixer: \(action) presented quiet PCM after source fade \(output.drain)")
+        return output
     }
 
     private func requireSignal(after count: Int) throws -> Mixer {

@@ -6,9 +6,18 @@
 enum { Busy = 1, Retired = 2 };
 _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
 
+#if DEBUG
+@interface TAMixerProbe ()
+- (void)sourceQuietFrom:(uint64_t)hostTime;
+@end
+#endif
+
 @interface TARenderGate : NSObject {
 @public
     atomic_uint entry;
+#if DEBUG
+    TAMixerProbe *probe;
+#endif
 }
 @end
 
@@ -26,6 +35,9 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
     TARenderGate *gate = [TARenderGate new];
     atomic_init(&gate->entry, 0);
     _gate = gate;
+#if DEBUG
+    double rate = format.sampleRate;
+#endif
     _node = [[AVAudioSourceNode alloc] initWithFormat:format
                                         renderBlock:^OSStatus(BOOL *silence,
                                                               const AudioTimeStamp *timestamp,
@@ -50,12 +62,25 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
             return noErr;
         }
         bool rendered = ta_player_render(player, left.mData, right.mData, frames, capacity);
+#if DEBUG
+        if (gate->probe && rendered && (timestamp->mFlags & kAudioTimeStampHostTimeValid) &&
+            ta_player_is_quiet(player)) {
+            uint64_t end = timestamp->mHostTime + [AVAudioTime hostTimeForSeconds:frames / rate];
+            [gate->probe sourceQuietFrom:end];
+        }
+#endif
         atomic_fetch_and_explicit(&gate->entry, ~Busy, memory_order_release);
         *silence = NO;
         return rendered ? noErr : kAudio_ParamError;
     }];
     return self;
 }
+
+#if DEBUG
+- (void)observeDrainsWith:(TAMixerProbe *)probe {
+    _gate->probe = probe;
+}
+#endif
 
 - (void)retire {
     atomic_fetch_or_explicit(&_gate->entry, Retired, memory_order_acq_rel);
@@ -73,7 +98,9 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
     atomic_uint _rate;
     atomic_uint _channels;
     atomic_uint _audibleBlocks;
-    atomic_uint _quietTails;
+    atomic_uint _requestedDrain;
+    atomic_uint _presentedDrain;
+    atomic_uint_fast64_t _sourceQuietHost;
 }
 
 - (instancetype)init {
@@ -82,9 +109,24 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
         atomic_init(&_rate, 0);
         atomic_init(&_channels, 0);
         atomic_init(&_audibleBlocks, 0);
-        atomic_init(&_quietTails, 0);
+        atomic_init(&_requestedDrain, 0);
+        atomic_init(&_presentedDrain, 0);
+        atomic_init(&_sourceQuietHost, 0);
     }
     return self;
+}
+
+- (void)armDrain {
+    atomic_store_explicit(&_sourceQuietHost, 0, memory_order_relaxed);
+    atomic_fetch_add_explicit(&_requestedDrain, 1, memory_order_release);
+}
+
+- (void)sourceQuietFrom:(uint64_t)hostTime {
+    unsigned drain = atomic_load_explicit(&_requestedDrain, memory_order_acquire);
+    if (drain == atomic_load_explicit(&_presentedDrain, memory_order_relaxed)) return;
+    uint_fast64_t empty = 0;
+    atomic_compare_exchange_strong_explicit(&_sourceQuietHost, &empty, hostTime,
+                                            memory_order_release, memory_order_relaxed);
 }
 
 - (void)observeMixer:(AVAudioMixerNode *)mixer {
@@ -113,16 +155,25 @@ _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Render entry must be lock-free");
             }
         }
         if (audible) atomic_fetch_add_explicit(&self->_audibleBlocks, 1, memory_order_release);
-        if (quietTail) atomic_fetch_add_explicit(&self->_quietTails, 1, memory_order_release);
+        unsigned drain = atomic_load_explicit(&self->_requestedDrain, memory_order_acquire);
+        uint64_t sourceEnd = atomic_load_explicit(&self->_sourceQuietHost, memory_order_acquire);
+        if (quietTail && sourceEnd && time.isHostTimeValid) {
+            // A buffer delivered after the command can still hold older audio.
+            uint64_t tailHost = time.hostTime + [AVAudioTime hostTimeForSeconds:
+                (frames - tailFrames) / format.sampleRate];
+            if (tailHost >= sourceEnd) {
+                atomic_store_explicit(&self->_presentedDrain, drain, memory_order_release);
+            }
+        }
     }];
 }
 
 - (TAMixerReading)reading {
     unsigned audible = atomic_load_explicit(&_audibleBlocks, memory_order_acquire);
-    unsigned quiet = atomic_load_explicit(&_quietTails, memory_order_acquire);
+    unsigned presented = atomic_load_explicit(&_presentedDrain, memory_order_acquire);
     return (TAMixerReading){
         .audibleBlocks = audible,
-        .quietTails = quiet,
+        .presentedDrain = presented,
         .rate = atomic_load_explicit(&_rate, memory_order_relaxed),
         .channels = atomic_load_explicit(&_channels, memory_order_relaxed),
     };

@@ -43,8 +43,9 @@ in-flight call before a graph can hand the engine back or destroy it.
 
 Swift owns score loading, engine preparation, `.playback` session activation,
 Now Playing, and remote Play and Pause. On Pause, Stop, or a score switch,
-it lets the short fade drain through the output before closing the graph.
-A Play request during that drain waits rather than cutting off the fade.
+it lets the short fade drain through the source’s downstream path before closing the graph.
+A Play request during that drain waits, then keeps the session if its route
+can still be used.
 After an interruption, automatic playback needs system permission and an
 output that has not lost its external route. A removed output pauses playback;
 a media-services reset discards the graph and waits for Play. Rust's
@@ -57,8 +58,8 @@ a media-services reset discards the graph and waits for Play. Rust's
   channels across changing block sizes and tests the short transport ramps.
 - To run the transport and credits journey, use Product > Test on an arm64
   iPhone Simulator, or run the command below. The Debug test build observes
-  the mixer output for real PCM during Play and quiet tails after transport
-  fades. The probe is not part of the Release build.
+  the mixer output for real PCM during Play and correlates quiet PCM with
+  each source fade. The probe is not part of the Release build.
 
   ```sh
   xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \

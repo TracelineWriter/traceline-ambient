@@ -128,7 +128,7 @@ pub unsafe extern "C" fn ta_player_frames(player: *const TAPlayer) -> u64 {
 }
 
 /// # Safety
-/// `player` must be live. Called by the control thread.
+/// `player` must be live.
 #[no_mangle]
 pub unsafe extern "C" fn ta_player_is_quiet(player: *const TAPlayer) -> bool {
     let player = unsafe { &*player };

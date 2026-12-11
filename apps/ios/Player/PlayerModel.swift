@@ -42,8 +42,9 @@ final class PlayerModel: ObservableObject {
             if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
                 model.routeDisconnected()
             } else if reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue,
-                      model.state == .playing, model.canRecoverOnCurrentOutput {
-                model.rememberOutput()
+                      model.state == .playing {
+                let previous = note.userInfo?[AVAudioSessionRouteChangePreviousRouteKey] as? AVAudioSessionRouteDescription
+                model.rememberReplacement(previous: previous)
             }
         }
         watch(.AVAudioEngineConfigurationChange, object: nil) { model, note in
@@ -103,12 +104,21 @@ final class PlayerModel: ObservableObject {
         return !outputIDs.isEmpty && !current.isEmpty && externalOutputIDs.isSubset(of: current)
     }
 
+    private func isExternal(_ port: AVAudioSessionPortDescription) -> Bool {
+        port.portType != .builtInSpeaker && port.portType != .builtInReceiver
+    }
+
     private func rememberOutput() {
         let outputs = session.currentRoute.outputs
         outputIDs = Set(outputs.map(\.uid))
-        externalOutputIDs = Set(outputs.filter {
-            $0.portType != .builtInSpeaker && $0.portType != .builtInReceiver
-        }.map(\.uid))
+        externalOutputIDs = Set(outputs.filter(isExternal).map(\.uid))
+    }
+
+    private func rememberReplacement(previous: AVAudioSessionRouteDescription?) {
+        let outputs = session.currentRoute.outputs
+        let prior = previous.map { Set($0.outputs.map(\.uid)) } ?? outputIDs
+        let replacement = outputs.allSatisfy(isExternal) && outputs.contains { !prior.contains($0.uid) }
+        if canRecoverOnCurrentOutput || replacement { rememberOutput() }
     }
 
     private func startPlayback(automatic: Bool = false) {
@@ -119,9 +129,11 @@ final class PlayerModel: ObservableObject {
         if state == .stopped { run = nil }
         do {
             if run == nil { run = try AudioRun(score: score) }
-            try session.setCategory(.playback, mode: .default)
-            try session.setActive(true)
-            sessionActive = true
+            if !sessionActive {
+                try session.setCategory(.playback, mode: .default)
+                try session.setActive(true)
+                sessionActive = true
+            }
             guard !automatic || canRecoverOnCurrentOutput else { suspendOutput(); return }
             rememberOutput()
             #if DEBUG
@@ -144,9 +156,8 @@ final class PlayerModel: ObservableObject {
         resumeAfterInterruption = false
         playAfterDrain = false
         guard state == .playing else { publishNowPlaying(); return }
-        run?.setRunning(false)
-        state = .paused
         beginDrain()
+        state = .paused
         tick()
         publishNowPlaying()
     }
@@ -156,21 +167,25 @@ final class PlayerModel: ObservableObject {
         playAfterDrain = false
         error = nil
         guard state != .stopped else { publishNowPlaying(); return }
-        run?.setRunning(false)
+        beginDrain()
         state = .stopped
         elapsed = 0
-        beginDrain()
+        if drain == nil { run = nil }
         tick()
         publishNowPlaying()
     }
 
     private var presentationTime: Duration {
-        let graphLatency = run?.graph?.engine.outputNode.presentationLatency ?? 0
+        let graphLatency = run?.graph?.presentationLatency ?? 0
         return .seconds(max(graphLatency, session.outputLatency) + session.ioBufferDuration)
     }
 
     private func beginDrain() {
-        guard drain == nil else { return }
+        guard drain == nil, run?.graph != nil else { return }
+        #if DEBUG
+        probe?.armDrain()
+        #endif
+        run?.setRunning(false)
         // A running graph that has stopped pulling must not hold transport forever.
         drain = .rendering(until: .now + presentationTime + .milliseconds(300))
     }
@@ -179,7 +194,7 @@ final class PlayerModel: ObservableObject {
         #if DEBUG
         if let probe {
             let pcm = probe.reading()
-            let report = "\(pcm.rate),\(pcm.channels),\(pcm.audibleBlocks),\(pcm.quietTails)"
+            let report = "\(pcm.rate),\(pcm.channels),\(pcm.audibleBlocks),\(pcm.presentedDrain)"
             if outputReport != report { outputReport = report }
         }
         #endif
@@ -203,19 +218,19 @@ final class PlayerModel: ObservableObject {
     }
 
     private func finishDrain() {
-        let play = playAfterDrain
+        let play = playAfterDrain && canRecoverOnCurrentOutput
         playAfterDrain = false
-        releaseGraph()
+        releaseGraph(keepSession: play)
         if state == .stopped { run = nil }
         else if let run { elapsed = run.elapsed }
         if play { startPlayback(automatic: true) }
         else { publishNowPlaying() }
     }
 
-    private func releaseGraph() {
+    private func releaseGraph(keepSession: Bool = false) {
         drain = nil
         run?.closeGraph()
-        if sessionActive {
+        if sessionActive && !keepSession {
             do {
                 try session.setActive(false, options: .notifyOthersOnDeactivation)
                 sessionActive = false
