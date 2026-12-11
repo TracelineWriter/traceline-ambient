@@ -16,3 +16,8 @@ crates/ambient/assets/piano/README.md:
 - Piano table measured on the Salamander Grand Piano by Alexander Holm,
   in the SF2 version assembled by roberto@zenvoid.org for the FreePats
   project, CC BY 3.0.
+
+The optional general SoundFont package is derived from
+MuseScore_General.sf2, under the MIT licence. Its full upstream notice
+and acknowledgements are in crates/ambient/bank/MuseScore_General_License.md
+and travel in the bank and its companion notices file.

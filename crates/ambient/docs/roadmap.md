@@ -18,6 +18,11 @@ Last gone through on 2026-11-28, against the commits of that day.
 - **A player** that plays a piece or a playlist, reloads a file as it is
   saved, and places the sound for headphones or loudspeakers by itself.
 - **A renderer** that writes a piece or a whole playlist to a file.
+- **A versioned general SoundFont package** can be built from its pinned
+  recipe, with complete upstream notices in both files. See the
+  [distribution guide](../bank/README.md). Publication, anonymous asset
+  verification and the client download are separate steps. The package
+  does not add a new sound choice judged by ear.
 - **Four wind colours** for sectioned pieces: the original `classic`,
   `breeze`, `gusts` and `whistle`, chosen by `wind-profile` in the header.
   Three matched sketches propose the new colours. Tide uses `gusts`

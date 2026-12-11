@@ -171,7 +171,9 @@ A piece that names a sampled instrument still plays without a bank, each
 part then falling back on the nearest of the engine's own instruments.
 
 A bank of our own is assembled from a recipe kept with the code, which
-names its sources, their licences and what is taken from each:
+names its sources, their licences and what is taken from each. See the
+[SoundFont distribution guide](crates/ambient/bank/README.md) for the
+versioned package descriptor and how to verify its files. To build it:
 
 ```bash
 crates/ambient/bank/fetch.sh

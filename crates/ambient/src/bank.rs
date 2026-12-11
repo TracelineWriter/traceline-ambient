@@ -33,7 +33,9 @@
 //! Taking a preset is following those pointers and renumbering them.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+const MAX_INFO_TEXT_BYTES: usize = 60_000;
 
 /// What a zone points at: in a preset, an instrument; in an instrument, a
 /// recording. It is always the last entry of its zone.
@@ -1002,7 +1004,7 @@ impl<'a> Bank<'a> {
             let mut bytes: Vec<u8> = text
                 .bytes()
                 .filter(|byte| byte.is_ascii())
-                .take(60_000)
+                .take(MAX_INFO_TEXT_BYTES)
                 .collect();
             bytes.push(0);
             if bytes.len() % 2 == 1 {
@@ -1135,6 +1137,8 @@ pub struct Source {
     pub size: u64,
     pub sha256: String,
     pub licence: String,
+    /// A complete notice to carry in both the bank and its companion file.
+    pub notice_file: Option<PathBuf>,
     pub credits: Vec<String>,
     pub takes: Vec<Take>,
 }
@@ -1147,7 +1151,22 @@ pub struct Recipe {
 }
 
 impl Recipe {
-    /// Reads a recipe from its text. The error names the line at fault.
+    /// Reads a recipe and resolves notice paths beside the recipe file.
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let at_path = |error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
+        let text = std::fs::read_to_string(path).map_err(|error| at_path(&error))?;
+        let mut recipe = Self::parse(&text).map_err(|error| at_path(&error))?;
+        let directory = path.parent().unwrap_or_else(|| Path::new("."));
+        for source in &mut recipe.sources {
+            if let Some(notice) = &mut source.notice_file {
+                *notice = directory.join(notice.as_path());
+            }
+        }
+        Ok(recipe)
+    }
+
+    /// Reads recipe text and reports the line at fault. For recipes with
+    /// paths relative to a recipe file, use [`Self::read`] instead.
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut recipe = Recipe::default();
         for (index, raw) in text.lines().enumerate() {
@@ -1198,9 +1217,11 @@ impl Recipe {
                     source.sha256 = value.to_ascii_lowercase();
                 }
                 "licence" => source.licence = value.to_string(),
+                "notice" if !value.is_empty() => source.notice_file = Some(value.into()),
+                "notice" => return Err(fail("notice needs a path to the full licence and credits".into())),
                 "credit" => source.credits.push(value.to_string()),
                 "take" => source.takes.push(take(value, line).map_err(fail)?),
-                _ => return Err(fail(format!("« {key} » means nothing in a source: expected file, url, size, sha256, licence, credit or take"))),
+                _ => return Err(fail(format!("« {key} » means nothing in a source: expected file, url, size, sha256, licence, notice, credit or take"))),
             }
         }
         if recipe.name.is_empty() {
@@ -1440,6 +1461,29 @@ pub struct Built {
 /// refused: a bank is never built from something else than what the
 /// recipe says.
 pub fn build(recipe: &Recipe, folder: &Path) -> Result<Built, String> {
+    let mut full_notices = String::new();
+    for path in recipe.sources.iter().filter_map(|s| s.notice_file.as_ref()) {
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        // INFO text is ASCII and zero-terminated. Never silently lose notice text.
+        if text.trim().is_empty() || !text.is_ascii() || text.contains('\0') {
+            return Err(format!(
+                "{}: expected a nonempty ASCII notice without NULs",
+                path.display()
+            ));
+        }
+        full_notices.push_str("\n\n");
+        full_notices.push_str(&text);
+    }
+    let comment = if full_notices.is_empty() {
+        "Assembled from several SoundFonts; see the notices shipped with this file for their licences and credits.".into()
+    } else {
+        format!("See the notices shipped with this file for its sources, licences and credits.{full_notices}")
+    };
+    if comment.len() > MAX_INFO_TEXT_BYTES {
+        return Err("the complete notices do not fit in the SoundFont comment".into());
+    }
+
     // Every source is read and checked before anything is built.
     let mut files = Vec::new();
     for source in &recipe.sources {
@@ -1550,8 +1594,8 @@ pub fn build(recipe: &Recipe, folder: &Path) -> Result<Built, String> {
             .collect();
         notices.push_str(&format!("  instruments taken: {}\n", taken.join(", ")));
     }
-    let comment = "Assembled from several SoundFonts; see the notices shipped with this file for their licences and credits.";
-    let file = bank.write(&recipe.name, comment)?;
+    notices.push_str(&full_notices);
+    let file = bank.write(&recipe.name, &comment)?;
     Ok(Built {
         file,
         notices,

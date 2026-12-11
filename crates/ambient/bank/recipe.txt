@@ -4,6 +4,8 @@
 # what goes into ours: which sources it is assembled from, where each is
 # fetched, how to know it is the right file, its licence and credits, and
 # which instruments are taken from it and how they are cut down.
+# A source may name a complete notice beside this recipe. The builder
+# carries that text in the bank and the companion notices file.
 #
 # The sources are never kept with the code. To make the bank again:
 #   crates/ambient/bank/fetch.sh
@@ -75,6 +77,7 @@ url https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_G
 size 215614036
 sha256 ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3
 licence MIT
+notice MuseScore_General_License.md
 credit MuseScore_General.sf2, adaptation by S. Christian Collins, Copyright (c) 2018-19
 credit FluidR3 (original version) by Frank Wen, Copyright (c) 2000-02
 credit Mono conversion (FluidR3Mono) by Michael Cowgill, Copyright (c) 2014-17
