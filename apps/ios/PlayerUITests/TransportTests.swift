@@ -25,6 +25,7 @@ final class TransportTests: XCTestCase {
     }
 
     func testBundledPlaybackTransport() throws {
+        // A bundled row tap starts or resumes playback without changing the controls.
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments += ["--observe-mixer"]
@@ -34,15 +35,12 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(mixer).rate, 0)
         keep("Attic ready on launch")
 
-        app.buttons["score-foundry"].tap()
-        assertScreen(score: "Foundry", state: "Stopped", seconds: 0)
-        assertStable(seconds: 0, audible: 0)
-        keep("Foundry selected without starting")
-        app.buttons["play"].tap()
-        waitUntil("Foundry advances") { self.seconds >= 3 }
+        let foundryRow = app.buttons["score-foundry"]
+        foundryRow.tap()
         assertScreen(score: "Foundry", state: "Playing")
-        keep("Foundry playing")
+        keep("Foundry playing after one tap")
         let foundry = try requireSignal(after: 0)
+        waitUntil("Foundry advances after the row tap") { self.seconds >= 3 }
 
         app.buttons["pause"].tap()
         assertScreen(score: "Foundry", state: "Paused")
@@ -51,32 +49,50 @@ final class TransportTests: XCTestCase {
         let pausedMixer = try requireDrain(after: foundry.drain, action: "Pause")
         assertStable(seconds: paused, audible: pausedMixer.audible)
         keep("Foundry paused with elapsed time")
-        app.buttons["play"].tap()
+        foundryRow.tap()
         assertScreen(score: "Foundry", state: "Playing")
         XCTAssertGreaterThanOrEqual(seconds, paused)
-        waitUntil("Foundry continues from pause") { self.seconds > paused }
+        waitUntil("Tapping paused Foundry continues from its held position") { self.seconds > paused }
         let resumed = try requireSignal(after: pausedMixer.audible)
+
+        let beforeRetap = seconds
+        foundryRow.tap()
+        assertScreen(score: "Foundry", state: "Playing")
+        XCTAssertGreaterThanOrEqual(seconds, beforeRetap)
+        waitUntil("Tapping playing Foundry leaves its clock advancing") { self.seconds > beforeRetap }
+        let continuing = try requireSignal(after: resumed.audible)
+        XCTAssertEqual(continuing.drain, resumed.drain)
 
         app.buttons["stop"].tap()
         assertScreen(score: "Foundry", state: "Stopped", seconds: 0)
-        let stopped = try requireDrain(after: resumed.drain, action: "Stop")
+        let stopped = try requireDrain(after: continuing.drain, action: "Stop")
         assertStable(seconds: 0, audible: stopped.audible)
         keep("Foundry stopped at zero")
 
-        app.buttons["play"].tap()
-        waitUntil("The same Foundry score restarts") { (self.mixer?.audible ?? 0) > stopped.audible }
-        assertScreen(score: "Foundry", state: "Playing")
-        XCTAssertLessThan(seconds, paused)
+        foundryRow.tap()
+        assertScreen(score: "Foundry", state: "Playing", seconds: 0)
         let restarted = try requireSignal(after: stopped.audible)
+        waitUntil("Foundry builds up elapsed time before the switch") { self.seconds >= 5 }
+
         app.buttons["score-attic"].tap()
-        assertScreen(score: "Attic", state: "Stopped", seconds: 0)
-        let switched = try requireDrain(after: restarted.drain, action: "Switching scores")
-        assertStable(seconds: 0, audible: switched.audible)
-        keep("Attic selected during Foundry playback, then stopped")
-        app.buttons["play"].tap()
-        waitUntil("Attic advances") { self.seconds > 0 }
+        let switched = try requireDrain(after: restarted.drain, action: "Switching from Foundry to Attic")
+        waitUntil("Attic starts after the fade") { self.app.staticTexts["playback-state"].label == "Playing" }
         assertScreen(score: "Attic", state: "Playing")
-        _ = try requireSignal(after: switched.audible)
+        // Accessibility queries can miss 0:00 while the new score is already rendering.
+        XCTAssertTrue((0...2).contains(seconds), "Attic starts near zero, not at Foundry's elapsed time")
+        keep("Attic playing after Foundry fades out")
+        waitUntil("Attic advances after the row tap") { self.seconds > 0 }
+        let attic = try requireSignal(after: switched.audible)
+        XCTAssertEqual(attic.rate, restarted.rate)
+        XCTAssertEqual(attic.channels, restarted.channels)
+
+        app.buttons["stop"].tap()
+        assertScreen(score: "Attic", state: "Stopped", seconds: 0)
+        let atticStopped = try requireDrain(after: attic.drain, action: "Stopping Attic")
+        assertStable(seconds: 0, audible: atticStopped.audible)
+        app.buttons["play"].tap()
+        assertScreen(score: "Attic", state: "Playing")
+        _ = try requireSignal(after: atticStopped.audible)
         app.buttons["stop"].tap()
         assertScreen(score: "Attic", state: "Stopped", seconds: 0)
 
@@ -92,7 +108,7 @@ final class TransportTests: XCTestCase {
     }
 
     func testBundledAlbumPartPlays() throws {
-        // A released album part must play with its shared notation from the bundle.
+        // A released album part must play from one tap with its shared notation from the bundle.
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments += ["--observe-mixer"]
@@ -100,13 +116,10 @@ final class TransportTests: XCTestCase {
 
         let title = "Blazing Rides I: the oath"
         app.buttons["score-blazing-rides-1"].tap()
-        assertScreen(score: title, state: "Stopped", seconds: 0)
-        keep("Album part selected")
-        app.buttons["play"].tap()
         assertScreen(score: title, state: "Playing")
+        keep("Album part playing after one tap")
         waitUntil("The album part advances") { self.seconds > 0 }
         _ = try requireSignal(after: 0)
-        keep("Album part playing")
     }
 
     private func assertScreen(score: String, state: String, seconds expected: Int? = nil,

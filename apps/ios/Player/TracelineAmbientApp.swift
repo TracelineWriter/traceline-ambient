@@ -99,6 +99,7 @@ struct PlayerView: View {
             ForEach(Score.bundled) { score in
                 Button {
                     player.select(score)
+                    player.play()
                 } label: {
                     HStack {
                         Text(score.title)
