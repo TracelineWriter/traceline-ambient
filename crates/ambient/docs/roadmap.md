@@ -5191,12 +5191,18 @@ still the Nebula that was approved.
 A render is a pure function of the piece, the seed and the engine, so a
 change of sound can be seen without an ear, though not judged.
 
-Wanted:
+The optional [sound comparison recipe](../../../tools/sound-compare/README.md)
+now does this for the first three minutes of Nebula VII, Shore and
+Foundry. It records both revisions and score inputs, compares samples
+exactly on one setup and makes matched excerpts for the strongest
+measured difference. A separate listening file starts with no verdict.
+The report is not a CI check and does not change how anything plays.
 
-- **A trace of each shipped piece's sound, kept with the code**, that a
-  change to the engine is compared against: which pieces moved, and by
-  how much, is said before the change is kept. Whoever makes it then
-  says whether it was meant.
+Still wanted:
+
+- **Extend the trace to each shipped piece**, so a change to the engine
+  can say which pieces moved, and by how much, before the change is
+  kept. Whoever makes it then says whether it was meant.
 - **What was heard and what was only measured, in one place.** The
   verdicts of an ear are scattered through this file. A piece should
   carry which state of it was approved, so that « measured, not yet
