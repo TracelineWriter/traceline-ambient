@@ -31,6 +31,39 @@ xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \
   -derivedDataPath target/ios-device build CODE_SIGNING_ALLOWED=NO
 ```
 
+## Install on a paired iPhone
+
+On the Mac that already has the signing assets and the paired iPhone, run
+from the repository root:
+
+```sh
+apps/ios/install.sh --device '<iPhone hardware UDID>' \
+  --profile '/path/to/existing-profile.mobileprovision'
+```
+
+Use the iPhone's hardware identifier from Xcode's Devices and Simulators
+window, not its name. Connect and unlock the iPhone with Developer Mode
+already enabled. Along with the build tools above, installation needs
+Python 3 and Xcode's `devicectl`.
+
+The profile must be an unexpired iOS development profile for
+`org.traceline.ambient.prototype` (or a wildcard covering it) and already
+include the iPhone. The installer uses a valid local Apple Development
+identity whose certificate is in that profile. It builds Release, locally
+signs and verifies a temporary copy, then installs only on the specified
+phone. It does not launch the app, pair the phone, register it, create or
+fetch a profile, or change the Apple account.
+
+To verify that the device build works without a profile, keychain access,
+or a connected phone, run:
+
+```sh
+apps/ios/install.sh --dry-run
+```
+
+This builds but does not sign or install. The unsigned app is left at
+`target/ios-install/Build/Products/Release-iphoneos/TracelineAmbient.app`.
+
 ## Audio boundary
 
 The source node always requests two non-interleaved Float32 planes at 48 kHz.
