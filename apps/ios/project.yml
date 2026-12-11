@@ -36,7 +36,7 @@ targets:
     info:
       path: Generated/Info.plist
       properties:
-        CFBundleDisplayName: Traceline Ambient
+        CFBundleDisplayName: Traceline Player
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
   PlayerUITests:
