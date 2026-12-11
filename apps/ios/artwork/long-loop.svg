@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"
+     viewBox="0 0 1024 1024" class="light">
+  <title>Long Loop</title>
+  <style>
+    .loop, .play { stroke: #1B2A44; }
+    .play { fill: #1B2A44; }
+    .groove { stroke: #627890; }
+    .station { stroke: #B06A12; }
+    .dark .ground { display: none; }
+    .dark .loop, .dark .play { stroke: #F4ECDD; }
+    .dark .play { fill: #F4ECDD; }
+    .dark .groove { stroke: #8CA4B7; }
+    .dark .station { stroke: #EABB72; }
+  </style>
+  <defs>
+    <linearGradient id="cream" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#F9F3E7"/>
+      <stop offset="1" stop-color="#F1E4CE"/>
+    </linearGradient>
+  </defs>
+  <rect class="ground" width="1024" height="1024" fill="url(#cream)"/>
+  <path class="loop" d="M628 293A248 248 0 1 0 758 548"
+        fill="none" stroke-width="56" stroke-linecap="round"/>
+  <circle class="groove" cx="512" cy="512" r="145" fill="none"
+          stroke-width="44"/>
+  <circle class="station" cx="758" cy="477" r="55" fill="none"
+          stroke-width="40"/>
+  <path class="play" d="M462 437L603 512L462 587Z" stroke-width="18"
+        stroke-linejoin="round"/>
+</svg>
