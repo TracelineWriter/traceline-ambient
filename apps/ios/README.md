@@ -4,12 +4,14 @@ The iOS 17 and later prototype plays the shipped scores from
 `crates/ambient/pieces/` with the same Rust engine as the desktop player.
 It opens stopped on Attic. The library lists Nebula and Solstice under
 Albums, and Blazing Rides under Pieces. Open a whole work to see its
-parts in order. Select the work to play from the first part, or select
-one part to play just that score. Selecting a different work or part
-stops playback without starting the new selection. Going back does not
-stop it. Pause holds the position and Stop clears it. A whole work
-crossfades into its next part and returns to Stopped at 0:00 after the
-final fade, ready to play from the first part again.
+parts in order, then tap Play to begin at part one. Opening a different
+whole work does not start it. Tap an individual score, in the library
+or a work's detail, to play it alone. When switching, the old selection
+fades out first and the latest tap wins if the output is still usable.
+A tap resumes a paused solo score and leaves a playing solo score alone.
+Going back leaves playback alone. Pause holds the position and Stop
+clears it. A whole work crossfades into its next part and returns to
+Stopped at 0:00 after the final fade, ready to play from part one again.
 
 The library labels an album independently of what it plays. Each whole
 work uses its authored playlist, including Blazing Rides, which is not
@@ -47,7 +49,18 @@ installing it, run:
 ```sh
 xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \
   -scheme TracelineAmbient -destination 'generic/platform=iOS' \
-  -derivedDataPath target/ios-device build CODE_SIGNING_ALLOWED=NO
+  -configuration Release -derivedDataPath target/ios-device \
+  build CODE_SIGNING_ALLOWED=NO
+```
+
+Check that the linked bundle reports the release version, not a generator
+or build-setting default:
+
+```sh
+bundle=target/ios-device/Build/Products/Release-iphoneos/TracelineAmbient.app
+version=$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")
+printf 'iPhone bundle version: %s\n' "$version"
+test "$version" = 0.1.0
 ```
 
 ## Install on a paired iPhone
@@ -149,7 +162,7 @@ a media-services reset discards the graph and waits for Play. Rust's
 - To run the transport, grouped library, whole-work and credits journeys,
   use Product > Test
   on an arm64 iPhone Simulator, or run the command below. The Debug test
-  build observes the mixer output for real PCM during Play and correlates
+  build observes real mixer PCM after a score tap or Play, and correlates
   quiet PCM with each source fade. The whole-work journey takes the full
   runtime of Blazing Rides. The probe is not part of the Release build.
 

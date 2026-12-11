@@ -136,8 +136,12 @@ struct PlayerView: View {
                 row(work.title, detail: multipart ? "\(work.parts.count) parts" : nil,
                     selected: work == player.work, opensDetail: multipart,
                     id: multipart ? "work-\(work.id)" : "score-\(work.id)") {
-                    player.select(work)
-                    if multipart { path.append(work.id) }
+                    if multipart {
+                        player.select(work)
+                        path.append(work.id)
+                    } else {
+                        playSolo(work)
+                    }
                 }
             }
         }
@@ -156,10 +160,15 @@ struct PlayerView: View {
                 let solo = Work(part)
                 row("\(index + 1). \(part.title)", selected: solo == player.work,
                     id: "score-\(part.id)", spoken: "Part \(index + 1): \(part.title)") {
-                    player.select(solo)
+                    playSolo(solo)
                 }
             }
         }
+    }
+
+    private func playSolo(_ work: Work) {
+        player.select(work)
+        player.play()
     }
 
     private func row(_ title: String, detail: String? = nil, selected: Bool,

@@ -80,7 +80,7 @@ final class TransportTests: XCTestCase {
         XCTAssertTrue(atticRow.isHittable)
         XCTAssertGreaterThan(atticRow.frame.minY, app.navigationBars.firstMatch.frame.maxY)
         atticRow.tap()
-        XCTAssertEqual(app.staticTexts["selected-score"].label, "Attic")
+        XCTAssertEqual(app.staticTexts["selected-score"].label, "Piece: Attic")
         let switched = try requireDrain(after: restarted.drain, action: "Switching from Foundry to Attic")
         waitUntil("Attic starts after the fade") { self.app.staticTexts["playback-state"].label == "Playing" }
         assertScreen(score: "Attic", state: "Playing")
@@ -171,14 +171,15 @@ final class TransportTests: XCTestCase {
                 waitUntil("Reopening the current album keeps playback running") { self.seconds > 0 }
                 let beforeSwitch = try XCTUnwrap(mixer)
                 parts["score-nebula-1"].tap()
-                assertScreen(score: "Nebula", state: "Stopped", seconds: 0)
-                _ = try requireDrain(after: beforeSwitch.drain, action: "Album to solo")
-                XCTAssertFalse(app.staticTexts["current-part"].exists)
-                XCTAssertEqual(metadata, "None")
-                app.buttons["play"].tap()
-                waitUntil("The first Nebula plays alone without album or queue metadata") {
+                XCTAssertEqual(app.staticTexts["selected-score"].label, "Piece: Nebula")
+                let switched = try requireDrain(after: beforeSwitch.drain, action: "Album to solo")
+                waitUntil("One tap plays the first Nebula alone without album or queue metadata") {
                     self.metadata == "Nebula|—|—|—" && self.seconds >= 1
                 }
+                assertScreen(score: "Nebula", state: "Playing")
+                XCTAssertFalse(app.staticTexts["current-part"].exists)
+                _ = try requireSignal(after: switched.audible)
+                keep("First Nebula score plays after one tap")
                 app.buttons["stop"].tap()
             }
             backToLibrary()
