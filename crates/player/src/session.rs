@@ -9,16 +9,6 @@ pub enum CompanionScope {
     BesideScore,
 }
 
-impl CompanionScope {
-    pub fn is_finder(self) -> bool {
-        match self {
-            Self::AsNamed => false,
-            #[cfg(target_os = "macos")]
-            Self::BesideScore => true,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     Empty,
@@ -169,7 +159,8 @@ pub struct Score {
     pub listen: Vec<String>,
     pub path: PathBuf,
     pub identity: Identity,
-    pub companions: CompanionScope,
+    #[cfg(target_os = "macos")]
+    pub finder_folder: Option<crate::finder_files::Folder>,
 }
 
 impl Score {
@@ -183,23 +174,14 @@ impl Score {
 
     #[cfg(test)]
     pub fn read(path: &Path) -> Result<Self, String> {
-        Self::read_opened(path, CompanionScope::AsNamed)
-    }
-
-    pub fn read_opened(path: &Path, companions: CompanionScope) -> Result<Self, String> {
         Self::read_saying(
             path,
-            companions,
             "Choose a readable score and keep its album file beside it.",
         )
     }
 
     /// Reads a score; `advice` follows the parser's own error, since what to do next depends on who asked.
-    pub fn read_saying(
-        path: &Path,
-        companions: CompanionScope,
-        advice: &str,
-    ) -> Result<Self, String> {
+    pub fn read_saying(path: &Path, advice: &str) -> Result<Self, String> {
         let absolute = if path.is_absolute() {
             path.to_path_buf()
         } else {
@@ -216,22 +198,29 @@ impl Score {
                 format!("Could not read score folder: {error}. Choose a readable score.")
             })?;
         let path = parent.join(absolute.file_name().ok_or("Choose a score file.")?);
-        let (piece, identity) = match companions {
-            CompanionScope::AsNamed => {
-                // Keep the parser's line-numbered error ahead of a fingerprint failure.
-                let identity = Identity::read(&path);
-                let piece = Piece::open(&path).map_err(|error| format!("{error}. {advice}"))?;
-                let identity = identity?;
-                if identity != Identity::read(&path)? {
-                    return Err("The score or album changed while loading. Open it again to capture its current version.".into());
-                }
-                (piece, identity)
-            }
-            #[cfg(target_os = "macos")]
-            CompanionScope::BesideScore => crate::finder_files::FinderFiles::read(&path)
-                .and_then(crate::finder_files::FinderFiles::parse)
-                .map_err(|error| format!("{error}. {advice}"))?,
-        };
+        // Keep the parser's line-numbered error ahead of a fingerprint failure.
+        let identity = Identity::read(&path);
+        let piece = Piece::open(&path).map_err(|error| format!("{error}. {advice}"))?;
+        let identity = identity?;
+        if identity != Identity::read(&path)? {
+            return Err("The score or album changed while loading. Open it again to capture its current version.".into());
+        }
+        Ok(Self::from_file_piece(piece, path, identity))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn read_finder(
+        files: crate::finder_files::FinderFiles,
+    ) -> Result<Self, crate::finder_files::LoadError> {
+        let path = files.path.clone();
+        let folder = files.folder.clone();
+        let (piece, identity) = files.parse()?;
+        let mut score = Self::from_file_piece(piece, path, identity);
+        score.finder_folder = Some(folder);
+        Ok(score)
+    }
+
+    fn from_file_piece(piece: Piece, path: PathBuf, identity: Identity) -> Self {
         let mut score = Self::from_piece(
             piece,
             path.file_stem()
@@ -240,8 +229,7 @@ impl Score {
         );
         score.path = path;
         score.identity = identity;
-        score.companions = companions;
-        Ok(score)
+        score
     }
 
     fn from_piece(piece: Piece, fallback: &str) -> Self {
@@ -272,7 +260,8 @@ impl Score {
             sections,
             sounds,
             path: PathBuf::new(),
-            companions: CompanionScope::AsNamed,
+            #[cfg(target_os = "macos")]
+            finder_folder: None,
             identity: Identity {
                 engine: env!("TRACELINE_ENGINE_ID").into(),
                 sources: Vec::new(),

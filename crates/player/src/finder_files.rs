@@ -5,7 +5,8 @@ use std::{
     fs::{File, Metadata},
     io::{self, Read},
     os::unix::{ffi::OsStrExt, fs::MetadataExt},
-    path::Path,
+    path::{Path, PathBuf},
+    sync::Arc,
 };
 use traceline_ambient::Piece;
 
@@ -74,34 +75,81 @@ pub(crate) struct Stamp {
     companion: Option<Result<FileStamp, String>>,
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct Folder(Arc<File>);
+
+impl Folder {
+    fn identity(&self) -> io::Result<(u64, u64)> {
+        let metadata = self.0.metadata()?;
+        Ok((metadata.dev(), metadata.ino()))
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum LoadError {
+    Retry(String),
+    Invalid(String),
+}
+
+impl std::fmt::Display for LoadError {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Retry(message) | Self::Invalid(message) => out.write_str(message),
+        }
+    }
+}
+
 pub(crate) struct FinderFiles {
+    pub path: PathBuf,
+    pub folder: Folder,
     score_stamp: FileStamp,
     text: String,
     companion: Option<Result<Source, String>>,
 }
 
 impl FinderFiles {
-    pub(crate) fn read(path: &Path) -> Result<Self, String> {
+    pub(crate) fn open(path: &Path) -> Result<Self, String> {
         let folder = path
             .parent()
             .ok_or("The score needs a containing folder.")?;
         let folder = folder.canonicalize().map_err(|error| error.to_string())?;
+        let name = path.file_name().ok_or("Choose a score file.")?;
+        Self::read(&folder.join(name), None)
+    }
+
+    pub(crate) fn watch(path: &Path, folder: &Folder) -> Result<Self, String> {
+        Self::read(path, Some(folder))
+    }
+
+    fn read(path: &Path, expected: Option<&Folder>) -> Result<Self, String> {
+        let folder = path
+            .parent()
+            .ok_or("The score needs a containing folder.")?;
         let directory = File::from(
             fs::open(
-                &folder,
+                folder,
                 OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY,
                 Mode::empty(),
             )
-            .map_err(|error| error.to_string())?,
+            .map_err(|error| format!("Could not open the score’s original folder: {error}"))?,
         );
+        let opened = Folder(Arc::new(directory));
+        if let Some(expected) = expected {
+            let original = expected.identity().map_err(|error| error.to_string())?;
+            if opened.identity().map_err(|error| error.to_string())? != original {
+                return Err("The score’s original folder was replaced; open the score again to use the new folder".into());
+            }
+        }
         let name = path.file_name().ok_or("Choose a score file.")?;
-        let source = Source::open(&directory, Path::new(name), OFlags::empty())
+        let source = Source::open(&opened.0, Path::new(name), OFlags::empty())
             .map_err(|error| error.to_string())?;
         let score_stamp = source.stamp.clone();
         let text = source.text().map_err(|error| error.to_string())?;
         let companion =
-            Piece::companion_name(&text).map(|name| open_companion(&directory, &folder, name));
+            Piece::companion_name(&text).map(|name| open_companion(&opened.0, folder, name));
         Ok(Self {
+            path: path.to_path_buf(),
+            folder: expected.cloned().unwrap_or(opened),
             score_stamp,
             text,
             companion,
@@ -120,16 +168,21 @@ impl FinderFiles {
         }
     }
 
-    pub(crate) fn parse(self) -> Result<(Piece, Identity), String> {
-        let companion = self.companion.map(|source| {
-            source.and_then(|source| source.text().map_err(|error| error.to_string()))
-        });
+    pub(crate) fn parse(self) -> Result<(Piece, Identity), LoadError> {
+        let companion = match self.companion {
+            Some(Ok(source)) => Some(Ok(source.text().map_err(|error| {
+                let name = Piece::companion_name(&self.text).unwrap_or("companion");
+                LoadError::Retry(format!("Could not read the album « {name} »: {error}"))
+            })?)),
+            Some(Err(error)) => Some(Err(error)),
+            None => None,
+        };
         let piece = Piece::parse_with_companion(&self.text, |name| match &companion {
             Some(Ok(text)) => Ok(text.clone()),
             Some(Err(error)) => Err(format!("the album « {name} » cannot be read: {error}")),
             None => Err(format!("the companion « {name} » is missing")),
         })
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| LoadError::Invalid(error.to_string()))?;
         let sources = std::iter::once(self.text.as_bytes()).chain(
             companion
                 .as_ref()

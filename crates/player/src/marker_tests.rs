@@ -128,7 +128,7 @@ fn saved_notes_are_separate_and_write_failure_keeps_the_comment_for_retry() {
 #[cfg(target_os = "macos")]
 #[test]
 fn companion_paths_stay_beside_the_opened_score() {
-    use crate::{finder_files::FinderFiles, session::CompanionScope};
+    use crate::finder_files::FinderFiles;
     use std::{
         os::unix::fs::symlink,
         time::{Duration, SystemTime},
@@ -148,8 +148,8 @@ fn companion_paths_stay_beside_the_opened_score() {
     fs::write(&adjacent, COMPANION).unwrap();
     fs::write(&outside, COMPANION.replace("1700", "2100")).unwrap();
     symlink("local.txt", &alias).unwrap();
-    let scope = CompanionScope::BesideScore;
-    let original = Score::read_opened(&path, scope).unwrap();
+    let original = Score::read_finder(FinderFiles::open(&path).unwrap()).unwrap();
+    let original_folder = original.finder_folder.as_ref().unwrap();
     assert_eq!(original.title, "Evening");
     assert_eq!(
         original.identity.sources,
@@ -161,9 +161,9 @@ fn companion_paths_stay_beside_the_opened_score() {
         .unwrap()
         .set_modified(SystemTime::now() + Duration::from_secs(60))
         .unwrap();
-    let original_stamp = FinderFiles::read(&path).unwrap().stamp();
+    let original_stamp = FinderFiles::watch(&path, original_folder).unwrap().stamp();
     fs::write(&adjacent, COMPANION.replace("1700", "1900")).unwrap();
-    let scan = FinderFiles::read(&path).unwrap();
+    let scan = FinderFiles::watch(&path, original_folder).unwrap();
     let edited_stamp = scan.stamp();
     assert_ne!(original_stamp, edited_stamp);
     let edited_identity = Identity::read(&path).unwrap();
@@ -172,11 +172,11 @@ fn companion_paths_stay_beside_the_opened_score() {
     symlink(&outside, &alias).unwrap();
     let (_, held_identity) = scan.parse().unwrap();
     assert_eq!(held_identity, edited_identity);
-    let rejected = FinderFiles::read(&path).unwrap();
+    let rejected = FinderFiles::watch(&path, original_folder).unwrap();
     assert_ne!(edited_stamp, rejected.stamp());
     let error = rejected.parse().unwrap_err();
     assert!(
-        error.starts_with("line 3:") && error.contains("beside the score"),
+        error.to_string().starts_with("line 3:") && error.to_string().contains("beside the score"),
         "{error}"
     );
 
@@ -188,17 +188,37 @@ fn companion_paths_stay_beside_the_opened_score() {
             .unwrap()
             .success()
     );
-    let error = FinderFiles::read(&path).unwrap().parse().unwrap_err();
-    assert!(error.contains("regular file beside the score"), "{error}");
+    let error = FinderFiles::watch(&path, original_folder)
+        .unwrap()
+        .parse()
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("regular file beside the score"),
+        "{error}"
+    );
 
     fs::write(
         &path,
         SCORE.replace("album shared.txt", "album ../shared.txt"),
     )
     .unwrap();
-    let error = FinderFiles::read(&path).unwrap().parse().unwrap_err();
-    assert!(error.contains("beside the score"), "{error}");
+    let error = FinderFiles::watch(&path, original_folder)
+        .unwrap()
+        .parse()
+        .unwrap_err();
+    assert!(error.to_string().contains("beside the score"), "{error}");
     assert_eq!(Score::read(&path).unwrap().title, "Evening");
+
+    let moved = scratch.0.join("moved");
+    fs::rename(&folder, &moved).unwrap();
+    symlink(&moved, &folder).unwrap();
+    let error = FinderFiles::watch(&path, original_folder).err().unwrap();
+    assert!(error.contains("original folder"), "{error}");
+    fs::remove_file(&folder).unwrap();
+    fs::create_dir(&folder).unwrap();
+    fs::copy(moved.join("evening.tlscore"), &path).unwrap();
+    let error = FinderFiles::watch(&path, original_folder).err().unwrap();
+    assert!(error.contains("original folder was replaced"), "{error}");
 }
 
 #[test]

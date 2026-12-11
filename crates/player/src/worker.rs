@@ -48,18 +48,78 @@ impl Command {
 enum SourceStamp {
     Manual(SystemTime),
     #[cfg(target_os = "macos")]
-    Finder(Result<crate::finder_files::Stamp, String>),
+    Finder(crate::finder_files::Stamp),
 }
 
-fn saved(path: &Path, companions: CompanionScope) -> Option<SourceStamp> {
-    #[cfg(not(target_os = "macos"))]
-    let _ = companions;
+enum SourceScan {
+    Manual(Option<SystemTime>),
     #[cfg(target_os = "macos")]
-    if companions.is_finder() {
-        return Some(SourceStamp::Finder(
-            crate::finder_files::FinderFiles::read(path).map(|files| files.stamp()),
-        ));
+    Finder(Result<crate::finder_files::FinderFiles, String>),
+}
+
+impl SourceScan {
+    fn open(path: &Path, companions: CompanionScope) -> Self {
+        match companions {
+            CompanionScope::AsNamed => Self::Manual(saved(path)),
+            #[cfg(target_os = "macos")]
+            CompanionScope::BesideScore => {
+                Self::Finder(crate::finder_files::FinderFiles::open(path))
+            }
+        }
     }
+
+    fn watch(path: &Path, score: &Score) -> Self {
+        #[cfg(not(target_os = "macos"))]
+        let _ = score;
+        #[cfg(target_os = "macos")]
+        if let Some(folder) = &score.finder_folder {
+            return Self::Finder(crate::finder_files::FinderFiles::watch(path, folder));
+        }
+        Self::Manual(saved(path))
+    }
+
+    fn changed(&self, seen: Option<&SourceStamp>) -> bool {
+        let stamp = match self {
+            Self::Manual(stamp) => stamp.map(SourceStamp::Manual),
+            #[cfg(target_os = "macos")]
+            Self::Finder(scan) => match scan {
+                Ok(files) => Some(SourceStamp::Finder(files.stamp())),
+                Err(_) => return true,
+            },
+        };
+        stamp.as_ref().is_some_and(|stamp| Some(stamp) != seen)
+    }
+
+    fn can_reload(&self, path: &Path) -> bool {
+        match self {
+            Self::Manual(_) => std::fs::read(path).is_ok(),
+            #[cfg(target_os = "macos")]
+            Self::Finder(_) => true,
+        }
+    }
+
+    fn load(self, path: &Path, advice: &str) -> (Option<SourceStamp>, Result<Score, String>) {
+        match self {
+            Self::Manual(stamp) => (
+                stamp.map(SourceStamp::Manual),
+                Score::read_saying(path, advice),
+            ),
+            #[cfg(target_os = "macos")]
+            Self::Finder(Ok(files)) => {
+                let stamp = SourceStamp::Finder(files.stamp());
+                let result = Score::read_finder(files);
+                // A failed descriptor read did not load the stamped version. Retry it.
+                let stamp = (!matches!(&result, Err(crate::finder_files::LoadError::Retry(_))))
+                    .then_some(stamp);
+                (stamp, result.map_err(|error| format!("{error}. {advice}")))
+            }
+            #[cfg(target_os = "macos")]
+            Self::Finder(Err(error)) => (None, Err(format!("{error}. {advice}"))),
+        }
+    }
+}
+
+fn saved(path: &Path) -> Option<SystemTime> {
     Piece::sources(path)
         .iter()
         .filter_map(|file| {
@@ -68,7 +128,6 @@ fn saved(path: &Path, companions: CompanionScope) -> Option<SourceStamp> {
                 .ok()
         })
         .max()
-        .map(SourceStamp::Manual)
 }
 
 fn start_at(
@@ -155,8 +214,8 @@ impl Worker {
                 let notes_changed = matches!(&command, Ok(Command::Open(..) | Command::Mark { .. } | Command::Note { .. } | Command::RetrySave));
                 match command {
                     Ok(Command::Open(path, companions)) => {
-                        let stamp = saved(&path, companions);
-                        let result = Score::read_opened(&path, companions);
+                        let (stamp, result) = SourceScan::open(&path, companions)
+                            .load(&path, "Choose a readable score and keep its album file beside it.");
                         if result.is_ok() {
                             session.display.state = State::Stopping;
                             let _ = updates.try_send(session.display.clone());
@@ -282,16 +341,14 @@ impl Worker {
                         if let Some(old) = player.take() { old.stop(); }
                     }
                 }
-                if let Some(score) = &session.score {
-                    let path = score.path.clone();
-                    let companions = score.companions;
-                    let now = saved(&path, companions);
-                    let due = (now.is_some() && now != seen) || (deferred && player.is_none());
-                    // An editor may still be writing: a file that cannot be read yet is tried again at the next look.
-                    if due && (companions.is_finder() || std::fs::read(&path).is_ok()) {
-                        seen = now;
+                if let (Some(path), Some(score)) = (session.display.path.clone(), &session.score) {
+                    let scan = SourceScan::watch(&path, score);
+                    let due = scan.changed(seen.as_ref()) || (deferred && player.is_none());
+                    if due && scan.can_reload(&path) {
+                        let (stamp, result) = scan.load(&path, "Still using the last version that could be read; save again once it is fixed.");
+                        seen = stamp;
                         deferred = false;
-                        match Score::read_saying(&path, companions, "Still using the last version that could be read; save again once it is fixed.") {
+                        match result {
                             Ok(score) => {
                                 // Loops are cast once, when a piece starts: such a change waits for the next Play.
                                 let swaps = session.score.as_ref().is_none_or(|old| !score.piece.is_generated() && score.piece.keeps_loops_of(&old.piece));
@@ -375,6 +432,41 @@ mod tests {
 
     // Each journey borrows the same default output; overlap is not a player workflow.
     static OUTPUT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn finder_retries_a_scanned_companion_that_changes_during_load() {
+        let scratch = crate::marker_tests::Scratch::new();
+        let pieces = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces");
+        let path = scratch.0.join("nebula-7.tlscore");
+        let companion = scratch.0.join("nebula-album.txt");
+        std::fs::copy(pieces.join("nebula-7.txt"), &path).unwrap();
+        std::fs::copy(pieces.join("nebula-album.txt"), &companion).unwrap();
+        let (_, initial) =
+            SourceScan::open(&path, CompanionScope::BesideScore).load(&path, "Choose a score.");
+        let initial = initial.unwrap();
+        let scan = SourceScan::watch(&path, &initial);
+        let mut edited = std::fs::read_to_string(&companion).unwrap();
+        edited.push_str("\n# Intended companion revision.\n");
+        std::fs::write(&companion, edited).unwrap();
+
+        let (seen, rejected) = scan.load(&path, "Try again.");
+        assert!(seen.is_none());
+        assert!(
+            rejected
+                .err()
+                .unwrap()
+                .contains("changed while it was being read")
+        );
+        let retry = SourceScan::watch(&path, &initial);
+        assert!(retry.changed(seen.as_ref()));
+        let (seen, reloaded) = retry.load(&path, "Try again.");
+        let reloaded = reloaded.unwrap();
+        assert!(seen.is_some());
+        assert_eq!(reloaded.path, initial.path);
+        assert_ne!(reloaded.identity, initial.identity);
+        assert!(!SourceScan::watch(&path, &reloaded).changed(seen.as_ref()));
+    }
 
     fn replay_ready(display: &Display, revision: u64) -> bool {
         display.revision >= revision && display.state == State::Playing
