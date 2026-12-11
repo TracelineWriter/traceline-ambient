@@ -1,0 +1,87 @@
+import AVFAudio
+import TracelineAmbientBridge
+
+final class AudioRun {
+    static let rate: UInt32 = 48_000
+    private let player: OpaquePointer
+    private(set) var graph: Graph?
+    #if DEBUG
+    var probe: TAMixerProbe?
+    #endif
+
+    init(score: Score) throws {
+        let data = try score.data()
+        let handle = data.withUnsafeBytes { bytes in
+            ta_player_create(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count,
+                             Self.rate, 1, Self.rate / 200)
+        }
+        guard let handle else { throw PlayerError.prepare }
+        player = handle
+    }
+
+    deinit {
+        graph?.close()
+        ta_player_destroy(player)
+    }
+
+    var elapsed: TimeInterval { Double(ta_player_frames(player)) / Double(Self.rate) }
+    var isQuiet: Bool { ta_player_is_quiet(player) }
+
+    func setRunning(_ running: Bool) { ta_player_set_running(player, running) }
+
+    func startGraph() throws {
+        if graph == nil {
+            let graph = try Graph(player: player)
+            #if DEBUG
+            if let probe { graph.installProbe(probe) }
+            #endif
+            self.graph = graph
+        }
+        if let graph, !graph.engine.isRunning { try graph.engine.start() }
+    }
+
+    func closeGraph() {
+        graph?.close()
+        graph = nil
+    }
+
+    final class Graph {
+        let engine = AVAudioEngine()
+        private let source: TAAudioSource
+        var presentationLatency: TimeInterval { source.node.outputPresentationLatency }
+
+        #if DEBUG
+        private var hasProbe = false
+
+        func installProbe(_ probe: TAMixerProbe) {
+            source.observeDrains(with: probe)
+            probe.observe(engine.mainMixerNode)
+            hasProbe = true
+        }
+        #endif
+
+        init(player: OpaquePointer) throws {
+            let output = engine.outputNode.outputFormat(forBus: 0)
+            guard output.channelCount > 0, output.sampleRate > 0,
+                  let format = AVAudioFormat(commonFormat: .pcmFormatFloat32,
+                                             sampleRate: Double(AudioRun.rate),
+                                             channels: 2, interleaved: false) else {
+                throw PlayerError.output
+            }
+            source = TAAudioSource(player: player, format: format)
+            engine.attach(source.node)
+            // Keep the score clock independent of route rate and channel layout.
+            engine.connect(source.node, to: engine.mainMixerNode, format: format)
+            engine.prepare()
+        }
+
+        func close() {
+            source.retire()
+            engine.stop()
+            #if DEBUG
+            if hasProbe { engine.mainMixerNode.removeTap(onBus: 0) }
+            #endif
+            engine.detach(source.node)
+        }
+    }
+}
