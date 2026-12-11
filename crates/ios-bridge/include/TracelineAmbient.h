@@ -29,6 +29,20 @@ typedef struct {
 // One atomic snapshot keeps the current part and its clock together.
 TASequenceState ta_player_sequence_state(const TAPlayer *player);
 
+typedef struct TAScore TAScore;
+
+// Parse UTF-8 bytes without resolving companion files. On failure, returns
+// NULL and writes a diagnostic if error is non-NULL. The input need only
+// outlive the call. A successfully parsed score is immutable.
+TAScore *ta_score_parse(const uint8_t *bytes, size_t len, char **error);
+const char *ta_score_title(const TAScore *score);
+void ta_score_destroy(TAScore *score);
+void ta_score_error_free(char *error);
+
+// Prepare a paused player that does not borrow the parsed score.
+TAPlayer *ta_player_from_score(const TAScore *score, uint32_t rate,
+                               uint64_t seed, uint32_t fade_frames);
+
 // Prepare from a UTF-8 file path, resolving shared notation beside the score.
 // Returns NULL on invalid input. The path only needs to outlive this call.
 // Starts paused.
@@ -47,7 +61,7 @@ bool ta_player_is_quiet(const TAPlayer *player);
 bool ta_player_render(TAPlayer *player, float *left, float *right,
                       uint32_t frames, uint32_t capacity);
 
-// Accepts NULL. For a live handle, the caller must exclude all in-flight and
+// Accepts NULL. For a live handle from either player constructor, exclude all in-flight and
 // future calls before destroy; this function frees the handle immediately.
 void ta_player_destroy(TAPlayer *player);
 

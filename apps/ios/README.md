@@ -18,10 +18,19 @@ work uses its authored playlist, including Blazing Rides, which is not
 an album. An `album` line in a score only reads shared notation. Shared
 notation and sketches are not listed as scores; sketches are not bundled.
 
+Open one `.tlscore` from Files, or tap **Open…** in the player to choose
+`.tlscore`, `.tlambient` or a score `.txt`. Only `.tlscore` is registered
+as a document type. An opened score appears stopped; tap **Play** to start
+it. A cancelled picker or unreadable score leaves playback alone. A file
+that needs shared notation names its companion in the error; choose a
+self-contained score instead. The player reads the granted file in place
+and keeps the parsed score in memory, not in the bundled list or a library.
+
 The toolbar's Sample credits button shows the sources and licences for
-the built-in sounds. There is no Files import, playlist editing, network
-account, or external sound bank. Scores asking for sampled instruments use
-the engine's built-in stand-ins, not the sound of the published recordings.
+the built-in sounds. The player does not open external playlists or ZIP
+albums and has no network account or external sound bank. Scores asking
+for sampled instruments use the engine's built-in stand-ins, not the sound
+of the published recordings.
 
 ## Build on an Apple silicon Mac
 

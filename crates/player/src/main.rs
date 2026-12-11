@@ -11,7 +11,7 @@ use gpui::{
     Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use session::{Display, State, elapsed};
-use std::time::Duration;
+use std::{path::PathBuf, sync::mpsc, time::Duration};
 use traceline_ambient::Heard;
 use worker::{Command, Worker};
 
@@ -79,7 +79,11 @@ struct PlayerWindow {
 }
 
 impl PlayerWindow {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        documents: mpsc::Receiver<Result<PathBuf, &'static str>>,
+    ) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let (mut worker, error) = match Worker::start() {
@@ -119,6 +123,9 @@ impl PlayerWindow {
                 let close = this.update(cx, |view, cx| {
                     if quit::take_request() {
                         view.begin_exit(quit::Target::Application, cx);
+                    }
+                    if let Ok(document) = documents.try_recv() {
+                        view.open_document(document, cx);
                     }
                     let mut disconnected = false;
                     if let Some(worker) = &view.worker {
@@ -464,6 +471,22 @@ impl PlayerWindow {
         accepted
     }
 
+    fn open_document(&mut self, document: Result<PathBuf, &'static str>, cx: &mut Context<Self>) {
+        if self.exit.application_pending() {
+            return;
+        }
+        match document {
+            Ok(path) => {
+                self.picker_error = None;
+                self.send(Command::Open(path), cx);
+            }
+            Err(error) => {
+                self.picker_error = Some(error.into());
+                cx.notify();
+            }
+        }
+    }
+
     fn open(&mut self, cx: &mut Context<Self>) {
         if self.exit.terminating() {
             return;
@@ -486,7 +509,9 @@ impl PlayerWindow {
                 if view.exit.terminating() { return; }
                 match result {
                     Ok(Ok(Some(paths))) => {
-                        if let Some(path) = paths.into_iter().next() { view.send(Command::Open(path), cx); }
+                        if let [path] = paths.as_slice() {
+                            view.open_document(Ok(path.clone()), cx);
+                        }
                     }
                     Ok(Ok(None)) => {}
                     _ => view.picker_error = Some("Could not open the file picker. Check your desktop file-picker service and try again.".into()),
@@ -1121,8 +1146,32 @@ impl Render for PlayerWindow {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn finder_document(urls: &[String]) -> Result<PathBuf, &'static str> {
+    let [url] = urls else {
+        return Err("Open one score at a time.");
+    };
+    url::Url::parse(url)
+        .ok()
+        .and_then(|url| url.to_file_path().ok())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("tlscore"))
+        })
+        .ok_or("Open a .tlscore file from Finder, or use Open for an older score.")
+}
+
 fn main() {
-    gpui_platform::application().run(|cx: &mut App| {
+    let (deliver_document, documents) = mpsc::channel();
+    let app = gpui_platform::application();
+    #[cfg(target_os = "macos")]
+    app.on_open_urls(move |urls| {
+        // Finder can deliver its first document before GPUI creates a window.
+        let _ = deliver_document.send(finder_document(&urls));
+    });
+    #[cfg(not(target_os = "macos"))]
+    drop(deliver_document);
+    app.run(move |cx: &mut App| {
         if let Err(error) = quit::install() {
             eprintln!("{error}");
             quit::reply(true);
@@ -1156,7 +1205,7 @@ fn main() {
                 }),
                 ..Default::default()
             },
-            |window, cx| cx.new(|cx| PlayerWindow::new(window, cx)),
+            |window, cx| cx.new(|cx| PlayerWindow::new(window, cx, documents)),
         ) {
             eprintln!("Could not open the player window: {error}");
             quit::reply(true);

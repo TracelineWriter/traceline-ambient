@@ -6,23 +6,22 @@ flicker. This is a player, not a score editor.
 
 ## Score filenames
 
-Use `.tlambient` for new standalone scores, such as `my-piece.tlambient`.
-They are plain UTF-8 text with the same `format 1` notation. **Open…**
-accepts `.tlambient`, existing `.txt` scores and other suffixes without a
-filter. Opening does not convert or rename a file. Keep existing names:
-renaming or moving a score separates it from its saved listening notes.
+The macOS app declares `.tlscore` as a Traceline Score and registers as a
+viewer. In Finder, open one `.tlscore` with the app even if it is not
+running. The score is ready for **Play**; opening it never starts sound.
+The installer does not set a default app or register `.tlambient` or `.txt`.
+Other desktop platforms have no file association.
 
-The player does not create or save scores. A future score-creation or
-Save As feature should suggest `.tlambient` for new scores and preserve
-existing filenames; **Save recovery…** saves notes, not music, as `.txt`.
-Playlists, companion albums, styles and bank recipes also stay `.txt`.
+Scores are plain UTF-8 text with the `format 1` notation. **Open…**
+accepts `.tlscore`, `.tlambient`, score `.txt` and other suffixes without a
+filter. Keep existing names: renaming or moving a score separates it from
+its saved listening notes. The player does not create, copy or save scores.
+**Save recovery…** saves listening notes, not music, as `.txt`. Playlists,
+companion albums, styles and bank recipes also stay `.txt`.
 
-To edit a score, use your text editor's **Open** or **Open With**: the
-player reads the open score again each time it is saved, as described
-under *Working on a score*. Optional
-[plain-text mapping](../ambient/docs/notation.md#the-file) applies only to
-`.tlambient`; the suffix adds no highlighting or double-click playback.
-No file associations or icons are installed.
+To edit a score, use your text editor's **Open** or **Open With**. The
+player keeps the original path and reads the open score again each time
+it is saved, as described under *Working on a score*.
 
 ## Install on macOS
 

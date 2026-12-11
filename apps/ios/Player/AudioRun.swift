@@ -13,9 +13,13 @@ final class AudioRun {
         let handle: OpaquePointer?
         switch work.source {
         case .score(let score):
-            let url = try score.url()
-            handle = url.withUnsafeFileSystemRepresentation { path in
-                ta_player_open(path, Self.rate, 1, Self.rate / 200)
+            if let local = score.local {
+                handle = ta_player_from_score(local.handle, Self.rate, 1, Self.rate / 200)
+            } else {
+                let url = try score.url()
+                handle = url.withUnsafeFileSystemRepresentation { path in
+                    ta_player_open(path, Self.rate, 1, Self.rate / 200)
+                }
             }
         case .playlist(let playlist):
             handle = ta_player_open_playlist(playlist.handle, Self.rate, 1, Self.rate / 200)

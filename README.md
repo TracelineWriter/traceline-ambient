@@ -54,14 +54,13 @@ own.
 
 ## Score filenames
 
-Use `.tlambient` for new standalone scores, for example
-`my-piece.tlambient`. The file is still plain UTF-8 text using `format 1`;
-no conversion is needed. Existing `.txt` scores keep their names and work
-as before. The desktop player's Open dialog and the command-line tools
-read scores regardless of their suffix.
+Use `.tlscore` for a score you want to open from Finder or Files in the
+installed player. It is plain UTF-8 text using `format 1`, and opens
+without starting playback. Keep existing `.tlambient` and score `.txt`
+filenames; both still work through the player's **Open…** dialog.
+The command-line tools read scores regardless of their suffix.
 
-Open a `.tlambient` file with your text editor's **Open** or **Open With**.
-The suffix alone does not add highlighting or double-click playback. See
+Use your text editor's **Open** or **Open With** to edit a score. See
 [the notation guide](crates/ambient/docs/notation.md#the-file) for optional
 plain-text editor mapping. Playlists, companion albums, styles, bank
 recipes and listening-note recovery files remain `.txt`.

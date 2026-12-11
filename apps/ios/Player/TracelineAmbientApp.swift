@@ -5,7 +5,10 @@ struct TracelineAmbientApp: App {
     @StateObject private var player = PlayerModel()
 
     var body: some Scene {
-        WindowGroup { PlayerView(player: player) }
+        WindowGroup {
+            PlayerView(player: player)
+                .onOpenURL { player.openDocument(.success([$0])) }
+        }
     }
 }
 
@@ -13,6 +16,7 @@ struct PlayerView: View {
     @ObservedObject var player: PlayerModel
     @State private var showsCredits = false
     @State private var path: [String] = []
+    @State private var showsDocumentPicker = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -25,6 +29,9 @@ struct PlayerView: View {
             }
             .navigationTitle("Traceline Ambient")
             .toolbar {
+                Button("Open…") { showsDocumentPicker = true }
+                    .disabled(player.openingDocument)
+                    .accessibilityIdentifier("open-score")
                 Button("Sample credits", systemImage: "info.circle") { showsCredits = true }
                     .accessibilityIdentifier("credits")
             }
@@ -36,6 +43,9 @@ struct PlayerView: View {
                         .navigationBarTitleDisplayMode(.inline)
                 }
             }
+            // Legacy .tlambient files can arrive as generic data from Files.
+            .fileImporter(isPresented: $showsDocumentPicker, allowedContentTypes: [.data],
+                          allowsMultipleSelection: false, onCompletion: player.openDocument)
         }
     }
 
@@ -104,6 +114,13 @@ struct PlayerView: View {
             ViewThatFits(in: .horizontal) {
                 HStack { controls }
                 VStack(alignment: .leading) { controls }
+            }
+            if player.openingDocument {
+                ProgressView("Opening score…").font(.footnote)
+            }
+            if let documentError = player.documentError {
+                Text(documentError).font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("document-error")
             }
             if let error = player.error {
                 Text(error).font(.footnote).foregroundStyle(.secondary)

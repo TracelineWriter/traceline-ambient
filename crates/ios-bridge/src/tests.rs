@@ -82,6 +82,61 @@ fn same_samples(output: &[Vec<f32>; 2], expected: &[f32]) {
 }
 
 #[test]
+fn document_playback_uses_the_validated_score_without_reopening_its_file() {
+    // TRA-76: open a real score stopped, then Play after Files access ends.
+    let mut error = std::ptr::null_mut();
+    let score = {
+        let text = std::fs::read(scores_dir().join("chapel.txt")).unwrap();
+        unsafe { ta_score_parse(text.as_ptr(), text.len(), &mut error) }
+    };
+    assert!(error.is_null());
+    assert!(!score.is_null());
+    assert_eq!(
+        unsafe { CStr::from_ptr(ta_score_title(score)) }.to_bytes(),
+        b"Chapel"
+    );
+    let mut player = Player(unsafe { ta_player_from_score(score, RATE, SEED, 0) });
+    unsafe { ta_score_destroy(score) };
+    assert!(!player.0.is_null());
+    let count = 4096;
+    assert_eq!(player.render(count), [vec![0.0; count], vec![0.0; count]]);
+    assert_eq!(player.frames(), 0);
+    player.running(true);
+    same_samples(
+        &player.render(count),
+        &direct(&scores_dir().join("chapel.txt"), count),
+    );
+    assert_eq!(player.frames(), count as u64);
+}
+
+#[test]
+fn document_errors_name_the_parser_line_and_the_missing_companion() {
+    // TRA-76: a single granted URL must not resolve an album beside the score.
+    let chapel = std::fs::read_to_string(scores_dir().join("chapel.txt")).unwrap();
+    let malformed = chapel.replace("key d dorian", "key d unknown-mode");
+    let nebula = std::fs::read_to_string(scores_dir().join("nebula-7.txt")).unwrap();
+    for (text, bad_line, detail) in [
+        (&malformed, "key d unknown-mode", "unknown-mode"),
+        (&nebula, "album nebula-album.txt", "nebula-album.txt"),
+    ] {
+        let line = text.lines().position(|line| line == bad_line).unwrap() + 1;
+        let mut error = std::ptr::null_mut();
+        let score = unsafe { ta_score_parse(text.as_ptr(), text.len(), &mut error) };
+        assert!(score.is_null(), "the document should not be ready to play");
+        assert!(!error.is_null());
+        let diagnostic = unsafe { CStr::from_ptr(error) }
+            .to_string_lossy()
+            .into_owned();
+        unsafe { ta_score_error_free(error) };
+        assert!(
+            diagnostic.starts_with(&format!("line {line}:")),
+            "{diagnostic}"
+        );
+        assert!(diagnostic.contains(detail), "{diagnostic}");
+    }
+}
+
+#[test]
 fn bundled_scores_match_direct_rust_in_both_channels() {
     // The iOS catalog takes every shipped score, but not the shared notation alone.
     let mut scores: Vec<_> = scores_dir()
