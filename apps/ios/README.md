@@ -2,12 +2,17 @@
 
 The iOS 17 and later prototype plays the shipped scores from
 `crates/ambient/pieces/` with the same Rust engine as the desktop player.
-It opens stopped on Attic. Pick a score, then tap Play; Pause holds the
-position and Stop clears it. Picking another score stops playback without
-starting the new score. The parts of Blazing Rides, Nebula and Solstice
-play separately, not as continuous playlists. Shared notation files are
-bundled beside the scores that use them, but are not listed as scores.
-Sketches are not bundled.
+It opens stopped on Attic. Tap a bundled score to play it. Switching
+scores fades out the old score before starting the new one at zero on
+an output route that is still usable. If you tap again during the fade,
+the latest score wins. Tapping the selected score starts it from zero
+when stopped, resumes it when paused, and leaves it alone when playing.
+Play still starts or resumes the selected score; Pause holds the position
+and Stop clears it.
+
+The parts of Blazing Rides, Nebula and Solstice play separately, not as
+continuous playlists. Shared notation files are bundled beside the scores
+that use them, but are not listed as scores. Sketches are not bundled.
 
 The toolbar's Sample credits button shows the sources and licences for
 the built-in sounds. There is no Files import, playlist, network account,
@@ -128,9 +133,8 @@ a media-services reset discards the graph and waits for Play. Rust's
   transport ramps.
 - To run the transport, album-part and credits journeys, use Product > Test
   on an arm64 iPhone Simulator, or run the command below. The Debug test
-  build observes the mixer output for real PCM during Play and correlates
-  quiet PCM with each source fade. The probe is not part of the Release
-  build.
+  build observes real mixer PCM after a score tap or Play, and correlates
+  quiet PCM with each source fade. The probe is not in the Release build.
 
   ```sh
   xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \
