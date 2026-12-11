@@ -17,6 +17,19 @@ use sequence::{Sequence, Worker};
 
 const CHUNK: usize = 256;
 
+const STATUS_BITS: u32 = 2;
+const STATUS_MASK: u64 = (1 << STATUS_BITS) - 1;
+const PART_BITS: u32 = 14;
+const FRAME_SHIFT: u32 = STATUS_BITS + PART_BITS;
+const PART_LIMIT: usize = 1 << PART_BITS;
+
+#[repr(C)]
+pub struct TASequenceState {
+    pub part: u32,
+    pub status: u32,
+    pub part_frames: u64,
+}
+
 pub struct TAPlayer {
     render: UnsafeCell<Render>,
     command: AtomicU64,
@@ -102,7 +115,7 @@ impl Render {
                 *r = self.last[1];
             }
         }
-        if self.source.snapshot() & 3 != 0 {
+        if self.source.snapshot() & STATUS_MASK != 0 {
             self.last = [0.0; 2];
         }
     }
@@ -248,8 +261,13 @@ pub unsafe extern "C" fn ta_playlist_destroy(playlist: *mut TAPlaylist) {
 /// # Safety
 /// `player` must be live.
 #[no_mangle]
-pub unsafe extern "C" fn ta_player_sequence_state(player: *const TAPlayer) -> u64 {
-    unsafe { &*player }.sequence.load(Ordering::Acquire)
+pub unsafe extern "C" fn ta_player_sequence_state(player: *const TAPlayer) -> TASequenceState {
+    let state = unsafe { &*player }.sequence.load(Ordering::Acquire);
+    TASequenceState {
+        part: ((state >> STATUS_BITS) as u32) & (PART_LIMIT as u32 - 1),
+        status: (state & STATUS_MASK) as u32,
+        part_frames: state >> FRAME_SHIFT,
+    }
 }
 
 /// # Safety

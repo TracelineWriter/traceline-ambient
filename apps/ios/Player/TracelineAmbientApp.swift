@@ -56,6 +56,9 @@ struct PlayerView: View {
                 VStack {
                     debugReading("Mixer output", id: "mixer-output", value: player.outputReport)
                     debugReading("Now Playing metadata", id: "now-playing", value: player.metadataReport)
+                    debugReading("Now Playing elapsed", id: "now-playing-elapsed", value: "\(player.metadataElapsed)")
+                    debugReading("Mixer drain at Stop", id: "stopped-at-drain", value: "\(player.stoppedAtDrain)")
+                    debugReading("Part clock at Stop", id: "stop-position", value: player.stopPosition)
                 }
             }
         }
@@ -80,6 +83,7 @@ struct PlayerView: View {
                 .accessibilityHidden(true)
             Text(player.work.title)
                 .font(.largeTitle.bold())
+                .accessibilityLabel("\(player.work.release == .album ? "Album" : "Piece"): \(player.work.title)")
                 .accessibilityIdentifier("selected-score")
             if let part = player.currentPart {
                 Text("Part \(player.partIndex + 1) of \(player.work.parts.count): \(part.title)")
@@ -137,6 +141,8 @@ struct PlayerView: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("library-\(title.lowercased())")
     }
 
     private func details(_ work: Work) -> some View {

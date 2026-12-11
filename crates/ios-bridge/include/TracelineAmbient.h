@@ -20,9 +20,14 @@ void ta_playlist_destroy(TAPlaylist *playlist);
 TAPlayer *ta_player_open_playlist(const TAPlaylist *playlist, uint32_t rate,
                                   uint64_t seed, uint32_t fade_frames);
 
-// An atomic snapshot: zero-based current part above two status bits.
-// Status: 0 active, 1 ended, 2 preparation missed the handoff.
-uint64_t ta_player_sequence_state(const TAPlayer *player);
+typedef struct {
+    uint32_t part;  // Zero-based current part.
+    uint32_t status; // 0 active, 1 ended, 2 preparation missed the handoff.
+    uint64_t part_frames;
+} TASequenceState;
+
+// One atomic snapshot keeps the current part and its clock together.
+TASequenceState ta_player_sequence_state(const TAPlayer *player);
 
 // Prepare from a UTF-8 file path, resolving shared notation beside the score.
 // Returns NULL on invalid input. The path only needs to outlive this call.

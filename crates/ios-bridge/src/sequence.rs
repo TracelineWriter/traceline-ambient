@@ -1,3 +1,4 @@
+use super::{FRAME_SHIFT, PART_LIMIT, STATUS_BITS};
 use std::{
     cell::UnsafeCell,
     sync::{
@@ -97,6 +98,9 @@ pub(super) struct Sequence {
 impl Sequence {
     pub(super) fn prepare(playlist: &Playlist, base: AmbientConfig) -> Option<Self> {
         let rate = base.sample_rate;
+        if playlist.len() > PART_LIMIT {
+            return None;
+        }
         let last = playlist.len() - 1;
         let end = playlist.end_frames(last, last != 0, rate)?;
         let parts: Box<[_]> = (0..playlist.len())
@@ -149,8 +153,9 @@ impl Sequence {
                         worker_exchange.ready.put(&mut Some(engine));
                         next += 1;
                     } else {
-                        // No wake, system call or thread handle in the callback.
-                        thread::park_timeout(Duration::from_millis(5));
+                        // Authored parts give seconds of headroom after the
+                        // ready slot is taken. Stop also wakes this wait.
+                        thread::park_timeout(Duration::from_millis(100));
                     }
                 }
             })
@@ -219,6 +224,7 @@ impl Sequence {
     }
 
     pub(super) fn snapshot(&self) -> u64 {
-        ((self.index as u64) << 2) | self.status as u64
+        let frames = self.since.min(u64::MAX >> FRAME_SHIFT);
+        (frames << FRAME_SHIFT) | ((self.index as u64) << STATUS_BITS) | self.status as u64
     }
 }

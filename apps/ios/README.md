@@ -37,7 +37,9 @@ static libraries, the C header and a Clang module map. It generates the
 project and credit text from tracked sources. When a score ships, add its
 filename stem and title to `Player/Score.swift`. The build preserves the
 `pieces/` and `playlists/` directories in the bundle so the Rust parser
-can resolve the original relative paths. Both layers target iOS 17.0.
+can resolve the original relative paths. Run `apps/ios/build.sh` again
+when catalog resources change; building in Xcode alone uses the staged
+copies. Both layers target iOS 17.0.
 Open the `TracelineAmbient` scheme on an iPhone Simulator. The project is
 unsigned and does not change an Apple account. To link device code without
 installing it, run:
@@ -120,8 +122,8 @@ AVAudioEngine graph. A missed handoff stops with an error. The control
 thread closes callback entry and drains the one in-flight call before a
 graph can hand the player back or destroy it.
 
-Swift owns score loading, engine preparation, `.playback` session activation,
-Now Playing, and remote Play and Pause. On Pause, Stop, or a score switch,
+Swift owns score loading, session activation, Now Playing, and remote
+Play and Pause. The Rust worker prepares the next part off the callback. On Pause, Stop, or a score switch,
 it lets the short fade drain through the downstream path before closing
 the graph. A natural ending drains the authored fade instead. A Play
 request during a manual drain waits, then keeps the session if its route

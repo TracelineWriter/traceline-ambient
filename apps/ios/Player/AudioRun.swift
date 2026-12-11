@@ -30,10 +30,11 @@ final class AudioRun {
     }
 
     var elapsed: TimeInterval { Double(ta_player_frames(player)) / Double(Self.rate) }
-    enum Result: UInt64 { case active, ended, unavailable }
-    var sequence: (part: Int, result: Result) {
+    enum Result: UInt32 { case active, ended, unavailable }
+    var sequence: (part: Int, result: Result, elapsed: TimeInterval) {
         let state = ta_player_sequence_state(player)
-        return (Int(state >> 2), Result(rawValue: state & 3) ?? .unavailable)
+        return (Int(state.part), Result(rawValue: state.status) ?? .unavailable,
+                Double(state.part_frames) / Double(Self.rate))
     }
 
     var isQuiet: Bool { ta_player_is_quiet(player) }

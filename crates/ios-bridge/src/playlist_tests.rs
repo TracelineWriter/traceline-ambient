@@ -42,10 +42,39 @@ const WORKS: [(&str, usize, u32); 3] = [
 ];
 
 pub(super) fn authored() -> PathBuf {
-    std::env::var_os("AMBIENT_IOS_BUNDLE").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient"),
-        PathBuf::from,
-    )
+    std::env::var_os("AMBIENT_IOS_BUNDLE").map_or_else(source_root, PathBuf::from)
+}
+
+fn source_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient")
+}
+
+fn file_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<_> = dir
+        .read_dir()
+        .unwrap()
+        .map(|entry| entry.unwrap())
+        .filter(|entry| entry.file_type().unwrap().is_file())
+        .map(|entry| entry.file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+pub(super) fn check_score_inventory(root: &Path) {
+    let expected: Vec<_> = file_names(&source_root().join("pieces"))
+        .into_iter()
+        .filter(|name| name.ends_with(".txt") || name.ends_with(".tlambient"))
+        .collect();
+    assert_eq!(
+        file_names(&root.join("pieces")),
+        expected,
+        "shipped score and shared notation inventory"
+    );
+    assert!(
+        !root.join("pieces/sketches").exists(),
+        "sketches are not shipped"
+    );
 }
 
 struct Metadata(*mut TAPlaylist);
@@ -77,6 +106,18 @@ fn catalog_reads_the_authored_membership_through_the_bridge() {
     // The iOS release plan groups 8/3/4 score IDs without treating shared
     // notation or the separately released Nebula, the run as parts.
     let root = authored();
+    if std::env::var_os("AMBIENT_IOS_BUNDLE").is_some() {
+        let mut playlists: Vec<_> = WORKS
+            .iter()
+            .map(|(name, _, _)| format!("{name}.txt"))
+            .collect();
+        playlists.sort();
+        assert_eq!(
+            file_names(&root.join("playlists")),
+            playlists,
+            "shipped playlist inventory"
+        );
+    }
     for (name, count, _) in WORKS {
         let path = root.join("playlists").join(format!("{name}.txt"));
         let playlist = Metadata::open(&path);
@@ -137,6 +178,7 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
         let mut position = 0;
         let mut worst_overlap = Duration::ZERO;
         let mut over_budget = 0;
+        let mut overlap_blocks = 0;
         let mut current = 0;
         unsafe { ta_player_set_running(player.0, true) };
         for block in BLOCKS.into_iter().cycle() {
@@ -146,7 +188,11 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
             }
             // Alternate an exact boundary and a block straddling a handoff
             // to check both paths, including blocks longer than scratch.
-            let count = if index != current {
+            let in_overlap =
+                index > 0 && position - boundaries[index - 1] + 256 <= u64::from(rate) * 12;
+            let count = if in_overlap && position != boundaries[index - 1] {
+                256
+            } else if index != current {
                 1
             } else if index + 1 == boundaries.len() {
                 block.min((end - position) as usize + 5)
@@ -173,8 +219,8 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
                 moves, 0,
                 "{name}, callback at {position} allocated or freed"
             );
-            if index > 0 && position - boundaries[index - 1] < u64::from(rate) * 12 && count == 256
-            {
+            if in_overlap && count == 256 {
+                overlap_blocks += 1;
                 worst_overlap = worst_overlap.max(elapsed);
                 over_budget += usize::from(elapsed.as_secs_f64() > 256.0 / f64::from(rate));
             }
@@ -185,11 +231,21 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
                 .min(boundaries.len() - 1);
             let state = unsafe { ta_player_sequence_state(player.0) };
             assert_eq!(
-                state & 3,
-                u64::from(stop >= end),
+                state.status,
+                u32::from(stop >= end),
                 "{name} readiness at {position}..{stop}"
             );
-            assert_eq!(state >> 2, played as u64, "{name} at {position}..{stop}");
+            assert_eq!(state.part, played as u32, "{name} at {position}..{stop}");
+            let part_start = if played == 0 {
+                0
+            } else {
+                boundaries[played - 1]
+            };
+            assert_eq!(
+                state.part_frames,
+                stop.min(end) - part_start,
+                "{name} part clock at {stop}"
+            );
             assert_eq!(
                 offline.index(),
                 played,
@@ -219,13 +275,14 @@ fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
         }
         assert!(offline.is_over());
         assert_eq!(unsafe { ta_player_frames(player.0) }, end);
-        assert_eq!(unsafe { ta_player_sequence_state(player.0) } & 3, 1);
+        assert_eq!(unsafe { ta_player_sequence_state(player.0) }.status, 1);
         assert!(unsafe {
             ta_player_render(player.0, left.as_mut_ptr(), right.as_mut_ptr(), 511, 4096)
         });
         assert!(left[..511].iter().chain(&right[..511]).all(|s| *s == 0.0));
         assert_eq!(unsafe { ta_player_frames(player.0) }, end);
-        println!("{name}: {end} stereo frames bit-identical at {rate} Hz, seed {SEED}; zero heap operations in render; silent after end; longest measured 256-frame overlap block {worst_overlap:?}, {over_budget} over the {rate} Hz block budget (host, not device)");
+        assert!(overlap_blocks > 0);
+        println!("{name}: {end} stereo frames bit-identical at {rate} Hz, seed {SEED}; zero heap operations in render; silent after end; {overlap_blocks} 256-frame overlap blocks, longest {worst_overlap:?}, {over_budget} over the 5.33 ms budget (host, not device)");
     }
 }
 
@@ -251,11 +308,11 @@ fn a_missing_preparation_stops_at_the_authored_handoff_without_skipping() {
         assert!(unsafe {
             ta_player_render(player.0, left.as_mut_ptr(), right.as_mut_ptr(), 257, 257)
         });
-        assert_eq!(unsafe { ta_player_sequence_state(player.0) }, 0);
+        assert_eq!(unsafe { ta_player_sequence_state(player.0) }.status, 0);
     }
     assert!(unsafe { ta_player_frames(player.0) } <= due);
     assert!(unsafe { ta_player_render(player.0, left.as_mut_ptr(), right.as_mut_ptr(), 257, 257) });
-    assert_eq!(unsafe { ta_player_sequence_state(player.0) }, 2);
+    assert_eq!(unsafe { ta_player_sequence_state(player.0) }.status, 2);
     assert_eq!(unsafe { ta_player_frames(player.0) }, due);
     assert!(unsafe { ta_player_render(player.0, left.as_mut_ptr(), right.as_mut_ptr(), 257, 257) });
     assert_eq!(left, [0.0; 257]);

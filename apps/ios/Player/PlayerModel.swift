@@ -15,6 +15,13 @@ final class PlayerModel: ObservableObject {
     #if DEBUG
     let probe = ProcessInfo.processInfo.arguments.contains("--observe-mixer") ? TAMixerProbe() : nil
     @Published private(set) var outputReport = "0,0,0,0"
+    @Published private(set) var stoppedAtDrain: UInt32 = 0
+    @Published private(set) var stopPosition = "0|0"
+
+    var metadataElapsed: TimeInterval {
+        MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime]
+            as? TimeInterval ?? -1
+    }
 
     var metadataReport: String {
         guard let info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return "None" }
@@ -219,13 +226,13 @@ final class PlayerModel: ObservableObject {
         if state != .stopped, let run {
             let current = run.elapsed
             if elapsed != current { elapsed = current }
-            let (index, result) = run.sequence
-            if partIndex != index {
-                partIndex = index
+            let sequence = run.sequence
+            if partIndex != sequence.part {
+                partIndex = sequence.part
                 publishNowPlaying()
             }
-            if result != .active, finishing == nil {
-                finishing = result
+            if sequence.result != .active, finishing == nil {
+                finishing = sequence.result
                 beginDrain()
                 if drain == nil { finishDrain(); return }
             }
@@ -246,6 +253,14 @@ final class PlayerModel: ObservableObject {
     }
 
     private func resetPosition() {
+        #if DEBUG
+        if let probe {
+            stoppedAtDrain = probe.reading().presentedDrain
+            if let snapshot = run?.sequence {
+                stopPosition = "\(snapshot.part)|\(snapshot.elapsed)"
+            }
+        }
+        #endif
         state = .stopped
         elapsed = 0
         partIndex = 0
@@ -259,7 +274,7 @@ final class PlayerModel: ObservableObject {
     private func finishDrain() {
         let result = finishing
         finishing = nil
-        let play = result == nil && playAfterDrain && canRecoverOnCurrentOutput
+        let play = result != .unavailable && playAfterDrain && canRecoverOnCurrentOutput
         playAfterDrain = false
         releaseGraph(keepSession: play)
         if let result { settleResult(result) }
@@ -367,15 +382,19 @@ final class PlayerModel: ObservableObject {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
         }
+        let sequence = run?.sequence
+        let parts = work.parts
+        let index = sequence?.part ?? partIndex
+        let part = parts.indices.contains(index) ? parts[index] : nil
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: currentPart?.title ?? work.title,
+            MPMediaItemPropertyTitle: part?.title ?? work.title,
             MPMediaItemPropertyArtist: "Traceline Ambient",
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: part == nil ? elapsed : sequence?.elapsed ?? 0,
             MPNowPlayingInfoPropertyPlaybackRate: state == .playing ? 1.0 : 0.0,
         ]
-        if currentPart != nil {
-            info[MPNowPlayingInfoPropertyPlaybackQueueIndex] = partIndex
-            info[MPNowPlayingInfoPropertyPlaybackQueueCount] = work.parts.count
+        if part != nil {
+            info[MPNowPlayingInfoPropertyPlaybackQueueIndex] = index
+            info[MPNowPlayingInfoPropertyPlaybackQueueCount] = parts.count
             if work.release == .album { info[MPMediaItemPropertyAlbumTitle] = work.title }
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
