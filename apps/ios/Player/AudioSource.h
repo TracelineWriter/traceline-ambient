@@ -24,6 +24,8 @@ typedef struct {
     uint32_t channels;
     uint32_t audibleBlocks;
     uint32_t presentedDrain;
+    uint32_t requestedDrain;
+    uint32_t blockFrames;
 } TAMixerReading;
 
 @interface TAMixerProbe : NSObject

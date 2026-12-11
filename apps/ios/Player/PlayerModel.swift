@@ -38,7 +38,7 @@ final class PlayerModel: ObservableObject {
     private var resumeAfterInterruption = false
     private enum Drain {
         case rendering(until: ContinuousClock.Instant)
-        case presenting(until: ContinuousClock.Instant)
+        case presenting(until: ContinuousClock.Instant, observeUntil: ContinuousClock.Instant)
     }
 
     private var drain: Drain?
@@ -243,13 +243,37 @@ final class PlayerModel: ObservableObject {
         case .rendering(let deadline):
             if run?.isQuiet == true {
                 // Rust has submitted the fade, but the output can still own it.
-                self.drain = .presenting(until: .now + presentationTime)
+                let deadline = ContinuousClock.now + presentationTime
+                self.drain = .presenting(until: deadline, observeUntil: deadline + manualProbeAllowance)
             } else if .now >= deadline {
                 finishDrain()
             }
-        case .presenting(let deadline):
-            if .now >= deadline { finishDrain() }
+        case .presenting(let deadline, let observeUntil):
+            guard .now >= deadline else { return }
+            if .now < observeUntil, awaitsManualProbe { return }
+            finishDrain()
         }
+    }
+
+    private var awaitsManualProbe: Bool {
+        #if DEBUG
+        if finishing == nil, let reading = probe?.reading() {
+            return reading.presentedDrain != reading.requestedDrain
+        }
+        #endif
+        return false
+    }
+
+    private var manualProbeAllowance: Duration {
+        #if DEBUG
+        if finishing == nil, let reading = probe?.reading(), reading.rate > 0 {
+            // The tap can batch more samples than the hardware buffer. Its
+            // first batch can straddle source silence; let it deliver the
+            // next one too. The natural ending is measured without this hold.
+            return .seconds(2 * Double(reading.blockFrames) / Double(reading.rate))
+        }
+        #endif
+        return .zero
     }
 
     private func resetPosition() {
