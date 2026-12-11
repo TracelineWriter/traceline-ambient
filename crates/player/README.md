@@ -9,8 +9,10 @@ flicker. This is a player, not a score editor.
 The macOS app declares `.tlscore` as a Traceline Score and registers as a
 viewer. In Finder, open one `.tlscore` with the app even if it is not
 running. The score is ready for **Play**; opening it never starts sound.
-The installer does not set a default app or register `.tlambient` or `.txt`.
-Other desktop platforms have no file association.
+A score whose notation expands beyond the Finder parsing limit shows a
+line-numbered error without replacing the open score. The installer does
+not set a default app or register `.tlambient` or `.txt`. Other desktop
+platforms have no file association.
 
 Scores are plain UTF-8 text with the `format 1` notation. **Open…**
 accepts `.tlscore`, `.tlambient`, score `.txt` and other suffixes without a

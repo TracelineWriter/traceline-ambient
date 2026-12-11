@@ -126,6 +126,22 @@ const MOST_RANK: usize = 24;
 /// The most times in a row the play line may repeat a section.
 const MOST_TIMES: usize = 64;
 
+// Document opens charge both source material and the owned items it expands into.
+const DOCUMENT_ITEMS: usize = 262_144;
+const COMPLEX_DOCUMENT: &str =
+    "the score is too complex to open as a document: simplify it or split it into smaller scores";
+
+struct ParseBudget(Option<usize>);
+
+impl ParseBudget {
+    fn charge(&mut self, cost: impl FnOnce() -> usize) -> Read<()> {
+        if let Some(left) = &mut self.0 {
+            *left = left.checked_sub(cost()).ok_or(COMPLEX_DOCUMENT)?;
+        }
+        Ok(())
+    }
+}
+
 /// The furthest one line moves a section from where it is written, in
 /// semitones: two octaves.
 const MOST_MOVED: i32 = 24;
@@ -573,6 +589,7 @@ impl Motifs {
         name: &str,
         changes: &[&str],
         in_degrees: Option<&str>,
+        limited: bool,
     ) -> Read<Vec<MotifNote>> {
         let mut notes: Vec<MotifNote> = self
             .find(name)
@@ -676,7 +693,16 @@ impl Motifs {
                 }
                 "slower" => {
                     for note in &mut notes {
-                        note.steps.0 *= 2;
+                        if limited {
+                            note.steps.0 = note
+                                .steps
+                                .0
+                                .checked_mul(2)
+                                .filter(|steps| *steps <= MOST_BARS * BAR * CUT)
+                                .ok_or(COMPLEX_DOCUMENT)?;
+                        } else {
+                            note.steps.0 *= 2;
+                        }
                     }
                 }
                 "faster" => {
@@ -911,6 +937,31 @@ struct Draft {
 }
 
 impl Draft {
+    fn mark_cost(&self) -> usize {
+        self.marks.len()
+            + self
+                .earlier
+                .iter()
+                .map(|track| track.marks.len() + 1)
+                .sum::<usize>()
+            + 1
+    }
+
+    fn variations(&self) -> impl Iterator<Item = &Varied> {
+        self.varied
+            .iter()
+            .chain(self.earlier_varied.iter().flatten())
+    }
+
+    fn copy_cost(&self) -> usize {
+        1 + self.name.len().div_ceil(8)
+            + self.mark_cost()
+            + self
+                .variations()
+                .map(|motif| motif.notes.len() + 1)
+                .sum::<usize>()
+    }
+
     /// Notes the line of the file just written, if it brought the
     /// track its first chord.
     fn written_on(&mut self, line: usize) {
@@ -1020,8 +1071,9 @@ impl Draft {
 
     /// Adds what one line says to the track. `motifs` are those the piece
     /// has named so far, which a track of notes may play.
-    fn write(&mut self, text: &str, motifs: &Motifs) -> Read<()> {
+    fn write(&mut self, text: &str, motifs: &Motifs, budget: &mut ParseBudget) -> Read<()> {
         if let Kind::Grid(drum) = self.kind {
+            budget.charge(|| text.len())?;
             let mut group: Option<Group> = None;
             for character in text.chars().filter(|c| !c.is_whitespace()) {
                 let velocity = match character {
@@ -1121,7 +1173,9 @@ impl Draft {
                 continue;
             }
             // A motif, by its name, and the words that change it.
-            if let (Kind::Notes(layer), Some(_)) = (self.kind, motifs.find(token)) {
+            if let (Kind::Notes(layer), Some(written_notes)) = (self.kind, motifs.find(token)) {
+                // The transformed notes can be retained for later takes as well as played now.
+                budget.charge(|| written_notes.len().saturating_mul(3))?;
                 let from = at;
                 while at < written.len()
                     && (TRANSFORMS.contains(&written[at])
@@ -1208,7 +1262,7 @@ impl Draft {
                 } else {
                     None
                 };
-                let notes = motifs.changed(token, &changes, in_degrees)?;
+                let notes = motifs.changed(token, &changes, in_degrees, budget.0.is_some())?;
                 // A degree is the same note of both scales only if they
                 // have as many: the fifth of five notes is not a fifth.
                 if let (Some(scale), Some(key)) = (scale, motifs.key) {
@@ -1436,6 +1490,7 @@ impl Draft {
             };
             let steps = self.counted(steps);
             if let Some(what) = what {
+                budget.charge(|| 1)?;
                 self.marks.push(Mark {
                     at: self.length,
                     steps,
@@ -1498,6 +1553,22 @@ struct SectionDraft {
 }
 
 impl SectionDraft {
+    fn copy_cost(&self) -> usize {
+        1 + self.name.len().div_ceil(8)
+            + self.tracks.iter().map(Draft::copy_cost).sum::<usize>()
+            + self
+                .curves
+                .iter()
+                .map(|curve| curve.points.len() + 1)
+                .sum::<usize>()
+            + self.arp_fill.len()
+            + self.taken_curves.len()
+            + self
+                .parts
+                .as_ref()
+                .map_or(0, |(_, parts)| parts.len().div_ceil(8))
+    }
+
     /// The key its degrees are read in: its own if it names a scale, the
     /// piece's if it says nothing, and none where it holds a tonic alone.
     fn degrees_in(&self, piece: Option<(i32, Scale)>) -> Option<(i32, Scale)> {
@@ -3106,6 +3177,7 @@ fn finish(
     mut draft: SectionDraft,
     tempo: f64,
     key: Option<(i32, Scale)>,
+    budget: &mut ParseBudget,
 ) -> Result<Section, PieceError> {
     let fail = |message: String| PieceError {
         line: draft.line,
@@ -3140,6 +3212,10 @@ fn finish(
             )))
         }
     };
+    // Finishing can retain the written chords in the section, the arpeggiator and the band.
+    budget
+        .charge(|| draft.copy_cost().saturating_mul(3))
+        .map_err(fail)?;
     // The section is counted as finely as the finest of its tracks, and
     // every track with it: in steps, unless a note is shorter than one.
     for track in &mut draft.tracks {
@@ -3168,6 +3244,18 @@ fn finish(
         })
     });
     for track in draft.tracks {
+        if key.is_some() && track.variations().next().is_some() {
+            // A varied note can add at most two notes in one take (a turn).
+            budget
+                .charge(|| {
+                    let notes = track
+                        .variations()
+                        .map(|motif| motif.notes.len())
+                        .sum::<usize>();
+                    (track.mark_cost() + notes.saturating_mul(3)).saturating_mul(TAKES)
+                })
+                .map_err(fail)?;
+        }
         let mut versions = track.earlier;
         versions.push(Track {
             marks: track.marks,
@@ -3362,19 +3450,20 @@ impl Piece {
     /// Reads a piece from its text; see the `notation` module for how it
     /// is written. The error says which line is wrong and why.
     pub fn parse(text: &str) -> Result<Self, PieceError> {
-        Self::parse_with_companion(text, |name| {
+        Self::read(text, false, &|name| {
             Err(format!(
                 "the album « {name} » is a file beside the piece, and this piece was read from its text alone: open the piece from its file"
             ))
         })
     }
 
-    /// Parses text with a caller-provided companion lookup and diagnostic.
-    pub fn parse_with_companion(
+    /// Parses externally opened documents with a score expansion budget.
+    /// The caller decides which companion text, if any, is available.
+    pub fn parse_document(
         text: &str,
         companion: impl Fn(&str) -> Result<String, String>,
     ) -> Result<Self, PieceError> {
-        Self::read(text, false, &companion)
+        Self::read_budgeted(text, false, &companion, ParseBudget(Some(DOCUMENT_ITEMS)))
     }
 
     /// Returns the companion named by the text without opening any file.
@@ -3414,6 +3503,15 @@ impl Piece {
     /// groove must then say everything, since it is where the other
     /// grooves find what they leave out.
     pub(crate) fn read(text: &str, shipped: bool, album: Album) -> Result<Self, PieceError> {
+        Self::read_budgeted(text, shipped, album, ParseBudget(None))
+    }
+
+    fn read_budgeted(
+        text: &str,
+        shipped: bool,
+        album: Album,
+        mut budget: ParseBudget,
+    ) -> Result<Self, PieceError> {
         let mut title = String::new();
         let mut wind_profile = None;
         let mut tempo = 100.0f64;
@@ -3467,17 +3565,21 @@ impl Piece {
             None => None,
         };
         let mut lines: Vec<(usize, Option<usize>, &str)> = Vec::new();
+        let mut add_line = |line, inside, raw| -> Result<(), PieceError> {
+            budget
+                .charge(|| 1)
+                .map_err(|message| PieceError { line, message })?;
+            lines.push((line, inside, raw));
+            Ok(())
+        };
         for (index, raw) in text.lines().enumerate() {
             match (&shared, named) {
                 (Some(shared), Some((at, _))) if at == index + 1 => {
-                    lines.extend(
-                        shared
-                            .lines()
-                            .enumerate()
-                            .map(|(inside, raw)| (at, Some(inside + 1), raw)),
-                    );
+                    for (inside, raw) in shared.lines().enumerate() {
+                        add_line(at, Some(inside + 1), raw)?;
+                    }
                 }
-                _ => lines.push((index + 1, None, raw)),
+                _ => add_line(index + 1, None, raw)?,
             }
         }
         let mut in_album = false;
@@ -3506,10 +3608,14 @@ impl Piece {
             in_album = inside.is_some();
             // A sharp note also uses « # », so only a word that starts with
             // one opens a comment.
-            let words: Vec<&str> = raw
-                .split_whitespace()
-                .take_while(|word| !word.starts_with('#'))
-                .collect();
+            let words = || {
+                raw.split_whitespace()
+                    .take_while(|word| !word.starts_with('#'))
+            };
+            budget
+                .charge(|| words().map(|word| 1 + word.len().div_ceil(8)).sum())
+                .map_err(fail)?;
+            let words: Vec<&str> = words().collect();
             let content = words.join(" ");
             let content = content.as_str();
             if content.is_empty() {
@@ -3790,7 +3896,7 @@ impl Piece {
                     track.earlier.push(closed);
                     let varied = std::mem::take(&mut track.varied);
                     track.earlier_varied.push(varied);
-                    track.write(written, &motifs).map_err(fail)?;
+                    track.write(written, &motifs, &mut budget).map_err(fail)?;
                     track.written_on(line);
                     continue;
                 }
@@ -3831,6 +3937,7 @@ impl Piece {
                             .ok_or_else(|| {
                                 fail(format!("« {from} » has no {name} track to take"))
                             })?;
+                        budget.charge(|| track.copy_cost()).map_err(fail)?;
                         Some(Draft {
                             taken: false,
                             ..track.clone()
@@ -3858,7 +3965,9 @@ impl Piece {
                 match copied {
                     Some(copied) => draft.tracks[at] = copied,
                     None => {
-                        draft.tracks[at].write(written, &motifs).map_err(fail)?;
+                        draft.tracks[at]
+                            .write(written, &motifs, &mut budget)
+                            .map_err(fail)?;
                         draft.tracks[at].written_on(line);
                     }
                 }
@@ -4035,6 +4144,9 @@ impl Piece {
                             "« like {from} »: no section or backing called « {from} » is written above this line"
                         ))
                     })?;
+                    budget
+                        .charge(|| source.copy_cost() + source.curves.len())
+                        .map_err(fail)?;
                     let mut taken = SectionDraft {
                         name: std::mem::take(&mut draft.name),
                         line: draft.line,
@@ -4042,7 +4154,6 @@ impl Piece {
                         begun: true,
                         last_track: None,
                         taken_curves: source.curves.iter().map(|curve| curve.aim).collect(),
-                        parts: source.parts.clone().map(|(_, parts)| (line, parts)),
                         drone: source.drone.map(|(_, drone)| (line, drone)),
                         band: source.band.map(|(_, band)| (line, band)),
                         // How far the other is moved comes with it, and
@@ -4050,6 +4161,9 @@ impl Piece {
                         moved_at: None,
                         ..source.clone()
                     };
+                    if let Some((at, _)) = &mut taken.parts {
+                        *at = line;
+                    }
                     for track in &mut taken.tracks {
                         track.taken = true;
                     }
@@ -4250,7 +4364,7 @@ impl Piece {
             }));
             keyed.push(draft.key);
             let key = draft.degrees_in(piece_key);
-            sections.push(finish(draft, tempo, key)?);
+            sections.push(finish(draft, tempo, key, &mut budget)?);
         }
         if let Some((line, false)) = repeats {
             if sections.is_empty() {
@@ -4331,6 +4445,9 @@ impl Piece {
             let Some((line, names)) = parts else {
                 continue;
             };
+            budget
+                .charge(|| score.parts.len())
+                .map_err(|message| PieceError { line, message })?;
             section.parts = vec![0.0; score.parts.len()];
             for word in names.split_whitespace() {
                 // A name alone plays the part as it says; a level after a
@@ -4556,6 +4673,9 @@ impl Piece {
                             ))
                         })?);
                     }
+                    budget
+                        .charge(|| times.saturating_mul(choices.len() + 1))
+                        .map_err(fail)?;
                     for _ in 0..times {
                         order.push(Slot {
                             choices: choices.clone(),
@@ -4677,7 +4797,25 @@ impl Piece {
             air,
             rise,
         };
-        // Its voices breathe where a singer would, if their sounds ask.
+        // A breath can follow each written note, so reserve that extra list before it is built.
+        if Layer::EVERY.iter().any(|&layer| {
+            let patch = sounds.patch(layer);
+            sounds.has(layer) && patch.wave == Wave::Voice && patch.inhale > 0.0
+        }) {
+            for (section, &line) in piece.sections.iter().zip(&section_lines) {
+                budget
+                    .charge(|| {
+                        section
+                            .tracks
+                            .iter()
+                            .flat_map(|track| &track.versions)
+                            .map(|track| track.marks.len())
+                            .sum::<usize>()
+                            .saturating_mul(2)
+                    })
+                    .map_err(|message| PieceError { line, message })?;
+            }
+        }
         piece.breathe();
         Ok(piece)
     }
@@ -4686,6 +4824,39 @@ impl Piece {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // The score-opening review chose a limit for the new routes, not for manual parsing.
+    #[test]
+    fn document_limits_expanded_play_order_without_changing_manual_parsing() {
+        let score = format!(
+            "format 1\ntempo 120\nplay {}\n[verse]\nbars 2\nstrings: [c3 g3 e4]:32\n",
+            "verse*64 ".repeat(2_300)
+        );
+        let error = Piece::parse_document(&score, |_| unreachable!()).unwrap_err();
+        assert_eq!(error.line, 3);
+        assert_eq!(error.message, COMPLEX_DOCUMENT);
+        assert_eq!(
+            Piece::parse(&score).unwrap().pass_seconds(1),
+            Some(588_800.0)
+        );
+    }
+
+    // The score-opening review requires the limit to cover expansion, not just written text.
+    #[test]
+    fn document_budget_counts_section_copies_track_copies_and_varied_takes() {
+        let section = "format 1\ntitle Evening\n[a]\nbars 2\nlead: a4:16 g4:16\n[b]\n";
+        let like = format!("{section}like a\n");
+        let borrowed = format!("{section}bars 2\nlead: as a\n");
+        let varied = "format 1\nkey d minor\n[motif call]\n1:2 2:2 3:2\n[a]\nbars 2\nlead: call varied 0.3\n";
+        for (text, limit, line) in [(&*like, 34, 7), (&*borrowed, 41, 8), (varied, 125, 5)] {
+            assert!(Piece::parse(text).is_ok());
+            let error =
+                Piece::read_budgeted(text, false, &|_| unreachable!(), ParseBudget(Some(limit)))
+                    .unwrap_err();
+            assert_eq!(error.line, line, "{text}");
+            assert_eq!(error.message, COMPLEX_DOCUMENT);
+        }
+    }
 
     #[test]
     fn a_voice_that_asks_breathes_before_each_phrase_and_no_other_does() {

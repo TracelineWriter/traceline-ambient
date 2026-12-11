@@ -116,6 +116,12 @@ morceau le sépare de ses notes d'écoute dans le lecteur de bureau. Les
 playlists, albums compagnons, styles, recettes de banques et fichiers de
 récupération des notes gardent `.txt`.
 
+Le Finder et l'ouverture de fichiers externes sur iPhone limitent la
+quantité de notes et de sections que la notation peut développer. Si un
+morceau est trop complexe, le message indique où le simplifier ou le
+scinder. Le bouton **Open…** du lecteur de bureau et les outils en ligne
+de commande conservent leurs limites actuelles.
+
 Utilisez **Ouvrir** ou **Ouvrir avec** dans votre éditeur de texte pour
 modifier un morceau. Vous pouvez associer `*.tlscore` et `*.tlambient`
 au texte brut dans les réglages du projet de votre éditeur.

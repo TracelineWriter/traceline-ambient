@@ -177,7 +177,7 @@ impl FinderFiles {
             Some(Err(error)) => Some(Err(error)),
             None => None,
         };
-        let piece = Piece::parse_with_companion(&self.text, |name| match &companion {
+        let piece = Piece::parse_document(&self.text, |name| match &companion {
             Some(Ok(text)) => Ok(text.clone()),
             Some(Err(error)) => Err(format!("the album « {name} » cannot be read: {error}")),
             None => Err(format!("the companion « {name} » is missing")),

@@ -25,8 +25,10 @@ it. A cancelled picker or unreadable score leaves playback alone. A file
 that needs shared notation names its companion in the error; choose a
 self-contained score instead. External scores may be up to 1 MiB
 (1,048,576 bytes). An oversized score shows an error without replacing
-playback. The player reads the granted file in place and keeps the parsed
-score in memory, not in the bundled list or a library.
+playback. A score can also exceed the parsing limit when motifs, copied
+sections, takes or repeats expand it, even below 1 MiB. The error names
+where to simplify it. The player reads the granted file in place and
+keeps the parsed score in memory, not in the bundled list or a library.
 
 The toolbar's Sample credits button shows the sources and licences for
 the built-in sounds. The player does not open external playlists or ZIP

@@ -109,6 +109,10 @@ or moving a score separates it from the desktop player's listening notes.
 Playlists, companion albums, styles, bank recipes and note recovery files
 keep `.txt`.
 
+Finder and external iPhone opens limit how much the notation can expand.
+If a score is too complex, the error points to where to simplify or split
+it. Desktop **Open…** and command-line parsing keep their existing limits.
+
 Use your text editor's **Open** or **Open With** to edit scores.
 Optionally map `*.tlscore` and `*.tlambient` to plain text in your editor's
 project settings. For example, merge this entry into a VS Code workspace's
