@@ -12,48 +12,79 @@ struct TracelineAmbientApp: App {
 struct PlayerView: View {
     @ObservedObject var player: PlayerModel
     @State private var showsCredits = false
+    @State private var path: [String] = []
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    playback
-                    scores
-                }
-                .frame(maxWidth: 480)
-                .padding(20)
-                .frame(maxWidth: .infinity)
-            }
-            .background(Color(uiColor: .systemGroupedBackground))
-            #if DEBUG
-            .overlay(alignment: .bottomTrailing) {
-                if player.probe != nil {
-                    Color.clear.frame(width: 1, height: 1)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Mixer output")
-                        .accessibilityValue(player.outputReport)
-                        .accessibilityIdentifier("mixer-output")
+        NavigationStack(path: $path) {
+            page {
+                librarySection("Albums", works: player.library.albums)
+                librarySection("Pieces", works: player.library.pieces)
+                ForEach(player.library.unavailable, id: \.self) { title in
+                    Text("\(title) is unavailable.").foregroundStyle(.secondary)
                 }
             }
-            #endif
             .navigationTitle("Traceline Ambient")
             .toolbar {
                 Button("Sample credits", systemImage: "info.circle") { showsCredits = true }
                     .accessibilityIdentifier("credits")
             }
             .sheet(isPresented: $showsCredits) { CreditsView() }
+            .navigationDestination(for: String.self) { id in
+                if let work = player.library.work(id: id) {
+                    page { details(work) }
+                        .navigationTitle(work.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+            }
         }
     }
 
+    private func page<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                playback
+                content()
+            }
+            .frame(maxWidth: 480)
+            .padding(20)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        #if DEBUG
+        .overlay(alignment: .bottomTrailing) {
+            if player.probe != nil {
+                VStack {
+                    debugReading("Mixer output", id: "mixer-output", value: player.outputReport)
+                    debugReading("Now Playing metadata", id: "now-playing", value: player.metadataReport)
+                }
+            }
+        }
+        #endif
+    }
+
+    #if DEBUG
+    private func debugReading(_ name: String, id: String, value: String) -> some View {
+        Color.clear.frame(width: 1, height: 1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(name)
+            .accessibilityValue(value)
+            .accessibilityIdentifier(id)
+    }
+    #endif
+
     private var playback: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("SELECTED SCORE")
+            Text(player.work.release == .album ? "SELECTED ALBUM" : "SELECTED PIECE")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text(player.score.title)
+            Text(player.work.title)
                 .font(.largeTitle.bold())
                 .accessibilityIdentifier("selected-score")
+            if let part = player.currentPart {
+                Text("Part \(player.partIndex + 1) of \(player.work.parts.count): \(part.title)")
+                    .accessibilityIdentifier("current-part")
+            }
             HStack {
                 Text(player.state.rawValue)
                     .foregroundStyle(player.state == .playing ? Color.accentColor : .secondary)
@@ -93,30 +124,59 @@ struct PlayerView: View {
             .accessibilityIdentifier("stop")
     }
 
-    private var scores: some View {
+    private func librarySection(_ title: String, works: [Work]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Bundled scores").font(.headline).accessibilityAddTraits(.isHeader)
-            ForEach(Score.bundled) { score in
-                Button {
-                    player.select(score)
-                    player.play()
-                } label: {
-                    HStack {
-                        Text(score.title)
-                        Spacer()
-                        if score == player.score {
-                            Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
-                        }
-                    }
-                    .padding(16)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
-                    .contentShape(.rect)
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(works) { work in
+                let multipart = !work.parts.isEmpty
+                row(work.title, detail: multipart ? "\(work.parts.count) parts" : nil,
+                    selected: work == player.work, opensDetail: multipart,
+                    id: multipart ? "work-\(work.id)" : "score-\(work.id)") {
+                    player.select(work)
+                    if multipart { path.append(work.id) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(score == player.score ? .isSelected : [])
-                .accessibilityIdentifier("score-\(score.id)")
             }
         }
+    }
+
+    private func details(_ work: Work) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if work != player.work {
+                Button("Select \(work.title)") { player.select(work) }
+                    .buttonStyle(.bordered)
+            }
+            Text("Parts").font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(Array(work.parts.enumerated()), id: \.offset) { index, part in
+                let solo = Work(part)
+                row("\(index + 1). \(part.title)", selected: solo == player.work,
+                    id: "score-\(part.id)", spoken: "Part \(index + 1): \(part.title)") {
+                    player.select(solo)
+                }
+            }
+        }
+    }
+
+    private func row(_ title: String, detail: String? = nil, selected: Bool,
+                     opensDetail: Bool = false, id: String, spoken: String? = nil,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                if selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                if opensDetail { Image(systemName: "chevron.right").foregroundStyle(.secondary) }
+            }
+            .padding(16)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken ?? [title, detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 }
 

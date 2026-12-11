@@ -9,7 +9,7 @@ const RATE: u32 = 48_000;
 const SEED: u64 = 17;
 
 fn scores_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient/pieces")
+    super::playlist_tests::authored().join("pieces")
 }
 
 fn c_path(path: &Path) -> CString {

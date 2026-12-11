@@ -35,7 +35,7 @@
 
 use crate::notation::PieceError;
 use crate::{AmbientConfig, AmbientEngine, Atmosphere, Ending, Piece, SoundBank, Style};
-use std::path::Path;
+use std::{borrow::BorrowMut, path::Path};
 
 /// The version of the playlist format this engine reads.
 const FORMAT: u32 = 1;
@@ -421,6 +421,15 @@ impl Playlist {
             .collect()
     }
 
+    /// The score path as written, relative to the playlist file. A
+    /// generated entry plays no score file.
+    pub fn score_path(&self, index: usize) -> Option<&str> {
+        match &self.entries.get(index)?.source {
+            Source::File(path) => Some(path),
+            Source::Style(_) => None,
+        }
+    }
+
     /// The entry of that name, or of that number counted from 1.
     pub fn find(&self, wanted: &str) -> Option<usize> {
         self.entries
@@ -491,6 +500,21 @@ impl Playlist {
         let entry = &self.entries[index];
         let whole = entry.piece.as_ref()?.pass_seconds(entry.passes?)?;
         Some(whole - if came_in { WARMING.1 } else { 0.0 })
+    }
+
+    /// Frame at which the next entry is due, relative to this entry's start.
+    pub fn transition_frame(&self, index: usize, rate: u32) -> u64 {
+        (self.seconds(index) * f64::from(rate)) as u64
+    }
+
+    /// The end and its fade, at the same rate as the deck.
+    pub fn end_frames(&self, index: usize, came_in: bool, rate: u32) -> Option<PlaylistEnd> {
+        let end = self.ends_in(index, came_in)?;
+        let fade = self.fade_seconds(index).min(end);
+        Some(PlaylistEnd {
+            frame: (end * f64::from(rate)) as u64,
+            fade: (fade * f64::from(rate)) as u64,
+        })
     }
 
     /// How long the whole playlist lasts, in seconds, if it ends: see
@@ -612,11 +636,11 @@ impl Playlist {
 /// Nothing here allocates or frees. An engine is handed in through a slot
 /// and the one it replaced is handed back through another, for whoever
 /// owns the deck to dispose of away from the audio thread.
-pub struct Deck {
-    playing: AmbientEngine,
-    entering: Option<AmbientEngine>,
+pub struct Deck<E = AmbientEngine> {
+    playing: E,
+    entering: Option<E>,
     /// The engine a finished fade replaced, waiting to be taken away.
-    retired: Option<AmbientEngine>,
+    retired: Option<E>,
     fade_frames: u64,
     faded: u64,
     /// How full the leaving piece was when its fade began.
@@ -628,9 +652,9 @@ pub struct Deck {
     release: f32,
 }
 
-impl Deck {
-    pub fn new(engine: AmbientEngine) -> Self {
-        let engine_rate = engine.sample_rate();
+impl<E: BorrowMut<AmbientEngine>> Deck<E> {
+    pub fn new(engine: E) -> Self {
+        let engine_rate = engine.borrow().sample_rate();
         Self {
             playing: engine,
             entering: None,
@@ -644,19 +668,23 @@ impl Deck {
         }
     }
 
+    /// The length of an overlap at a given sample rate.
+    pub fn overlap_frames(seconds: f64, rate: u32) -> u64 {
+        ((seconds.max(0.0) * f64::from(rate)) as u64).max(1)
+    }
+
     /// Starts fading to another engine over `seconds`. The engine is
     /// taken out of `slot`, and `true` returned, only if the deck can
     /// start now: no fade under way, and the last engine replaced taken
     /// away. Otherwise the slot is left as it is, to be offered again.
-    pub fn fade_to(&mut self, slot: &mut Option<AmbientEngine>, seconds: f64) -> bool {
+    pub fn fade_to(&mut self, slot: &mut Option<E>, seconds: f64) -> bool {
         if self.entering.is_some() || self.retired.is_some() || slot.is_none() {
             return false;
         }
-        let rate = f64::from(self.playing.sample_rate());
         self.entering = slot.take();
-        self.fade_frames = ((seconds.max(0.0) * rate) as u64).max(1);
+        self.fade_frames = Self::overlap_frames(seconds, self.playing.borrow().sample_rate());
         self.faded = 0;
-        self.leaving_density = self.playing.density();
+        self.leaving_density = self.playing.borrow().density();
         true
     }
 
@@ -667,14 +695,14 @@ impl Deck {
 
     /// The engine the last finished fade replaced, to be dropped away
     /// from the audio thread. Until it is taken, no new fade starts.
-    pub fn take_retired(&mut self) -> Option<AmbientEngine> {
+    pub fn take_retired(&mut self) -> Option<E> {
         self.retired.take()
     }
 
     /// Moves the engine the last finished fade replaced into `slot`, if
     /// there is one and the slot is free. Like [`Deck::take_retired`], for
     /// an owner that can only offer a place now and then.
-    pub fn retire_into(&mut self, slot: &mut Option<AmbientEngine>) {
+    pub fn retire_into(&mut self, slot: &mut Option<E>) {
         if slot.is_none() {
             *slot = self.retired.take();
         }
@@ -688,12 +716,15 @@ impl Deck {
     /// The engine a change of mood is meant for: the one coming in, if
     /// there is one, otherwise the one playing.
     pub fn newest(&mut self) -> &mut AmbientEngine {
-        self.entering.as_mut().unwrap_or(&mut self.playing)
+        self.entering
+            .as_mut()
+            .unwrap_or(&mut self.playing)
+            .borrow_mut()
     }
 
     /// The sample rate of the piece playing.
     pub fn sample_rate(&self) -> u32 {
-        self.playing.sample_rate()
+        self.playing.borrow().sample_rate()
     }
 
     /// Fills `out` with interleaved stereo frames. Never allocates, locks
@@ -702,7 +733,7 @@ impl Deck {
         let mut out = out;
         while !out.is_empty() {
             let Some(entering) = &mut self.entering else {
-                self.playing.render(out);
+                self.playing.borrow_mut().render(out);
                 // What a fade held down comes back; then nothing is
                 // touched, and the deck is the piece itself.
                 if self.held < 1.0 {
@@ -731,11 +762,11 @@ impl Deck {
             let (now, later) = out.split_at_mut(2 * frames);
             // The piece that leaves is asked to fall silent as it goes.
             let along = (self.faded - into as u64) as f32 / self.fade_frames as f32;
-            self.playing
-                .set_density(self.leaving_density * (1.0 - along / THINNED_BY).max(0.0));
-            self.playing.render(now);
+            let playing = self.playing.borrow_mut();
+            playing.set_density(self.leaving_density * (1.0 - along / THINNED_BY).max(0.0));
+            playing.render(now);
             let scratch = &mut self.scratch[..2 * frames];
-            entering.render(scratch);
+            entering.borrow_mut().render(scratch);
             for (index, (pair, coming)) in now
                 .chunks_exact_mut(2)
                 .zip(scratch.chunks_exact(2))
@@ -787,6 +818,31 @@ fn levels(along: f32) -> (f32, f32) {
     (leaving, arriving)
 }
 
+/// The finite end of a playlist, counted in frames from entry to silence.
+pub struct PlaylistEnd {
+    pub frame: u64,
+    fade: u64,
+}
+
+impl PlaylistEnd {
+    /// Applies the final fade to interleaved stereo starting at `since`.
+    pub fn apply(&self, since: u64, out: &mut [f32]) {
+        for (frame, pair) in out.chunks_exact_mut(2).enumerate() {
+            let left = self.frame.saturating_sub(since + frame as u64);
+            let gain = if left == 0 {
+                0.0
+            } else if left >= self.fade {
+                1.0
+            } else {
+                let along = left as f32 / self.fade as f32;
+                0.5 - 0.5 * (std::f32::consts::PI * along).cos()
+            };
+            pair[0] *= gain;
+            pair[1] *= gain;
+        }
+    }
+}
+
 /// A playlist played by the clock into a buffer: each entry for its
 /// minutes, each change over its fade.
 ///
@@ -812,18 +868,12 @@ impl<'a> PlaylistRun<'a> {
     /// its end, and what is rendered from now on is silence. A playlist
     /// that repeats, or whose last entry is left by the clock, never is.
     pub fn is_over(&self) -> bool {
-        self.ending().is_some_and(|(end, _)| self.since >= end)
+        self.ending().is_some_and(|end| self.since >= end.frame)
     }
 
-    /// For the entry playing, if the playlist ends with it: the frame it
-    /// ends on, counted like `since`, and the frames of the fade that
-    /// takes it down to silence there. It goes out over as long as it
-    /// came in.
-    fn ending(&self) -> Option<(u64, u64)> {
-        let rate = f64::from(self.deck.sample_rate());
-        let end = self.playlist.ends_in(self.index, self.came_in)?;
-        let fade = self.playlist.fade_seconds(self.index).min(end);
-        Some(((end * rate) as u64, (fade * rate) as u64))
+    fn ending(&self) -> Option<PlaylistEnd> {
+        self.playlist
+            .end_frames(self.index, self.came_in, self.deck.sample_rate())
     }
 
     pub fn new(playlist: &'a Playlist, base: AmbientConfig, bank: Option<&'a SoundBank>) -> Self {
@@ -854,12 +904,12 @@ impl<'a> PlaylistRun<'a> {
     /// Fills `out` with interleaved stereo frames, moving on to the next
     /// entry when the one playing has had its minutes.
     pub fn render(&mut self, out: &mut [f32]) {
-        let rate = f64::from(self.deck.sample_rate());
+        let rate = self.deck.sample_rate();
         let mut out = out;
         while !out.is_empty() {
             // The engine a finished fade replaced is dropped here.
             drop(self.deck.take_retired());
-            let due = (self.playlist.seconds(self.index) * rate) as u64;
+            let due = self.playlist.transition_frame(self.index, rate);
             if self.since >= due && !self.deck.is_fading() {
                 if let Some(next) = self.playlist.after(self.index) {
                     let base = self.playlist.on_pass(self.base, self.passes[next]);
@@ -894,21 +944,8 @@ impl<'a> PlaylistRun<'a> {
             self.deck.render(now);
             // The last entry of a playlist that ends goes down to silence
             // as it reaches its end, and stays there.
-            if let Some((end, fade)) = self.ending() {
-                for (frame, pair) in now.chunks_exact_mut(2).enumerate() {
-                    let at = self.since + frame as u64;
-                    let left = end.saturating_sub(at);
-                    let gain = if left == 0 {
-                        0.0
-                    } else if left >= fade {
-                        1.0
-                    } else {
-                        let along = left as f32 / fade as f32;
-                        0.5 - 0.5 * (std::f32::consts::PI * along).cos()
-                    };
-                    pair[0] *= gain;
-                    pair[1] *= gain;
-                }
+            if let Some(end) = self.ending() {
+                end.apply(self.since, now);
             }
             self.since += frames as u64;
             out = later;

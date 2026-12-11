@@ -6,13 +6,22 @@ import MediaPlayer
 final class PlayerModel: ObservableObject {
     enum State: String { case stopped = "Stopped", playing = "Playing", paused = "Paused" }
 
-    @Published private(set) var score = Score.attic
+    let library = Library()
+    @Published private(set) var work = Work(Score.attic)
+    @Published private(set) var partIndex = 0
     @Published private(set) var state = State.stopped
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var error: String?
     #if DEBUG
     let probe = ProcessInfo.processInfo.arguments.contains("--observe-mixer") ? TAMixerProbe() : nil
     @Published private(set) var outputReport = "0,0,0,0"
+
+    var metadataReport: String {
+        guard let info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return "None" }
+        return [MPMediaItemPropertyTitle, MPMediaItemPropertyAlbumTitle,
+                MPNowPlayingInfoPropertyPlaybackQueueIndex, MPNowPlayingInfoPropertyPlaybackQueueCount]
+            .map { info[$0].map { String(describing: $0) } ?? "—" }.joined(separator: "|")
+    }
     #endif
 
     private let session = AVAudioSession.sharedInstance()
@@ -26,6 +35,7 @@ final class PlayerModel: ObservableObject {
     }
 
     private var drain: Drain?
+    private var finishing: AudioRun.Result?
     private var playAfterDrain = false
     private var outputIDs = Set<String>()
     private var externalOutputIDs = Set<String>()
@@ -51,9 +61,13 @@ final class PlayerModel: ObservableObject {
             guard let changed = note.object as? AVAudioEngine,
                   changed === model.run?.graph?.engine, !changed.isRunning,
                   model.state == .playing, !model.interruptionInProgress else { return }
-            model.run?.setRunning(false)
-            model.run?.closeGraph()
-            model.startPlayback(automatic: true)
+            if let result = model.run?.sequence.result, result != .active {
+                model.suspendOutput()
+            } else {
+                model.run?.setRunning(false)
+                model.run?.closeGraph()
+                model.startPlayback(automatic: true)
+            }
         }
         watch(AVAudioSession.mediaServicesWereLostNotification, object: session) { model, _ in
             model.mediaServicesChanged()
@@ -81,10 +95,14 @@ final class PlayerModel: ObservableObject {
         if sessionActive { try? session.setActive(false, options: .notifyOthersOnDeactivation) }
     }
 
-    func select(_ score: Score) {
-        guard self.score != score else { return }
+    func select(_ work: Work) {
+        guard self.work != work else { return }
         stop()
-        self.score = score
+        self.work = work
+    }
+
+    var currentPart: Score? {
+        work.parts.indices.contains(partIndex) ? work.parts[partIndex] : nil
     }
 
     func play() {
@@ -128,7 +146,7 @@ final class PlayerModel: ObservableObject {
         error = nil
         if state == .stopped { run = nil }
         do {
-            if run == nil { run = try AudioRun(score: score) }
+            if run == nil { run = try AudioRun(work: work) }
             if !sessionActive {
                 try session.setCategory(.playback, mode: .default)
                 try session.setActive(true)
@@ -166,10 +184,10 @@ final class PlayerModel: ObservableObject {
         resumeAfterInterruption = false
         playAfterDrain = false
         error = nil
+        finishing = nil
         guard state != .stopped else { publishNowPlaying(); return }
         beginDrain()
-        state = .stopped
-        elapsed = 0
+        resetPosition()
         if drain == nil { run = nil }
         tick()
         publishNowPlaying()
@@ -201,6 +219,16 @@ final class PlayerModel: ObservableObject {
         if state != .stopped, let run {
             let current = run.elapsed
             if elapsed != current { elapsed = current }
+            let (index, result) = run.sequence
+            if partIndex != index {
+                partIndex = index
+                publishNowPlaying()
+            }
+            if result != .active, finishing == nil {
+                finishing = result
+                beginDrain()
+                if drain == nil { finishDrain(); return }
+            }
         }
         guard let drain else { return }
         guard run?.graph?.engine.isRunning == true else { finishDrain(); return }
@@ -217,10 +245,24 @@ final class PlayerModel: ObservableObject {
         }
     }
 
+    private func resetPosition() {
+        state = .stopped
+        elapsed = 0
+        partIndex = 0
+    }
+
+    private func settleResult(_ result: AudioRun.Result) {
+        if result == .unavailable { error = PlayerError.nextPart.localizedDescription }
+        resetPosition()
+    }
+
     private func finishDrain() {
-        let play = playAfterDrain && canRecoverOnCurrentOutput
+        let result = finishing
+        finishing = nil
+        let play = result == nil && playAfterDrain && canRecoverOnCurrentOutput
         playAfterDrain = false
         releaseGraph(keepSession: play)
+        if let result { settleResult(result) }
         if state == .stopped { run = nil }
         else if let run { elapsed = run.elapsed }
         if play { startPlayback(automatic: true) }
@@ -286,6 +328,10 @@ final class PlayerModel: ObservableObject {
         run?.setRunning(false)
         if state == .playing { state = .paused }
         releaseGraph()
+        if state != .stopped, let result = run?.sequence.result, result != .active {
+            settleResult(result)
+        }
+        finishing = nil
         if state == .stopped { run = nil }
         tick()
         publishNowPlaying()
@@ -317,11 +363,21 @@ final class PlayerModel: ObservableObject {
         let remote = MPRemoteCommandCenter.shared()
         remote.playCommand.isEnabled = state == .paused && !interruptionInProgress
         remote.pauseCommand.isEnabled = state == .playing || resumeAfterInterruption || playAfterDrain
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = state == .stopped ? nil : [
-            MPMediaItemPropertyTitle: score.title,
+        guard state != .stopped else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: currentPart?.title ?? work.title,
             MPMediaItemPropertyArtist: "Traceline Ambient",
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
             MPNowPlayingInfoPropertyPlaybackRate: state == .playing ? 1.0 : 0.0,
         ]
+        if currentPart != nil {
+            info[MPNowPlayingInfoPropertyPlaybackQueueIndex] = partIndex
+            info[MPNowPlayingInfoPropertyPlaybackQueueCount] = work.parts.count
+            if work.release == .album { info[MPMediaItemPropertyAlbumTitle] = work.title }
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 }

@@ -1,0 +1,264 @@
+use super::*;
+use std::{
+    alloc::{GlobalAlloc, Layout, System},
+    cell::Cell,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+use traceline_ambient::PlaylistRun;
+
+struct Tracked;
+thread_local! { static MOVES: Cell<Option<usize>> = const { Cell::new(None) }; }
+
+fn count_memory_work() {
+    let _ = MOVES.try_with(|moves| {
+        if let Some(count) = moves.get() {
+            moves.set(Some(count + 1));
+        }
+    });
+}
+
+unsafe impl GlobalAlloc for Tracked {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        count_memory_work();
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        count_memory_work();
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Tracked = Tracked;
+
+const SEED: u64 = 1;
+const BLOCKS: [usize; 6] = [256, 511, 127, 1024, 4096, 73];
+const WORKS: [(&str, usize, u32); 3] = [
+    ("nebula", 8, 2),
+    ("solstice", 3, 1),
+    ("blazing-rides", 4, 1),
+];
+
+pub(super) fn authored() -> PathBuf {
+    std::env::var_os("AMBIENT_IOS_BUNDLE").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../ambient"),
+        PathBuf::from,
+    )
+}
+
+struct Metadata(*mut TAPlaylist);
+
+impl Metadata {
+    fn open(path: &Path) -> Self {
+        let c_path = CString::new(path.to_str().unwrap()).unwrap();
+        let handle = unsafe { ta_playlist_open(c_path.as_ptr()) };
+        assert!(!handle.is_null(), "could not open {}", path.display());
+        Self(handle)
+    }
+}
+
+impl Drop for Metadata {
+    fn drop(&mut self) {
+        unsafe { ta_playlist_destroy(self.0) }
+    }
+}
+
+struct Playing(*mut TAPlayer);
+impl Drop for Playing {
+    fn drop(&mut self) {
+        unsafe { ta_player_destroy(self.0) }
+    }
+}
+
+#[test]
+fn catalog_reads_the_authored_membership_through_the_bridge() {
+    // The iOS release plan groups 8/3/4 score IDs without treating shared
+    // notation or the separately released Nebula, the run as parts.
+    let root = authored();
+    for (name, count, _) in WORKS {
+        let path = root.join("playlists").join(format!("{name}.txt"));
+        let playlist = Metadata::open(&path);
+        assert_eq!(unsafe { ta_playlist_count(playlist.0) }, count);
+        for index in 0..count {
+            let part = unsafe { ta_playlist_part_path(playlist.0, index) };
+            assert!(!part.is_null());
+            let part = unsafe { CStr::from_ptr(part) }.to_str().unwrap();
+            let score = format!("../pieces/{name}-{}.txt", index + 1);
+            assert_eq!(part, score);
+            assert!(path.parent().unwrap().join(part).is_file());
+        }
+        assert!(unsafe { ta_playlist_part_path(playlist.0, count) }.is_null());
+        println!("{name}: {count} ordered authored score paths resolved");
+    }
+}
+
+#[test]
+#[ignore = "renders all three authored works twice for PCM equivalence"]
+fn authored_works_match_offline_pcm_and_finish_at_the_authored_frame() {
+    // The iOS release plan requires the authored passes, 12-second fades,
+    // finite end, and the same output as an offline run before transport.
+    for (name, count, passes) in WORKS {
+        let rate = if name == "blazing-rides" {
+            48_000
+        } else {
+            8_000
+        };
+        let root = authored();
+        let path = root.join("playlists").join(format!("{name}.txt"));
+        let playlist = Playlist::open(&path).unwrap();
+        let metadata = Metadata::open(&path);
+        let player = Playing(unsafe { ta_player_open_playlist(metadata.0, rate, SEED, 0) });
+        assert!(!player.0.is_null());
+        drop(metadata);
+        let base = AmbientConfig {
+            sample_rate: rate,
+            seed: SEED,
+            ..AmbientConfig::default()
+        };
+        let mut offline = PlaylistRun::new(&playlist, base, None);
+        let mut through = 0;
+        let boundaries: Vec<_> = (0..count)
+            .map(|i| {
+                let score = root.join("pieces").join(format!("{name}-{}.txt", i + 1));
+                let duration = Piece::open(score).unwrap().pass_seconds(passes).unwrap();
+                // Authored overlap is 12 seconds; the runner's written-score
+                // warming policy subtracts three seconds from a pass.
+                let overlap = if i + 1 == count { 0.0 } else { 12.0 };
+                through += ((duration - 3.0 - overlap) * f64::from(rate)) as u64;
+                through
+            })
+            .collect();
+        let end = through;
+        let mut left = vec![0.0; 4096];
+        let mut right = vec![0.0; 4096];
+        let mut reference = vec![0.0; 8192];
+        let mut position = 0;
+        let mut worst_overlap = Duration::ZERO;
+        let mut over_budget = 0;
+        let mut current = 0;
+        unsafe { ta_player_set_running(player.0, true) };
+        for block in BLOCKS.into_iter().cycle() {
+            let index = boundaries.partition_point(|frame| *frame <= position);
+            if index == boundaries.len() {
+                break;
+            }
+            // Alternate an exact boundary and a block straddling a handoff
+            // to check both paths, including blocks longer than scratch.
+            let count = if index != current {
+                1
+            } else if index + 1 == boundaries.len() {
+                block.min((end - position) as usize + 5)
+            } else if index % 2 == 0 {
+                block.min((boundaries[index] - position) as usize)
+            } else {
+                block
+            };
+            MOVES.set(Some(0));
+            let start = Instant::now();
+            let rendered = unsafe {
+                ta_player_render(
+                    player.0,
+                    left.as_mut_ptr(),
+                    right.as_mut_ptr(),
+                    count as u32,
+                    4096,
+                )
+            };
+            let elapsed = start.elapsed();
+            let moves = MOVES.replace(None).unwrap();
+            assert!(rendered);
+            assert_eq!(
+                moves, 0,
+                "{name}, callback at {position} allocated or freed"
+            );
+            if index > 0 && position - boundaries[index - 1] < u64::from(rate) * 12 && count == 256
+            {
+                worst_overlap = worst_overlap.max(elapsed);
+                over_budget += usize::from(elapsed.as_secs_f64() > 256.0 / f64::from(rate));
+            }
+            offline.render(&mut reference[..count * 2]);
+            let stop = position + count as u64;
+            let played = boundaries
+                .partition_point(|frame| *frame < stop)
+                .min(boundaries.len() - 1);
+            let state = unsafe { ta_player_sequence_state(player.0) };
+            assert_eq!(
+                state & 3,
+                u64::from(stop >= end),
+                "{name} readiness at {position}..{stop}"
+            );
+            assert_eq!(state >> 2, played as u64, "{name} at {position}..{stop}");
+            assert_eq!(
+                offline.index(),
+                played,
+                "offline {name} at {position}..{stop}"
+            );
+            if played != current {
+                println!(
+                    "{name}: handoff to part {} at frame {} ({rate} Hz)",
+                    played + 1,
+                    boundaries[played - 1]
+                );
+                current = played;
+            }
+            for i in 0..count {
+                if position + i as u64 >= end {
+                    assert_eq!([left[i], right[i]], [0.0, 0.0]);
+                    continue;
+                }
+                assert_eq!(
+                    [left[i].to_bits(), right[i].to_bits()],
+                    [reference[2 * i].to_bits(), reference[2 * i + 1].to_bits()],
+                    "{name} stereo PCM mismatch at frame {}",
+                    position + i as u64
+                );
+            }
+            position += count as u64;
+        }
+        assert!(offline.is_over());
+        assert_eq!(unsafe { ta_player_frames(player.0) }, end);
+        assert_eq!(unsafe { ta_player_sequence_state(player.0) } & 3, 1);
+        assert!(unsafe {
+            ta_player_render(player.0, left.as_mut_ptr(), right.as_mut_ptr(), 511, 4096)
+        });
+        assert!(left[..511].iter().chain(&right[..511]).all(|s| *s == 0.0));
+        assert_eq!(unsafe { ta_player_frames(player.0) }, end);
+        println!("{name}: {end} stereo frames bit-identical at {rate} Hz, seed {SEED}; zero heap operations in render; silent after end; longest measured 256-frame overlap block {worst_overlap:?}, {over_budget} over the {rate} Hz block budget (host, not device)");
+    }
+}
+
+#[test]
+fn a_missing_preparation_stops_at_the_authored_handoff_without_skipping() {
+    // TRA-56: when preparation misses a deadline, report it rather than
+    // starting the wrong part or advancing the clock through missing music.
+    let root = authored();
+    let playlist = Playlist::open(root.join("playlists/blazing-rides.txt")).unwrap();
+    let base = AmbientConfig {
+        sample_rate: 8_000,
+        seed: SEED,
+        ..AmbientConfig::default()
+    };
+    let first = Piece::open(root.join("pieces/blazing-rides-1.txt")).unwrap();
+    let due = ((first.pass_seconds(1).unwrap() - 3.0 - 12.0) * f64::from(base.sample_rate)) as u64;
+    let sequence = Sequence::prepare(&playlist, base).unwrap();
+    let player = Playing(TAPlayer::new(Source::Playlist(Box::new(sequence)), 0, None));
+    let mut left = [0.0; 257];
+    let mut right = [0.0; 257];
+    unsafe { ta_player_set_running(player.0, true) };
+    while unsafe { ta_player_frames(player.0) } + 257 <= due {
+        assert!(unsafe {
+            ta_player_render(player.0, left.as_mut_ptr(), right.as_mut_ptr(), 257, 257)
+        });
+        assert_eq!(unsafe { ta_player_sequence_state(player.0) }, 0);
+    }
+    assert!(unsafe { ta_player_frames(player.0) } <= due);
+    assert!(unsafe { ta_player_render(player.0, left.as_mut_ptr(), right.as_mut_ptr(), 257, 257) });
+    assert_eq!(unsafe { ta_player_sequence_state(player.0) }, 2);
+    assert_eq!(unsafe { ta_player_frames(player.0) }, due);
+    assert!(unsafe { ta_player_render(player.0, left.as_mut_ptr(), right.as_mut_ptr(), 257, 257) });
+    assert_eq!(left, [0.0; 257]);
+    assert_eq!(right, [0.0; 257]);
+    println!("Blazing Rides: no ready engine, stopped on part one at frame {due} without advancing or substituting audio");
+}

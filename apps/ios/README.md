@@ -2,22 +2,24 @@
 
 The iOS 17 and later prototype plays the shipped scores from
 `crates/ambient/pieces/` with the same Rust engine as the desktop player.
-It opens stopped on Attic. Tap a bundled score to play it. Switching
-scores fades out the old score before starting the new one at zero on
-an output route that is still usable. If you tap again during the fade,
-the latest score wins. Tapping the selected score starts it from zero
-when stopped, resumes it when paused, and leaves it alone when playing.
-Play still starts or resumes the selected score; Pause holds the position
-and Stop clears it.
+It opens stopped on Attic. The library lists Nebula and Solstice under
+Albums, and Blazing Rides under Pieces. Open a whole work to see its
+parts in order. Select the work to play from the first part, or select
+one part to play just that score. Selecting a different work or part
+stops playback without starting the new selection. Going back does not
+stop it. Pause holds the position and Stop clears it. A whole work
+crossfades into its next part and returns to Stopped at 0:00 after the
+final fade, ready to play from the first part again.
 
-The parts of Blazing Rides, Nebula and Solstice play separately, not as
-continuous playlists. Shared notation files are bundled beside the scores
-that use them, but are not listed as scores. Sketches are not bundled.
+The library labels an album independently of what it plays. Each whole
+work uses its authored playlist, including Blazing Rides, which is not
+an album. An `album` line in a score only reads shared notation. Shared
+notation and sketches are not listed as scores; sketches are not bundled.
 
 The toolbar's Sample credits button shows the sources and licences for
-the built-in sounds. There is no Files import, playlist, network account,
-or external sound bank. Scores asking for sampled instruments use the
-engine's built-in stand-ins, not the sound of the published recordings.
+the built-in sounds. There is no Files import, playlist editing, network
+account, or external sound bank. Scores asking for sampled instruments use
+the engine's built-in stand-ins, not the sound of the published recordings.
 
 ## Build on an Apple silicon Mac
 
@@ -33,9 +35,9 @@ open apps/ios/TracelineAmbient.xcodeproj
 The script makes an XCFramework with separate arm64 iPhone and Simulator
 static libraries, the C header and a Clang module map. It generates the
 project and credit text from tracked sources. When a score ships, add its
-filename stem and title to the picker in `Player/Score.swift`. XcodeGen
-adds the `.txt` and `.tlambient` files from the shipped pieces directory to
-the bundle. Both layers target iOS 17.0.
+filename stem and title to `Player/Score.swift`. The build preserves the
+`pieces/` and `playlists/` directories in the bundle so the Rust parser
+can resolve the original relative paths. Both layers target iOS 17.0.
 Open the `TracelineAmbient` scheme on an iPhone Simulator. The project is
 unsigned and does not change an Apple account. To link device code without
 installing it, run:
@@ -43,18 +45,7 @@ installing it, run:
 ```sh
 xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \
   -scheme TracelineAmbient -destination 'generic/platform=iOS' \
-  -configuration Release -derivedDataPath target/ios-device \
-  build CODE_SIGNING_ALLOWED=NO
-```
-
-Check that the linked bundle reports the release version, not a generator
-or build-setting default:
-
-```sh
-bundle=target/ios-device/Build/Products/Release-iphoneos/TracelineAmbient.app
-version=$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")
-printf 'iPhone bundle version: %s\n' "$version"
-test "$version" = 0.1.0
+  -derivedDataPath target/ios-device build CODE_SIGNING_ALLOWED=NO
 ```
 
 ## Install on a paired iPhone
@@ -122,14 +113,18 @@ The source node always requests two non-interleaved Float32 planes at 48 kHz.
 The main mixer adapts them to the output route. The Objective-C block enters
 an atomic gate and calls Rust with the caller's planes. Rust uses fixed-size
 scratch space to split the engine's interleaved samples. The callback has
-exclusive access to the active engine. Only command and position snapshots
-cross threads. The control thread closes callback entry and drains the one
-in-flight call before a graph can hand the engine back or destroy it.
+exclusive access to the active deck. A worker prepares and warms the next
+part in a bounded slot, and collects retired engines in a separate slot.
+The deck starts each fade at the authored frame without replacing the
+AVAudioEngine graph. A missed handoff stops with an error. The control
+thread closes callback entry and drains the one in-flight call before a
+graph can hand the player back or destroy it.
 
 Swift owns score loading, engine preparation, `.playback` session activation,
 Now Playing, and remote Play and Pause. On Pause, Stop, or a score switch,
-it lets the short fade drain through the source’s downstream path before closing the graph.
-A Play request during that drain waits, then keeps the session if its route
+it lets the short fade drain through the downstream path before closing
+the graph. A natural ending drains the authored fade instead. A Play
+request during a manual drain waits, then keeps the session if its route
 can still be used.
 After an interruption, automatic playback needs system permission and an
 output that has not lost its external route. A removed output pauses playback;
@@ -140,12 +135,21 @@ a media-services reset discards the graph and waits for Play. Rust's
 
 - `cargo test -p traceline-ambient-ios -- --nocapture` compares every
   shipped score with direct Rust output at the same seed and sample rate.
-  It checks both channels across changing block sizes and tests the short
-  transport ramps.
-- To run the transport, album-part and credits journeys, use Product > Test
+  It checks both channels across changing block sizes, the short
+  transport ramps, and the authored membership of each whole work. Set
+  `AMBIENT_IOS_BUNDLE` to an unsigned app bundle to check its resources
+  rather than the sources. The full stereo comparison (all three works
+  against the offline runner) renders minutes of audio and runs separately:
+
+  ```sh
+  cargo test -p traceline-ambient-ios authored_works_match_offline_pcm_and_finish_at_the_authored_frame -- --ignored --nocapture
+  ```
+- To run the transport, grouped library, whole-work and credits journeys,
+  use Product > Test
   on an arm64 iPhone Simulator, or run the command below. The Debug test
-  build observes real mixer PCM after a score tap or Play, and correlates
-  quiet PCM with each source fade. The probe is not in the Release build.
+  build observes the mixer output for real PCM during Play and correlates
+  quiet PCM with each source fade. The whole-work journey takes the full
+  runtime of Blazing Rides. The probe is not part of the Release build.
 
   ```sh
   xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \

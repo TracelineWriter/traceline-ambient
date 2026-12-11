@@ -9,10 +9,16 @@ final class AudioRun {
     var probe: TAMixerProbe?
     #endif
 
-    init(score: Score) throws {
-        let url = try score.url()
-        let handle = url.withUnsafeFileSystemRepresentation { path in
-            ta_player_open(path, Self.rate, 1, Self.rate / 200)
+    init(work: Work) throws {
+        let handle: OpaquePointer?
+        switch work.source {
+        case .score(let score):
+            let url = try score.url()
+            handle = url.withUnsafeFileSystemRepresentation { path in
+                ta_player_open(path, Self.rate, 1, Self.rate / 200)
+            }
+        case .playlist(let playlist):
+            handle = ta_player_open_playlist(playlist.handle, Self.rate, 1, Self.rate / 200)
         }
         guard let handle else { throw PlayerError.prepare }
         player = handle
@@ -24,6 +30,12 @@ final class AudioRun {
     }
 
     var elapsed: TimeInterval { Double(ta_player_frames(player)) / Double(Self.rate) }
+    enum Result: UInt64 { case active, ended, unavailable }
+    var sequence: (part: Int, result: Result) {
+        let state = ta_player_sequence_state(player)
+        return (Int(state >> 2), Result(rawValue: state & 3) ?? .unavailable)
+    }
+
     var isQuiet: Bool { ta_player_is_quiet(player) }
 
     func setRunning(_ running: Bool) { ta_player_set_running(player, running) }
