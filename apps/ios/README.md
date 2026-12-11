@@ -74,6 +74,32 @@ apps/ios/install.sh --dry-run
 This builds but does not sign or install. The unsigned app is left at
 `target/ios-install/Build/Products/Release-iphoneos/TracelineAmbient.app`.
 
+## App icon
+
+`artwork/long-loop.svg` is the editable source for both appearances. Change
+its root class from `light` to `dark` to preview the dark artwork on
+transparency. Leave the 1024-unit canvas square: iOS supplies the corner
+mask and the dark background.
+
+To regenerate the two PNGs on macOS, use `rsvg-convert` from librsvg and
+`sips` to attach the system sRGB profile. Run from the repository root:
+
+```sh
+art=apps/ios/artwork/long-loop.svg
+icons=apps/ios/Player/Assets.xcassets/AppIcon.appiconset
+profile='/System/Library/ColorSync/Profiles/sRGB Profile.icc'
+rsvg-convert "$art" -o "$icons/LongLoop.png"
+sed 's/class="light"/class="dark"/' "$art" | \
+  rsvg-convert -o "$icons/LongLoop-dark.png"
+sips --embedProfile "$profile" "$icons/LongLoop.png" "$icons/LongLoop-dark.png"
+sips -g pixelWidth -g pixelHeight -g hasAlpha -g profile "$icons"/*.png
+```
+
+Both files must be 1024 × 1024 in sRGB. Any is opaque and is also the
+fallback on iOS 17; Dark keeps its alpha channel. iOS generates Tinted
+and Clear from the supplied artwork. Run `apps/ios/build.sh` to regenerate
+the project; Xcode compiles `AppIcon` from the asset catalog.
+
 ## Audio boundary
 
 The source node always requests two non-interleaved Float32 planes at 48 kHz.

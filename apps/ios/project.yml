@@ -29,6 +29,7 @@ targets:
         embed: false
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: org.traceline.ambient.prototype
         SWIFT_OBJC_BRIDGING_HEADER: Player/AudioSource.h
         INFOPLIST_FILE: Generated/Info.plist
