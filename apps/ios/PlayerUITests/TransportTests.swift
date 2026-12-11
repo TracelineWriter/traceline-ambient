@@ -168,15 +168,18 @@ final class TransportTests: XCTestCase {
                 assertScreen(score: title, state: "Playing", album: true)
                 app.buttons["work-nebula"].tap()
                 assertScreen(score: title, state: "Playing", album: true)
-                waitUntil("Reopening the current album keeps playback running") { self.seconds > 0 }
+                waitUntil("Reopening the current album keeps its clock advancing") { self.seconds >= 6 }
                 let beforeSwitch = try XCTUnwrap(mixer)
                 parts["score-nebula-1"].tap()
                 XCTAssertEqual(app.staticTexts["selected-score"].label, "Piece: Nebula")
                 let switched = try requireDrain(after: beforeSwitch.drain, action: "Album to solo")
                 waitUntil("One tap plays the first Nebula alone without album or queue metadata") {
-                    self.metadata == "Nebula|—|—|—" && self.seconds >= 1
+                    self.metadata == "Nebula|—|—|—"
+                        && self.app.staticTexts["playback-state"].label == "Playing"
                 }
+                XCTAssertTrue((0...2).contains(seconds), "The solo starts near zero, not at the album's elapsed time")
                 assertScreen(score: "Nebula", state: "Playing")
+                waitUntil("The first Nebula's solo clock advances") { self.seconds >= 1 }
                 XCTAssertFalse(app.staticTexts["current-part"].exists)
                 _ = try requireSignal(after: switched.audible)
                 keep("First Nebula score plays after one tap")
