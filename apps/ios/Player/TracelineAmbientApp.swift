@@ -51,7 +51,7 @@ struct PlayerView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text(player.score.rawValue)
+            Text(player.score.title)
                 .font(.largeTitle.bold())
                 .accessibilityIdentifier("selected-score")
             HStack {
@@ -96,12 +96,12 @@ struct PlayerView: View {
     private var scores: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Bundled scores").font(.headline).accessibilityAddTraits(.isHeader)
-            ForEach(Score.allCases) { score in
+            ForEach(Score.bundled) { score in
                 Button {
                     player.select(score)
                 } label: {
                     HStack {
-                        Text(score.rawValue)
+                        Text(score.title)
                         Spacer()
                         if score == player.score {
                             Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
@@ -113,7 +113,7 @@ struct PlayerView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(score == player.score ? .isSelected : [])
-                .accessibilityIdentifier("score-\(score.rawValue.lowercased())")
+                .accessibilityIdentifier("score-\(score.id)")
             }
         }
     }

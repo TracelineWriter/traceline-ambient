@@ -91,10 +91,12 @@ the engine alone does not build the window or add its dependencies.
 
 ## iPhone player prototype
 
-The [iPhone player](apps/ios/README.md) plays the bundled Attic and Foundry
-scores with SwiftUI transport controls and the same Rust engine. To build
-and install it with an existing development profile on an already-paired
-iPhone:
+The [iPhone player](apps/ios/README.md) plays the shipped scores with
+SwiftUI transport controls and the same Rust engine. It plays each part
+of a multi-part work separately.
+
+To build and install it with an existing development profile on an
+already-paired iPhone:
 
 ```bash
 apps/ios/install.sh --device '<iPhone hardware UDID>' \

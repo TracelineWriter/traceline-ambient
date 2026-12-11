@@ -1,11 +1,18 @@
 # iPhone player prototype
 
-The iOS 17 and later prototype plays the bundled Attic and Foundry scores
-with the same Rust engine as the desktop player. It opens stopped. Pick a
-score, then tap Play; Pause holds the position and Stop clears it. Picking
-another score stops playback without starting the new score. The toolbar's
-Sample credits button shows the sources and licences for the built-in sounds.
-There is no Files import, playlist, network account, or external sound bank.
+The iOS 17 and later prototype plays the shipped scores from
+`crates/ambient/pieces/` with the same Rust engine as the desktop player.
+It opens stopped on Attic. Pick a score, then tap Play; Pause holds the
+position and Stop clears it. Picking another score stops playback without
+starting the new score. The parts of Blazing Rides, Nebula and Solstice
+play separately, not as continuous playlists. Shared notation files are
+bundled beside the scores that use them, but are not listed as scores.
+Sketches are not bundled.
+
+The toolbar's Sample credits button shows the sources and licences for
+the built-in sounds. There is no Files import, playlist, network account,
+or external sound bank. Scores asking for sampled instruments use the
+engine's built-in stand-ins, not the sound of the published recordings.
 
 ## Build on an Apple silicon Mac
 
@@ -20,7 +27,10 @@ open apps/ios/TracelineAmbient.xcodeproj
 
 The script makes an XCFramework with separate arm64 iPhone and Simulator
 static libraries, the C header and a Clang module map. It generates the
-project and credit text from tracked sources. Both layers target iOS 17.0.
+project and credit text from tracked sources. When a score ships, add its
+filename stem and title to the picker in `Player/Score.swift`. XcodeGen
+adds the `.txt` and `.tlambient` files from the shipped pieces directory to
+the bundle. Both layers target iOS 17.0.
 Open the `TracelineAmbient` scheme on an iPhone Simulator. The project is
 unsigned and does not change an Apple account. To link device code without
 installing it, run:
@@ -86,13 +96,15 @@ a media-services reset discards the graph and waits for Play. Rust's
 
 ## Checks and limits
 
-- `cargo test -p traceline-ambient-ios -- --nocapture` compares both scores
-  with direct Rust output at the same seed and sample rate. It checks both
-  channels across changing block sizes and tests the short transport ramps.
-- To run the transport and credits journey, use Product > Test on an arm64
-  iPhone Simulator, or run the command below. The Debug test build observes
-  the mixer output for real PCM during Play and correlates quiet PCM with
-  each source fade. The probe is not part of the Release build.
+- `cargo test -p traceline-ambient-ios -- --nocapture` compares every
+  shipped score with direct Rust output at the same seed and sample rate.
+  It checks both channels across changing block sizes and tests the short
+  transport ramps.
+- To run the transport, album-part and credits journeys, use Product > Test
+  on an arm64 iPhone Simulator, or run the command below. The Debug test
+  build observes the mixer output for real PCM during Play and correlates
+  quiet PCM with each source fade. The probe is not part of the Release
+  build.
 
   ```sh
   xcodebuild -project apps/ios/TracelineAmbient.xcodeproj \

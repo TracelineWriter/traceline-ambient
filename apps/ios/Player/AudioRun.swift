@@ -10,10 +10,9 @@ final class AudioRun {
     #endif
 
     init(score: Score) throws {
-        let data = try score.data()
-        let handle = data.withUnsafeBytes { bytes in
-            ta_player_create(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count,
-                             Self.rate, 1, Self.rate / 200)
+        let url = try score.url()
+        let handle = url.withUnsafeFileSystemRepresentation { path in
+            ta_player_open(path, Self.rate, 1, Self.rate / 200)
         }
         guard let handle else { throw PlayerError.prepare }
         player = handle

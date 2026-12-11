@@ -7,10 +7,11 @@
 
 typedef struct TAPlayer TAPlayer;
 
-// Prepare from a self-contained UTF-8 score. Returns NULL on invalid input.
-// The score bytes need only stay alive for this call. Starts paused.
-TAPlayer *ta_player_create(const uint8_t *score, size_t length,
-                           uint32_t rate, uint64_t seed, uint32_t fade_frames);
+// Prepare from a UTF-8 file path, resolving shared notation beside the score.
+// Returns NULL on invalid input. The path only needs to outlive this call.
+// Starts paused.
+TAPlayer *ta_player_open(const char *path, uint32_t rate, uint64_t seed,
+                         uint32_t fade_frames);
 
 // Pass a live handle to every control call. One control thread may publish
 // commands and read snapshots during render.
