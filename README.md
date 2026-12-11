@@ -210,6 +210,9 @@ The crate is not published on crates.io yet.
 | `analyze` | measures WAV files side by side |
 | `bank` | builds a bank of sampled instruments from its recipe |
 
+The optional [sound comparison recipe](tools/sound-compare/README.md)
+renders two revisions and prepares matched excerpts for listening.
+
 ## Where things stand
 
 The engine is young and judged by ear, one step at a time. What is built,
