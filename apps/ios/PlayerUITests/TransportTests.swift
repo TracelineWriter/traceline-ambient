@@ -74,7 +74,13 @@ final class TransportTests: XCTestCase {
         let restarted = try requireSignal(after: stopped.audible)
         waitUntil("Foundry builds up elapsed time before the switch") { self.seconds >= 5 }
 
-        app.buttons["score-attic"].tap()
+        // XCTest can hit the status bar when it resolves a row clipped by the navigation bar.
+        app.scrollViews.firstMatch.swipeDown(velocity: .fast)
+        let atticRow = app.buttons["score-attic"]
+        XCTAssertTrue(atticRow.isHittable)
+        XCTAssertGreaterThan(atticRow.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        atticRow.tap()
+        XCTAssertEqual(app.staticTexts["selected-score"].label, "Attic")
         let switched = try requireDrain(after: restarted.drain, action: "Switching from Foundry to Attic")
         waitUntil("Attic starts after the fade") { self.app.staticTexts["playback-state"].label == "Playing" }
         assertScreen(score: "Attic", state: "Playing")
