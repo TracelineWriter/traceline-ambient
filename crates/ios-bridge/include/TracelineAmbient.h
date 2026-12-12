@@ -61,7 +61,7 @@ bool ta_player_is_quiet(const TAPlayer *player);
 bool ta_player_render(TAPlayer *player, float *left, float *right,
                       uint32_t frames, uint32_t capacity);
 
-// Accepts NULL. For a live handle from either player constructor, exclude all in-flight and
+// Accepts NULL. For a live handle, the caller must exclude all in-flight and
 // future calls before destroy; this function frees the handle immediately.
 void ta_player_destroy(TAPlayer *player);
 
