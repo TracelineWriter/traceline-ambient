@@ -105,32 +105,38 @@ Il joue deux mesures d'un accord de do majeur aux cordes, indéfiniment.
 
 ## Le fichier
 
-Nommez les nouveaux morceaux autonomes `mon-morceau.tlambient`. Ils restent
-du texte UTF-8 avec `format 1` ; l'extension ne change ni la notation ni la
-musique. Les morceaux `.txt` s'ouvrent toujours, et le dialogue Open du
-lecteur de bureau comme les outils en ligne de commande acceptent toute
-extension. Gardez les noms fournis et les références aux albums inchangés.
-Renommer ou déplacer un morceau le sépare de ses notes d'écoute existantes
-dans le lecteur de bureau. Les playlists, albums compagnons, styles,
-recettes de banques et fichiers de récupération des notes gardent `.txt`.
+Utilisez `mon-morceau.tlscore` pour ouvrir un morceau depuis le Finder ou
+Fichiers dans le lecteur installé. Le fichier reste du texte UTF-8 avec
+`format 1` ; l'extension ne change ni la notation ni la musique, et le
+lecteur attend la commande de lecture. Les morceaux `.tlambient` et `.txt`
+s'ouvrent toujours manuellement. Le dialogue Open du lecteur de bureau et
+les outils en ligne de commande acceptent toute extension. Gardez les noms
+fournis et les références aux albums inchangés. Renommer ou déplacer un
+morceau le sépare de ses notes d'écoute dans le lecteur de bureau. Les
+playlists, albums compagnons, styles, recettes de banques et fichiers de
+récupération des notes gardent `.txt`.
+
+Le Finder et l'ouverture de fichiers externes sur iPhone limitent la
+quantité de notes et de sections que la notation peut développer. Si un
+morceau est trop complexe, le message indique où le simplifier ou le
+scinder. Le bouton **Open…** du lecteur de bureau et les outils en ligne
+de commande conservent leurs limites actuelles.
 
 Utilisez **Ouvrir** ou **Ouvrir avec** dans votre éditeur de texte pour
-modifier un fichier `.tlambient`. L'extension n'apporte ni coloration
-syntaxique ni lecture par double-clic. Vous pouvez associer uniquement
-`*.tlambient` au texte brut dans les réglages du projet de votre éditeur.
+modifier un morceau. Vous pouvez associer `*.tlscore` et `*.tlambient`
+au texte brut dans les réglages du projet de votre éditeur.
 Par exemple, ajoutez cette entrée au réglage `files.associations` d'un
 espace de travail VS Code (pas aux réglages globaux pour `.tla`, également
 utilisé par TLA+) :
 
 ```json
 "files.associations": {
+  "*.tlscore": "plaintext",
   "*.tlambient": "plaintext"
 }
 ```
 
-Le lecteur de bureau ne crée ni n'enregistre de morceaux. Une future
-fonction de création ou Enregistrer sous devrait proposer `.tlambient`
-pour les nouveaux morceaux et conserver les noms existants.
+Le lecteur ne crée ni n'enregistre de morceaux.
 
 Un morceau se lit ligne par ligne. Chaque ligne est l'une de celles-ci :
 
@@ -1206,8 +1212,9 @@ cutoff 1700
 glide 0.09
 ```
 
-Un morceau le nomme par une ligne `album`, avant son premier bloc. Le
-fichier est cherché à côté du morceau :
+Un morceau le nomme par une ligne `album`, avant son premier bloc. Pour
+un morceau ouvert depuis le Finder, indiquez seulement le nom du fichier
+compagnon. Le fichier doit se trouver à côté du morceau :
 
 ```text
 format 1
@@ -1245,10 +1252,11 @@ exactement cela avec le thème de `pieces/nebula-1.txt`, tous deux lisant
 `pieces/nebula-album.txt`.
 
 Une erreur dans l'album est signalée à la ligne `album` du morceau, avec
-la ligne de l'album où elle se trouve. Le lecteur surveille l'album autant
-que le morceau : enregistrez l'un ou l'autre et le changement s'entend. Un
-morceau qui nomme un album se lit depuis son fichier, puisque l'album est
-cherché à côté de lui.
+la ligne de l'album où elle se trouve. Le lecteur de bureau surveille
+l'album autant que le morceau : enregistrez l'un ou l'autre et le
+changement s'entend. Sur iPhone, le lecteur peut lire les compagnons des
+morceaux fournis, mais pas ceux des morceaux ouverts depuis Fichiers ou
+**Open…**. Choisissez un morceau autonome pour ces ouvertures.
 
 ## Les sons
 

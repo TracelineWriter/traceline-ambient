@@ -2,6 +2,13 @@ use crate::markers::{CaptureContext, Identity, Ledger, SaveWarning};
 use std::path::{Path, PathBuf};
 use traceline_ambient::{Heard, Piece, Player, PositionReader};
 
+#[derive(Clone, Copy)]
+pub enum CompanionScope {
+    AsNamed,
+    #[cfg(target_os = "macos")]
+    BesideScore,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     Empty,
@@ -38,6 +45,7 @@ pub struct Display {
     pub section: Option<String>,
     pub volume: u8,
     pub error: Option<String>,
+    pub finder_watch_warning: Option<String>,
     pub glitches: u64,
     pub worst_load: f32,
     pub callbacks: u64,
@@ -68,6 +76,7 @@ impl Default for Display {
             section: None,
             volume: 50,
             error: None,
+            finder_watch_warning: None,
             glitches: 0,
             worst_load: 0.0,
             callbacks: 0,
@@ -152,6 +161,8 @@ pub struct Score {
     pub listen: Vec<String>,
     pub path: PathBuf,
     pub identity: Identity,
+    #[cfg(target_os = "macos")]
+    pub finder_folder: Option<crate::finder_files::Folder>,
 }
 
 impl Score {
@@ -163,6 +174,7 @@ impl Score {
         }
     }
 
+    #[cfg(test)]
     pub fn read(path: &Path) -> Result<Self, String> {
         Self::read_saying(
             path,
@@ -195,6 +207,22 @@ impl Score {
         if identity != Identity::read(&path)? {
             return Err("The score or album changed while loading. Open it again to capture its current version.".into());
         }
+        Ok(Self::from_file_piece(piece, path, identity))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn read_finder(
+        files: crate::finder_files::FinderFiles,
+    ) -> Result<Self, crate::finder_files::LoadError> {
+        let path = files.path.clone();
+        let folder = files.folder.clone();
+        let (piece, identity) = files.parse()?;
+        let mut score = Self::from_file_piece(piece, path, identity);
+        score.finder_folder = Some(folder);
+        Ok(score)
+    }
+
+    fn from_file_piece(piece: Piece, path: PathBuf, identity: Identity) -> Self {
         let mut score = Self::from_piece(
             piece,
             path.file_stem()
@@ -203,7 +231,7 @@ impl Score {
         );
         score.path = path;
         score.identity = identity;
-        Ok(score)
+        score
     }
 
     fn from_piece(piece: Piece, fallback: &str) -> Self {
@@ -234,6 +262,8 @@ impl Score {
             sections,
             sounds,
             path: PathBuf::new(),
+            #[cfg(target_os = "macos")]
+            finder_folder: None,
             identity: Identity {
                 engine: env!("TRACELINE_ENGINE_ID").into(),
                 sources: Vec::new(),
@@ -267,6 +297,7 @@ impl Session {
                 self.display.seconds = 0;
                 self.display.section = None;
                 self.display.error = None;
+                self.display.finder_watch_warning = None;
                 self.display.glitches = 0;
                 self.display.worst_load = 0.0;
                 self.display.callbacks = 0;
@@ -286,6 +317,19 @@ impl Session {
         }
     }
 
+    pub fn reload_notice(&mut self, warning: Option<String>) {
+        #[cfg(target_os = "macos")]
+        if self
+            .score
+            .as_ref()
+            .is_some_and(|score| score.finder_folder.is_some())
+        {
+            self.display.finder_watch_warning = warning;
+            return;
+        }
+        self.display.error = warning;
+    }
+
     /// Takes a saved version of the score that is open: the place, the
     /// state and the choice of sounds are kept. Returns `false` when the
     /// section stayed in is gone, and with it the loop.
@@ -293,7 +337,7 @@ impl Session {
         self.display.title = score.title.clone();
         self.display.context = Some(score.context());
         self.display.sounds = std::sync::Arc::new(score.sounds.clone());
-        self.display.error = None;
+        self.reload_notice(None);
         self.display.reloads += 1;
         self.display.listen = std::sync::Arc::new(score.listen.clone());
         let kept = self

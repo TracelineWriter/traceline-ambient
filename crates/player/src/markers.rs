@@ -31,6 +31,17 @@ impl Identity {
             sources,
         })
     }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn from_sources<'a>(sources: impl IntoIterator<Item = &'a [u8]>) -> Self {
+        Self {
+            engine: env!("TRACELINE_ENGINE_ID").into(),
+            sources: sources
+                .into_iter()
+                .map(|bytes| format!("{:x}", Sha256::digest(bytes)))
+                .collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

@@ -12,6 +12,8 @@ final class PlayerModel: ObservableObject {
     @Published private(set) var state = State.stopped
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var error: String?
+    @Published private(set) var documentError: String?
+    @Published private(set) var openingDocument = false
     #if DEBUG
     let probe = ProcessInfo.processInfo.arguments.contains("--observe-mixer") ? TAMixerProbe() : nil
     @Published private(set) var outputReport = "0,0,0,0"
@@ -33,6 +35,7 @@ final class PlayerModel: ObservableObject {
 
     private let session = AVAudioSession.sharedInstance()
     private var run: AudioRun?
+    private var documentOpen: Task<Void, Never>?
     private var sessionActive = false
     private var interruptionInProgress = false
     private var resumeAfterInterruption = false
@@ -103,6 +106,12 @@ final class PlayerModel: ObservableObject {
     }
 
     func select(_ work: Work) {
+        documentOpen?.cancel()
+        documentError = nil
+        replaceSelection(with: work)
+    }
+
+    private func replaceSelection(with work: Work) {
         guard self.work != work else { return }
         stop()
         self.work = work
@@ -110,6 +119,47 @@ final class PlayerModel: ObservableObject {
 
     var currentPart: Score? {
         work.parts.indices.contains(partIndex) ? work.parts[partIndex] : nil
+    }
+
+    func openDocument(_ result: Result<[URL], Error>) {
+        guard !openingDocument else {
+            documentError = "Another score is still opening. Try opening this file again when it finishes."
+            return
+        }
+        let url: URL
+        switch result {
+        case .success(let urls):
+            guard urls.count == 1, let file = urls.first else {
+                documentError = "Open one score at a time."
+                return
+            }
+            url = file
+        case .failure(let error):
+            documentError = error.localizedDescription
+            return
+        }
+        documentError = nil
+        openingDocument = true
+        documentOpen = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try LocalScore(url: url) }
+            }.value
+            guard let self else { return }
+            defer {
+                self.documentOpen = nil
+                self.openingDocument = false
+            }
+            // Selecting a bundled score cancels the result, not a coordinated read already in progress.
+            guard !Task.isCancelled else { return }
+            switch result {
+            case .success(let local):
+                let score = Score(id: UUID().uuidString, title: local.title, local: local)
+                self.replaceSelection(with: Work(score))
+            case .failure(let error):
+                self.documentError = [error.localizedDescription, self.documentError]
+                    .compactMap { $0 }.joined(separator: "\n")
+            }
+        }
     }
 
     func play() {

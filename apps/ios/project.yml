@@ -42,6 +42,18 @@ targets:
         CFBundleShortVersionString: '0.1.0'
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Traceline Score
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [org.traceline.score]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: org.traceline.score
+            UTTypeDescription: Traceline Score
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [tlscore]
   PlayerUITests:
     type: bundle.ui-testing
     platform: iOS

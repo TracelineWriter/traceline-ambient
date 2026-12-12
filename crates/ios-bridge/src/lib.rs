@@ -4,7 +4,7 @@
 use std::{
     cell::UnsafeCell,
     ffi::{c_char, CStr, CString},
-    slice,
+    ptr, slice,
     sync::{
         atomic::{AtomicU64, Ordering},
         Arc,
@@ -28,6 +28,11 @@ pub struct TASequenceState {
     pub part: u32,
     pub status: u32,
     pub part_frames: u64,
+}
+
+pub struct TAScore {
+    piece: Piece,
+    title: CString,
 }
 
 pub struct TAPlayer {
@@ -159,6 +164,90 @@ pub unsafe extern "C" fn ta_player_open(
     let Ok(piece) = Piece::open(path) else {
         return std::ptr::null_mut();
     };
+    prepare(piece, rate, seed, fade_frames)
+}
+
+/// # Safety
+/// For nonzero `len`, `bytes` must point to `len` readable bytes in one
+/// allocation. `error` must be null or writable for one pointer. Free a
+/// returned error with `ta_score_error_free` and a score with `ta_score_destroy`.
+#[no_mangle]
+pub unsafe extern "C" fn ta_score_parse(
+    bytes: *const u8,
+    len: usize,
+    error: *mut *mut c_char,
+) -> *mut TAScore {
+    if let Some(error) = unsafe { error.as_mut() } {
+        *error = ptr::null_mut();
+    }
+    let bytes = if len == 0 {
+        &[]
+    } else {
+        unsafe { slice::from_raw_parts(bytes, len) }
+    };
+    let parsed = std::str::from_utf8(bytes)
+        .map_err(|_| "Save the score as UTF-8 text.".to_owned())
+        .and_then(|text| {
+            Piece::parse_document(text, |name| {
+                Err(format!("the score needs the companion notation file « {name} »: choose a self-contained score"))
+            })
+            .map_err(|error| error.to_string())
+        });
+    match parsed {
+        Ok(piece) => {
+            let title = display_text(piece.title());
+            Box::into_raw(Box::new(TAScore { piece, title }))
+        }
+        Err(message) => {
+            if let Some(error) = unsafe { error.as_mut() } {
+                *error = display_text(&message).into_raw();
+            }
+            ptr::null_mut()
+        }
+    }
+}
+
+fn display_text(text: &str) -> CString {
+    CString::new(text.replace('\0', "�")).expect("interior NULs were replaced")
+}
+
+/// # Safety
+/// `score` must be live. The returned string is borrowed from it.
+#[no_mangle]
+pub unsafe extern "C" fn ta_score_title(score: *const TAScore) -> *const c_char {
+    unsafe { &*score }.title.as_ptr()
+}
+
+/// # Safety
+/// `score` must be live. The returned player does not borrow it.
+#[no_mangle]
+pub unsafe extern "C" fn ta_player_from_score(
+    score: *const TAScore,
+    rate: u32,
+    seed: u64,
+    fade_frames: u32,
+) -> *mut TAPlayer {
+    if !(8_000..=384_000).contains(&rate) {
+        return ptr::null_mut();
+    }
+    prepare(unsafe { &*score }.piece.clone(), rate, seed, fade_frames)
+}
+
+/// # Safety
+/// `score` must be a live handle from `ta_score_parse` with no other calls in flight.
+#[no_mangle]
+pub unsafe extern "C" fn ta_score_destroy(score: *mut TAScore) {
+    drop(unsafe { Box::from_raw(score) });
+}
+
+/// # Safety
+/// `error` must be a non-null message returned by `ta_score_parse`.
+#[no_mangle]
+pub unsafe extern "C" fn ta_score_error_free(error: *mut c_char) {
+    drop(unsafe { CString::from_raw(error) });
+}
+
+fn prepare(piece: Piece, rate: u32, seed: u64, fade_frames: u32) -> *mut TAPlayer {
     let config = AmbientConfig {
         sample_rate: rate,
         seed,

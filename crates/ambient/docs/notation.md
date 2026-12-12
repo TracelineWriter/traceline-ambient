@@ -99,31 +99,34 @@ It plays two bars of a C major chord on the strings, again and again.
 
 ## The file
 
-Name new standalone scores `my-piece.tlambient`. They remain plain UTF-8
-text with `format 1`; the suffix changes neither the notation nor the
-music. Existing `.txt` scores still open, and both the desktop player's
-Open dialog and the command-line tools accept any suffix. Keep shipped
-filenames and album references unchanged. Renaming or moving a score
-separates it from the desktop player's existing listening notes.
+Use `my-piece.tlscore` to open a score from Finder or Files in the
+installed player. It is plain UTF-8 text with `format 1`; the suffix
+changes neither the notation nor the music, and the player waits for
+Play. Existing `.tlambient` and score `.txt` files still open manually.
+The desktop player's Open dialog and the command-line tools accept any
+suffix. Keep shipped filenames and album references unchanged. Renaming
+or moving a score separates it from the desktop player's listening notes.
 Playlists, companion albums, styles, bank recipes and note recovery files
 keep `.txt`.
 
-Use your text editor's **Open** or **Open With** to edit `.tlambient`
-files. No highlighting or double-click playback comes with the suffix.
-Optionally map only `*.tlambient` to plain text in your editor's project
-settings. For example, merge this entry into a VS Code workspace's
+Finder and external iPhone opens limit how much the notation can expand.
+If a score is too complex, the error points to where to simplify or split
+it. Desktop **Open…** and command-line parsing keep their existing limits.
+
+Use your text editor's **Open** or **Open With** to edit scores.
+Optionally map `*.tlscore` and `*.tlambient` to plain text in your editor's
+project settings. For example, merge this entry into a VS Code workspace's
 `files.associations` setting (not into global settings for `.tla`, which
 is also used by TLA+):
 
 ```json
 "files.associations": {
+  "*.tlscore": "plaintext",
   "*.tlambient": "plaintext"
 }
 ```
 
-The desktop player does not create or save scores. Any future score
-creation or Save As feature should suggest `.tlambient` for new scores
-and preserve existing filenames.
+The player does not create or save scores.
 
 A piece is read line by line. Each line is one of:
 
@@ -1139,8 +1142,9 @@ cutoff 1700
 glide 0.09
 ```
 
-A piece names it with an `album` line, before its first block. The file is
-looked for beside the piece:
+A piece names it with an `album` line, before its first block. For scores
+opened from Finder, write the companion's filename only; the file must
+resolve beside the piece:
 
 ```text
 format 1
@@ -1175,9 +1179,10 @@ version; `pieces/nebula-3.txt` does exactly that with the theme of
 `pieces/nebula-1.txt`, both reading `pieces/nebula-album.txt`.
 
 An error in the album is reported at the piece's `album` line, with the
-line of the album it is on. The player watches the album as well as the
-piece: save either and the change is heard. A piece that names an album is
-read from its file, since the album is found beside it.
+line of the album it is on. The desktop player watches the album as well
+as the piece: save either and the change is heard. The iPhone player can
+follow companion files for bundled scores, but not for scores opened from
+Files or **Open…**. Choose a self-contained score for those opens.
 
 ## Sounds
 

@@ -81,6 +81,27 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Traceline Ambient</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Traceline Score</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>org.traceline.score</string></array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>org.traceline.score</string>
+            <key>UTTypeDescription</key><string>Traceline Score</string>
+            <key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>tlscore</string></array>
+            </dict>
+        </dict>
+    </array>
 </dict>
 </plist>
 PLIST

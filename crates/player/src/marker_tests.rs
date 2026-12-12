@@ -125,6 +125,102 @@ fn saved_notes_are_separate_and_write_failure_keeps_the_comment_for_retry() {
     );
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn companion_paths_stay_beside_the_opened_score() {
+    use crate::finder_files::FinderFiles;
+    use std::{
+        os::unix::fs::symlink,
+        time::{Duration, SystemTime},
+    };
+
+    const SCORE: &str =
+        "format 1\ntitle Evening\nalbum shared.txt\n[a]\nbars 2\nstrings: [c3 g3 e4]:32\n";
+    const COMPANION: &str = "format 1\n[sound lead]\ncutoff 1700\n";
+    let scratch = Scratch::new();
+    let folder = scratch.0.join("scores");
+    fs::create_dir(&folder).unwrap();
+    let path = folder.join("evening.tlscore");
+    let alias = folder.join("shared.txt");
+    let adjacent = folder.join("local.txt");
+    let outside = scratch.0.join("shared.txt");
+    fs::write(&path, SCORE).unwrap();
+    fs::write(&adjacent, COMPANION).unwrap();
+    fs::write(&outside, COMPANION.replace("1700", "2100")).unwrap();
+    symlink("local.txt", &alias).unwrap();
+    let original = Score::read_finder(FinderFiles::open(&path).unwrap()).unwrap();
+    let original_folder = original.finder_folder.as_ref().unwrap();
+    assert_eq!(original.title, "Evening");
+    assert_eq!(
+        original.identity.sources,
+        Identity::read(&path).unwrap().sources
+    );
+
+    // The score's timestamp is newer than either companion version.
+    fs::File::open(&path)
+        .unwrap()
+        .set_modified(SystemTime::now() + Duration::from_secs(60))
+        .unwrap();
+    let original_stamp = FinderFiles::watch(&path, original_folder).unwrap().stamp();
+    fs::write(&adjacent, COMPANION.replace("1700", "1900")).unwrap();
+    let scan = FinderFiles::watch(&path, original_folder).unwrap();
+    let edited_stamp = scan.stamp();
+    assert_ne!(original_stamp, edited_stamp);
+    let edited_identity = Identity::read(&path).unwrap();
+
+    fs::remove_file(&alias).unwrap();
+    symlink(&outside, &alias).unwrap();
+    let (_, held_identity) = scan.parse().unwrap();
+    assert_eq!(held_identity, edited_identity);
+    let rejected = FinderFiles::watch(&path, original_folder).unwrap();
+    assert_ne!(edited_stamp, rejected.stamp());
+    let error = rejected.parse().unwrap_err();
+    assert!(
+        error.to_string().starts_with("line 3:") && error.to_string().contains("beside the score"),
+        "{error}"
+    );
+
+    fs::remove_file(&alias).unwrap();
+    assert!(
+        std::process::Command::new("/usr/bin/mkfifo")
+            .arg(&alias)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let error = FinderFiles::watch(&path, original_folder)
+        .unwrap()
+        .parse()
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("regular file beside the score"),
+        "{error}"
+    );
+
+    fs::write(
+        &path,
+        SCORE.replace("album shared.txt", "album ../shared.txt"),
+    )
+    .unwrap();
+    let error = FinderFiles::watch(&path, original_folder)
+        .unwrap()
+        .parse()
+        .unwrap_err();
+    assert!(error.to_string().contains("beside the score"), "{error}");
+    assert_eq!(Score::read(&path).unwrap().title, "Evening");
+
+    let moved = scratch.0.join("moved");
+    fs::rename(&folder, &moved).unwrap();
+    symlink(&moved, &folder).unwrap();
+    let error = FinderFiles::watch(&path, original_folder).err().unwrap();
+    assert!(error.contains("original folder"), "{error}");
+    fs::remove_file(&folder).unwrap();
+    fs::create_dir(&folder).unwrap();
+    fs::copy(moved.join("evening.tlscore"), &path).unwrap();
+    let error = FinderFiles::watch(&path, original_folder).err().unwrap();
+    assert!(error.contains("original folder was replaced"), "{error}");
+}
+
 #[test]
 fn album_changes_warn_without_rewriting_old_positions_and_copy_retains_context() {
     let scratch = Scratch::new();

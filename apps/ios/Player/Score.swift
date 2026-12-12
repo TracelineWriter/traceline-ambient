@@ -4,6 +4,15 @@ import TracelineAmbientBridge
 struct Score: Equatable, Identifiable {
     let id: String
     let title: String
+    let local: LocalScore?
+
+    init(id: String, title: String, local: LocalScore? = nil) {
+        self.id = id
+        self.title = title
+        self.local = local
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 
     static let attic = Self(id: "attic", title: "Attic")
     static let bundled = [
